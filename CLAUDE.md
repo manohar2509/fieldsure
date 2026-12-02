@@ -24,6 +24,12 @@ Read `docs/HANDOVER.md` first (status, decisions, what is missing). Then read: `
 
 Frozen interfaces (change only with the owner's approval, never silently): `services/core/db/schema.sql`, `services/core/domain/contracts.py`, `services/core/domain/events.py`, `services/worker/erp/base.py`, `docs/api.md`. If you need a change, stop and write down what and why.
 
+## Portability (we deploy on Google Cloud now, but may move)
+1. All cloud SDK calls live in `services/*/platform/gcp/` behind interfaces (job queue, secrets, auth identity, telemetry). Domain, rules and commit code never import Google libraries. Gemini sits behind the model adapter.
+2. Config and secrets come only from environment variables. The platform injects them.
+3. Images build and run with `docker compose` alone. Database access uses a plain `DATABASE_URL`.
+4. Everything cloud-specific lives under `infra/gcp/`. Another cloud means adding `infra/<cloud>/`, not changing app code.
+
 ## Working rules
 - Small commits, one concern each. Run `make test` before saying done.
 - Unit tests never call Gemini or ERPNext; use fakes. Save-path tests run on real Postgres (`make test-integrity`).

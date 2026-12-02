@@ -190,6 +190,22 @@ Run at most **three agents at a time** so you can keep up with reviews: Core and
 
 **Repo rules (CLAUDE.md):** read `docs/` before touching domain code; the model never writes money or approvals; tests on real Postgres for the save path; Gemini and ERPNext faked in unit tests; stay inside your own folders; small commits; `make test` before saying done; no new paid resources.
 
+## 10b. Portability
+
+We deploy on Google Cloud now and may move later. The rules (also in `CLAUDE.md`):
+
+| Concern | Today on GCP | Neutral seam |
+| --- | --- | --- |
+| Outbox dispatch | Cloud Tasks (OIDC) | `JobQueue` interface; the outbox table in Postgres is the source of truth, so a poller also works |
+| Schedules | Cloud Scheduler | Any scheduler can call the `/tasks/*` endpoints |
+| Secrets | Secret Manager | Environment variables only |
+| Database | Cloud SQL | Plain `DATABASE_URL` |
+| Identity | Service accounts, ADC | One auth module under `platform/gcp/` |
+| Logs and traces | Cloud Logging, Trace | JSON logs to stdout, OpenTelemetry |
+| Model | Gemini Live and Flash | Thin model adapter; the one part that stays on Google |
+
+Cloud-specific code sits in `services/*/platform/gcp/` and `infra/gcp/`. Domain and rules code imports no cloud SDK.
+
 ## 10a. Repo and names to create
 
 **One repository (monorepo)** — best for a single developer with agents, one pipeline and one README for the judges.
@@ -197,7 +213,7 @@ Run at most **three agents at a time** so you can keep up with reviews: Core and
 | Thing | Name | Notes |
 | --- | --- | --- |
 | GitHub repo | `fieldsure` | Private while building; make public (or share with judges) at submission. Add a short description: "Voice agent for commercial HVAC repair jobs on Gemini Live, with a live ERP" |
-| GCP project | `fieldsure-vaani` (ID must be globally unique; add a suffix like `-2026` if taken) | Link the $100 credits billing account |
+| GCP project | `vaani-field-copilot-2026` (project number 323103140527) | Link the $100 credits billing account |
 | Cloud Run services | `fieldsure-core`, `fieldsure-worker`, `fieldsure-web`, each with `-staging` | Region asia-south1 |
 | Cloud SQL instance | `fieldsure-db` with databases `fieldsure_prod`, `fieldsure_staging` | Smallest shared-core tier |
 | Artifact Registry | `fieldsure-images` | Docker, asia-south1 |
@@ -227,7 +243,7 @@ fieldsure/
   apps/web/                  React + Vite: /tech, /manager, /ops
   erp/                       ERPNext seed script, custom fields, API checks
   eval/                      noise files, mixer, corpus manifest, harness, ablation, results
-  infra/                     cloudbuild.yaml, service YAMLs, IAM and budget scripts
+  infra/gcp/                 cloudbuild.yaml, service YAMLs, IAM and budget scripts (all GCP-specific files)
   tests/                     unit, integrity (T01-T28), erp (E01-E06), smoke
   docker-compose.yml         local Postgres + all services
   Makefile                   make dev / test / deploy-staging / promote / reset

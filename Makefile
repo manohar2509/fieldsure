@@ -8,8 +8,8 @@ test-integrity:
 lint:
 	ruff check .
 deploy-staging:
-	gcloud builds submit --config infra/cloudbuild.yaml --substitutions=_ENV=staging
+	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=staging
 promote:
-	gcloud builds submit --config infra/cloudbuild.yaml --substitutions=_ENV=prod
+	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=prod
 reset-demo:
 	@echo "implemented in M1: POST /v1/admin/reset"
