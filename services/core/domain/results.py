@@ -16,7 +16,7 @@ class DomainRejection(Model):
     """A call that is not legal right now. The model reads it and recovers."""
 
     ok: Literal[False] = False
-    code: Literal["ILLEGAL_STATE", "DUPLICATE_LINE", "UNKNOWN_LINE"]
+    code: Literal["ILLEGAL_STATE", "DUPLICATE_LINE", "UNKNOWN_LINE", "UNKNOWN_WAREHOUSE"]
     message: str
     phase: str | None = None
     allowed_tools: list[str] = Field(default_factory=list)
