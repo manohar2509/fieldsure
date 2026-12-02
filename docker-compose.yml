@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: fieldsure, POSTGRES_PASSWORD: fieldsure, POSTGRES_DB: fieldsure }
+    ports: ["5432:5432"]
+    volumes:
+      - ./services/core/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+  core:
+    build: { context: ., dockerfile: services/core/Dockerfile }
+    env_file: .env
+    depends_on: [db]
+    ports: ["8080:8080"]
+  worker:
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    env_file: .env
+    depends_on: [db]
+    ports: ["8081:8080"]
