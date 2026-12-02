@@ -1,0 +1,12 @@
+# Placeholder pipeline (M0). Worker and platform agent completes it in M1.
+substitutions:
+  _ENV: staging
+  _REGION: asia-south1
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, services/core/Dockerfile, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/core:$SHORT_SHA", .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, services/worker/Dockerfile, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/worker:$SHORT_SHA", .]
+images:
+  - "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/core:$SHORT_SHA"
+  - "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/worker:$SHORT_SHA"
