@@ -82,13 +82,14 @@ Initial gate table (Core owns it, the tests define the final version):
 | Tool | Allowed in states |
 |---|---|
 | `get_job_context`, `get_operation_status` | any |
-| `resolve_part`, `validate_draft`, `choose_option` | IDLE, DRAFTING, VALIDATED |
-| `apply_draft_patch` | IDLE (creates a draft), DRAFTING, VALIDATED, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION (a material patch supersedes approvals and windows) |
-| `request_approval` | VALIDATED |
-| `prepare_confirmation` | VALIDATED (no approval needed) or APPROVED |
+| `validate_draft`, `choose_option` | DRAFTING |
+| `resolve_part` | IDLE, DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION |
+| `apply_draft_patch` | IDLE (creates a draft), DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION (a material patch supersedes approvals and windows) |
+| `request_approval` | DRAFTING |
+| `prepare_confirmation` | DRAFTING (no approval needed) or APPROVED |
 | `propose_cancellation`, `propose_completion`, `propose_credit_note` | IDLE, or after COMMITTED (each starts a new draft of its own kind) |
 
-Draft states: IDLE, DRAFTING, VALIDATED, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION, COMMITTING, COMMITTED. No tool is allowed in COMMITTING. There is no commit tool.
+Phases: IDLE, DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION, COMMITTED, CLOSED. The phase is derived from the draft, its approvals and its confirmations (`domain/phase.py`), not stored. Validation is a recompute, so it has no phase of its own. Commit holds the row locks, so there is no stored COMMITTING phase. There is no commit tool. The built version of this table is `domain/gate.py`.
 
 ## 6. Confirmation flow
 
@@ -136,7 +137,7 @@ Instances stay stateless. Cloud Run session affinity is best effort, so a reconn
 - JWT with roles technician, manager, ops. Demo sign-in uses seeded users and short-lived tokens from a flagged endpoint. Google sign-in is optional later.
 - Service accounts only: `fieldsure-core`, `fieldsure-worker`, `fieldsure-tasks-invoker`. Gemini through Application Default Credentials. No API keys, no secrets in the repo, synthetic data only.
 - The worker accepts only Cloud Tasks OIDC tokens.
-- Review `python-jose` in `pyproject.toml`. Consider PyJWT.
+- JWT uses PyJWT. Signing keys under 32 bytes are refused. Browsers send the token in the Authorization header, so the web app reads SSE with `fetch`, not `EventSource`.
 
 ## 12. Scale and limits
 
