@@ -1,0 +1,50 @@
+"""Which tool is legal in which phase. The single table the tool callback consults.
+
+There is no commit tool. A tool missing from this table is rejected, so adding a tool to
+contracts.TOOL_NAMES without a gate entry fails the completeness test.
+"""
+from __future__ import annotations
+
+from services.core.domain.contracts import TOOL_NAMES
+from services.core.domain.phase import Phase
+from services.core.domain.results import DomainRejection
+
+ALL = frozenset(Phase)
+_EDITING = frozenset({
+    Phase.IDLE, Phase.DRAFTING, Phase.AWAITING_APPROVAL, Phase.APPROVED,
+    Phase.READING_BACK, Phase.AWAITING_CONFIRMATION,
+})
+
+GATE: dict[str, frozenset[Phase]] = {
+    "get_job_context": ALL,
+    "get_operation_status": ALL,
+    "resolve_part": _EDITING,
+    # A material patch in any editing phase supersedes approvals and open windows.
+    "apply_draft_patch": _EDITING,
+    "validate_draft": frozenset({Phase.DRAFTING}),
+    "choose_option": frozenset({Phase.DRAFTING}),
+    "request_approval": frozenset({Phase.DRAFTING}),
+    # Approval is optional when no rule needs a manager, so DRAFTING is allowed.
+    "prepare_confirmation": frozenset({Phase.DRAFTING, Phase.APPROVED}),
+    # Each of these starts a new draft of its own kind, on a finished or empty work order.
+    "propose_cancellation": frozenset({Phase.IDLE, Phase.COMMITTED}),
+    "propose_completion": frozenset({Phase.IDLE, Phase.COMMITTED}),
+    "propose_credit_note": frozenset({Phase.IDLE, Phase.COMMITTED}),
+}
+
+
+def allowed_tools(phase: Phase) -> list[str]:
+    return [t for t in TOOL_NAMES if phase in GATE.get(t, frozenset())]
+
+
+def check_gate(tool: str, phase: Phase, current_version: int | None = None) -> DomainRejection | None:
+    """Return None when the tool may run now, else a rejection the model can read."""
+    if phase in GATE.get(tool, frozenset()):
+        return None
+    return DomainRejection(
+        code="ILLEGAL_STATE",
+        message=f"{tool} is not allowed while the draft is {phase.value}",
+        phase=phase.value,
+        allowed_tools=allowed_tools(phase),
+        current_version=current_version,
+    )
