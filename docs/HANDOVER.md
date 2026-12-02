@@ -1,0 +1,47 @@
+# Handover: read this first
+
+## Where things stand
+Hackathon: Build with Google Gemini (Hack2Skill, YourStory, Google), Track 2, Voice-Driven Agentic Workflow. Team Vaani, one developer (Chunduri Manohar, Hyderabad, IST). Idea round passed; shortlisted on 2 Dec 2026. The weekend build deadline is not confirmed yet (check the hackathon page).
+
+Judges asked for two things, both in scope:
+1. Voice testing in louder plant-room noise (see the noise programme in `design.md`).
+2. The workflow connected to a live field-service ERP (ERPNext).
+
+Product: FieldSure, a Gemini Live voice agent for commercial HVAC AMC technicians (Hinglish and Telugu-English). Spoken repair request becomes an authorised business transaction. Positioning: safe enough to let a voice agent touch money.
+
+## What is in this repo (M0, done)
+CLAUDE.md rules, `design.md` (condensed), `spec-v4.2.md` (DIGEST only), `milestones.md`, `api.md`, frozen interfaces (`schema.sql`, `contracts.py`, `events.py`, `erp/base.py`), stubs for core and worker, tests, Docker Compose, Makefile, CI.
+
+## What is NOT in this repo yet (do these first)
+1. The full spec and full design live in Claude Docs. Export both as Markdown (Export menu) and overwrite `docs/spec-v4.2.md` and `docs/design.md`:
+   - FieldSure v4.2 Final Implementation Spec: https://claude.ai/artifact/Wehs8vnQwk9c9h2uhArHQu
+   - FieldSure Full Build, System Design and Plan: https://claude.ai/artifact/QX2mTBdzS2QePLmeQgwz1e
+   Until then, treat the digest as incomplete. Rule numbers R01 to R11 in `contracts.py` follow the order in the digest; check them against the full spec.
+2. Implementation. Only stubs exist. No rules, no commit, no voice, no web screens, no ERP code.
+3. Not verified: `tests/integrity/test_schema.py` (needs Docker; run `make test-integrity`).
+
+## Decisions already made (do not reopen without asking)
+- Browser web app, not a mobile app: `/tech`, `/manager`, `/ops`.
+- Stack: Python 3.12 FastAPI, Pydantic v2, SQLAlchemy and Alembic, Postgres 16 (Cloud SQL), React and Vite, Cloud Run in asia-south1, Cloud Tasks and Scheduler, Secret Manager, Cloud Build. Service accounts only, no API keys.
+- Models: Gemini 3.8 Live (fallback gemini-live-2.5-flash-native-audio) for voice, Gemini 3.8 Flash for English service reports, text embeddings for part suggestions. Platform name: Gemini Enterprise Agent Platform (formerly Vertex AI).
+- ERP: ERPNext on Frappe Cloud trial; fallback Frappe Docker on an e2-medium VM. Custom field `fieldsure_event_id` on every record we create.
+- Budget: $100 Google Cloud credits; plan is about $45.
+- Safety model: the model proposes, the server decides; no commit tool. See `CLAUDE.md`.
+- Voice confirmation is decided server side from the input transcript; Web Speech API is not a local fallback.
+- Names: GCP project `fieldsure-vaani`; Cloud Run `fieldsure-core`, `fieldsure-worker`, `fieldsure-web` (+ `-staging`); Cloud SQL `fieldsure-db` (`fieldsure_prod`, `fieldsure_staging`); Artifact Registry `fieldsure-images`; Cloud Tasks queue `fieldsure-outbox`; ERPNext site `fieldsure-demo`.
+- Writing style for docs and UI text: plain, human, no marketing tone, no long dashes.
+
+## Human tasks (only the owner can do these)
+Create GCP project and link credits, budget alerts at $25, $50, $75; enable APIs (Cloud Run, Cloud SQL Admin, Cloud Build, Artifact Registry, Cloud Tasks, Cloud Scheduler, Secret Manager, Agent Platform); start the Frappe Cloud ERPNext trial; install Git, Docker, Python 3.12, Node 20, gcloud, Claude Code; record 1 to 3 people speaking Hindi and Telugu clips; confirm deadline and deliverables; record the demo video; submit.
+
+## Open risks
+Live API tool calling and event injection (fallback: `await_event` tool). Model availability in asia-south1. ERPNext trial API limits. Telugu-English quality. 0 dB noise performance. One reviewer for four agents. Credit budget.
+
+## How to run the agents
+Run at most three at once, each on its own branch or worktree. Merge order: core, voice, worker, web. Always start a session with: "Read CLAUDE.md, docs/HANDOVER.md, docs/design.md, docs/spec-v4.2.md and docs/milestones.md fully, then do only the task below."
+
+Starter tasks for M1 (see `milestones.md`):
+- Core: "Implement Alembic migrations and seed data from schema.sql, the draft state machine, get_job_context, resolve_part and apply_draft_patch, and the event bus with SSE. Only touch services/core/domain, services/core/db, tests/integrity. Every rule or behaviour gets positive and negative tests."
+- Voice: "Implement the number-word normaliser and part alias matching with tests, then the Gemini Live session gateway with barge-in flush, dispatching to the core tools through contracts.py. Only touch services/core/voice, services/core/understanding, tests/voice. Use fakes; no real Gemini calls in unit tests."
+- Worker: "Implement the fake ERP adapter and the ERPNext read path (get_stock) and stock mirror, then the Cloud Build pipeline. Only touch services/worker, erp, infra, tests/erp. Do not create paid cloud resources without asking."
+- Web: "Build /tech, /manager and /ops against a fake API using docs/api.md. Only touch apps/web and eval."

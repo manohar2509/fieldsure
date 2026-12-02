@@ -2,7 +2,7 @@
 
 FieldSure is a Gemini Live voice agent for commercial HVAC AMC technicians (Hinglish and Telugu-English). A technician speaks a repair request, and the system turns it into an authorised business transaction: contract coverage, repeat-repair flag, stock check, spending caps, manager approval, read-back, "haan confirm", one-transaction commit, ERP sync, voice cancel.
 
-Read before changing anything: `docs/design.md` (architecture, flows, plan) and `docs/spec-v4.2.md` (safety model, data model, tools, tests). If they disagree, the spec wins on safety and data, design.md wins on structure and plan.
+Read `docs/HANDOVER.md` first (status, decisions, what is missing). Then read: `docs/design.md` (architecture, flows, plan) and `docs/spec-v4.2.md` (safety model, data model, tools, tests). If they disagree, the spec wins on safety and data, design.md wins on structure and plan.
 
 ## Non-negotiables
 1. The model proposes, the server decides. There is NO commit tool. The model never writes to the database, computes money, or approves anything.
