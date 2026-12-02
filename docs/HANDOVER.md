@@ -28,7 +28,7 @@ CLAUDE.md rules, `design.md` (condensed), `spec-v4.2.md` (DIGEST only), `milesto
 - Budget: $100 Google Cloud credits; plan is about $45.
 - Safety model: the model proposes, the server decides; no commit tool. See `CLAUDE.md`.
 - Voice confirmation is decided server side from the input transcript; Web Speech API is not a local fallback.
-- Names: GCP project `fieldsure-vaani`; Cloud Run `fieldsure-core`, `fieldsure-worker`, `fieldsure-web` (+ `-staging`); Cloud SQL `fieldsure-db` (`fieldsure_prod`, `fieldsure_staging`); Artifact Registry `fieldsure-images`; Cloud Tasks queue `fieldsure-outbox`; ERPNext site `fieldsure-demo`.
+- Names: GCP project `vaani-field-copilot-2026` (number 323103140527); Cloud Run `fieldsure-core`, `fieldsure-worker`, `fieldsure-web` (+ `-staging`); Cloud SQL `fieldsure-db` (`fieldsure_prod`, `fieldsure_staging`); Artifact Registry `fieldsure-images`; Cloud Tasks queue `fieldsure-outbox`; ERPNext site `fieldsure-demo`.
 - Writing style for docs and UI text: plain, human, no marketing tone, no long dashes.
 
 ## Human tasks (only the owner can do these)
