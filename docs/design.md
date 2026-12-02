@@ -2,6 +2,8 @@
 
 Dec 2, 2026 · @Chunduri Manohar · Team Vaani
 
+**Update, 3 Dec 2026:** the final stack and implementation decisions (ADK voice agent, Agent Engine Sessions for agent history, Postgres for business state, reducer and gate table, ERP outbox) are in `docs/architecture.md`. Where it differs from this document on stack or implementation, `architecture.md` wins.
+
 **Status:** For team review tonight. Everything in the v4.2 spec plus the judges' two requests is in scope; nothing is cut. Once the team approves sections 1–8 (features, architecture, components, flows, interfaces, ERP, testing, operations), we freeze them and start building Thursday morning. Deadline: this weekend (exact cut-off to confirm).
 
 **How we fit everything into a weekend without cutting features:**
