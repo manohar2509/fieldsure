@@ -31,6 +31,23 @@ export class ApiError extends Error {
   }
 }
 
+export interface ServiceReport {
+  ok: true;
+  work_order_id: string;
+  status: string;
+  summary: string;
+  gross_paise: number;
+  credit_paise: number;
+  net_paise: number;
+}
+
+export interface StressResult {
+  ok: true;
+  scenario: string;
+  blocked: boolean;
+  code: string;
+}
+
 export interface Api {
   listJobs(): Promise<JobSummary[]>;
   getJob(workOrderId: string): Promise<JobContext>;
@@ -39,6 +56,9 @@ export interface Api {
   decideApproval(draftId: string, decision: ApprovalDecision): Promise<ApprovalReply>;
   confirm(draftId: string, request: ConfirmationRequest): Promise<CommitReply>;
   getReceipt(operationId: string): Promise<ReceiptView>;
+  getReport?(workOrderId: string): Promise<ServiceReport>;
+  resetDemo?(): Promise<{ ok: true; reset: boolean }>;
+  runStress?(name: string): Promise<StressResult>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -73,5 +93,8 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     decideApproval: (id, body) => request(`/drafts/${encodeURIComponent(id)}/approve`, body),
     confirm: (id, body) => request(`/drafts/${encodeURIComponent(id)}/confirm`, body),
     getReceipt: (id) => request(`/receipts/${encodeURIComponent(id)}`),
+    getReport: (wo) => request(`/reports/${encodeURIComponent(wo)}`),
+    resetDemo: () => request("/admin/reset", {}),
+    runStress: (name) => request(`/admin/stress/${encodeURIComponent(name)}`, {}),
   };
 }

@@ -45,4 +45,15 @@ describe("Ops screen", () => {
     expect(await screen.findAllByText("RF-410A")).toHaveLength(2);
     expect(screen.getByRole("table", { name: "Stock" })).toBeInTheDocument();
   });
+
+  it("runs stress checks and loads the service report", async () => {
+    const fake = fakes();
+    renderWith(fake, <Ops />);
+    await userEvent.click(await screen.findByRole("button", { name: "Stale approval" }));
+    expect(await screen.findByText(/Stress stale_approval: blocked/)).toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Load service report" }));
+    expect(await screen.findByText(/Service report for WO-4412\./)).toBeInTheDocument();
+  });
 });

@@ -31,6 +31,8 @@ from services.core.domain.contracts import (
     GetOperationStatus,
     PrepareConfirmation,
     ProposeCancellation,
+    ProposeCompletion,
+    ProposeCreditNote,
     RequestApproval,
     ResolvePart,
     ToolContext,
@@ -319,5 +321,53 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 return _json(result, phase, draft_kind)
         return await asyncio.to_thread(run)
 
+    async def propose_completion(
+        expected_version: int,
+        actual_lines: list[LineIn],
+    ) -> dict[str, Any]:
+        """Propose job completion with actual parts and quantities consumed."""
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                request = ProposeCompletion(
+                    ctx=ctx(draft_id, expected_version),
+                    actual_lines=[
+                        DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
+                        for ln in actual_lines
+                    ],
+                )
+                result = tools.propose_completion(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)
+                )
+                if isinstance(result, ToolError):
+                    return _json(result, phase, draft_kind)
+                return _json(result, Phase(result.phase), DraftKind.COMPLETE.value)
+
+        return await asyncio.to_thread(run)
+
+    async def propose_credit_note(
+        expected_version: int,
+        reason: str,
+        credit_rupees: int | None = None,
+    ) -> dict[str, Any]:
+        """Propose a post-completion credit note (requires manager approval)."""
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                request = ProposeCreditNote(
+                    ctx=ctx(draft_id, expected_version),
+                    reason=reason,
+                    amount_paise=(credit_rupees * 100 if credit_rupees is not None else None),
+                )
+                result = tools.propose_credit_note(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)
+                )
+                if isinstance(result, ToolError):
+                    return _json(result, phase, draft_kind)
+                return _json(result, Phase(result.phase), DraftKind.CREDIT_NOTE.value)
+
+        return await asyncio.to_thread(run)
+
     return [get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
-            request_approval, prepare_confirmation, propose_cancellation, get_operation_status]
+            request_approval, prepare_confirmation, propose_cancellation, propose_completion,
+            propose_credit_note, get_operation_status]

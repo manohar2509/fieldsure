@@ -30,12 +30,10 @@ def declarations() -> dict:
     return out
 
 
-def test_only_the_m3_tools_exist_and_all_are_gated():
+def test_all_eleven_tools_exist_and_all_are_gated():
     names = {fn.__name__ for fn in make_tools(runtime())}
-    assert names == {"get_job_context", "resolve_part", "apply_draft_patch", "validate_draft",
-                     "choose_option", "request_approval", "prepare_confirmation",
-                     "propose_cancellation", "get_operation_status"}
-    assert names <= set(TOOL_NAMES) and names <= set(GATE)
+    assert names == set(TOOL_NAMES)
+    assert names <= set(GATE)
 
 
 def test_there_is_no_commit_tool_anywhere():

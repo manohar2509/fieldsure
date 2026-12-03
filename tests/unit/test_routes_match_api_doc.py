@@ -9,8 +9,6 @@ API_DOC = Path("docs/api.md").read_text()
 # Documented but not built yet. Remove an entry here when its route is built.
 NOT_BUILT_YET = {
     ("WS", "/v1/voice"),             # Voice agent
-    ("POST", "/v1/admin/reset"),     # M1 Core follow-up
-    ("POST", "/v1/admin/stress/{}"),  # M3
 }
 
 
