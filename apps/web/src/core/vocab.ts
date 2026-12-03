@@ -12,6 +12,7 @@ export const EVENT_NAMES = [
   "confirmation.accepted",
   "commit.done",
   "commit.rejected",
+  "cancellation.fyi",
   "erp.sync",
   "report.ready",
   "latency.sample",

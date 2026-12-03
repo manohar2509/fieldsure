@@ -37,6 +37,7 @@ export interface LineRow {
 }
 
 export interface DraftModel {
+  kind: string;
   draftId: string;
   workOrderId: string;
   version: number;
@@ -47,6 +48,7 @@ export interface DraftModel {
   blocking: boolean;
   lines: LineRow[];
   total: string;
+  remainingTotal: string | null;
   notes: string;
   allowedTools: string[];
 }
@@ -56,13 +58,19 @@ export const shortHash = (hash: string) => hash.slice(0, 8);
 export function toDraftModel(view: DraftView): DraftModel {
   const phase = isPhase(view.phase) ? view.phase : null;
   return {
+    kind: view.kind,
     draftId: view.draft_id,
     workOrderId: view.work_order_id,
     version: view.version,
     canonicalHash: view.canonical_hash,
     shortHash: shortHash(view.canonical_hash),
     phase,
-    phaseLabel: phase ? PHASE_LABEL[phase] : view.phase,
+    phaseLabel:
+      view.kind === "cancel" && phase === "COMMITTED"
+        ? "Cancellation saved"
+        : phase
+          ? PHASE_LABEL[phase]
+          : view.phase,
     blocking: phase !== null && BLOCKING_PHASES.includes(phase),
     lines: view.lines.map((line) => ({
       partId: line.part_id,
@@ -75,6 +83,8 @@ export function toDraftModel(view: DraftView): DraftModel {
       amount: formatRupees(line.amount_paise),
     })),
     total: formatRupees(view.total_paise),
+    remainingTotal:
+      view.remaining_total_paise == null ? null : formatRupees(view.remaining_total_paise),
     notes: view.notes,
     allowedTools: view.allowed_tools,
   };

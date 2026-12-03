@@ -89,4 +89,35 @@ describe("Manager screen", () => {
       expect(screen.queryByText("No approvals waiting.")).not.toBeInTheDocument(),
     );
   });
+
+  it("loads persisted cancellation FYIs without offering an approval", async () => {
+    const fake = fakes();
+    fake.api.listApprovals.mockResolvedValue({
+      ok: true,
+      items: [],
+      cancellations: [
+        {
+          operation_id: "OP-CANCEL-1",
+          original_operation_id: "OP-AUTH-1",
+          work_order_id: "WO-4412",
+          client_name: "Aurora Mall",
+          serial_no: "VRF-02",
+          reason: "CUSTOMER_DECLINED",
+          released_paise: 640000,
+          remaining_total_paise: 0,
+          committed_at: "2026-12-03T12:00:00Z",
+        },
+      ],
+    });
+    renderWith(fake, <Manager />);
+    expect(await screen.findByText("OP-CANCEL-1")).toBeInTheDocument();
+    expect(screen.getByText("₹6,400.00")).toBeInTheDocument();
+    expect(screen.getByText("₹0.00")).toBeInTheDocument();
+    expect(screen.getByText(/No approval is needed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(fake.api.decideApproval).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Refresh requests" }));
+    await waitFor(() => expect(fake.api.listApprovals).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("OP-CANCEL-1")).toBeInTheDocument();
+  });
 });

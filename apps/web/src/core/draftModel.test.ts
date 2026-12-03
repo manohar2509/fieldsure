@@ -35,6 +35,8 @@ const view = (over: Partial<DraftView> = {}): DraftView => ({
   ],
   notes: "",
   total_paise: 960000,
+  work_order_version: 1,
+  estimate_paise: 0,
   findings: [],
   approvals: [],
   allowed_tools: ["apply_draft_patch"],
@@ -69,5 +71,11 @@ describe("toDraftModel", () => {
       phaseLabel: "SOMETHING_NEW",
       blocking: false,
     });
+  });
+
+  it("labels a committed cancellation and its remaining estimate distinctly", () => {
+    expect(
+      toDraftModel(view({ kind: "cancel", phase: "COMMITTED", remaining_total_paise: 0 })),
+    ).toMatchObject({ kind: "cancel", phaseLabel: "Cancellation saved", remainingTotal: "₹0.00" });
   });
 });

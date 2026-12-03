@@ -10,9 +10,12 @@ export function ReceiptPanel({ operationId, tick }: { operationId: string; tick:
     tick,
   );
   const view = result.data;
+  const cancellation = view?.receipt.kind === "cancel";
   return (
     <section className="card" aria-labelledby="receipt-heading">
-      <h3 id="receipt-heading">Authorisation receipt</h3>
+      <h3 id="receipt-heading">
+        {cancellation ? "Cancellation receipt" : "Authorisation receipt"}
+      </h3>
       {result.error && (
         <p className="error" role="alert">
           {result.error}
@@ -21,7 +24,11 @@ export function ReceiptPanel({ operationId, tick }: { operationId: string; tick:
       {!view && !result.error && <p>Loading receipt.</p>}
       {view && (
         <>
-          <p>Repair authorised. The repair is not complete yet.</p>
+          <p>
+            {cancellation
+              ? "Cancellation saved. Authorised scope was reduced; on-hand stock is unchanged."
+              : "Repair authorised. The repair is not complete yet."}
+          </p>
           <dl className="facts">
             <dt>Receipt</dt>
             <dd>
@@ -29,8 +36,22 @@ export function ReceiptPanel({ operationId, tick }: { operationId: string; tick:
             </dd>
             <dt>Work order</dt>
             <dd>{view.work_order_id}</dd>
-            <dt>Authorised customer charge</dt>
+            {cancellation && (
+              <>
+                <dt>Original authorisation</dt>
+                <dd>
+                  <code>{view.receipt.original_operation_id}</code>
+                </dd>
+              </>
+            )}
+            <dt>{cancellation ? "Authorisation value released" : "Authorised customer charge"}</dt>
             <dd>{formatRupees(view.receipt.total_paise)}</dd>
+            {cancellation && view.receipt.remaining_total_paise != null && (
+              <>
+                <dt>Remaining customer estimate</dt>
+                <dd>{formatRupees(view.receipt.remaining_total_paise)}</dd>
+              </>
+            )}
             <dt>Saved</dt>
             <dd>{new Date(view.committed_at).toLocaleString()}</dd>
           </dl>
@@ -39,8 +60,8 @@ export function ReceiptPanel({ operationId, tick }: { operationId: string; tick:
             {view.erp.status === "SYNCED"
               ? "ERP sync complete."
               : view.erp.status === "FAILED"
-                ? "ERP sync failed. The authorisation is saved; ERP records need attention."
-                : "Authorisation saved. ERP sync is pending."}
+                ? `ERP sync failed. The ${cancellation ? "cancellation" : "authorisation"} is saved; ERP records need attention.`
+                : `${cancellation ? "Cancellation" : "Authorisation"} saved. ERP sync is pending.`}
           </p>
           <p className="muted">
             Attempts: {view.erp.attempts}

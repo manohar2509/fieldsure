@@ -51,6 +51,8 @@ export function ReadbackCard({
           "CONFIRMATION_REQUIRED",
           "CONFIRMATION_EXPIRED",
           "ILLEGAL_STATE",
+          "OVER_RELEASE",
+          "OPERATION_CONFLICT",
         ].includes(cause.code ?? "")
       )
         setInvalid(true);
@@ -63,7 +65,11 @@ export function ReadbackCard({
 
   return (
     <section className="card" aria-labelledby="readback-heading">
-      <h3 id="readback-heading">Review before confirming</h3>
+      <h3 id="readback-heading">
+        {draft.kind === "cancel"
+          ? "Review cancellation before confirming"
+          : "Review before confirming"}
+      </h3>
       <p>{window.readback_text}</p>
       <p role="status">
         {consumed

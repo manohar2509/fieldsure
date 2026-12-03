@@ -4,8 +4,9 @@ import { JobList } from "../components/JobList";
 import { VoicePanel } from "../components/VoicePanel";
 import { ReadbackCard } from "../components/ReadbackCard";
 import { ReceiptPanel } from "../components/ReceiptPanel";
+import { ReservationCard } from "../components/ReservationCard";
 import { toDraftModel } from "../core/draftModel";
-import { useDraft, useJobs, useReloadTick } from "../hooks";
+import { useDraft, useJobContext, useJobs, useReloadTick } from "../hooks";
 
 export function Tech() {
   const { tick, status } = useReloadTick();
@@ -20,6 +21,7 @@ export function Tech() {
   const selectedId = chosen ?? firstJob?.work_order_id ?? null;
   const job = jobs.data?.find((j) => j.work_order_id === selectedId) ?? null;
   const draft = useDraft(job?.draft_id, tick + refresh);
+  const context = useJobContext(job?.work_order_id ?? null, tick + refresh);
   const model = draft.data ? toDraftModel(draft.data) : null;
 
   return (
@@ -39,6 +41,12 @@ export function Tech() {
           </h2>
           <p className="muted">Asset {job.serial_no}</p>
           <VoicePanel key={job.work_order_id} workOrderId={job.work_order_id} draft={model} />
+          {context.error && (
+            <p className="error" role="alert">
+              {context.error}
+            </p>
+          )}
+          {context.data && !context.error && <ReservationCard context={context.data} />}
           {draft.data && (
             <ReadbackCard
               key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}

@@ -50,6 +50,8 @@ export const draft = (over: Partial<DraftView> = {}): DraftView => ({
   ],
   notes: "",
   total_paise: 960000,
+  work_order_version: 1,
+  estimate_paise: 0,
   findings: [],
   approvals: [],
   allowed_tools: ["apply_draft_patch"],
@@ -58,6 +60,8 @@ export const draft = (over: Partial<DraftView> = {}): DraftView => ({
 
 export const context = (): JobContext => ({
   ok: true,
+  work_order_version: 1,
+  estimate_paise: 0,
   work_order_id: "WO-4412",
   status: "open",
   client_id: "CL-01",

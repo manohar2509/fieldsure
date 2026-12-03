@@ -4,9 +4,18 @@ export function DraftCard({ draft }: { draft: DraftModel }) {
   return (
     <section className="card" aria-labelledby={`draft-${draft.draftId}`}>
       <header className="card-head">
-        <h3 id={`draft-${draft.draftId}`}>Draft for {draft.workOrderId}</h3>
+        <h3 id={`draft-${draft.draftId}`}>
+          {draft.kind === "cancel" ? "Cancellation" : "Draft"} for {draft.workOrderId}
+        </h3>
         <span className={draft.blocking ? "chip chip-warn" : "chip"}>{draft.phaseLabel}</span>
       </header>
+      {draft.kind === "cancel" && (
+        <p>
+          {draft.phase === "COMMITTED"
+            ? "Customer-declined quantities were removed from the authorised scope."
+            : "Customer declined these quantities. Nothing is released until you confirm."}
+        </p>
+      )}
       {draft.blocking && (
         <p className="banner" role="status">
           Manager review pending. Nothing is committed until the manager decides.
@@ -50,12 +59,17 @@ export function DraftCard({ draft }: { draft: DraftModel }) {
           <tfoot>
             <tr>
               <th scope="row" colSpan={3}>
-                Customer total
+                {draft.kind === "cancel" ? "Authorisation value released" : "Customer total"}
               </th>
               <td className="num">{draft.total}</td>
             </tr>
           </tfoot>
         </table>
+      )}
+      {draft.kind === "cancel" && draft.remainingTotal !== null && (
+        <p>
+          Remaining customer estimate: <strong>{draft.remainingTotal}</strong>
+        </p>
       )}
       <p className="muted">
         Version {draft.version} · hash <code>{draft.shortHash}</code>

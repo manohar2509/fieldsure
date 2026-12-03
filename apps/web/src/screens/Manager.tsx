@@ -39,6 +39,35 @@ export function Manager() {
           </p>
         )}
         {approvals.data?.items.length === 0 && <p>No approvals waiting.</p>}
+        {(approvals.data?.cancellations?.length ?? 0) > 0 && (
+          <section aria-labelledby="cancellation-fyi-heading">
+            <h3 id="cancellation-fyi-heading">Cancellation updates</h3>
+            <p className="muted">Customer-declined reductions. No approval is needed.</p>
+            {approvals.data?.cancellations?.map((update) => (
+              <article className="card" key={update.operation_id}>
+                <h4>
+                  {update.work_order_id} · {update.client_name}
+                </h4>
+                <p>{update.serial_no} · Customer declined unused scope.</p>
+                <dl className="facts">
+                  <dt>Authorisation value released</dt>
+                  <dd>{formatRupees(update.released_paise)}</dd>
+                  <dt>Remaining customer estimate</dt>
+                  <dd>{formatRupees(update.remaining_total_paise)}</dd>
+                  <dt>Compensation receipt</dt>
+                  <dd>
+                    <code>{update.operation_id}</code>
+                  </dd>
+                  <dt>Original authorisation</dt>
+                  <dd>
+                    <code>{update.original_operation_id}</code>
+                  </dd>
+                </dl>
+                <p className="muted">Saved {new Date(update.committed_at).toLocaleString()}</p>
+              </article>
+            ))}
+          </section>
+        )}
         <ul className="job-list">
           {approvals.data?.items.map((request) => (
             <li key={identity(request)}>

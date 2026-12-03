@@ -62,4 +62,20 @@ describe("ReadbackCard", () => {
     );
     expect(fake.api.confirm).toHaveBeenCalledTimes(1);
   });
+
+  it("confirms the cancellation revision and closes it after an over-release refusal", async () => {
+    const fake = fakes();
+    const view = prepared();
+    view.kind = "cancel";
+    view.confirmation!.readback_text = "Cancel 2 kg gas. Remaining customer estimate ₹0.";
+    fake.api.confirm.mockRejectedValue(new ApiError(409, "OVER_RELEASE", "Reservation changed"));
+    renderWith(fake, <ReadbackCard draft={view} connected onConfirmed={() => {}} />);
+    expect(
+      screen.getByRole("heading", { name: "Review cancellation before confirming" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm version 2" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Reservation changed");
+    expect(screen.getByRole("button", { name: "Confirm version 2" })).toBeDisabled();
+    expect(fake.api.confirm).toHaveBeenCalledTimes(1);
+  });
 });
