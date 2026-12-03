@@ -37,6 +37,7 @@ export interface DraftModel {
   draftId: string;
   workOrderId: string;
   version: number;
+  canonicalHash: string;
   shortHash: string;
   phase: Phase | null;
   phaseLabel: string;
@@ -55,6 +56,7 @@ export function toDraftModel(view: DraftView): DraftModel {
     draftId: view.draft_id,
     workOrderId: view.work_order_id,
     version: view.version,
+    canonicalHash: view.canonical_hash,
     shortHash: shortHash(view.canonical_hash),
     phase,
     phaseLabel: phase ? PHASE_LABEL[phase] : view.phase,
