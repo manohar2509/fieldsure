@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure technician prototype (static, not the real app)</title>
+<style>
+  :root { --go:#0a7d32; --stop:#b3261e; --warn:#8a5a00; --ink:#111827; --mute:#374151; --line:#9ca3af; --bg:#f3f4f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.35 system-ui,-apple-system,"Segoe UI","Noto Sans Devanagari","Noto Sans Telugu",sans-serif; color:var(--ink); background:#e5e7eb; }
+  .wrap { display:flex; flex-wrap:wrap; gap:24px; justify-content:center; padding:16px; }
+  .panel { width:300px; font-size:15px; }
+  .panel h2 { font-size:17px; margin:0 0 8px; }
+  .panel button, .panel select { font:inherit; min-height:44px; margin:3px 3px 3px 0; padding:0 12px; border:1px solid #6b7280; border-radius:8px; background:#fff; color:var(--ink); }
+  .panel button[aria-pressed="true"] { background:#111827; color:#fff; }
+  .note { background:#fff4d6; color:#5c4300; padding:8px; border-radius:6px; margin-top:12px; }
+  .phone { width:375px; height:700px; background:#fff; border:2px solid #111827; border-radius:24px; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .top { padding:10px 16px; display:flex; justify-content:space-between; align-items:center; min-height:56px; border-bottom:1px solid #d1d5db; font-size:16px; }
+  .state { font-weight:700; }
+  .dot { display:inline-block; width:12px; height:12px; border-radius:50%; background:var(--go); margin-right:6px; vertical-align:-1px; }
+  .dot.off { background:var(--stop); } .dot.amber { background:#d97706; }
+  .menu { width:56px; height:44px; border:1px solid #6b7280; border-radius:8px; background:#fff; font-size:20px; }
+  .mid { flex:1; padding:14px 16px; overflow:auto; }
+  .bot { padding:12px 16px 16px; border-top:1px solid #d1d5db; display:flex; flex-direction:column; gap:12px; background:#fff; }
+  .big { min-height:72px; width:100%; border:0; border-radius:14px; font:700 22px system-ui; color:#fff; background:#1d4ed8; }
+  .big.go { background:var(--go); } .big.stop { background:var(--stop); } .big.grey { background:#4b5563; }
+  .row { display:flex; gap:12px; } .row button { flex:1; min-height:56px; border:2px solid #4b5563; border-radius:12px; background:#fff; font:600 18px system-ui; color:var(--ink); }
+  .card { border:2px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; }
+  .card b { display:block; font-size:20px; } .card span { color:var(--mute); }
+  .choice { min-height:88px; border:2px solid var(--line); border-radius:14px; padding:10px 14px; margin:10px 0; }
+  .choice.def { border:4px solid #111827; }
+  .center { text-align:center; } .ring { width:120px; height:120px; margin:18px auto 8px; border-radius:50%; border:8px solid #1d4ed8; display:flex; align-items:center; justify-content:center; font-size:40px; animation:pulse 2s infinite; }
+  @media (prefers-reduced-motion:reduce) { .ring { animation:none; } }
+  @keyframes pulse { 50% { transform:scale(1.06); } }
+  .chip { display:inline-block; padding:8px 14px; border-radius:999px; border:3px solid var(--go); font:700 20px system-ui; margin:8px 0; }
+  .banner { padding:10px 12px; border-radius:10px; font-weight:600; margin-bottom:8px; }
+  .banner.warn { background:#fff4d6; color:#5c4300; } .banner.bad { background:#fde8e8; color:#7a1210; } .banner.ok { background:#dcfce7; color:#14532d; }
+  .tick { font-size:56px; color:var(--go); }
+  .big-num { font-size:28px; font-weight:700; }
+  s { color:#6b7280; }
+  .timer { font-size:34px; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <h2>FieldSure technician: redesign prototype</h2>
+    <p>Static mock. No network, no data, no voice. It shows the screen states proposed in <code>technician-ux-review.md</code>. Hindi and Telugu wording is a proposal for native review.</p>
+    <div>Language:
+      <select id="lang" aria-label="Language">
+        <option value="en">English</option>
+        <option value="hi" selected>Hinglish</option>
+        <option value="te">Telugu-English</option>
+      </select>
+    </div>
+    <div style="margin-top:8px"><button id="prev">Back</button><button id="next">Next state</button></div>
+    <div id="list"></div>
+    <div class="note"><b>What to look for.</b> One screen, no scrolling in the main flow. The one big action sits at the bottom. The confirm phrase is shown on the screen while the window is open. No versions, hashes or ids.</div>
+  </div>
+  <div class="phone" id="phone" aria-live="polite"></div>
+</div>
+<script>
+const T = {
+  en: {
+    names:["Home","Listening","Basket","One question","Waiting","Approval changed","Confirm","Saved","Cancel","Problem"],
+    greet:"Hello Ravi", today:"Today's jobs", others:"Other jobs (1)", start:"START", stop:"STOP", speak:"Speak", example:'"Change the valve"',
+    connected:"Connected", writing:"Writing it down", wrong:"Wrong? Say it or tap.", covered:"covered", youpay:"Customer pays", van:"from van", depot:"from Madhapur depot",
+    qtitle:"One question", q:"Where to get the pressure sensor?", dep:"Depot, 1 in stock", ord:"Order it, 2 days", orsay:'Or say: "depot"',
+    sent:"Sent to Priya", looking:"Priya is looking", tell:"I will tell you when she answers", keepOn:"You can do other work.",
+    changedT:"Approval changed", changedB:"The old approval no longer counts. A new one was sent.",
+    listen:"Listen and look", phrase:'Say: "HAAN CONFIRM"', confirm:"CONFIRM", change:"Change", again:"Hear again", notdone:"The repair is not finished yet",
+    saved:"Done!", cancelBtn:"Cancel the gas", next:"Next job",
+    cancelT:"Cancel", cancelLine:"Customer's 6,400 comes off", stays:"Sensor stays", cancelGo:"CANCEL", leave:"Leave it",
+    probT:"Voice is not working. Press the button.", probB:"Your work is safe.", sizes:"Net is weak", ps:"Press and speak",
+    mgrYes:"Priya said yes", items:["1  Valve","1  Pressure sensor","3 kg  Gas"], note:["covered","covered","Customer pays 9,600"], gas2:"2 kg  Gas", pay2:"Customer pays 6,400"
+  },
+  hi: {
+    names:["Home","Listening","Basket","One question","Waiting","Approval changed","Confirm","Saved","Cancel","Problem"],
+    greet:"Namaste Ravi", today:"Aaj ka kaam", others:"Doosre kaam (1)", start:"SHURU", stop:"ROKO", speak:"Boliye", example:'"Valve badalna hai"',
+    connected:"Judi hui hai", writing:"Likh raha hoon", wrong:"Galat? Bol do ya dabao.", covered:"covered", youpay:"Customer ka", van:"van se", depot:"Madhapur depot se",
+    qtitle:"Ek sawaal", q:"Pressure sensor kahan se lena hai?", dep:"Depot, 1 hai", ord:"Mangwao, 2 din", orsay:'Ya bolo: "depot"',
+    sent:"Priya ko bheja", looking:"Priya dekh rahi hain", tell:"Jawab aane par main bataunga", keepOn:"Aap dusra kaam kar lo.",
+    changedT:"Manzoori badal gayi", changedB:"Pehle wali manzoori ab nahi chalegi. Nayi bhej di.",
+    listen:"Suno aur dekho", phrase:'Bolo: "HAAN CONFIRM"', confirm:"CONFIRM", change:"Badlo", again:"Phir sunao", notdone:"Repair abhi baaki hai",
+    saved:"Ho gaya!", cancelBtn:"Gas cancel karo", next:"Agla kaam",
+    cancelT:"Cancel", cancelLine:"Customer ka 6,400 kam", stays:"Sensor rahega", cancelGo:"CANCEL KARO", leave:"Rehne do",
+    probT:"Awaaz nahi chal rahi. Button dabao.", probB:"Aapka kaam safe hai.", sizes:"Net kamzor hai", ps:"Dabake bolo",
+    mgrYes:"Priya ne haan kaha", items:["1  Valve","1  Pressure sensor","3 kg  Gas"], note:["covered","covered","Customer ka 9,600"], gas2:"2 kg  Gas", pay2:"Customer ka 6,400"
+  },
+  te: {
+    names:["Home","Listening","Basket","One question","Waiting","Approval changed","Confirm","Saved","Cancel","Problem"],
+    greet:"Namaskaram Ravi", today:"Ee roju pani", others:"Inka panulu (1)", start:"START CHEYYI", stop:"AAPU", speak:"Cheppandi", example:'"Valve maarchali"',
+    connected:"Connect ayyindi", writing:"Raastunnanu", wrong:"Tappa? Cheppandi leda nokkandi.", covered:"covered", youpay:"Customer ki", van:"van nundi", depot:"Madhapur depot nundi",
+    qtitle:"Oka prashna", q:"Pressure sensor ekkada nundi teesukovali?", dep:"Depot, 1 undi", ord:"Order cheyyi, 2 rojulu", orsay:'Leda cheppandi: "depot"',
+    sent:"Priya ki pampanu", looking:"Priya chustunnaru", tell:"Jawabu raagane nenu chebutanu", keepOn:"Meeru inko pani chesukondi.",
+    changedT:"Anumathi maarindi", changedB:"Mundu anumathi ippudu chellu. Kotta di pampanu.",
+    listen:"Vinandi, chudandi", phrase:'Cheppandi: "AVUNU CONFIRM"', confirm:"CONFIRM", change:"Maarchu", again:"Malli vinu", notdone:"Repair inka ayipoledu",
+    saved:"Ayipoyindi!", cancelBtn:"Gas cancel cheyyi", next:"Tarvata pani",
+    cancelT:"Cancel", cancelLine:"Customer 6,400 thaggutundi", stays:"Sensor untundi", cancelGo:"CANCEL CHEYYI", leave:"Vaddu",
+    probT:"Voice panicheyyadam ledu. Button nokkandi.", probB:"Mee pani safe.", sizes:"Net weak ga undi", ps:"Nokki cheppandi",
+    mgrYes:"Priya avunu annaru", items:["1  Valve","1  Pressure sensor","3 kg  Gas"], note:["covered","covered","Customer ki 9,600"], gas2:"2 kg  Gas", pay2:"Customer ki 6,400"
+  }
+};
+const states = [
+  (t)=>({ head:`<span><span class="dot"></span>${t.connected}</span>`, mid:`<h2 style="margin:4px 0 12px">${t.today}</h2><div class="card"><b>Sunrise Hospital</b><span>VRF-02</span></div><p style="color:#374151">${t.others}</p>`, bot:`<button class="big">&#127908;  ${t.start}</button>` }),
+  (t)=>({ head:`<span><span class="dot"></span>${t.connected}</span>`, mid:`<div class="center"><div class="ring">&#127908;</div><div class="state">${t.speak}</div><p style="color:#374151">${t.example}</p></div>`, bot:`<button class="big grey">${t.stop}</button>` }),
+  (t)=>({ head:`<span class="state">${t.writing}</span>`, mid:`<div class="card"><b>${t.items[0]}</b><span>${t.note[0]}</span></div><div class="card"><b>${t.items[1]}</b><span>${t.note[1]}</span></div><div class="card"><b>${t.items[2]}</b><span>${t.note[2]}</span></div><p style="color:#374151">${t.wrong}</p>`, bot:`<button class="big">&#127908;  ${t.speak}</button>` }),
+  (t)=>({ head:`<span class="state">&#9888; ${t.qtitle}</span>`, mid:`<h2 style="margin:4px 0">${t.q}</h2><div class="choice def"><b>${t.dep}</b></div><div class="choice"><b>${t.ord}</b></div><p class="center" style="color:#374151">${t.orsay}</p>`, bot:`<button class="big">&#127908;  ${t.speak}</button>` }),
+  (t)=>({ head:`<span class="state">${t.sent}</span>`, mid:`<div class="center"><div style="font-size:48px">&#9201;</div><div class="state">${t.looking}</div><div class="timer">0:42</div><p>${t.tell}</p><p style="color:#374151">${t.keepOn}</p></div>`, bot:`<button class="big grey" disabled style="opacity:.6">&#128276;</button>` }),
+  (t)=>({ head:`<span class="state">&#9888; ${t.changedT}</span>`, mid:`<div class="banner warn">${t.changedB}</div><div class="card"><b>${t.items[2]} &rarr; ${t.gas2.replace(/^2 kg\s+/,'2 kg ')}</b><span><s>${t.mgrYes}</s></span></div><div class="center timer">0:00</div>`, bot:`<button class="big grey">${t.stop}</button>` }),
+  (t)=>({ head:`<span class="banner ok" style="margin:0;padding:4px 10px">${t.mgrYes}</span>`, mid:`<p class="state">${t.listen}</p><div class="card"><b>${t.items[1]}</b><span>${t.covered}, ${t.depot}</span></div><div class="card"><b>${t.gas2}</b><span>${t.pay2}, ${t.van}</span></div><p>${t.notdone}</p><div class="center"><span class="chip">${t.phrase}</span><div>27 s</div></div>`, bot:`<button class="big go">${t.confirm}</button><div class="row"><button>${t.change}</button><button>${t.again}</button></div>` }),
+  (t)=>({ head:`<span class="state"><span class="dot"></span>${t.saved}</span>`, mid:`<div class="center"><div class="tick">&#10003;</div><div class="state" style="font-size:26px">${t.saved}</div></div><div class="card"><b>${t.items[1]}</b><span>${t.depot}</span></div><div class="card"><b>${t.gas2}</b><span>${t.pay2}</span></div><p>${t.notdone}</p>`, bot:`<button class="big stop">${t.cancelBtn}</button><button class="big grey" style="min-height:56px;font-size:18px">${t.next}</button>` }),
+  (t)=>({ head:`<span class="state" style="color:#b3261e">&#9888; ${t.cancelT}</span>`, mid:`<div class="card"><b>${t.gas2}</b><span>${t.van}</span></div><p class="big-num">${t.cancelLine}</p><p>${t.stays}</p><div class="center"><span class="chip">${t.phrase}</span><div>27 s</div></div>`, bot:`<button class="big stop">${t.cancelGo}</button><div class="row"><button>${t.leave}</button></div>` }),
+  (t)=>({ head:`<span><span class="dot off"></span>${t.sizes}</span>`, mid:`<div class="banner bad">${t.probT}</div><p>${t.probB}</p><div class="card"><b>${t.gas2}</b><span>${t.pay2}</span></div>`, bot:`<button class="big go">${t.confirm}</button><button class="big grey" style="min-height:56px;font-size:18px">${t.ps}</button>` })
+];
+let cur = 0;
+const $ = (id)=>document.getElementById(id);
+function render(){
+  const t = T[$("lang").value];
+  const s = states[cur](t);
+  $("phone").innerHTML = `<div class="top">${s.head}<button class="menu" aria-label="Menu">&#9776;</button></div><div class="mid">${s.mid}</div><div class="bot">${s.bot}</div>`;
+  $("list").innerHTML = t.names.map((n,i)=>`<button data-i="${i}" aria-pressed="${i===cur}">${i+1}. ${n}</button>`).join("");
+  document.querySelectorAll("#list button").forEach(b=>b.onclick=()=>{cur=+b.dataset.i;render();});
+}
+$("next").onclick=()=>{cur=(cur+1)%states.length;render();};
+$("prev").onclick=()=>{cur=(cur+states.length-1)%states.length;render();};
+$("lang").onchange=render;
+render();
+</script>
+</body>
+</html>
