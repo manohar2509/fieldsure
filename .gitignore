@@ -12,3 +12,5 @@ dist/
 eval/audio/
 eval/results/*.csv
 .DS_Store
+build/
+.mypy_cache/
