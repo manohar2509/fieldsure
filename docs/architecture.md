@@ -114,8 +114,8 @@ Initial gate table (Core owns it, the tests define the final version):
 | `validate_draft`, `choose_option` | DRAFTING |
 | `resolve_part` | IDLE, DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION |
 | `apply_draft_patch` | IDLE (creates a draft), DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION (a material patch supersedes approvals and windows) |
-| `request_approval` | DRAFTING |
-| `prepare_confirmation` | DRAFTING (no approval needed) or APPROVED |
+| `request_approval` | DRAFTING, AWAITING_APPROVAL (a repeat is idempotent) |
+| `prepare_confirmation` | DRAFTING (no approval needed), APPROVED, READING_BACK or AWAITING_CONFIRMATION (a new window replaces the old one: the read-back retry) |
 | `propose_cancellation`, `propose_completion`, `propose_credit_note` | IDLE, or after COMMITTED (each starts a new draft of its own kind) |
 
 Phases: IDLE, DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION, COMMITTED, CLOSED. The phase is derived from the draft, its approvals and its confirmations (`domain/phase.py`), not stored. Validation is a recompute, so it has no phase of its own. Commit holds the row locks, so there is no stored COMMITTING phase. There is no commit tool. The built version of this table is `domain/gate.py`.
@@ -227,3 +227,204 @@ Scope tiers: must is M1 to M3, should is M4, could is the optional items above.
 - Start the Frappe Cloud ERPNext trial.
 - Record Hindi and Telugu clips from 1 to 3 people.
 - Approve creating Cloud SQL when M1 needs it (about $8 to $10 a month while running).
+
+## 18. M2 contract: approval, confirmation and commit
+
+Status: written before the rule code (Core M2, 3 Dec 2026), so Voice, Worker and Web can build against it. Frozen files are not touched; what needs the owner is in `docs/change-requests.md` (11, 12, 13). Where this section and the code differ later, fix the section in the same commit.
+
+Words used below: the **envelope** is what every event already carries (`event`, `work_order_id`, `draft_id`, `version`, `correlation_id`, `ts`). **Data** fields are merged flat next to the envelope by `bus.publish`, so no data field may reuse an envelope name. An event is sent when its transaction commits, so a rolled-back change sends nothing. Every payload stays under the 7,500 byte limit: ids and short strings, never bodies.
+
+### 18.1 Event payloads
+
+| Event | Data fields |
+|---|---|
+| `rules.evaluated` | `stage` (`validate` or `commit`), `ok` (no blocking finding), `needs_manager`, `hash`, `total_paise`, `findings` (list of `{rule, severity, code, message, options}`, the `Finding` model), `caps` (`{tech_cap_paise, client_cap_paise, committed_paise}`; `committed_paise` is the customer charge already committed for this visit) |
+| `approval.requested` | `hash`, `total_paise`, `technician_id`, `reasons` (the `warn` findings that need a manager: `{rule, code, message}`) |
+| `approval.decided` | `decision` (`approved` or `rejected`), `reason` (the manager's note, empty if none), `manager_id`, `hash` |
+| `approval.superseded` | `count` (already built) |
+| `confirmation.window` | `state` is `opened`, `armed`, `closed` or `accepted`, plus the fields below |
+| `commit.done` | `receipt_id`, `outcome`, `sync`, `total_paise` |
+| `commit.rejected` | `code` (an `ErrorCode`), `message`, `source` (`voice`, `tap` or `push_to_talk`) |
+
+`confirmation.window` by state:
+
+| State | Extra fields | When |
+|---|---|---|
+| `opened` | `nonce`, `critical`, `readback_text`, `expires_at`, `hash` | `prepare_confirmation` created an unarmed window |
+| `armed` | `nonce`, `expires_at` | Voice reported playback done and a matching read-back; the 30 s starts now |
+| `closed` | `nonce`, `reason` | `superseded` (draft patched), `session_replaced`, `session_closed`, `barge_in`, `expired`, `replaced` (a newer `prepare_confirmation`), `readback_mismatch` |
+| `accepted` | `nonce`, `channel` | the confirmation was consumed in the commit transaction; sent with `commit.done`, never alone |
+
+`critical` is a list of strings the spoken read-back must contain. A `|` inside one string means any of. The reducer puts both sides in canonical form first (`understanding/phrases.canonical_text`: lower case, digits, `kg` and `g`), so the strings are written in plain lower case. Example: `["authorise|authorize", "r410a refrigerant gas|gas|410 gas|r410|r410a", "3 kg|3000 g", "pressure transducer|transducer", "1", "6400"]`. How it is derived is in 18.4.
+
+`sync` in `commit.done` is the outbox status at commit, always `PENDING`. `outcome` is `REPAIR_AUTHORISED` for an `authorise` draft (spelled as the repo spells it; the spec has the American form). `erp.sync` is the Worker's: `state` is `synced` or `failed` (lower case, what the reducer reads), with `operation_id`.
+
+`receipt_id` is the operation id. There is one id for a commit: `OP-` plus the draft id. Voice need not read it aloud.
+
+`confirmation.accepted` stays in `events.py` but M2 does not send it: `confirmation.window` with state `accepted` says the same, once. `nonce` is not a credential: acceptance also checks the actor, the session and the turn, so showing it on the manager and ops screens is safe.
+
+Existing sends change in two ways: `confirmation.window` `closed` now always carries `nonce` and `reason` (today the patch path sends neither), and the unused `data.reason` values are the list above.
+
+### 18.2 REST additions
+
+Written as a change request against `docs/api.md` (change request 11). Summary, with the HTTP status for each code:
+
+| Status | Code | Meaning |
+|---|---|---|
+| 401 | none | no or bad token (as today) |
+| 403 | `FORBIDDEN` | wrong role (new code, change request 12) |
+| 404 | `NOT_ASSIGNED` | no such draft, operation or window for you, same body for both |
+| 409 | `STALE_VERSION` | `version` is not the current one; `current_version` in the body |
+| 409 | `APPROVAL_MISMATCH` | version matches, hash does not |
+| 409 | `ILLEGAL_STATE` | the draft is not in a phase that takes this call |
+| 409 | `APPROVAL_REQUIRED`, `CONFIRMATION_REQUIRED`, `CONFIRMATION_EXPIRED`, `OPERATION_CONFLICT`, `STOCK_CONFLICT`, `INSUFFICIENT_STOCK`, `TECH_CAP_EXCEEDED`, `CLIENT_CAP_EXCEEDED` | commit and approval refusals, named in the table below |
+| 422 | none | body failed validation (FastAPI default) |
+
+Bodies use `hash` for the canonical hash, as the voice socket does (`tap_confirm`). Views use `canonical_hash`, as today.
+
+- `GET /v1/approvals` (manager, ops; a technician gets 403). The pending approvals: drafts whose current version waits for a manager and has no decision. Reply `{ok: true, items: [...]}`, oldest request first. Each item: `draft_id`, `work_order_id`, `version`, `canonical_hash`, `technician_id`, `client_name`, `serial_no`, `requested_at`, `reasons` (findings that need a manager), `lines` (as in `DraftView`), `total_paise`, `caps` (as in `rules.evaluated`). A patch ends the wait, so a superseded version never appears.
+- `POST /v1/drafts/{id}/approve` (manager only). Body `{version, hash, decision, note}`; `decision` is `approved` or `rejected`; `note` is optional, at most 200 characters. The server checks the draft is waiting, the version is current and the hash equals the current hash, and for `approved` that no rule blocks the draft. It then writes one approval row bound to (draft id, version, hash). Reply `{ok: true, draft_id, version, canonical_hash, decision, phase, allowed_tools}`. Errors: 403, 404, `STALE_VERSION` (T04), `APPROVAL_MISMATCH`, `ILLEGAL_STATE` (nothing was requested, already decided, already committed), or the blocking rule's code (`CLIENT_CAP_EXCEEDED`, `INSUFFICIENT_STOCK`, ...). The same decision sent again for the same version and hash returns the same reply and writes nothing. A rejected version cannot be requested again: the technician changes the draft.
+- `POST /v1/drafts/{id}/confirm` (technician, tap). Body `{version, hash}`. The server finds the one open window of this draft and requires it to be bound to this technician, this version and this hash and not expired. A tap is accepted on an unarmed or an armed window, because the card on screen shows the read-back text (spec 9.2: tap is the fallback when the voice path fails). It then runs the commit (18.3). Reply `{ok: true, replayed, outcome, receipt}` where `receipt` is the `Receipt` model and `replayed` is true when the operation was already committed (R11). Errors: 403 (not a technician), 404, `STALE_VERSION`, `APPROVAL_MISMATCH`, `CONFIRMATION_REQUIRED` (no open window), `CONFIRMATION_EXPIRED` (T07), and every commit refusal in 18.3.
+- `GET /v1/receipts/{operation_id}` (any role that can see the job). Reply `{ok: true, work_order_id, draft_id, outcome, committed_at, receipt, erp}`. `erp` is `{status, event_id, erp_ref, attempts, last_error, synced_at}` read live from the outbox row, and `receipt.erp_status` is the same status. The stored receipt keeps `PENDING` as written at commit; the live status is overlaid on read. 404 `NOT_ASSIGNED` for an unknown or foreign id.
+
+Tools that change a draft are still not REST. The tap route and the approve route are the only writes through REST, and each is bound to version and hash.
+
+### 18.3 Commit
+
+Inputs, from Voice (`SubmitConfirmation`) or the tap route: draft id, version, nonce (voice) or hash (tap), channel (`voice`, `tap`, `push_to_talk`) and turn (voice). Core entry point: `workflows.commit.confirm_and_commit`. It owns its transaction, retries a deadlock or serialisation failure a bounded number of times with full revalidation, and publishes its events only after COMMIT.
+
+One transaction, in this order, each step a `ToolError` on failure and a full rollback:
+
+1. Live session, shared lock (`PgFences`): the actor's active session is the window's session (voice), and the turn is current and newer than the window's turn.
+2. Work order, `FOR UPDATE`: the actor is the assigned technician (R01) and the work order is `open`.
+3. Draft, `FOR UPDATE`. Then R11: if `operations` has `OP-<draft id>`, the request hash must equal the committed draft's hash, and the same receipt is returned (`replayed: true`, no second write, no second event); a different hash is `OPERATION_CONFLICT` (T20).
+4. Policy and version guard: the draft version equals the requested one, else `STALE_VERSION`.
+5. Inventory rows for the draft's lines, `FOR UPDATE`, sorted by (warehouse, part).
+6. Confirmation window, `FOR UPDATE`. Then re-price the draft from the database, revalidate R01 to R09 on the locked stock, and require the new hash to equal the confirmed hash (a changed rate or contract changes the hash, T19). Enforce the cumulative caps. Verify the approval (R10) when a rule needs a manager: an unsuperseded `approved` row for exactly this draft id, version and hash. Verify the window: not closed, not accepted, not expired, same nonce, version, hash and actor. Then consume it once: `accepted_at`, `method`, `closed`.
+7. Mutations: `reserved += qty` per line that has a stocked source (a line that fails the check against the locked row gets `STOCK_CONFLICT`, T09); `operations`, `operation_lines`, the receipt, an `audit_log` row, the `outbox` row (18.5); draft `committed`, work order `authorised`.
+
+Refusal codes: `STALE_SESSION`, `STALE_TURN`, `NOT_ASSIGNED`, `ILLEGAL_STATE`, `STALE_VERSION`, `OPERATION_CONFLICT`, `STOCK_CONFLICT`, `CLIENT_CAP_EXCEEDED`, `TECH_CAP_EXCEEDED` (only when no valid approval covers it), `APPROVAL_REQUIRED`, `APPROVAL_MISMATCH`, `CONFIRMATION_REQUIRED`, `CONFIRMATION_EXPIRED`, `UNKNOWN_PART`, `QTY_OUT_OF_RANGE`. After a refusal the transaction is rolled back, so `commit.rejected` is published from a second small transaction. A refusal leaves the confirmation window unconsumed unless the code is `CONFIRMATION_EXPIRED`, which closes it. Success is reported only after COMMIT.
+
+Stock sources: warehouses of kind `van` and `depot` have inventory rows and are reserved. The `procurement` source has none, so a line sourced from it reserves nothing; it is carried to the ERP with `reserve: false` (open question 1 below).
+
+### 18.4 Read-back text and `critical`
+
+The server writes `readback_text` from the draft after the rules ran, in English, one paragraph, digits not words:
+
+```
+Final: authorise repair. {line}. {line}. Customer charge ₹6,400. The repair is not complete yet. Say "haan confirm" to confirm.
+```
+
+A line is `{quantity} {part name}, {coverage}, from {warehouse name}`. Quantity: a part counted in pieces is the integer (`1`); gas and other grams are shown as `2 kg` when 1,000 g or more (up to three decimals, trailing zeros dropped, so `2.5 kg`, `3 kg`) and as `300 g` below that. Coverage is `covered` or `charged`. The charge is `Customer charge ₹X.` (whole rupees with Indian-style grouping, or with two decimals when the paise are not whole) or `No customer charge.` when the total is zero. The same text goes on the screen's read-back card and into `ConfirmationPrompt.readback_text`.
+
+`critical` has these entries, in this order, without duplicates:
+
+1. the operation: `authorise|authorize`;
+2. for each line: the part names, then the quantity;
+   - part names: the part's full name and every alias of that part that names no other part anywhere in the catalogue, joined with `|`, lower case. "Pressure sensor" names three parts, so it is never accepted for any of them; "gas" and "r410a" are accepted for RF-410A;
+   - quantity: pieces as the integer, for example `1`; grams as `{kg} kg|{grams} g` when 1,000 g or more, else `{grams} g`;
+3. the total as whole rupees without a grouping comma (`6400`), only when the charge is above zero.
+
+The stock source is not critical: spec 9.2 names parts, quantities, amounts and the operation, and each extra field makes the tap fallback more likely. The source is still in the hash, so a wrong source can never be committed, only misread aloud. A single-digit quantity matches any `1` in the speech, which is weak. The spec leaves the tolerance to be measured (Gate 0).
+
+### 18.5 Outbox row
+
+One row per committed operation, written in the commit transaction, status `PENDING`.
+
+| Column | Value |
+|---|---|
+| `event_id` | `{operation_id}:{kind}`, for example `OP-3f2a...:authorise`. Unique. This becomes `fieldsure_event_id` on the first ERP record; the Worker appends `:reservation`, `:quotation` and `:visit` for the others, so every record has its own lookup key |
+| `work_order_id` | the work order |
+| `seq` | per work order, starting at 1: `coalesce(max(seq), 0) + 1` for that work order, read while the work order row is locked, so two commits cannot take the same number. The Worker sends rows of one work order in `seq` order and does not send `n + 1` before `n` is `SYNCED`. Change request 13 adds a unique index as a safety net |
+| `kind` | the draft kind: `authorise` in M2 |
+| `status`, `attempts`, `erp_ref`, `last_error`, `synced_at` | the Worker's, as in the schema |
+
+`payload` (schema version 1; money is paise, quantities are base units, never floats):
+
+```json
+{
+  "schema": 1,
+  "event_id": "OP-...:authorise",
+  "operation_id": "OP-...",
+  "receipt_id": "OP-...",
+  "kind": "authorise",
+  "outcome": "REPAIR_AUTHORISED",
+  "seq": 1,
+  "committed_at": "2026-12-03T10:15:00+00:00",
+  "work_order": {"id": "WO-4412", "client_id": "CL-01", "serial_no": "VRF-02",
+                 "contract_id": "C7", "assigned_to": "T-17"},
+  "draft": {"id": "<uuid>", "version": 5, "canonical_hash": "<sha-256>"},
+  "lines": [
+    {"line_no": 1, "part_id": "PT-01", "unit": "pc", "qty": 1,
+     "warehouse_id": "DEPOT-MADHAPUR", "source_kind": "depot", "reserve": true,
+     "coverage": "covered", "billable": false, "rate_paise": 420000, "amount_paise": 0},
+    {"line_no": 2, "part_id": "RF-410A", "unit": "g", "qty": 2000,
+     "warehouse_id": "V-17", "source_kind": "van", "reserve": true,
+     "coverage": "excluded", "billable": true, "rate_paise": 320, "amount_paise": 640000}
+  ],
+  "total_paise": 640000,
+  "approval": {"manager_id": "M-03", "decided_at": "2026-12-03T10:14:00+00:00"},
+  "confirmation": {"channel": "voice", "accepted_at": "2026-12-03T10:15:00+00:00"},
+  "notes": ""
+}
+```
+
+`rate_paise` is per base unit (per gram, per piece). `approval` is `null` when no rule needed a manager. `reserve` is false for a `procurement` source. The Worker reserves `qty` of `part_id` in `warehouse_id` only when `reserve` is true, creates the quotation from the billable lines (`amount_paise` summed, `total_paise`), and the maintenance visit for the work order. Everything the Worker needs is in the payload; it never reads Core's tables.
+
+`operation_lines` get one row per line: `line_no` from 1 in draft order, `unit_price_paise` is the rate, `billable` as priced. Cumulative caps read these rows: the customer charge of a line is `qty * unit_price_paise` when billable.
+
+### 18.6 Rules and findings
+
+Rules are pure functions over one snapshot, run in `rules.evaluate`; `validate_draft` runs them and so does commit, on the locked rows. The code lives in `domain/rules/`, one module per concern.
+
+| Rule | Finding | Needs manager |
+|---|---|---|
+| R01 | reject with `NOT_ASSIGNED` (not a finding) | n/a |
+| R02 | `block` `UNKNOWN_PART`: the part is not fitted to this equipment | no |
+| R03 | `block` `QTY_OUT_OF_RANGE` | no |
+| R04 | `info`: covered (charge 0) or excluded (charged) | no |
+| R05 | `warn` `NOT_COVERED`: the contract does not list the part, or none is valid; charged until a manager decides | yes |
+| R06 | `warn` `REPEAT_REPAIR`: same asset and part in a committed operation inside 90 days, another work order; the message names the work order and the days | yes |
+| R07 | `block` `INSUFFICIENT_STOCK` when the source is unset or short, with `options`; `info` with `options` when it is fine and there is another source | no |
+| R08 | `warn` `TECH_CAP_EXCEEDED`: committed charge for this visit plus this draft is above the technician cap | yes |
+| R09 | `block` `CLIENT_CAP_EXCEEDED`: the same sum is above the client's cap (equal passes) | no |
+| R10 | approval and confirmation bound to draft id, version and hash (approve and commit, not in `validate_draft`) | n/a |
+| R11 | one operation per draft id and hash (commit) | n/a |
+
+`needs_manager` is true when any `warn` finding exists. `ok` is true when no `block` finding exists. The caps and the review window are constants and columns we already have: `work_orders.tech_cap_paise`, `clients.preapproval_cap_paise`, `REVIEW_WINDOW_DAYS = 90`. R07 options are strings `"{part_id}@{warehouse_id}"`, one per source that can supply the line (on hand minus reserved is at least the quantity, or the procurement source), and `choose_option` takes the two halves. "Visit" means the work order.
+
+### 18.7 Tool signatures
+
+The model supplies only what is shown. The server injects actor, work order, session, turn and draft id (`before_tool_callback`). Every reply, success or error, carries `phase` and `allowed_tools`: the Core result types below include both, so the voice wrapper does not have to patch them in. The reply types extend the frozen models in `results.py` (`ValidateReply(ValidateResult)`, `ConfirmationReply(ConfirmationPrompt)`); the frozen fields are unchanged.
+
+| Tool | Model supplies | Returns on success | Refusals (code) |
+|---|---|---|---|
+| `validate_draft` | `expected_version` | `ValidateReply`: `ok`, `version`, `canonical_hash`, `findings`, `total_paise`, `needs_manager`, `phase`, `allowed_tools` | `STALE_VERSION`, gate `ILLEGAL_STATE` |
+| `choose_option` | `expected_version`, `part_id`, `warehouse_id` | `PatchResult` (as `apply_draft_patch`: `changed`, new `version` and `canonical_hash` when the source changed) | `STALE_VERSION`, `UNKNOWN_LINE`, `UNKNOWN_WAREHOUSE`, `INSUFFICIENT_STOCK` (the server does not offer that source now), gate |
+| `request_approval` | `expected_version` | `ApprovalReply`: `ok`, `version`, `canonical_hash`, `reasons`, `already_requested`, `phase` (`AWAITING_APPROVAL`), `allowed_tools` | `STALE_VERSION`, the blocking finding's code, `ILLEGAL_STATE` (no rule needs a manager, or this version was rejected), gate |
+| `prepare_confirmation` | `expected_version` | `ConfirmationReply`: `ok`, `version`, `canonical_hash`, `readback_text`, `phase` (`READING_BACK`), `allowed_tools` | `STALE_VERSION`, `APPROVAL_REQUIRED`, the blocking finding's code, gate |
+| `get_operation_status` | `operation_id`, optional (omitted means this job's operation) | `OperationStatus`: `ok`, `operation_id`, `draft_id`, `version`, `phase`, `approval` (`none`, `pending`, `approved`, `rejected`), `window` (`null` or `{state, expires_at}`), `receipt` (`Receipt` or `null`), `outcome`, `erp_status`, `allowed_tools` | `NOT_ASSIGNED` for an id that is not this job's |
+
+Notes:
+- `request_approval` is idempotent. It is legal in `DRAFTING` and `AWAITING_APPROVAL`; a repeat for the same version returns the same reply with `already_requested: true` and sends no second event.
+- `prepare_confirmation` is legal in `DRAFTING`, `APPROVED`, `READING_BACK` and `AWAITING_CONFIRMATION`. In the last two it closes the old window (`replaced`) and opens a new one with a new nonce: this is the one retry the reducer asks for after a failed read-back. It re-runs the rules and refuses a blocked draft. It returns no nonce and no `critical`; they travel only in the `confirmation.window` event.
+- `validate_draft` and `choose_option` stay `DRAFTING` only. After `request_approval` the draft cannot be re-validated until a patch or the decision.
+- `get_operation_status` is legal in any phase. `operation_id` is `OP-` plus the draft id (`domain.operations.operation_id_for`); the voice wrapper fills it from the injected draft id when the model leaves it out.
+- There is no commit tool and no tool that sets a confirmation or an approval. A model claim of "confirmed" or "approved" calls nothing (T06).
+
+Core calls that Voice makes besides the tools (plain Python in `services.core.workflows`, each in the caller's transaction except the commit):
+
+| Call | Used for |
+|---|---|
+| `confirmation.arm_window(conn, actor_id, nonce, turn, fences)` | playback finished and the critical fields matched. Requires the turn to be the window's turn (no speech since it opened). Sends `armed`. Sets `expires_at` to 30 s ahead |
+| `confirmation.close_window(conn, actor_id, nonce, reason)` | barge-in, read-back mismatch, a competing utterance. Sends `closed` |
+| `commit.confirm_and_commit(begin, actor_id, request, fences)` | acceptance and commit in one (18.3). `request` holds the draft id, version, nonce or hash, channel and turn. The tap route calls the same function with the channel `tap` and no turn |
+
+An unarmed window expires 120 s after `prepare_confirmation` and an armed one 30 s after arming; both use `confirmations.expires_at`. An expired window counts as closed for the phase, so a draft never stays in `READING_BACK` for ever.
+
+### 18.8 Open questions for the owner
+
+1. **Procurement source.** It has no inventory rows, so nothing can be reserved there. The plan: such a line commits with `reserve: false` and the Worker raises a purchase request. If you want a reservation to exist there too, it needs a stock row for the procurement warehouse.
+2. **Read-back language.** The text is English in M2. The model is told to speak it as given, so a Hindi or Telugu technician hears English part names and numbers. Localised templates are possible later and only change the text and `critical`.
+3. **One id per commit.** `receipt_id` equals `operation_id`; there is no short label like `R-4412-1`. A label can be derived from the work order and the commit count if the screens want one.
+4. **Approval notes** are kept in the audit log and sent in `approval.decided`, not in a column. A screen that loads late shows the decision but not the note.
