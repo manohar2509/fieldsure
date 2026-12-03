@@ -54,7 +54,7 @@ def test_health_and_stubs():
     core, worker = TestClient(core_app), TestClient(worker_app)
     assert core.get("/healthz").json()["ok"] is True
     assert worker.get("/healthz").json()["ok"] is True
-    assert core.get("/v1/receipts/R-1").status_code == 501
+    assert core.get("/v1/receipts/R-1").status_code == 401
 
 
 # ---- change request 3: error codes ------------------------------------------
