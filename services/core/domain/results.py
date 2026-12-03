@@ -2,13 +2,23 @@
 
 Rejections are `ToolError` from contracts.py. Everything here is plain data: no database, no ADK.
 """
+
 from __future__ import annotations
 
 from typing import Literal
 
 from pydantic import Field
 
-from services.core.domain.contracts import DraftLine, Finding, Model, Paise, Qty
+from services.core.domain.contracts import (
+    ConfirmationPrompt,
+    DraftLine,
+    Finding,
+    Model,
+    Paise,
+    Qty,
+    Receipt,
+    ValidateResult,
+)
 
 
 class PartInfo(Model):
@@ -31,6 +41,8 @@ class StockLine(Model):
     warehouse_kind: Literal["van", "depot", "procurement"]
     part_id: str
     available: Qty  # on_hand minus reserved
+    name: str
+    unit: Literal["g", "pc"]
 
 
 class CoverageLine(Model):
@@ -89,6 +101,11 @@ class ApprovalView(Model):
     decided_at: str
 
 
+class DraftLineView(DraftLine):
+    name: str
+    unit: Literal["g", "pc"]
+
+
 class DraftView(Model):
     ok: Literal[True] = True
     draft_id: str
@@ -98,9 +115,139 @@ class DraftView(Model):
     phase: str
     version: int
     canonical_hash: str
-    lines: list[DraftLine]
+    lines: list[DraftLineView]
     notes: str
     total_paise: Paise  # customer charge, the sum of the line amounts
     findings: list[Finding] = Field(default_factory=list)  # rule results arrive with M2
+    confirmation: ConfirmationView | None = None
     approvals: list[ApprovalView]
     allowed_tools: list[str]
+
+
+class ValidateReply(ValidateResult):
+    phase: str
+    allowed_tools: list[str]
+
+
+class ApprovalReply(Model):
+    ok: Literal[True] = True
+    version: int
+    canonical_hash: str
+    reasons: list[Finding]
+    already_requested: bool
+    phase: str
+    allowed_tools: list[str]
+
+
+class ConfirmationReply(ConfirmationPrompt):
+    phase: str
+    allowed_tools: list[str]
+
+
+class ConfirmRequest(Model):
+    draft_id: str
+    version: int
+    hash: str | None = None
+    nonce: str | None = None
+    channel: Literal["voice", "tap", "push_to_talk"] = "tap"
+    turn: int | None = None
+    session_id: str | None = None
+
+
+class CommitReply(Model):
+    ok: Literal[True] = True
+    replayed: bool
+    outcome: str = "REPAIR_AUTHORISED"
+    receipt: Receipt
+
+
+class OperationStatus(Model):
+    ok: Literal[True] = True
+    operation_id: str | None
+    draft_id: str | None
+    version: int | None
+    phase: str
+    approval: str
+    window: dict | None
+    receipt: Receipt | None
+    outcome: str | None
+    erp_status: str | None
+    allowed_tools: list[str]
+
+
+class ConfirmationView(Model):
+    state: str
+    readback_text: str
+    expires_at: str
+    version: int
+    canonical_hash: str
+
+
+class CapsView(Model):
+    tech_cap_paise: int
+    client_cap_paise: int
+    committed_paise: int
+
+
+class ApprovalDecisionRequest(Model):
+    version: int = Field(gt=0, strict=True)
+    hash: str = Field(min_length=64, max_length=64)
+    decision: Literal["approved", "rejected"]
+    note: str | None = Field(default=None, max_length=200)
+
+
+class ApprovalDecisionReply(Model):
+    ok: Literal[True] = True
+    draft_id: str
+    version: int
+    canonical_hash: str
+    decision: Literal["approved", "rejected"]
+    phase: str
+    allowed_tools: list[str]
+
+
+class TapConfirmRequest(Model):
+    version: int = Field(gt=0, strict=True)
+    hash: str = Field(min_length=64, max_length=64)
+
+
+class ApprovalItem(Model):
+    draft_id: str
+    work_order_id: str
+    version: int
+    canonical_hash: str
+    technician_id: str
+    client_name: str
+    serial_no: str
+    requested_at: str
+    reasons: list[Finding]
+    lines: list[DraftLineView]
+    total_paise: int
+    caps: CapsView
+
+
+class PendingApprovals(Model):
+    ok: Literal[True] = True
+    items: list[ApprovalItem]
+
+
+class ERPView(Model):
+    status: Literal["PENDING", "SYNCED", "FAILED"]
+    event_id: str
+    erp_ref: str | None
+    attempts: int
+    last_error: str | None
+    synced_at: str | None
+
+
+class ReceiptView(Model):
+    ok: Literal[True] = True
+    work_order_id: str
+    draft_id: str
+    outcome: str
+    committed_at: str
+    receipt: Receipt
+    erp: ERPView
+
+
+DraftView.model_rebuild()

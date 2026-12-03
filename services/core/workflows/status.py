@@ -1,0 +1,167 @@
+"""Receipt, pending approval and operation status views."""
+
+from sqlalchemy import func, select
+
+from services.core.db.repo import store
+from services.core.db.tables import confirmations, drafts, operations, outbox
+from services.core.domain.contracts import ErrorCode, Receipt, ToolError
+from services.core.domain.operations import operation_id_for
+from services.core.domain.results import (
+    ApprovalItem,
+    ERPView,
+    OperationStatus,
+    PendingApprovals,
+    ReceiptView,
+)
+from services.core.domain.rules.evaluate import evaluate
+from services.core.domain.state.fences import check_fences
+from services.core.domain.state.gate import allowed_tools
+from services.core.domain.vocab import READ_ALL_ROLES, DraftStatus
+from services.core.workflows import approvals, validation, views
+from services.core.workflows.jobs import not_assigned
+
+
+def receipt_view(conn, actor_id, operation_id):
+    row = conn.execute(select(operations).where(operations.c.id == operation_id)).mappings().first()
+    draft = store.load_draft(conn, str(row["draft_id"])) if row else None
+    wo = store.get_work_order(conn, draft.work_order_id) if draft else None
+    if wo is None or draft is None or not store.can_access(store.get_user(conn, actor_id), wo):
+        return not_assigned()
+    sync = (
+        conn.execute(select(outbox).where(outbox.c.event_id == f"{operation_id}:{row['kind']}"))
+        .mappings()
+        .one()
+    )
+    receipt = Receipt.model_validate(row["receipt"])
+    receipt.erp_status = sync["status"]
+    return ReceiptView(
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        outcome="REPAIR_AUTHORISED",
+        committed_at=row["committed_at"].isoformat(),
+        receipt=receipt,
+        erp=ERPView(
+            **{
+                "status": sync["status"],
+                "event_id": sync["event_id"],
+                "erp_ref": sync["erp_ref"],
+                "attempts": sync["attempts"],
+                "last_error": sync["last_error"],
+                "synced_at": sync["synced_at"].isoformat() if sync["synced_at"] else None,
+            }
+        ),
+    )
+
+
+def pending(conn, actor_id):
+    user = store.get_user(conn, actor_id)
+    if user is None or user.role not in READ_ALL_ROLES:
+        return ToolError(
+            code=ErrorCode.FORBIDDEN, message="Only managers and ops can see approvals"
+        )
+    items = []
+    for row in conn.execute(
+        select(drafts.c.id, drafts.c.created_at)
+        .where(drafts.c.status == DraftStatus.AWAITING_APPROVAL)
+        .order_by(drafts.c.created_at, drafts.c.id)
+    ):
+        draft = store.load_draft(conn, str(row.id))
+        if draft is None:
+            continue
+        if approvals.decision_row(conn, draft):
+            continue
+        wo = store.get_work_order(conn, draft.work_order_id)
+        if wo is None:
+            continue
+        snap = validation.snapshot(conn, wo)
+        findings = evaluate(draft.body, snap)
+        view = views.draft_view(conn, actor_id, draft.id)
+        if isinstance(view, ToolError):
+            return view
+        items.append(
+            ApprovalItem(
+                draft_id=draft.id,
+                work_order_id=wo.id,
+                version=draft.state.version,
+                canonical_hash=draft.state.canonical_hash,
+                technician_id=wo.assigned_to,
+                client_name=store.client_summary(conn, wo.client_id)[0],
+                serial_no=wo.serial_no,
+                requested_at=row.created_at.isoformat(),
+                reasons=[f for f in findings if f.severity == "warn"],
+                lines=view.lines,
+                total_paise=sum(line.amount_paise for line in draft.body.lines),
+                caps=validation.caps(snap),
+            )
+        )
+    return PendingApprovals(items=items)
+
+
+def get_operation_status(conn, actor_id, work_order_id, request, fences):
+    error = check_fences(fences, actor_id, request.ctx)
+    if error:
+        return error
+    wo = store.get_work_order(conn, work_order_id)
+    if wo is None or not store.can_access(store.get_user(conn, actor_id), wo):
+        return not_assigned()
+    draft = (
+        store.load_draft(conn, request.operation_id.removeprefix("OP-"))
+        if request.operation_id
+        else store.current_draft(conn, wo.id)
+    )
+    phase = store.phase_of(conn, draft)
+    if draft is None:
+        if request.operation_id:
+            return not_assigned()
+        return OperationStatus(
+            operation_id=None,
+            draft_id=None,
+            version=None,
+            phase=phase.value,
+            approval="none",
+            window=None,
+            receipt=None,
+            outcome=None,
+            erp_status=None,
+            allowed_tools=allowed_tools(phase),
+        )
+    if draft.work_order_id != wo.id or (
+        request.operation_id and request.operation_id != operation_id_for(draft.id)
+    ):
+        return not_assigned()
+    operation_id = operation_id_for(draft.id)
+    receipt = receipt_view(conn, actor_id, operation_id)
+    decision = approvals.decision_row(conn, draft)
+    approval = (
+        decision["decision"]
+        if decision
+        else ("pending" if draft.state.status == DraftStatus.AWAITING_APPROVAL else "none")
+    )
+    window = (
+        conn.execute(
+            select(confirmations).where(
+                confirmations.c.draft_id == draft.id,
+                confirmations.c.closed.is_(False),
+                confirmations.c.expires_at > func.now(),
+            )
+        )
+        .mappings()
+        .first()
+    )
+    return OperationStatus(
+        operation_id=operation_id,
+        draft_id=draft.id,
+        version=draft.state.version,
+        phase=phase.value,
+        approval=approval,
+        window={
+            "state": "armed" if window["armed_at"] else "opened",
+            "expires_at": window["expires_at"].isoformat(),
+        }
+        if window
+        else None,
+        receipt=receipt.receipt if isinstance(receipt, ReceiptView) else None,
+        outcome=receipt.outcome if isinstance(receipt, ReceiptView) else None,
+        erp_status=receipt.erp.status if isinstance(receipt, ReceiptView) else None,
+        allowed_tools=allowed_tools(phase),
+    )

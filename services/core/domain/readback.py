@@ -1,0 +1,87 @@
+"""Server-written localized read-back; money and quantity formatting use integers."""
+
+from services.core.domain.contracts import DraftBody
+from services.core.domain.results import PartInfo
+
+
+def quantity(qty: int, unit: str) -> str:
+    if unit != "g":
+        return str(qty)
+    if qty < 1000:
+        return f"{qty} g"
+    whole, remainder = divmod(qty, 1000)
+    value = f"{whole}.{remainder:03d}".rstrip("0").rstrip(".")
+    return f"{value} kg"
+
+
+def money(paise: int, grouped: bool = True) -> str:
+    whole, fraction = divmod(paise, 100)
+    digits = str(whole)
+    if grouped and len(digits) > 3:
+        head, tail = digits[:-3], digits[-3:]
+        chunks: list[str] = []
+        while head:
+            chunks.insert(0, head[-2:])
+            head = head[:-2]
+        digits = ",".join([*chunks, tail])
+    return digits + (f".{fraction:02d}" if fraction else "")
+
+
+def build(
+    body: DraftBody,
+    parts: dict[str, PartInfo],
+    warehouses: dict[str, str],
+    aliases: list[tuple[str, str]],
+    language: str | None,
+) -> tuple[str, list[str]]:
+    templates = {
+        "en": (
+            "Final: authorise repair",
+            "authorise|authorize",
+            "Customer charge",
+            "No customer charge",
+            'The repair is not complete yet. Say "haan confirm" to confirm.',
+        ),
+        "hi-en": (
+            "Final: repair ki manzoori",
+            "repair ki manzoori",
+            "Customer ka charge",
+            "Customer ka charge nahi hai",
+            'Repair abhi poora nahi hua hai. Confirm karne ke liye "haan confirm" boliye.',
+        ),
+        "te-en": (
+            "Final: repair anumathi",
+            "repair anumathi",
+            "Customer charge",
+            "Customer charge ledu",
+            'Repair inka poorthi kaaledu. Confirm cheyadaniki "avunu confirm" cheppandi.',
+        ),
+    }
+    opening, operation, charge, free, ending = templates.get(language or "", templates["en"])
+    critical = [operation]
+    lines = []
+    alias_parts: dict[str, set[str]] = {}
+    for alias, part_id in aliases:
+        alias_parts.setdefault(alias.lower(), set()).add(part_id)
+    for line in body.lines:
+        part = parts[line.part_id]
+        qty = quantity(line.qty, part.unit)
+        lines.append(
+            f"{qty} {part.name}, {'covered' if not line.billable else 'charged'}, "
+            f"from {warehouses[line.warehouse_id or '']}"
+        )
+        names = [
+            part.name.lower(),
+            *sorted(alias for alias, ids in alias_parts.items() if ids == {part.part_id}),
+        ]
+        critical.extend(
+            [
+                "|".join(dict.fromkeys(names)),
+                f"{qty}|{line.qty} g" if part.unit == "g" and line.qty >= 1000 else qty,
+            ]
+        )
+    total = sum(line.amount_paise for line in body.lines)
+    if total:
+        critical.append(money(total, grouped=False))
+    text = ". ".join([opening, *lines, f"{charge} ₹{money(total)}" if total else free, ending])
+    return text, list(dict.fromkeys(critical))
