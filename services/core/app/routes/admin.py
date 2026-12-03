@@ -1,9 +1,13 @@
 """Admin routes: POST /v1/admin/reset and POST /v1/admin/stress/{name}."""
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
 from services.core.app.deps import Conn, CurrentUser
 from services.core.db import seed
+from services.core.db.repo import auth as auth_repo
 from services.core.db.repo import sessions
 from services.core.db.repo.sessions import PgFences
 from services.core.domain.contracts import (
@@ -18,6 +22,7 @@ from services.core.domain.contracts import (
 from services.core.domain.results import ApprovalDecisionRequest
 from services.core.domain.vocab import Role
 from services.core.workflows import approvals, tools
+from services.core.workflows import auth as auth_wf
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -177,3 +182,116 @@ def run_stress(name: str, user: CurrentUser, conn: Conn):
         return {"ok": True, "scenario": name, "blocked": True, "code": code}
     finally:
         nested.rollback()
+
+
+class InviteUserRequest(BaseModel):
+    email: str
+    name: str
+    role: str
+    language: str = "hi-en"
+    phone: str | None = None
+    van_warehouse_id: str | None = None
+    depot_warehouse_id: str | None = None
+    default_tech_cap_paise: int = 300000
+    employee_code: str | None = None
+    territory: str | None = None
+    approval_limit_paise: int | None = None
+    region: str | None = None
+    notify_email: bool = True
+
+
+class UpdateUserAdminRequest(BaseModel):
+    email: str | None = None
+    name: str | None = None
+    phone: str | None = None
+    status: str | None = None
+    language: str | None = None
+    van_warehouse_id: str | None = None
+    depot_warehouse_id: str | None = None
+    default_tech_cap_paise: int | None = None
+    employee_code: str | None = None
+    territory: str | None = None
+    approval_limit_paise: int | None = None
+    region: str | None = None
+    notify_email: bool | None = None
+
+
+class AssignWorkOrderRequest(BaseModel):
+    technician_id: str
+
+
+@router.get("/users")
+def list_admin_users(
+    conn: Conn,
+    user: CurrentUser,
+    role: str | None = None,
+    status: str | None = None,
+) -> dict[str, Any]:
+    _require_ops(user)
+    return {
+        "users": auth_repo.list_users(conn, role=role, status=status),
+        "warehouses": auth_repo.list_warehouses(conn),
+    }
+
+
+@router.post("/users")
+def invite_admin_user(body: InviteUserRequest, request: Request, user: CurrentUser):
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        with engine.begin() as write_conn:
+            return auth_wf.invite_user(
+                write_conn,
+                invited_by=user.id,
+                email=body.email,
+                name=body.name,
+                role=body.role,
+                language=body.language,
+                phone=body.phone,
+                van_warehouse_id=body.van_warehouse_id,
+                depot_warehouse_id=body.depot_warehouse_id,
+                default_tech_cap_paise=body.default_tech_cap_paise,
+                employee_code=body.employee_code,
+                territory=body.territory,
+                approval_limit_paise=body.approval_limit_paise,
+                region=body.region,
+                notify_email=body.notify_email,
+            )
+    except auth_wf.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+
+
+@router.post("/users/{user_id}")
+def update_admin_user(
+    user_id: str, body: UpdateUserAdminRequest, request: Request, user: CurrentUser
+):
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    updates = body.model_dump(exclude_unset=True)
+    try:
+        with engine.begin() as write_conn:
+            return auth_wf.update_user_admin(write_conn, user_id, updates)
+    except auth_wf.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+
+
+@router.post("/work-orders/{work_order_id}/assign")
+def assign_admin_work_order(
+    work_order_id: str,
+    body: AssignWorkOrderRequest,
+    request: Request,
+    user: CurrentUser,
+):
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        with engine.begin() as write_conn:
+            return auth_wf.assign_work_order(write_conn, work_order_id, body.technician_id)
+    except auth_wf.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None

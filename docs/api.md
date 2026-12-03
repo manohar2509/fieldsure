@@ -17,6 +17,17 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/events` | any | SSE stream of events (see `domain/events.py`) |
 | POST | `/v1/admin/reset` | ops | Reset demo data |
 | POST | `/v1/admin/stress/{name}` | ops | stale_approval, duplicate_retry, last_unit_race, fake_approval_claim |
+| GET | `/v1/auth/config` | none | Public auth config (Google client ID, demo login flag) |
+| POST | `/v1/auth/google` | none | Exchange Google ID token for access JWT and refresh cookie |
+| POST | `/v1/auth/demo` | none | Exchange seeded user id for session when `DEMO_LOGIN_ENABLED=true` |
+| POST | `/v1/auth/refresh` | none | Rotate `HttpOnly` refresh cookie and issue fresh access JWT |
+| POST | `/v1/auth/logout` | none | Revoke refresh cookie and clear session |
+| GET | `/v1/auth/me` | any | Current user account and role profile |
+| POST | `/v1/me/preferences` | any | Update own safe preferences (`language`, `phone`) |
+| GET | `/v1/admin/users` | ops | List users, role profiles, and warehouses |
+| POST | `/v1/admin/users` | ops | Invite user and create role profile |
+| POST | `/v1/admin/users/{user_id}` | ops | Update invited user, role profile, or disable account |
+| POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign work order to an active technician |
 | GET | `/healthz` | none | Liveness |
 
 ## fieldsure-worker (Cloud Tasks and Scheduler only, OIDC)

@@ -6,6 +6,7 @@ always starts from the same state. Run as `python -m services.core.db.seed`.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import Any
 
 from sqlalchemy import Connection, func, insert, text
 
@@ -13,11 +14,33 @@ from services.core.db import tables as t
 from services.core.domain.contracts import DraftBody, DraftLine, canonical_hash
 from services.core.domain.vocab import DraftKind, DraftStatus, Role
 
+ORGANIZATIONS: list[dict[str, Any]] = [
+    {"id": "ORG-DEFAULT", "name": "CoolServ", "slug": "coolserv", "allowed_domains": [],
+     "status": "active"},
+]
+
 USERS = [
-    {"id": "T-17", "name": "Ravi", "role": Role.TECHNICIAN.value, "language": "hi-en"},
-    {"id": "T-22", "name": "Suresh", "role": Role.TECHNICIAN.value, "language": "te-en"},
-    {"id": "M-03", "name": "Priya", "role": Role.MANAGER.value, "language": "en"},
-    {"id": "O-01", "name": "Ops Desk", "role": Role.OPS.value, "language": "en"},
+    {"id": "T-17", "org_id": "ORG-DEFAULT", "email": "ravi@coolserv.demo", "name": "Ravi",
+     "role": Role.TECHNICIAN.value, "status": "active", "language": "hi-en"},
+    {"id": "T-22", "org_id": "ORG-DEFAULT", "email": "suresh@coolserv.demo", "name": "Suresh",
+     "role": Role.TECHNICIAN.value, "status": "active", "language": "te-en"},
+    {"id": "M-03", "org_id": "ORG-DEFAULT", "email": "priya@coolserv.demo", "name": "Priya",
+     "role": Role.MANAGER.value, "status": "active", "language": "en"},
+    {"id": "O-01", "org_id": "ORG-DEFAULT", "email": "ops@coolserv.demo", "name": "Ops Desk",
+     "role": Role.OPS.value, "status": "active", "language": "en"},
+]
+
+TECHNICIAN_PROFILES: list[dict[str, Any]] = [
+    {"user_id": "T-17", "van_warehouse_id": "V-17", "depot_warehouse_id": "DEPOT-MADHAPUR",
+     "preferred_language": "hi-en", "default_tech_cap_paise": 300000, "employee_code": "EMP-17",
+     "territory": "Madhapur"},
+    {"user_id": "T-22", "van_warehouse_id": None, "depot_warehouse_id": "DEPOT-MADHAPUR",
+     "preferred_language": "te-en", "default_tech_cap_paise": 300000, "employee_code": "EMP-22",
+     "territory": "Gachibowli"},
+]
+
+MANAGER_PROFILES: list[dict[str, Any]] = [
+    {"user_id": "M-03", "approval_limit_paise": None, "region": "Hyderabad", "notify_email": True},
 ]
 
 PARTS = [
@@ -85,6 +108,7 @@ def reset(conn: Connection) -> None:
 
 
 def _load(conn: Connection) -> None:
+    conn.execute(insert(t.organizations), ORGANIZATIONS)
     conn.execute(insert(t.users), USERS)
     conn.execute(insert(t.clients).values(
         id="CL-01", name="Sunrise Hospital (demo)", preapproval_cap_paise=800000))
@@ -95,8 +119,10 @@ def _load(conn: Connection) -> None:
     conn.execute(insert(t.part_aliases), ALIASES)
     conn.execute(insert(t.equipment), EQUIPMENT)
     conn.execute(insert(t.equipment_parts), EQUIPMENT_PARTS)
-    conn.execute(insert(t.work_orders), WORK_ORDERS)
     conn.execute(insert(t.warehouses), WAREHOUSES)
+    conn.execute(insert(t.technician_profiles), TECHNICIAN_PROFILES)
+    conn.execute(insert(t.manager_profiles), MANAGER_PROFILES)
+    conn.execute(insert(t.work_orders), WORK_ORDERS)
     conn.execute(insert(t.inventory), INVENTORY)
     _load_repair_history(conn)
 

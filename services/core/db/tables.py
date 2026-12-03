@@ -48,8 +48,69 @@ def _uuid(name: str, **kw) -> sa.Column:
     return sa.Column(name, sa.Uuid(as_uuid=False), **kw)
 
 
-users = _table("users", _text("id", primary_key=True), _text("name", nullable=False),
-               _text("role", nullable=False), _text("language", nullable=False))
+organizations = _table(
+    "organizations",
+    _text("id", primary_key=True),
+    _text("name", nullable=False),
+    _text("slug", nullable=False),
+    _json("allowed_domains", nullable=False, server_default=sa.text("'[]'::jsonb")),
+    _text("status", nullable=False, server_default=sa.text("'active'")),
+    _ts("created_at", nullable=False, server_default=_NOW),
+)
+
+users = _table(
+    "users",
+    _text("id", primary_key=True),
+    _text("org_id", nullable=False, server_default=sa.text("'ORG-DEFAULT'")),
+    _text("email"),
+    _text("name", nullable=False),
+    _text("phone"),
+    _text("role", nullable=False),
+    _text("status", nullable=False, server_default=sa.text("'active'")),
+    _text("language", nullable=False, server_default=sa.text("'hi-en'")),
+    _text("invited_by"),
+    _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("last_login_at"),
+)
+
+auth_identities = _table(
+    "auth_identities",
+    _uuid("id", primary_key=True, server_default=sa.text("gen_random_uuid()")),
+    _text("user_id", nullable=False),
+    _text("provider", nullable=False),
+    _text("provider_sub", nullable=False),
+    _bool("email_verified", nullable=False, server_default=sa.text("false")),
+    _ts("created_at", nullable=False, server_default=_NOW),
+)
+
+refresh_sessions = _table(
+    "refresh_sessions",
+    _uuid("id", primary_key=True, server_default=sa.text("gen_random_uuid()")),
+    _text("user_id", nullable=False),
+    _text("token_hash", nullable=False),
+    _ts("expires_at", nullable=False),
+    _ts("revoked_at"),
+    _ts("created_at", nullable=False, server_default=_NOW),
+)
+
+technician_profiles = _table(
+    "technician_profiles",
+    _text("user_id", primary_key=True),
+    _text("van_warehouse_id"),
+    _text("depot_warehouse_id"),
+    _text("preferred_language", nullable=False, server_default=sa.text("'hi-en'")),
+    _bigint("default_tech_cap_paise", nullable=False, server_default=sa.text("300000")),
+    _text("employee_code"),
+    _text("territory"),
+)
+
+manager_profiles = _table(
+    "manager_profiles",
+    _text("user_id", primary_key=True),
+    _bigint("approval_limit_paise"),
+    _text("region"),
+    _bool("notify_email", nullable=False, server_default=sa.text("true")),
+)
 
 clients = _table("clients", _text("id", primary_key=True), _text("name", nullable=False),
                  _bigint("preapproval_cap_paise", nullable=False))
