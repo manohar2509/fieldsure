@@ -49,7 +49,7 @@ def test_a_failed_read_back_gets_one_retry_text_then_the_tap_button():
 def test_playback_done_from_earlier_audio_does_not_arm_or_fail_a_new_window():
     sim = Sim()
     sim.open_window()
-    acts = sim.send(m.PlaybackDone(), dt=0.1)  # nothing has been spoken for this window yet
+    acts = sim.send(m.PlaybackDone("n1"), dt=0.1)  # nothing has been spoken for this window yet
     assert acts == [] and sim.state.window is not None and not sim.state.window.armed
 
 
@@ -57,7 +57,7 @@ def test_playback_done_while_the_model_is_still_speaking_waits():
     sim = Sim()
     sim.open_window()
     sim.model_speaks("R410A, 3 kilos")
-    assert sim.send(m.PlaybackDone(), dt=0.2) == []  # the turn is not over yet
+    assert sim.send(m.PlaybackDone("n1"), dt=0.2) == []  # the turn is not over yet
     assert sim.state.window is not None and not sim.state.window.armed
 
 
@@ -65,17 +65,17 @@ def test_more_audio_after_a_playback_done_keeps_the_window_unarmed_until_the_nex
     sim = Sim()
     sim.open_window()
     sim.model_speaks("R410A, 3 kilos")
-    sim.send(m.PlaybackDone(), dt=0.2)  # a gap between chunks
+    sim.send(m.PlaybackDone("n1"), dt=0.2)  # a gap between chunks
     sim.send(m.ModelAudio(b"more"), dt=0.1)
     assert of(sim.send(m.TurnComplete(), dt=0.1), m.ArmWindow) == []  # audio is playing again
-    assert of(sim.send(m.PlaybackDone(), dt=0.5), m.ArmWindow)
+    assert of(sim.send(m.PlaybackDone("n1"), dt=0.5), m.ArmWindow)
 
 
 def test_the_turn_ending_after_playback_arms_the_window():
     sim = Sim()
     sim.open_window()
     sim.model_speaks("R410A, 3 kilos")
-    sim.send(m.PlaybackDone(), dt=0.2)
+    sim.send(m.PlaybackDone("n1"), dt=0.2)
     assert of(sim.send(m.TurnComplete(), dt=0.1), m.ArmWindow)
 
 

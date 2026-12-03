@@ -300,3 +300,18 @@ async def test_close_cancels_producer_waiting_for_unconsumed_event_ack():
     await asyncio.sleep(0)  # producer has queued audio, with no event consumer
     await asyncio.wait_for(conn.close(), 1)
     assert conn._task.done()
+
+
+def test_live_platform_configuration_uses_vertex_and_deployment_env_aliases(monkeypatch):
+    from services.core.voice.platform.gcp.live import make_live_model
+
+    for key in ("GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("GCP_PROJECT", "synthetic-project")
+    monkeypatch.setenv("GCP_REGION", "asia-south1")
+    model = make_live_model("gemini-3.8-live")
+    assert model.client_kwargs == {"vertexai": True, "project": "synthetic-project",
+                                   "location": "asia-south1"}
+    monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-key")
+    with pytest.raises(RuntimeError, match="service-account ADC"):
+        make_live_model("gemini-3.8-live")

@@ -59,10 +59,22 @@ class SocketPorts:
         self.rt = runtime
         self.gateway: Gateway | None = None
         self._send_lock = asyncio.Lock()
+        self._playback_ready: asyncio.Future[None] | None = None
+        runtime.playback_barrier = self.playback_barrier
 
     async def send(self, message: dict[str, Any]) -> None:
         async with self._send_lock:
             await self.socket.send_json(message)
+
+    def playback_barrier(self) -> asyncio.Future[None]:
+        self._playback_ready = asyncio.get_running_loop().create_future()
+        return self._playback_ready
+
+    async def begin_playback(self, id: str, tap_only: bool = False) -> None:
+        await self.send({"type": "playback", "id": id})
+        if (not tap_only and self._playback_ready is not None
+                and not self._playback_ready.done()):
+            self._playback_ready.set_result(None)
 
     async def transcript(self, role: str, text: str, finished: bool) -> None:
         await self.send({"type": "transcript", "role": role, "text": text, "finished": finished})
@@ -75,6 +87,27 @@ class SocketPorts:
         await self.send({"type": "flush"})
 
     async def show_tap(self, reason: str) -> None:
+        from services.core.domain.contracts import PrepareConfirmation, ToolContext
+
+        # Failed read-backs close their windows. Create a fresh validated, unarmed
+        # window for the visible card so tap fallback has a live exact binding.
+        async with self.rt.prepare_lock:
+            def prepare():
+                with self.rt.begin() as conn:
+                    draft = store.current_draft(conn, self.rt.work_order_id)
+                    if draft is None:
+                        return None
+                    request = PrepareConfirmation(ctx=ToolContext(
+                        session_id=self.rt.session_id, turn_id=self.rt.turn,
+                        draft_id=draft.id, expected_version=draft.state.version))
+                    return tools.prepare_confirmation(conn, self.rt.actor_id,
+                        self.rt.work_order_id, request, self.rt.make_fences(conn))
+            self.rt.tap_only_next = True
+            result = await asyncio.to_thread(prepare)
+            if result is None or isinstance(result, ToolError):
+                self.rt.tap_only_next = False
+                if isinstance(result, ToolError):
+                    await self.error(result)
         await self.send({"type": "show_tap", "reason": reason})
 
     async def advance_turn(self, session_id: str) -> int:
@@ -199,11 +232,13 @@ def build_adapter(runtime: SessionRuntime):
     from google.adk.runners import Runner
 
     from services.core.voice.adk_adapter import AdkLiveAdapter, build_agent
+    from services.core.voice.platform.gcp.live import make_live_model
     from services.core.voice.prompt import INSTRUCTION
     from services.core.voice.session_store import create_session_store
 
     service = create_session_store()
-    agent = build_agent(model=os.environ.get("FIELDSURE_VOICE_MODEL", "gemini-3.8-live"),
+    agent = build_agent(model=make_live_model(os.environ.get("GEMINI_LIVE_MODEL") or
+                        os.environ.get("FIELDSURE_VOICE_MODEL", "gemini-3.8-live")),
                         instruction=INSTRUCTION, tools=make_tools(runtime),
                         before_tool_callback=make_before_tool_callback(runtime))
     runner = Runner(agent=agent, app_name=APP_NAME, session_service=service)
@@ -235,9 +270,21 @@ async def receive_controls(socket: WebSocket, gateway: Gateway, ports: SocketPor
             kind = msg.get("type")
             plain: dict[str, Callable[[], m.Event]] = {
                 "ptt_start": m.PttStart, "ptt_stop": m.PttStop,
-                "interrupt": m.BrowserInterrupt, "playback_done": m.PlaybackDone}
+                "interrupt": m.BrowserInterrupt}
             if kind in plain and set(msg) == {"type"}:
                 gateway.feed(plain[kind]())
+            elif kind in {"playback_done", "playback_failed"}:
+                expected = {"type", "id"} | ({"reason"} if kind == "playback_failed" else set())
+                identity = msg.get("id")
+                if (set(msg) != expected or (identity is not None and (
+                        not isinstance(identity, str) or not 0 < len(identity) <= 100))):
+                    raise ValueError("Invalid playback identity")
+                if kind == "playback_failed":
+                    if msg["reason"] != "overflow":
+                        raise ValueError("Invalid playback failure")
+                    gateway.feed(m.PlaybackFailed(identity, "overflow"))
+                else:
+                    gateway.feed(m.PlaybackDone(identity))
             elif kind == "set_mode" and set(msg) == {"type", "mode"}:
                 gateway.feed(m.ModeSwitchRequested(Mode(msg["mode"])))
             elif kind == "tap_confirm":
@@ -261,6 +308,10 @@ async def feed_domain(queue: asyncio.Queue, gateway: Gateway, runtime: SessionRu
                 if (payload.get("state") != "closed"
                         and not correlation.startswith(runtime.session_id + ":")):
                     continue
+            if (payload.get("event") == "confirmation.window" and payload.get("state") == "opened"
+                    and runtime.tap_only_next):
+                payload = {**payload, "tap_only": True}
+                runtime.tap_only_next = False
             if payload.get("event") == "confirmation.window" and payload.get("expires_at"):
                 expires = datetime.fromisoformat(str(payload["expires_at"]))
                 remaining = max(0.0, (expires - datetime.now(UTC)).total_seconds())
@@ -344,3 +395,5 @@ async def voice(socket: WebSocket) -> None:
             await gateway.stop()
         if ports and ports.rt.session_id:
             await ports.session_ended("socket_closed")
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+            await socket.close(code=1000)

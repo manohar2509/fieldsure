@@ -11,7 +11,7 @@ from services.core.app.auth import issue_token
 from services.core.db.repo.store import User, WorkOrder
 from services.core.voice import messages as m
 from services.core.voice.socket import router
-from tests.voice.fake_live import FakeLive
+from tests.voice.fake_live import FakeClock, FakeLive
 
 KEY = "test-key-" * 8
 
@@ -29,7 +29,9 @@ def app(monkeypatch):
             import asyncio
             yield asyncio.Queue()
     app.state.hub = Hub()
-    live = FakeLive([[m.OutputTranscript("Ready", True), m.ModelAudio(b"\0\0")]])
+    import time
+    live = FakeLive([[m.OutputTranscript("Ready", True), m.ModelAudio(b"\0\0")]],
+                    FakeClock(time.monotonic()))
     app.state.voice_adapter_factory = lambda runtime: live
     monkeypatch.setattr("services.core.voice.socket.store.get_user",
                         lambda conn, actor: User(actor, "technician"))
@@ -54,6 +56,9 @@ def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
         assert ws.receive_json() == {"type": "transcript", "role": "model",
                                      "text": "Ready", "finished": True}
         assert ws.receive_bytes() == b"\0\0"
+        ws.send_json({"type": "playback_done"})
+        assert ws.receive_json()["type"] == "error"  # old unbound protocol is refused
+        ws.send_json({"type": "playback_done", "id": None})
         ws.send_json({"type": "hello", "token": "again"})
         assert ws.receive_json()["type"] == "error"
         ws.send_json({"type": "set_mode", "mode": "invalid"})
@@ -106,7 +111,7 @@ async def test_domain_notifications_filter_jobs_and_confirmation_session():
 
     queue = asyncio.Queue()
     events = []
-    runtime = SimpleNamespace(session_id="current", work_order_id="WO-4412")
+    runtime = SimpleNamespace(session_id="current", work_order_id="WO-4412", tap_only_next=False)
     gateway = SimpleNamespace(feed=events.append)
     task = asyncio.create_task(feed_domain(queue, gateway, runtime))
     queue.put_nowait({"event": "approval.decided", "work_order_id": "other"})

@@ -121,6 +121,14 @@ class PttStop:
 
 @dataclass(frozen=True)
 class PlaybackDone:
+    id: str | None = None
+    at: float = 0.0
+
+
+@dataclass(frozen=True)
+class PlaybackFailed:
+    id: str | None = None
+    reason: str = "overflow"
     at: float = 0.0
 
 
@@ -172,7 +180,7 @@ class Tick:
 Event = (
     ModelAudio | OutputTranscript | InputTranscript | VoiceActivity | Interrupted | TurnComplete
     | ToolCallRequested | ToolCallFinished | GoAway | Usage | LiveDisconnected | LiveReconnected
-    | MicAudio | PttStart | PttStop | PlaybackDone | TapConfirm | BrowserInterrupt
+    | MicAudio | PttStart | PttStop | PlaybackDone | PlaybackFailed | TapConfirm | BrowserInterrupt
     | ModeSwitchRequested | DomainSignal | PhaseObserved | Tick
 )
 
@@ -213,6 +221,12 @@ class AdvanceTurn:  # the technician spoke: the executor advances the fence in P
 class InjectText:  # a server text turn, for example "[system] approval granted for draft v7"
     text: str
     key: str  # dedupe key, one injection per key
+
+
+@dataclass(frozen=True)
+class BeginPlayback:
+    id: str
+    tap_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -268,6 +282,7 @@ class Log:
 
 Action = (
     SendAudio | PlayAudio | FlushPlayback | SendActivityStart | SendActivityEnd | AdvanceTurn
-    | InjectText | ArmWindow | CloseWindow | SubmitConfirmation | ShowTapConfirm | RejectToolCall
+    | InjectText | BeginPlayback | ArmWindow | CloseWindow | SubmitConfirmation | ShowTapConfirm
+    | RejectToolCall
     | RenewLive | CloseSession | Log
 )

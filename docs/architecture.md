@@ -452,3 +452,11 @@ expected_version. With no draft and no operation id it returns IDLE with null
 operation_id, draft_id and version. Unknown or foreign operation ids are NOT_ASSIGNED.
 Pending approval amounts and lines always show the stored version/hash snapshot;
 approval re-prices and refuses a changed policy instead of approving unseen money.
+
+### 18.10 Playback generation and tap recovery (change request 14)
+
+Before returning `prepare_confirmation` to ADK, Voice waits for the committed `confirmation.window opened` event to be processed. The gateway flushes browser playback and sends `{type: "playback", id: nonce}`; only after that send completes does the tool return `readback_text`. Preparations are serialized per voice session. A 10-second setup timeout fails closed and leaves the visible card as the confirmation fallback.
+
+Browser playback completion is `{type: "playback_done", id: string | null}`. Failure is `{type: "playback_failed", id: string | null, reason: "overflow"}`. Generic speech uses null. A missing id is invalid; null and stale ids cannot acknowledge an active read-back. The worklet carries the generation through asynchronous playback events, and overflow discards buffered and subsequent tail audio until a new playback marker. A matching overflow closes the read-back, flushes output and requests one retry. It does not advance the user turn or leave speech open.
+
+After the second failed read-back, `show_tap` creates a fresh window through Core `prepare_confirmation`, using the current actor, session, turn and draft version. Core revalidates rules and approval. Voice tags this recovery window tap-only locally, clears previous read-back text and failure counts, and never arms it from audio. The authoritative draft read-back card exposes the new unarmed binding for the existing REST tap-confirm route. No voice confirmation can consume an unarmed window.

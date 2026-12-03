@@ -32,6 +32,9 @@ class FakePorts:
     async def transcript(self, role: str, text: str, finished: bool) -> None:
         pass
 
+    async def begin_playback(self, id: str, tap_only: bool = False) -> None:
+        pass
+
     async def play(self, data: bytes) -> None:
         self.played.append(data)
 
@@ -112,7 +115,7 @@ class Rig:
         await settle()
         await self.model(m.ModelAudio(b"a"), m.OutputTranscript("R410A, 3 kilos", finished=True),
                          m.TurnComplete())
-        self.gw.feed(m.PlaybackDone())
+        self.gw.feed(m.PlaybackDone("n1"))
         await settle()
         assert self.ports.armed
 

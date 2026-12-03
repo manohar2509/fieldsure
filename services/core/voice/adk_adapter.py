@@ -28,6 +28,7 @@ from google.adk.agents import LlmAgent
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.events.event import Event as AdkEvent
+from google.adk.models.base_llm import BaseLlm
 from google.genai import types
 
 from services.core.voice import messages as m
@@ -258,7 +259,7 @@ class AdkLiveAdapter:
 
 
 def build_agent(
-    *, model: str, instruction: str, tools: list, before_tool_callback: Any
+    *, model: str | BaseLlm, instruction: str, tools: list, before_tool_callback: Any
 ) -> LlmAgent:
     """The one agent: no sub-agents, no transfer, no graph (architecture section 1)."""
     return LlmAgent(

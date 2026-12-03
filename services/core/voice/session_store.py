@@ -200,8 +200,8 @@ def create_session_store(env: dict[str, str] | None = None) -> BaseSessionServic
     from services.core.voice.platform.gcp.agent_engine import make_agent_engine_sessions
 
     remote = make_agent_engine_sessions(
-        env.get("GOOGLE_CLOUD_PROJECT", DEFAULT_PROJECT),
-        env.get("GOOGLE_CLOUD_LOCATION", DEFAULT_LOCATION),
+        env.get("GOOGLE_CLOUD_PROJECT") or env.get("GCP_PROJECT", DEFAULT_PROJECT),
+        env.get("GOOGLE_CLOUD_LOCATION") or env.get("GCP_REGION", DEFAULT_LOCATION),
         engine_id,
     )
     return FailOpenSessionService(BufferedSessionService(DeferredCreateSessionService(remote)))
