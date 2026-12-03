@@ -3,7 +3,7 @@
 from sqlalchemy import func, select
 
 from services.core.db.repo import store
-from services.core.db.tables import confirmations, drafts, operations, outbox
+from services.core.db.tables import audit_log, confirmations, drafts, operations, outbox
 from services.core.domain.contracts import ErrorCode, Receipt, ToolError
 from services.core.domain.operations import operation_id_for
 from services.core.domain.results import (
@@ -30,8 +30,11 @@ def receipt_view(conn, actor_id, operation_id):
     sync = (
         conn.execute(select(outbox).where(outbox.c.event_id == f"{operation_id}:{row['kind']}"))
         .mappings()
-        .one()
+        .first()
     )
+    if sync is None:
+        # Seeded historical repairs are evidence for repeat-repair rules, not M2 receipts.
+        return not_assigned()
     receipt = Receipt.model_validate(row["receipt"])
     receipt.erp_status = sync["status"]
     return ReceiptView(
@@ -78,6 +81,16 @@ def pending(conn, actor_id):
         view = views.draft_view(conn, actor_id, draft.id)
         if isinstance(view, ToolError):
             return view
+        requested_at = conn.execute(
+            select(audit_log.c.at)
+            .where(
+                audit_log.c.action == "approval.requested",
+                audit_log.c.detail["draft_id"].astext == draft.id,
+                audit_log.c.detail["version"].as_integer() == draft.state.version,
+            )
+            .order_by(audit_log.c.at)
+            .limit(1)
+        ).scalar()
         items.append(
             ApprovalItem(
                 draft_id=draft.id,
@@ -87,14 +100,16 @@ def pending(conn, actor_id):
                 technician_id=wo.assigned_to,
                 client_name=store.client_summary(conn, wo.client_id)[0],
                 serial_no=wo.serial_no,
-                requested_at=row.created_at.isoformat(),
+                requested_at=(requested_at or row.created_at).isoformat(),
                 reasons=[f for f in findings if f.severity == "warn"],
                 lines=view.lines,
                 total_paise=sum(line.amount_paise for line in draft.body.lines),
                 caps=validation.caps(snap),
             )
         )
-    return PendingApprovals(items=items)
+    return PendingApprovals(
+        items=sorted(items, key=lambda item: (item.requested_at, item.draft_id))
+    )
 
 
 def get_operation_status(conn, actor_id, work_order_id, request, fences):

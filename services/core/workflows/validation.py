@@ -18,6 +18,7 @@ from services.core.db.tables import (
     warehouses,
 )
 from services.core.domain.contracts import (
+    RULES_VERSION,
     DraftBody,
     ErrorCode,
     ToolContext,
@@ -157,6 +158,7 @@ def evaluated(conn, wo, draft, snap=None):
             **draft.body.model_dump(),
             "lines": pricing.price_lines(draft.body.lines, inputs),
             "contract_id": inputs.contract_id,
+            "rules_version": RULES_VERSION,
         }
     )
     snap = snap or snapshot(conn, wo)

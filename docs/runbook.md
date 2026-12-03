@@ -323,3 +323,19 @@ The Worker deployment now passes environment configuration through a temporary J
 so comma-containing reservation binding objects remain intact. No secrets are written there;
 ERP credentials still use the existing Secret Manager bindings. Shell syntax checks passed;
 these script changes have not been executed against Google Cloud.
+
+### Core M2 local verification, 3 Dec 2026 (Codex)
+
+Isolated branch `codex/m2-core`, baseline `3bdd169`. `make lint` passes (ruff and
+mypy), `make test` passes 528 tests, and `make test-integrity` passes 170 tests on
+local Docker PostgreSQL 16. These are local fake-driven/real-database results;
+no Gemini, ERPNext or cloud calls were made.
+
+The M2 tests exercise the real manager REST decision, server read-back card, tap
+commit and receipt ERP status overlay. The save-path tests cover fresh voice
+confirmation, idempotent receipt replay after the job becomes authorised,
+changed rates/coverage/contracts/rules, stale sessions/turns, expired and unarmed
+windows, correction racing confirmation, and two jobs racing the last stock.
+Procurement commits without reserving inventory. Telugu read-back wording still
+needs the owner's language review; live voice playback and ERP acceptance are
+separate integration gates.

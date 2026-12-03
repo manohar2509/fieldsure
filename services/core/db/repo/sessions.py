@@ -21,7 +21,7 @@ def _close_windows(
     """Close every open confirmation window that matches `which`, and announce each one."""
     c = confirmations.c
     rows = conn.execute(
-        select(c.id, c.draft_id, c.version, drafts.c.work_order_id)
+        select(c.id, c.draft_id, c.version, c.nonce, drafts.c.work_order_id)
         .select_from(confirmations.join(drafts, drafts.c.id == c.draft_id))
         .where(which, c.closed.is_(False), c.accepted_at.is_(None))
         .with_for_update(of=confirmations)
@@ -30,7 +30,8 @@ def _close_windows(
         conn.execute(update(confirmations).where(c.id == row.id).values(closed=True))
         bus.publish(conn, Event.CONFIRMATION_WINDOW, work_order_id=row.work_order_id,
                     correlation_id=correlation_id, draft_id=str(row.draft_id),
-                    version=row.version, data={"state": "closed", "reason": reason})
+                    version=row.version,
+                    data={"state": "closed", "nonce": row.nonce, "reason": reason})
     return len(rows)
 
 

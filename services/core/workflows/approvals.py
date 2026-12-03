@@ -60,6 +60,17 @@ def request_approval(conn, actor_id, work_order_id, request, fences):
     already = draft.state.status == DraftStatus.AWAITING_APPROVAL
     reasons = [f for f in result.findings if f.severity == "warn"]
     if not already:
+        audit.record(
+            conn,
+            draft.id,
+            actor_id,
+            "approval.requested",
+            {
+                "draft_id": draft.id,
+                "version": draft.state.version,
+                "hash": draft.state.canonical_hash,
+            },
+        )
         conn.execute(
             update(drafts)
             .where(drafts.c.id == draft.id)
