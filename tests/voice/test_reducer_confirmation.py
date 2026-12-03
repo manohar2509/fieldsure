@@ -14,6 +14,20 @@ def test_window_arms_after_playback_when_the_read_back_has_every_critical_field(
     assert sim.state.phase is Phase.AWAITING_CONFIRMATION
 
 
+def test_playback_ending_during_the_tool_grace_still_arms_once_the_grace_runs_out():
+    sim = Sim()
+    sim.open_window()
+    sim.run(m.ToolCallRequested("c1", "prepare_confirmation", sim.state.turn),
+            m.ToolCallFinished("c1"))
+    sim.model_speaks("R410A, 3 kilos, no charge")
+    sim.send(m.TurnComplete())
+    assert sim.state.model_busy  # the model may still carry on after the tool
+    assert of(sim.send(m.PlaybackDone("n1"), dt=0.5), m.ArmWindow) == []
+    assert of(sim.wait(1), m.ArmWindow) == []  # negative: the grace has not run out
+    assert len(of(sim.wait(3), m.ArmWindow)) == 1
+    assert sim.state.phase is Phase.AWAITING_CONFIRMATION
+
+
 def test_numbers_may_be_words_or_digits_in_the_spoken_read_back():
     sim = Sim()
     sim.open_window()

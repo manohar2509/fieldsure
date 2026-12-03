@@ -130,3 +130,21 @@ async def test_domain_notifications_filter_jobs_and_confirmation_session():
     assert len(events) == 2
     assert 119 < events[0].data["ttl_s"] <= 120
     assert events[1].kind == "approval.decided"
+
+
+def test_the_resume_summary_carries_the_context_and_the_resume_rules():
+    from services.core.voice.socket import resume_summary
+
+    text = resume_summary('{"phase": "AWAITING_APPROVAL"}')
+    assert text.startswith("[system] Reconnected.")
+    assert '{"phase": "AWAITING_APPROVAL"}' in text
+    assert "never call anything confirmed or approved" in text
+    assert "Do not list the draft again" in text
+
+
+def test_a_first_connect_greets_and_a_reconnect_does_not_say_back():
+    from services.core.voice.socket import resume_summary
+
+    first = resume_summary("{}", "connect")
+    assert "ask what to change" in first and "you are back" not in first
+    assert "never call anything confirmed or approved" in first
