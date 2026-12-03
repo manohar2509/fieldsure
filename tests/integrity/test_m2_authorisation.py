@@ -346,3 +346,133 @@ def test_pending_keeps_approved_snapshot_amount_when_rate_changes(conn):
         ApprovalDecisionRequest(version=1, hash=draft.canonical_hash, decision="approved"),
     )
     assert decision.code == ErrorCode.APPROVAL_MISMATCH
+
+
+def test_choose_source_validates_offer_and_invalidates_version(conn):
+    from services.core.domain.contracts import ChooseOption
+
+    draft = draft_ready(conn, gas=500)
+    request = ChooseOption(
+        ctx=ctx(draft.draft_id, 1), part_id="RF-410A", warehouse_id="PROCUREMENT"
+    )
+    changed = tools.choose_option(conn, "T-17", "WO-4412", request, PgFences(conn))
+    assert changed.ok and changed.version == 2 and changed.lines[0].warehouse_id == "PROCUREMENT"
+    stale = tools.choose_option(conn, "T-17", "WO-4412", request, PgFences(conn))
+    assert stale.code == ErrorCode.STALE_VERSION
+    current = ctx(draft.draft_id, 2)
+    for part_id, warehouse, code in [
+        ("RF-410A", "missing", ErrorCode.UNKNOWN_WAREHOUSE),
+        ("PT-01", "V-17", ErrorCode.UNKNOWN_LINE),
+        ("RF-410A", "DEPOT-MADHAPUR", ErrorCode.INSUFFICIENT_STOCK),
+    ]:
+        error = tools.choose_option(
+            conn,
+            "T-17",
+            "WO-4412",
+            ChooseOption(ctx=current, part_id=part_id, warehouse_id=warehouse),
+            PgFences(conn),
+        )
+        assert error.code == code
+
+
+def test_status_idle_without_version_and_foreign_operation(conn):
+    from services.core.domain.contracts import GetOperationStatus
+
+    sessions.open_session(conn, "T-17", "s1")
+    request = GetOperationStatus(ctx=ctx(), operation_id="")
+    result = tools.get_operation_status(conn, "T-17", "WO-4412", request, PgFences(conn))
+    assert result.ok and result.phase == "IDLE" and result.draft_id is None
+    draft = patch(
+        conn, PgFences(conn), add=[DraftLine(part_id="RF-410A", qty=500, warehouse_id="V-17")]
+    )
+    result = tools.get_operation_status(conn, "T-17", "WO-4412", request, PgFences(conn))
+    assert result.ok and result.draft_id == draft.draft_id and result.approval == "none"
+    foreign = tools.get_operation_status(
+        conn,
+        "T-17",
+        "WO-4420",
+        GetOperationStatus(ctx=ctx(), operation_id=operation_id_for(draft.draft_id)),
+        PgFences(conn),
+    )
+    assert foreign.code == ErrorCode.NOT_ASSIGNED
+
+
+def test_server_language_and_no_model_nonce_in_reply(conn):
+    from services.core.db.tables import users
+
+    draft = draft_ready(conn, gas=500)
+    for language, operation in [
+        ("en", "authorise"),
+        ("hi-en", "repair ki manzoori"),
+        ("te-en", "repair anumathi"),
+    ]:
+        conn.execute(update(users).where(users.c.id == "T-17").values(language=language))
+        reply = tools.prepare_confirmation(
+            conn, "T-17", "WO-4412", request_for(draft, PrepareConfirmation), PgFences(conn)
+        )
+        assert reply.ok and operation in reply.readback_text
+        assert "nonce" not in reply.model_dump() and "critical" not in reply.model_dump()
+        assert reply.phase == "READING_BACK"
+    window = (
+        conn.execute(select(confirmations).where(confirmations.c.closed.is_(False)))
+        .mappings()
+        .one()
+    )
+    assert confirmation.arm_window(conn, "T-17", window["nonce"], 0, PgFences(conn))["ok"]
+    old_expiry = conn.execute(
+        select(confirmations.c.expires_at).where(confirmations.c.nonce == window["nonce"])
+    ).scalar_one()
+    # Duplicate playback_done must not extend the confirmation lifetime.
+    assert confirmation.arm_window(conn, "T-17", window["nonce"], 0, PgFences(conn))["ok"]
+    assert (
+        conn.execute(
+            select(confirmations.c.expires_at).where(confirmations.c.nonce == window["nonce"])
+        ).scalar_one()
+        == old_expiry
+    )
+
+
+@pytest.mark.parametrize("policy", ["coverage", "contract", "rules"])
+def test_policy_change_after_readback_cannot_commit(saved_engine, monkeypatch, policy):
+    from datetime import date
+
+    from services.core.db.tables import contract_coverage, contracts
+    from services.core.workflows import validation
+
+    with saved_engine.begin() as conn:
+        draft = draft_ready(conn, gas=500)
+        prepare(conn, draft)
+        if policy == "coverage":
+            conn.execute(
+                update(contract_coverage)
+                .where(
+                    contract_coverage.c.contract_id == "C7",
+                    contract_coverage.c.part_id == "RF-410A",
+                )
+                .values(covered=True)
+            )
+        if policy == "contract":
+            conn.execute(
+                update(contracts).where(contracts.c.id == "C7").values(valid_to=date(2026, 1, 2))
+            )
+        if policy == "rules":
+            monkeypatch.setattr(validation, "RULES_VERSION", "v2")
+    result = commit.confirm_and_commit(
+        saved_engine.begin,
+        "T-17",
+        ConfirmRequest(draft_id=draft.draft_id, version=1, hash=draft.canonical_hash),
+    )
+    assert result.code == ErrorCode.APPROVAL_MISMATCH
+    with saved_engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(outbox)).scalar_one() == 0
+        assert conn.execute(select(confirmations.c.accepted_at)).scalar_one() is None
+
+
+def test_tool_refusals_offer_recovery_and_history_is_not_receipt(conn):
+    draft = draft_ready(conn, gas=500)
+    error = tools.request_approval(
+        conn, "T-17", "WO-4412", request_for(draft, RequestApproval), PgFences(conn)
+    )
+    assert error.code == ErrorCode.ILLEGAL_STATE
+    assert error.phase == "DRAFTING" and "prepare_confirmation" in error.allowed_tools
+    assert status.receipt_view(conn, "T-17", "OP-WO-4301").code == ErrorCode.NOT_ASSIGNED

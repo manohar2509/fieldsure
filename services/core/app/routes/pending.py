@@ -14,6 +14,7 @@ from services.core.domain.results import (
     ReceiptView,
     TapConfirmRequest,
 )
+from services.core.domain.vocab import Role
 from services.core.workflows import approvals, commit, status
 
 router = APIRouter(prefix="/v1", tags=["authorisation"])
@@ -47,7 +48,7 @@ def approve(draft_id: str, body: ApprovalDecisionRequest, user: CurrentUser, con
 
 @router.post("/drafts/{draft_id}/confirm", response_model=CommitReply)
 def confirm(draft_id: str, body: TapConfirmRequest, user: CurrentUser, request: Request):
-    if user.role != "technician":
+    if user.role != Role.TECHNICIAN:
         return respond(ToolError(code=ErrorCode.FORBIDDEN, message="Only technicians can confirm"))
     engine = request.app.state.engine
     if engine is None:
