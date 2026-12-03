@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, text
 
 from services.core.db import seed
 from services.core.db.engine import migrate
-from services.core.domain.fences import InMemoryFences
+from services.core.domain.state.fences import InMemoryFences
 
 
 def _server_urls():

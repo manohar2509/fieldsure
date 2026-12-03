@@ -1,8 +1,8 @@
 """Pure part matching: only exact names resolve, anything looser is a question."""
 import pytest
 
-from services.core.domain.parts import match_part, normalise
 from services.core.domain.results import PartInfo
+from services.core.domain.rules.parts import match_part, normalise
 
 
 def part(pid, name, unit="pc"):

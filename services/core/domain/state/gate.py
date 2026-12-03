@@ -6,7 +6,7 @@ contracts.TOOL_NAMES without a gate entry fails the completeness test.
 from __future__ import annotations
 
 from services.core.domain.contracts import TOOL_NAMES, ErrorCode, ToolError
-from services.core.domain.phase import Phase
+from services.core.domain.state.phase import Phase
 
 ALL = frozenset(Phase)
 _EDITING = frozenset({

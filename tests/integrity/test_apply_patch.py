@@ -3,7 +3,6 @@
 import pytest
 from sqlalchemy import text
 
-from services.core.domain import tools
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftBody,
@@ -12,6 +11,7 @@ from services.core.domain.contracts import (
     ToolError,
     canonical_hash,
 )
+from services.core.workflows import tools
 from tests.integrity.helpers import WO, ctx, first_draft, one, patch, versions
 
 pytestmark = pytest.mark.integrity

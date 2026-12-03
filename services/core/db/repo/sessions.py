@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from sqlalchemy import Connection, text
 
-from services.core.domain import bus
+from services.core.db.repo import bus
 from services.core.domain.events import Event
 
 

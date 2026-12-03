@@ -2,10 +2,10 @@
 
 import pytest
 
-from services.core.domain import tools
 from services.core.domain.contracts import (
     ResolvePart,
 )
+from services.core.workflows import tools
 from tests.integrity.helpers import ctx
 
 pytestmark = pytest.mark.integrity

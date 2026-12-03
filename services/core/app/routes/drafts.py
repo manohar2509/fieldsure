@@ -2,9 +2,9 @@
 from fastapi import APIRouter
 
 from services.core.app.deps import Conn, CurrentUser, not_found
-from services.core.domain import views
 from services.core.domain.contracts import ToolError
 from services.core.domain.results import DraftView
+from services.core.workflows import views
 
 router = APIRouter(prefix="/v1/drafts", tags=["drafts"])
 

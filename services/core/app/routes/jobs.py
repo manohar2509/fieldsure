@@ -2,9 +2,10 @@
 from fastapi import APIRouter, HTTPException
 
 from services.core.app.deps import Conn, CurrentUser, not_found
-from services.core.domain import store, tools, views
+from services.core.db.repo import store
 from services.core.domain.contracts import ToolError
 from services.core.domain.results import JobContext, JobSummary
+from services.core.workflows import tools, views
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
 

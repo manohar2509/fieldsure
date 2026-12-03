@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from sqlalchemy import Connection, text
 
-from services.core.domain import audit, bus, patching, pricing, store
+from services.core.db.repo import audit, bus, store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftBody,
@@ -18,12 +18,13 @@ from services.core.domain.contracts import (
     canonical_hash,
 )
 from services.core.domain.events import Event
-from services.core.domain.fences import Fences, check_fences
-from services.core.domain.gate import allowed_tools, check_gate
-from services.core.domain.jobs import not_assigned
-from services.core.domain.phase import Phase
 from services.core.domain.results import PatchResult
+from services.core.domain.rules import patching, pricing
+from services.core.domain.state.fences import Fences, check_fences
+from services.core.domain.state.gate import allowed_tools, check_gate
+from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import DraftKind, DraftStatus, Role
+from services.core.workflows.jobs import not_assigned
 
 TOOL = "apply_draft_patch"
 

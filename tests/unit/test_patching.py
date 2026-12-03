@@ -8,7 +8,7 @@ from services.core.domain.contracts import (
     ToolContext,
     ToolError,
 )
-from services.core.domain.patching import Catalog, apply_patch
+from services.core.domain.rules.patching import Catalog, apply_patch
 
 CATALOG = Catalog(
     limits={"RF-410A": (1, 6000), "PT-01": (1, 4), "EV-01": (1, 2), "PT-D": (1, 4)},

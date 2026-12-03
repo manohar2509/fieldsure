@@ -5,14 +5,18 @@ CHANNEL with one connection per instance and fans events out to browsers.
 """
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Mapping
+import logging
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
 
+import psycopg
 from sqlalchemy import Connection, text
 
 from services.core.domain.events import Event
 
+log = logging.getLogger("fieldsure.events")
 CHANNEL = "fieldsure_events"
 MAX_PAYLOAD_BYTES = 7500  # Postgres limit is 8000
 
@@ -41,3 +45,24 @@ def publish(
         raise ValueError("event payload too large for NOTIFY; send ids, not bodies")
     conn.execute(text("SELECT pg_notify(:c, :p)"), {"c": CHANNEL, "p": body})
     return payload
+
+
+async def listen(
+    database_url: str, on_ready: Callable[[], None] | None = None
+) -> AsyncIterator[dict]:
+    """Yield every event published on CHANNEL. Reconnects if the connection drops."""
+    dsn = database_url.replace("+psycopg", "")
+    while True:
+        try:
+            connection = await psycopg.AsyncConnection.connect(dsn, autocommit=True)
+            async with connection as conn:
+                await conn.execute(f"LISTEN {CHANNEL}")
+                if on_ready:
+                    on_ready()
+                async for note in conn.notifies():
+                    yield json.loads(note.payload)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("event listener lost its connection, retrying")
+            await asyncio.sleep(1)

@@ -11,7 +11,7 @@ import uvicorn
 from services.core.app.auth import issue_token
 from services.core.app.main import create_app
 from services.core.db import seed
-from services.core.domain import bus
+from services.core.db.repo import bus
 from services.core.domain.events import Event
 
 pytestmark = pytest.mark.integrity

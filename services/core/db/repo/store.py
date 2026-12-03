@@ -10,16 +10,16 @@ from dataclasses import dataclass
 from sqlalchemy import Connection, text
 
 from services.core.domain.contracts import DraftBody
-from services.core.domain.patching import Catalog
-from services.core.domain.phase import (
+from services.core.domain.results import CoverageLine, PartInfo, StockLine
+from services.core.domain.rules.patching import Catalog
+from services.core.domain.rules.pricing import PricingInputs
+from services.core.domain.state.phase import (
     ApprovalState,
     ConfirmationState,
     DraftState,
     Phase,
     derive_phase,
 )
-from services.core.domain.pricing import PricingInputs
-from services.core.domain.results import CoverageLine, PartInfo, StockLine
 from services.core.domain.vocab import CLOSED_STATUSES, READ_ALL_ROLES
 
 _CLOSED = [s.value for s in CLOSED_STATUSES]

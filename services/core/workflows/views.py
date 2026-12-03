@@ -5,10 +5,10 @@ import uuid
 
 from sqlalchemy import Connection, text
 
-from services.core.domain import store
+from services.core.db.repo import store
 from services.core.domain.contracts import ErrorCode, ToolError
-from services.core.domain.gate import allowed_tools
 from services.core.domain.results import ApprovalView, DraftView, JobSummary
+from services.core.domain.state.gate import allowed_tools
 from services.core.domain.vocab import READ_ALL_ROLES
 
 

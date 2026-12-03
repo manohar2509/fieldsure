@@ -1,17 +1,14 @@
 """Turn a spoken part name into candidate parts.
 
 `match_part` is pure. Only an exact alias, part id or part name resolves. Anything looser is a
-question for the technician, never a guess. `resolve_part` loads the data and calls it.
+question for the technician, never a guess. `workflows.parts.resolve_part` loads the data and
+calls it.
 """
 from __future__ import annotations
 
 import unicodedata
 from collections.abc import Iterable, Mapping
 
-from sqlalchemy import Connection
-
-from services.core.domain import store
-from services.core.domain.contracts import ResolvePart
 from services.core.domain.results import PartInfo, ResolveResult
 
 
@@ -75,11 +72,3 @@ def match_part(
         return ResolveResult(status="ambiguous", candidates=found,
                              message="Ask the technician which part they mean")
     return ResolveResult(status="unknown", message="No matching part. Ask them to say it again")
-
-
-def resolve_part(
-    conn: Connection, call: ResolvePart, serial_no: str | None = None
-) -> ResolveResult:
-    """`serial_no` comes from the job, never from the model."""
-    fitted = None if serial_no is None else store.fitted_parts(conn, serial_no)
-    return match_part(call.spoken_name, store.load_parts(conn), store.load_aliases(conn), fitted)

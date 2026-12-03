@@ -2,7 +2,7 @@
 import pytest
 
 from services.core.domain.contracts import DraftLine
-from services.core.domain.pricing import PricingInputs, price_lines
+from services.core.domain.rules.pricing import PricingInputs, price_lines
 
 INPUTS = PricingInputs(
     contract_id="C7",

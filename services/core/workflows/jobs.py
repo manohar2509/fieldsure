@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from sqlalchemy import Connection
 
-from services.core.domain import store
+from services.core.db.repo import store
 from services.core.domain.contracts import ErrorCode, ToolError
-from services.core.domain.gate import allowed_tools
 from services.core.domain.results import JobContext
+from services.core.domain.state.gate import allowed_tools
 
 
 def not_assigned() -> ToolError:
