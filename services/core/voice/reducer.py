@@ -199,6 +199,7 @@ class _Run:
         s = self.s
         if s.idle_deadline is not None and at >= s.idle_deadline:
             self.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
+            _maybe_arm(self, at)  # playback may have ended while the grace period ran
         s = self.s
         if s.window is not None and at >= s.window.deadline:
             self.close_window("expired")
