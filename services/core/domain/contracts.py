@@ -2,6 +2,7 @@
 
 Money is integer paise. Quantities are integer base units (grams or pieces).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -16,6 +17,7 @@ Qty = int
 
 
 class ErrorCode(str, Enum):
+    FORBIDDEN = "FORBIDDEN"
     STALE_VERSION = "STALE_VERSION"
     STALE_TURN = "STALE_TURN"
     STALE_SESSION = "STALE_SESSION"
@@ -33,14 +35,14 @@ class ErrorCode(str, Enum):
     CONFIRMATION_EXPIRED = "CONFIRMATION_EXPIRED"
     DUPLICATE_OPERATION = "DUPLICATE_OPERATION"
     # Added 3 Dec 2026 (change request 3). Each comes from the spec or the gate.
-    ILLEGAL_STATE = "ILLEGAL_STATE"          # tool not allowed in the current phase
-    DUPLICATE_LINE = "DUPLICATE_LINE"        # add for a part already on the draft
-    UNKNOWN_LINE = "UNKNOWN_LINE"            # remove or change a part not on the draft
+    ILLEGAL_STATE = "ILLEGAL_STATE"  # tool not allowed in the current phase
+    DUPLICATE_LINE = "DUPLICATE_LINE"  # add for a part already on the draft
+    UNKNOWN_LINE = "UNKNOWN_LINE"  # remove or change a part not on the draft
     UNKNOWN_WAREHOUSE = "UNKNOWN_WAREHOUSE"  # stock source does not exist
-    CLARIFY = "CLARIFY"                      # raw phrase and quantity disagree (spec 7)
-    STOCK_CONFLICT = "STOCK_CONFLICT"        # lost the last-unit race (spec 9.4, T09)
+    CLARIFY = "CLARIFY"  # raw phrase and quantity disagree (spec 7)
+    STOCK_CONFLICT = "STOCK_CONFLICT"  # lost the last-unit race (spec 9.4, T09)
     OPERATION_CONFLICT = "OPERATION_CONFLICT"  # same operation id, different payload (T20)
-    OVER_RELEASE = "OVER_RELEASE"            # cancellation would release more than reserved (T21)
+    OVER_RELEASE = "OVER_RELEASE"  # cancellation would release more than reserved (T21)
 
 
 class RuleId(str, Enum):
@@ -118,6 +120,7 @@ def canonical_hash(body: DraftBody) -> str:
 
 
 # ---- tool inputs and outputs (every call carries expected_version) ----------
+
 
 class ToolContext(Model):
     session_id: str

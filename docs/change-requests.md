@@ -14,10 +14,10 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 7 | Phase is derived | Docs only, done |
 | 8 | Worker route for the stock refresh | Open, from the Worker agent, 3 Dec 2026 |
 | 9 | Voice socket messages | Approved 3 Dec 2026 (Web wrote the shapes, Voice builds the socket to match) |
-| 10 | Part name and unit on draft lines | Approved 3 Dec 2026, not applied yet (Core owns `results.py`) |
-| 11 | REST additions for approval, confirmation and receipts (`docs/api.md`) | Open, from Core, 3 Dec 2026 |
-| 12 | `FORBIDDEN` error code (`contracts.py`) | Open, from Core, 3 Dec 2026 |
-| 13 | Unique index on outbox (work order, seq) | Open, from Core, 3 Dec 2026 |
+| 10 | Part name and unit on draft lines | Approved 3 Dec 2026, applied in Core M2 |
+| 11 | REST additions for approval, confirmation and receipts (`docs/api.md`) | Approved 3 Dec 2026, applied in Core M2 |
+| 12 | `FORBIDDEN` error code (`contracts.py`) | Approved 3 Dec 2026, applied in Core M2 |
+| 13 | Unique index on outbox (work order, seq) | Approved 3 Dec 2026, applied in Core M2 |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -132,7 +132,7 @@ the demo. T23 is dropped.** The per-user and per-role checks stay: a technician 
 only assigned jobs, only a manager approves, and the tests for those remain. Multi-tenant
 support would need a tenant column on every table and is not planned.
 
-## 8. Worker route for the stock refresh (docs/api.md) - open
+## 8. Worker route for the stock refresh (docs/api.md) - approved
 
 **What:** add `POST /tasks/stock-refresh` to the fieldsure-worker section of `docs/api.md`. Body:
 `{"work_order_id": "WO-4412"}`. Reply: `{"from_mirror": false, "stock": [{"warehouse_id", "part_id",
@@ -187,7 +187,7 @@ applies to the `stock` lines of `JobContext`.
 **Why:** a technician needs to see "R410A refrigerant gas, 3000 g", not "RF-410A 3000". Until then the
 web shows the id and the raw number.
 
-## 11. REST additions for approval, confirmation and receipts (docs/api.md) - open
+## 11. REST additions for approval, confirmation and receipts (docs/api.md) - approved
 
 **What:** in the fieldsure-core table, add `GET /v1/approvals` (manager, ops) and widen the
 purpose column of three rows. Replace the Errors paragraph's second sentence with the status
@@ -211,7 +211,7 @@ button and the receipt view are built against them.
 
 **Needed by:** M2, before the Web and Voice sessions start.
 
-## 12. FORBIDDEN error code (contracts.py) - open
+## 12. FORBIDDEN error code (contracts.py) - approved
 
 **What:** add `FORBIDDEN = "FORBIDDEN"` to `ErrorCode`.
 
@@ -223,7 +223,7 @@ compares the two, so Web adds the same value.
 
 **Needed by:** M2.
 
-## 13. Unique index on outbox (work order, seq) (schema.sql) - open
+## 13. Unique index on outbox (work order, seq) (schema.sql) - approved
 
 **What:** an Alembic revision (0003) with `CREATE UNIQUE INDEX outbox_seq ON outbox (work_order_id, seq)`.
 No column changes.
@@ -233,3 +233,12 @@ work order lock, so two commits cannot take the same number. The index makes the
 a duplicate if that code is ever wrong, which the Worker's "send n + 1 only after n" rule depends on.
 
 **Needed by:** M2 (outbox rows are written by the commit).
+
+
+## Core M2 application, 3 Dec 2026
+
+Owner approved requests 11, 12 and 13 in the implementation handoff. Core implements
+the manager/pending/tap/receipt routes, FORBIDDEN and migration 0003 outbox_seq.
+Request 10 view fields are applied. Localized server read-back and the view-only
+confirmation card fields are documented in architecture.md sections 18.4 and 18.9.
+No frozen schema baseline or ERP adapter method was changed.

@@ -230,7 +230,7 @@ Scope tiers: must is M1 to M3, should is M4, could is the optional items above.
 
 ## 18. M2 contract: approval, confirmation and commit
 
-Status: written before the rule code (Core M2, 3 Dec 2026), so Voice, Worker and Web can build against it. Frozen files are not touched; what needs the owner is in `docs/change-requests.md` (11, 12, 13). Where this section and the code differ later, fix the section in the same commit.
+Status: written before the rule code (Core M2, 3 Dec 2026), so Voice, Worker and Web can build against it. Owner approved change requests 11, 12 and 13 on 3 Dec 2026; the REST routes, FORBIDDEN code and migration 0003 now implement them. Where this section and the code differ later, fix the section in the same commit.
 
 Words used below: the **envelope** is what every event already carries (`event`, `work_order_id`, `draft_id`, `version`, `correlation_id`, `ts`). **Data** fields are merged flat next to the envelope by `bus.publish`, so no data field may reuse an envelope name. An event is sent when its transaction commits, so a rolled-back change sends nothing. Every payload stays under the 7,500 byte limit: ids and short strings, never bodies.
 
@@ -309,7 +309,7 @@ Stock sources: warehouses of kind `van` and `depot` have inventory rows and are 
 
 ### 18.4 Read-back text and `critical`
 
-The server writes `readback_text` from the draft after the rules ran, in English, one paragraph, digits not words:
+The server writes `readback_text` from the draft after the rules ran, using `users.language`: `en`, romanized `hi-en` or romanized `te-en`. Missing or unsupported languages fall back to English. Templates live in pure `domain/readback.py`; quantities and money use digits and part names remain English. Telugu wording requires owner review. English example:
 
 ```
 Final: authorise repair. {line}. {line}. Customer charge ₹6,400. The repair is not complete yet. Say "haan confirm" to confirm.
@@ -319,7 +319,7 @@ A line is `{quantity} {part name}, {coverage}, from {warehouse name}`. Quantity:
 
 `critical` has these entries, in this order, without duplicates:
 
-1. the operation: `authorise|authorize`;
+1. the operation from the selected template: English `authorise|authorize`, Hinglish `repair ki manzoori`, Telugu-English `repair anumathi`;
 2. for each line: the part names, then the quantity;
    - part names: the part's full name and every alias of that part that names no other part anywhere in the catalogue, joined with `|`, lower case. "Pressure sensor" names three parts, so it is never accepted for any of them; "gas" and "r410a" are accepted for RF-410A;
    - quantity: pieces as the integer, for example `1`; grams as `{kg} kg|{grams} g` when 1,000 g or more, else `{grams} g`;
@@ -424,7 +424,31 @@ An unarmed window expires 120 s after `prepare_confirmation` and an armed one 30
 
 ### 18.8 Open questions for the owner
 
-1. **Procurement source.** It has no inventory rows, so nothing can be reserved there. The plan: such a line commits with `reserve: false` and the Worker raises a purchase request. If you want a reservation to exist there too, it needs a stock row for the procurement warehouse.
-2. **Read-back language.** The text is English in M2. The model is told to speak it as given, so a Hindi or Telugu technician hears English part names and numbers. Localised templates are possible later and only change the text and `critical`.
+1. **Procurement source, approved.** It has no inventory rows, so a line commits with `reserve: false`. The frozen ERP adapter has no purchase-request method. Worker explicitly skips procurement lines for ERP reservations and quotations and records the limitation. A future adapter extension is needed to fulfill procurement.
+2. **Read-back language, approved.** Localized server templates for `en`, `hi-en`, `te-en` follow users.language. Critical operation phrases are derived from the same template. Telugu wording is awaiting owner review.
 3. **One id per commit.** `receipt_id` equals `operation_id`; there is no short label like `R-4412-1`. A label can be derived from the work order and the commit count if the screens want one.
 4. **Approval notes** are kept in the audit log and sent in `approval.decided`, not in a column. A screen that loads late shows the decision but not the note.
+
+
+### 18.9 Implemented view and gateway details (3 Dec 2026)
+
+`DraftView.lines` and `JobContext.stock` include `name` and `unit` (`g` or `pc`),
+view-only fields excluded from canonical hashes (approved change request 10).
+`DraftView.confirmation` is null or `{state, readback_text, expires_at, version,
+canonical_hash}` for the current open unexpired window. `state` is `opened` or
+`armed`. This lets the technician see the exact server read-back for tap fallback
+and after reconnect. It exposes no nonce in REST writes.
+
+The internal `ConfirmRequest` in `domain/results.py` carries `draft_id`, `version`,
+`hash` (tap) or `nonce` (voice), `channel`, and for voice `session_id` and `turn`.
+The commit uses its own PostgreSQL fences in its owned transaction; callers cannot
+supply an in-memory authority. `begin` is the engine.begin callable. The optional
+fences parameter is retained for gateway call compatibility, not used for authority.
+Opened and armed confirmation events use `session_id:turn` as correlation_id,
+so an older gateway does not arm another session's window.
+
+Operation status is a read: it checks session and turn fences but does not require
+expected_version. With no draft and no operation id it returns IDLE with null
+operation_id, draft_id and version. Unknown or foreign operation ids are NOT_ASSIGNED.
+Pending approval amounts and lines always show the stored version/hash snapshot;
+approval re-prices and refuses a changed policy instead of approving unseen money.

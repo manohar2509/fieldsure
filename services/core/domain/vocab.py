@@ -3,6 +3,7 @@
 The values match the CHECK constraints in schema.sql. These are `StrEnum`, so they compare equal
 to the plain strings that come out of the database.
 """
+
 from __future__ import annotations
 
 from enum import StrEnum
@@ -36,3 +37,20 @@ class DraftKind(StrEnum):
     COMPLETE = "complete"
     CANCEL = "cancel"
     CREDIT_NOTE = "credit_note"
+
+
+class OutboxStatus(StrEnum):
+    PENDING = "PENDING"
+    SYNCED = "SYNCED"
+    FAILED = "FAILED"
+    SUPERSEDED = "SUPERSEDED"
+
+
+class WorkOrderStatus(StrEnum):
+    OPEN = "open"
+    AUTHORISED = "authorised"
+
+
+class ApprovalDecision(StrEnum):
+    APPROVED = "approved"
+    REJECTED = "rejected"

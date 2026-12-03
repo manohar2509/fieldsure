@@ -111,14 +111,16 @@ def test_patch_is_allowed_after_approval_started(phase):
 def test_confirmation_needs_drafting_or_approved():
     assert check_gate("prepare_confirmation", Phase.DRAFTING) is None
     assert check_gate("prepare_confirmation", Phase.APPROVED) is None
-    for phase in (Phase.IDLE, Phase.AWAITING_APPROVAL, Phase.READING_BACK,
-                  Phase.AWAITING_CONFIRMATION, Phase.COMMITTED):
+    assert check_gate("prepare_confirmation", Phase.READING_BACK) is None
+    assert check_gate("prepare_confirmation", Phase.AWAITING_CONFIRMATION) is None
+    for phase in (Phase.IDLE, Phase.AWAITING_APPROVAL, Phase.COMMITTED):
         assert check_gate("prepare_confirmation", phase) is not None
 
 
 def test_approval_request_only_while_drafting():
     assert check_gate("request_approval", Phase.DRAFTING) is None
     assert check_gate("request_approval", Phase.APPROVED) is not None
+    assert check_gate("request_approval", Phase.AWAITING_APPROVAL) is None
 
 
 def test_cancellation_only_on_finished_or_empty_work_order():
