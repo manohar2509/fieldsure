@@ -33,3 +33,25 @@ stale versions, mismatched approval, illegal state, missing/expired confirmation
 operation or stock conflicts and cap refusals return 409. Invalid request bodies return 422.
 DraftView includes optional confirmation (state, readback_text, expires_at, version,
 canonical_hash), so tap confirmation can display the server read-back after reconnect.
+
+M3 cancellation additions (approved CR15, `docs/M3-CONTRACT.md`): JobContext and
+DraftView expose `work_order_version`, `source_operation_id`, `reservation_lines`
+and `estimate_paise`. A reservation view contains `reservation_id`,
+`original_operation_id`, `original_line_no`, `part_id`, `name`, `unit`,
+`warehouse_id`, original `qty`, `remaining_qty`, `issued_qty`, `dispatched_qty`,
+`reserve`, `rate_paise` and `billable`. Dispatch is a subset of remaining quantity.
+DraftView also exposes optional `cancellation` metadata and `remaining_total_paise`.
+Proposals remain model tools; no free-form cancellation REST mutation exists.
+
+Cancellation receipts have kind `cancel`, outcome `LINES_CANCELLED` and additive
+`original_operation_id`, `released_paise`, `remaining_total_paise`. Receipt
+`total_paise` is the released authorisation value (sum of cancellation lines),
+while `remaining_total_paise` is the revised estimate. Neither is an invoice refund.
+`commit.done.total_paise` shows the revised estimate for cancellation.
+
+`GET /v1/approvals` adds `cancellations` (default empty): durable FYIs with
+`operation_id`, `original_operation_id`, `work_order_id`, `client_name`,
+`serial_no`, `reason`, `released_paise`, `remaining_total_paise`, `committed_at`.
+These have no approval action. Event `cancellation.fyi` contains operation IDs,
+reason, released value, remaining estimate and original `manager_id` if any,
+inside the usual job/draft/version envelope. Existing SSE role/assignment checks apply.
