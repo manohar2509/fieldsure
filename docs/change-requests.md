@@ -1,9 +1,20 @@
 # Change requests for frozen interfaces
 
-Core hit these while building M1. None is applied. Each needs the owner's approval, because
-`schema.sql`, `contracts.py`, `events.py` and `docs/api.md` are frozen.
+Core hit these while building M1. Each needs the owner's approval, because `schema.sql`,
+`contracts.py`, `events.py` and `docs/api.md` are frozen.
 
-## 1. Live session and fence storage (schema.sql)
+| # | Request | Status |
+|---|---|---|
+| 1 | Live session and fence storage | Approved 3 Dec 2026, applied in migration 0002 |
+| 2 | Parts per asset and multi-part aliases | Approved 3 Dec 2026, applied in migration 0002 |
+| 3 | Error codes in ErrorCode | Open |
+| 4 | Rule numbering | Open |
+| 5 | Phase is derived | Docs only, done |
+
+`schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
+top of it. Run `make migrate` after the database exists.
+
+## 1. Live session and fence storage (schema.sql) - applied
 
 **What:** a table for live sessions (session id, technician id, epoch, started and closed times),
 and new columns on `confirmations` for the actor, session id, session epoch, turn generation and
@@ -17,7 +28,15 @@ instance a reconnect can land elsewhere, and "one live session per technician" c
 
 **Needed by:** M2 (confirmation and commit).
 
-## 2. Parts registered per asset and ambiguous aliases (schema.sql)
+**Applied as:** `live_sessions` (one active session per user by a partial unique index, an epoch
+per user, a turn generation per session), and `confirmations.actor_id, session_id,
+session_epoch, turn, nonce` (nonce unique). One addition beyond the request: a partial unique
+index so a draft has at most one open confirmation window, which is spec section 6. The fence
+checks take a shared lock on the session row, so a barge-in or reconnect waits for a call that
+is already past its check. Lock order is now live session, work order, draft, confirmation.
+`domain/sessions.py` has `open_session`, `advance_turn`, `close_session` and `PgFences`.
+
+## 2. Parts registered per asset and ambiguous aliases (schema.sql) - applied
 
 **What:** an `equipment_parts (serial_no, part_id)` table, and `part_aliases` keyed by
 (alias, part_id) instead of alias alone.
@@ -29,6 +48,12 @@ parts (pressure sensor to PT-S and PT-D), limited to the parts registered for th
 cannot reproduce the spec scenario.
 
 **Needed by:** M1 demo of the clarification, and M2 rule R02.
+
+**Applied as:** `equipment_parts (serial_no, part_id)` and `part_aliases` keyed by
+(alias, part_id). `resolve_part` takes the job's `serial_no` (injected by the server, never by the
+model) and only counts parts fitted to that equipment. "Pressure sensor" is one part on VRF-02
+and a question between PT-S and PT-D on VRF-05. `apply_draft_patch` rejects a part that is not
+fitted to the job's equipment with UNKNOWN_PART.
 
 ## 3. Error codes for rejections that are not in ErrorCode (contracts.py)
 

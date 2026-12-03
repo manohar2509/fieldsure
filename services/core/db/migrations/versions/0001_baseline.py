@@ -28,7 +28,11 @@ TABLES = [
 
 
 def upgrade() -> None:
-    op.get_bind().exec_driver_sql(SCHEMA_SQL)
+    bind = op.get_bind()
+    # docker compose can apply schema.sql at database creation. Do not apply it twice.
+    if bind.exec_driver_sql("SELECT to_regclass('public.users')").scalar() is not None:
+        return
+    bind.exec_driver_sql(SCHEMA_SQL)
 
 
 def downgrade() -> None:

@@ -103,12 +103,12 @@ Phases: IDLE, DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONF
 | State | Where | Authority |
 |---|---|---|
 | Drafts, versions, hash, approvals, confirmation windows, session epoch, inventory, reservations, receipts, outbox, audit | Postgres | Only source of truth. Checked at commit under the lock order |
-| Turn generation | In memory per connection, re-checked at commit, recoverable from Postgres | Fence |
+| Live session, epoch and turn generation | Postgres table `live_sessions`, checked with a shared row lock at every mutation | Fence |
 | Transcripts, tool calls, voice activity timing, usage | Agent Engine Sessions | Log only |
 | ADK session state dictionary | Agent Engine Sessions | Read-only identity context (actor, job, tenant) set at creation |
 | Reducer working state | Memory | Rebuilt from Postgres on reconnect |
 
-Instances stay stateless. Cloud Run session affinity is best effort, so a reconnect can land anywhere. One active Live session per technician is enforced in Postgres.
+Instances stay stateless. Cloud Run session affinity is best effort, so a reconnect can land anywhere. One active Live session per technician is enforced in Postgres by a partial unique index. Lock order everywhere: live session, work order, draft, inventory, confirmation.
 
 ## 8. Agent session store
 

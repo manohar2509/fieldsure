@@ -99,32 +99,48 @@ def _part_info(row) -> PartInfo:
                     min_qty=row.min_qty, max_qty=row.max_qty)
 
 
-def resolve_part(conn: Connection, call: ResolvePart) -> ResolveResult:
-    """Exact alias, part id or part name resolves. Anything looser is a question, never a guess."""
+def resolve_part(
+    conn: Connection, call: ResolvePart, serial_no: str | None = None
+) -> ResolveResult:
+    """Exact alias, part id or part name resolves. Anything looser is a question, never a guess.
+
+    With `serial_no` (injected from the job, never from the model) only parts fitted to that
+    equipment count. One spoken name may match several parts; then the technician is asked.
+    """
     spoken = normalise(call.spoken_name)
     if not spoken:
         return ResolveResult(status="unknown", message="No part name was given")
-    parts = conn.execute(text("SELECT id, name, unit, min_qty, max_qty FROM parts")).all()
+    parts = {p.id: p for p in conn.execute(
+        text("SELECT id, name, unit, min_qty, max_qty FROM parts"))}
     aliases = conn.execute(text("SELECT alias, part_id FROM part_aliases")).all()
+    fitted = None if serial_no is None else {r[0] for r in conn.execute(
+        text("SELECT part_id FROM equipment_parts WHERE serial_no = :s"), {"s": serial_no})}
 
-    exact = {normalise(a.alias): a.part_id for a in aliases}
-    exact.update({normalise(p.id): p.id for p in parts})
-    exact.update({normalise(p.name): p.id for p in parts})
+    def pick(ids: set[str]) -> list[PartInfo]:
+        return [_part_info(parts[i]) for i in sorted(ids) if fitted is None or i in fitted]
+
+    exact: dict[str, set[str]] = {}
+    for a in aliases:
+        exact.setdefault(normalise(a.alias), set()).add(a.part_id)
+    for p in parts.values():
+        exact.setdefault(normalise(p.id), set()).add(p.id)
+        exact.setdefault(normalise(p.name), set()).add(p.id)
     if spoken in exact:
-        row = next(p for p in parts if p.id == exact[spoken])
-        return ResolveResult(status="resolved", candidates=[_part_info(row)])
+        found = pick(exact[spoken])
+        if len(found) == 1:
+            return ResolveResult(status="resolved", candidates=found)
+        if found:
+            return ResolveResult(status="ambiguous", candidates=found,
+                                 message="More than one part has that name. Ask which one")
+        return ResolveResult(status="unknown",
+                             message="That part is not fitted to this equipment")
 
     words = set(spoken.split())
-    close: dict[str, str] = {}
-    for a in aliases:
-        if words <= set(normalise(a.alias).split()):
-            close[a.part_id] = a.part_id
-    for p in parts:
-        if words <= set(normalise(p.name).split()):
-            close[p.id] = p.id
-    if close:
-        picked = [_part_info(p) for p in parts if p.id in close]
-        return ResolveResult(status="ambiguous", candidates=picked,
+    close: set[str] = {a.part_id for a in aliases if words <= set(normalise(a.alias).split())}
+    close |= {p.id for p in parts.values() if words <= set(normalise(p.name).split())}
+    found = pick(close)
+    if found:
+        return ResolveResult(status="ambiguous", candidates=found,
                              message="Ask the technician which part they mean")
     return ResolveResult(status="unknown", message="No matching part. Ask them to say it again")
 
@@ -135,13 +151,15 @@ def _correlation(ctx: ToolContext) -> str:
     return f"{ctx.session_id}:{ctx.turn_id}"
 
 
-def _apply(conn: Connection, lines: list[DraftLine], patch: ApplyDraftPatch):
+def _apply(conn: Connection, lines: list[DraftLine], patch: ApplyDraftPatch, serial_no: str):
     """Apply the patch to a copy of the lines. Returns (lines, None) or (None, rejection)."""
     out = [ln.model_copy() for ln in lines]
     by_part = {ln.part_id: ln for ln in out}
     limits = {r.id: (r.min_qty, r.max_qty) for r in conn.execute(
         text("SELECT id, min_qty, max_qty FROM parts"))}
     warehouses = {r[0] for r in conn.execute(text("SELECT id FROM warehouses"))}
+    fitted = {r[0] for r in conn.execute(
+        text("SELECT part_id FROM equipment_parts WHERE serial_no = :s"), {"s": serial_no})}
 
     def bad_qty(part_id: str, qty: int) -> ToolError | None:
         lo, hi = limits[part_id]
@@ -166,6 +184,9 @@ def _apply(conn: Connection, lines: list[DraftLine], patch: ApplyDraftPatch):
     for line in patch.add:
         if line.part_id not in limits:
             return None, ToolError(code=ErrorCode.UNKNOWN_PART, message=f"Unknown part {line.part_id}")
+        if line.part_id not in fitted:
+            return None, ToolError(code=ErrorCode.UNKNOWN_PART,
+                                   message=f"{line.part_id} is not fitted to this equipment")
         if line.part_id in by_part:
             return None, DomainRejection(code="DUPLICATE_LINE",
                                          message=f"{line.part_id} is already on the draft")
@@ -220,7 +241,7 @@ def apply_draft_patch(
                                    message="Only a repair authorisation draft can be patched here")
 
     old_lines = draft.body.lines if draft else []
-    new_lines, problem = _apply(conn, old_lines, patch)
+    new_lines, problem = _apply(conn, old_lines, patch, wo.serial_no)
     if problem is not None:
         return problem
     assert new_lines is not None

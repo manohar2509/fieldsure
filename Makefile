@@ -1,4 +1,6 @@
-.PHONY: dev test test-integrity lint deploy-staging promote reset-demo
+.PHONY: migrate dev test test-integrity lint deploy-staging promote reset-demo
+migrate:
+	python -m services.core.db.engine
 dev:
 	docker compose up --build
 test:
@@ -12,4 +14,4 @@ deploy-staging:
 promote:
 	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=prod
 reset-demo:
-	@echo "implemented in M1: POST /v1/admin/reset"
+	python -m services.core.db.seed

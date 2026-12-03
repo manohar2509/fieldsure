@@ -12,7 +12,7 @@ from sqlalchemy import Connection, text
 from services.core.domain.contracts import DraftBody, DraftLine, canonical_hash
 
 TABLES = [
-    "usage_meter", "audit_log", "outbox", "credit_notes", "completions",
+    "equipment_parts", "live_sessions", "usage_meter", "audit_log", "outbox", "credit_notes", "completions",
     "operation_lines", "operations", "confirmations", "approvals",
     "draft_versions", "drafts", "stock_mirror", "inventory", "warehouses",
     "work_orders", "equipment", "part_embeddings", "part_aliases", "parts",
@@ -42,6 +42,14 @@ ALIASES = [
     ("valve", "EV-01"), ("expansion valve", "EV-01"), ("eev", "EV-01"),
     ("gas", "RF-410A"), ("410 gas", "RF-410A"), ("r410", "RF-410A"), ("r410a", "RF-410A"),
     ("suction sensor", "PT-S"), ("discharge sensor", "PT-D"),
+    # One spoken name for two parts: the VRF-05 clarification scenario.
+    ("pressure sensor", "PT-S"), ("pressure sensor", "PT-D"),
+]
+
+# Parts fitted to each asset. VRF-02 has one pressure sensor, VRF-05 has two.
+EQUIPMENT_PARTS = [
+    ("VRF-02", "PT-01"), ("VRF-02", "EV-01"), ("VRF-02", "RF-410A"),
+    ("VRF-05", "PT-S"), ("VRF-05", "PT-D"), ("VRF-05", "RF-410A"),
 ]
 
 WAREHOUSES = [
@@ -82,6 +90,8 @@ def _load(conn: Connection) -> None:
     for serial, model in [("VRF-02", "VRF outdoor unit"), ("VRF-05", "VRF outdoor unit")]:
         conn.execute(text("INSERT INTO equipment VALUES (:s, 'CL-01', 'C7', :m)"),
                      {"s": serial, "m": model})
+    for serial, part in EQUIPMENT_PARTS:
+        conn.execute(text("INSERT INTO equipment_parts VALUES (:s, :p)"), {"s": serial, "p": part})
     for wo, serial, status in [("WO-4412", "VRF-02", "open"), ("WO-4301", "VRF-02", "completed"),
                                ("WO-4420", "VRF-05", "open")]:
         conn.execute(text("INSERT INTO work_orders (id, client_id, serial_no, assigned_to, status)"

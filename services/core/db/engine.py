@@ -28,3 +28,8 @@ def migrate(url: str | None = None, revision: str = "head") -> None:
     cfg = Config(str(ALEMBIC_INI))
     cfg.set_main_option("sqlalchemy.url", (url or database_url()).replace("%", "%%"))
     command.upgrade(cfg, revision)
+
+
+if __name__ == "__main__":
+    migrate()
+    print("database is at the latest revision")

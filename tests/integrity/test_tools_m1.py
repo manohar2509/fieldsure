@@ -95,7 +95,7 @@ def test_job_context_reports_open_draft_and_phase(conn, fences):
     ("valve", "EV-01"), ("EEV", "EV-01"), ("PT-01", "PT-01"), ("expansion valve", "EV-01"),
 ])
 def test_resolve_exact_names(conn, spoken, part):
-    r = tools.resolve_part(conn, ResolvePart(ctx=ctx(), spoken_name=spoken))
+    r = tools.resolve_part(conn, ResolvePart(ctx=ctx(), spoken_name=spoken), serial_no="VRF-02")
     assert r.status == "resolved" and [c.part_id for c in r.candidates] == [part]
 
 
