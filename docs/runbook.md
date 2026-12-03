@@ -77,6 +77,7 @@ Held one `run_live` open for 849 s, asking for a code word every 2 minutes.
 - What the reducer does instead: it keeps a timer. After 8 minutes it asks for a renewal at the next safe moment (never during read-back, waiting for a confirmation, a commit, or while someone is speaking). At 8 min 45 s it closes an open window, shows the tap button and renews. The reducer also handles a `GoAway` event, in case a future ADK version or the google-genai fallback yields one.
 - What can still go wrong: if a confirmation window is open when the provider's own `go_away` arrives (about 9 min), ADK reconnects at once and the read-back audio in flight is lost. The window then never arms (the playback or the critical fields do not match), so it fails closed to a retry or the tap. No wrong commit is possible. A 30 s window opened after 8 min 30 s can hit this.
 - This is a gap against `docs/architecture.md` section 4 ("renew only at safe moments"). It is closed for the common case by the timer and fails closed otherwise. The fallback if the owner wants it fully closed: drive `google-genai` directly behind the same `LiveModelAdapter`, which yields `go_away`. That means writing our own tool loop and reconnect code, about a day. I did not do it.
+- **Decision (owner, 3 Dec 2026): keep ADK with the timer.** No google-genai fallback for now.
 
 ### (e) `usage_metadata` for the cost meter
 
