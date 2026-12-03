@@ -15,6 +15,9 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 8 | Worker route for the stock refresh | Open, from the Worker agent, 3 Dec 2026 |
 | 9 | Voice socket messages | Approved 3 Dec 2026 (Web wrote the shapes, Voice builds the socket to match) |
 | 10 | Part name and unit on draft lines | Approved 3 Dec 2026, not applied yet (Core owns `results.py`) |
+| 11 | REST additions for approval, confirmation and receipts (`docs/api.md`) | Open, from Core, 3 Dec 2026 |
+| 12 | `FORBIDDEN` error code (`contracts.py`) | Open, from Core, 3 Dec 2026 |
+| 13 | Unique index on outbox (work order, seq) | Open, from Core, 3 Dec 2026 |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -183,3 +186,50 @@ applies to the `stock` lines of `JobContext`.
 
 **Why:** a technician needs to see "R410A refrigerant gas, 3000 g", not "RF-410A 3000". Until then the
 web shows the id and the raw number.
+
+## 11. REST additions for approval, confirmation and receipts (docs/api.md) - open
+
+**What:** in the fieldsure-core table, add `GET /v1/approvals` (manager, ops) and widen the
+purpose column of three rows. Replace the Errors paragraph's second sentence with the status
+table below. Request and reply shapes are in `docs/architecture.md` section 18.2; they are
+written there once so the code, the tests and this change request cannot differ.
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/v1/approvals` | manager, ops | Pending approvals, oldest first |
+| POST | `/v1/drafts/{id}/approve` | manager | Body: `version`, `hash`, `decision` (`approved` or `rejected`), optional `note`. Reply: `ok`, `draft_id`, `version`, `canonical_hash`, `decision`, `phase`, `allowed_tools` |
+| POST | `/v1/drafts/{id}/confirm` | technician | Tap confirm. Body: `version`, `hash`. Reply: `ok`, `replayed`, `outcome`, `receipt` |
+| GET | `/v1/receipts/{operation_id}` | any | Reply: `ok`, `work_order_id`, `draft_id`, `outcome`, `committed_at`, `receipt`, `erp` (`status`, `event_id`, `erp_ref`, `attempts`, `last_error`, `synced_at`) |
+
+Status per code: 403 `FORBIDDEN`; 404 `NOT_ASSIGNED`; 409 for `STALE_VERSION`, `APPROVAL_MISMATCH`,
+`ILLEGAL_STATE`, `APPROVAL_REQUIRED`, `CONFIRMATION_REQUIRED`, `CONFIRMATION_EXPIRED`,
+`OPERATION_CONFLICT`, `STOCK_CONFLICT`, `INSUFFICIENT_STOCK`, `TECH_CAP_EXCEEDED`,
+`CLIENT_CAP_EXCEEDED`; 422 for a body that fails validation.
+
+**Why:** the spec (T02, T04, T07, T08) needs these calls and the web manager screen, the tap
+button and the receipt view are built against them.
+
+**Needed by:** M2, before the Web and Voice sessions start.
+
+## 12. FORBIDDEN error code (contracts.py) - open
+
+**What:** add `FORBIDDEN = "FORBIDDEN"` to `ErrorCode`.
+
+**Why:** spec T02 needs a technician who calls the approval route to get 403. Every other
+rejection has a code, and `NOT_ASSIGNED` means "no such thing for you", which is a 404 and must
+stay indistinguishable from a missing id. A role refusal is a different answer and needs its own
+code so the screens can tell them apart. `apps/web/src/core/vocab.ts` mirrors the enum and a test
+compares the two, so Web adds the same value.
+
+**Needed by:** M2.
+
+## 13. Unique index on outbox (work order, seq) (schema.sql) - open
+
+**What:** an Alembic revision (0003) with `CREATE UNIQUE INDEX outbox_seq ON outbox (work_order_id, seq)`.
+No column changes.
+
+**Why:** `seq` orders the ERP writes of one work order. The commit assigns it while it holds the
+work order lock, so two commits cannot take the same number. The index makes the database refuse
+a duplicate if that code is ever wrong, which the Worker's "send n + 1 only after n" rule depends on.
+
+**Needed by:** M2 (outbox rows are written by the commit).
