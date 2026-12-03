@@ -278,7 +278,7 @@ and [allowed voucher type](https://github.com/frappe/erpnext/blob/version-15/erp
 M2 creates separate reservation lookup keys ending `:reservation:{line_no}`, quotation and visit
 keys ending `:quotation` and `:visit`. Covered-only operations skip the quotation. Procurement lines
 have no reservation or purchase request; their line numbers are recorded as `unsupported_procurement`
-in the outbox ERP references. A quotation may still estimate a billable procurement line.
+in the outbox ERP references. Billable procurement lines remain in the quotation so its total matches the authorised estimate; no procurement fulfillment is claimed.
 
 Validation used real local Postgres and fake ERP/HTTP transports only. Actual ERPNext record
 acceptance, ERP seed bindings, queue settings and staging end-to-end delivery remain deployment
@@ -287,3 +287,27 @@ checks; no cloud resources or live ERP records were changed.
 Worker validation at the M2 branch: `make lint` passed; `make test` passed 523 tests; the full
 real-Postgres selection passed 158 tests. Subsequent focused ERP regression tests passed 58 tests,
 including additional unknown-outcome recovery and queue-isolation cases. No live ERP calls.
+
+### Explicit background delivery deployment option
+
+The deployment scripts default `WORKER_OUTBOX_MODE=off`: request CPU only, zero minimum
+instances, and the recovery poller disabled. Pending authorisations remain visible until a task
+is delivered. Before the staging M2 smoke test, the owner must explicitly select `tasks`
+(recommended, existing Cloud Tasks queue) or `direct` (poller delivers itself). Both background
+modes set one minimum Worker instance and disable CPU throttling. **This incurs idle CPU and
+memory charges while enabled.** Keep the demo window bounded within the design's $100 budget;
+return the mode to `off` when background delivery is no longer needed. No deployment was run.
+
+Cloud Build and promotion expose `_WORKER_OUTBOX_MODE` and
+`_ERP_RESERVATION_BINDINGS_JSON` substitutions, defaulting to `off` and `{}`. A direct invocation
+of `infra/gcp/deploy.sh` accepts the matching environment variables. Task mode supplies
+`TASKS_QUEUE_PATH` (defaults to the existing `fieldsure-outbox` queue) and `WORKER_URL` automatically.
+The existing IAM setup script now grants the Worker the queue enqueuer role and permission to
+act as the task-invoker account, in addition to Core. The owner must apply these IAM changes
+before task mode. Queue retry policy should use exponential backoff (2 to 300 seconds); the
+poller re-enqueues an undelivered event after 60 seconds and ERP record keys make duplicates safe.
+
+The Worker deployment now passes environment configuration through a temporary JSON env file,
+so comma-containing reservation binding objects remain intact. No secrets are written there;
+ERP credentials still use the existing Secret Manager bindings. Shell syntax checks passed;
+these script changes have not been executed against Google Cloud.

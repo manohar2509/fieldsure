@@ -11,6 +11,8 @@ substitutions:
   _REGISTRY: asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images
   _ERP_MODE: fake
   _ERP_BASE_URL: ""
+  _WORKER_OUTBOX_MODE: "off"
+  _ERP_RESERVATION_BINDINGS_JSON: "{}"
 
 steps:
   # A throwaway Postgres for the integrity tests. The steps share the `cloudbuild` network, so the
@@ -84,4 +86,6 @@ steps:
       - GCP_REGION=$_REGION
       - ERP_MODE=$_ERP_MODE
       - ERP_BASE_URL=$_ERP_BASE_URL
+      - WORKER_OUTBOX_MODE=$_WORKER_OUTBOX_MODE
+      - ERP_RESERVATION_BINDINGS_JSON=$_ERP_RESERVATION_BINDINGS_JSON
     args: [infra/gcp/deploy.sh, staging, "${BUILD_ID}"]
