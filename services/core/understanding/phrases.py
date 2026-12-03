@@ -47,7 +47,9 @@ def canonical_text(text: str) -> str:
             out.append("g")
         else:
             out.append(tok.strip("-'"))
-    return " ".join(t for t in out if t)
+    # Currency words vary in mixed language transcripts; the amount remains critical.
+    return " ".join(t for t in out if t not in {"rupee", "rupees", "rupaye", "rupay",
+                                               "rupey", "rs", "रुपये", "రూపాయలు", ""})
 
 
 def _has_tokens(haystack: list[str], needle: list[str]) -> bool:

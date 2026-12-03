@@ -111,6 +111,9 @@ def on_event(state: VoiceState, event: Event) -> tuple[VoiceState, tuple[Action,
     if state.closed:
         return state, ()
     run = _Run(state)
+    # Expire before handling inputs: a delayed final transcript must never beat the timer.
+    if state.window is not None and state.window.armed and event.at >= state.window.deadline:
+        run.close_window("expired")
     _HANDLERS[type(event)](run, event)
     run.settle(event.at)
     return run.s, tuple(run.acts)
@@ -290,7 +293,7 @@ def _on_input_transcript(r: _Run, e: m.InputTranscript) -> None:
         r.do(m.Log("late transcript of an earlier utterance ignored"))
         return
     if matches_confirmation(e.text):
-        r.confirm(w, "voice")
+        r.confirm(w, "push_to_talk" if s.mode is Mode.PTT else "voice")
     else:
         r.close_window("not_a_confirmation")
 
@@ -471,7 +474,9 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
         decision = e.data.get("decision")
         if decision == "approved":
             r.set(phase=Phase.APPROVED, approved=True)
-            r.queue_injection(f"[system] approval granted for draft v{e.version}",
+            r.queue_injection(
+                f"[system] approval granted for draft v{e.version}. "
+                "Call get_operation_status before speaking, then prepare_confirmation if allowed.",
                               f"{key}:approved")
         else:
             r.set(phase=Phase.DRAFTING, approved=False)
@@ -491,6 +496,10 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
         r.set(committing=False, window=None, phase=r.phase_after_window(), readback_text="")
         code = e.data.get("code", "UNKNOWN")
         r.queue_injection(f"[system] request rejected: {code}", f"{key}:rejected:{code}")
+    elif e.kind == "erp.sync" and e.data.get("state") == "synced":
+        operation = e.data.get("operation_id", e.draft_id)
+        r.queue_injection(f"[system] ERP sync completed for operation {operation}. "
+                          "Call get_operation_status before speaking.", f"erp.synced:{operation}")
     elif e.kind == "erp.sync" and e.data.get("state") == "failed":
         r.queue_injection(f"[system] sync failed for draft v{e.version}", f"{key}:sync-failed")
 
@@ -501,8 +510,10 @@ def _on_window_signal(r: _Run, e: m.DomainSignal) -> None:
         r.set(window=Window(nonce=str(e.data["nonce"]), draft_id=e.draft_id, version=e.version,
                             critical=tuple(e.data.get("critical", ()))),
               phase=Phase.READING_BACK, readback_text=r.s.turn_text)
-    elif state == "closed":
-        # Postgres already closed it, so there is nothing to tell the executor.
+    elif state == "closed" and r.s.window is not None and (
+        e.data.get("nonce") in (None, r.s.window.nonce)
+    ):
+        # A delayed close of the replaced window must not close the new one.
         r.close_window(str(e.data.get("reason", "closed")), tell_executor=False)
 
 
