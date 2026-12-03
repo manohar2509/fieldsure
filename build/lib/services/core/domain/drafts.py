@@ -1,0 +1,175 @@
+"""apply_draft_patch: change the draft, bump the version, supersede what no longer matches.
+
+The caller owns the transaction: commit after a successful call, roll back on a returned error.
+The model never writes to the database. The voice layer calls this with context it injects
+itself (actor, job, session, turn), and the model supplies only the patch.
+"""
+from __future__ import annotations
+
+from sqlalchemy import Connection, text
+
+from services.core.domain import audit, bus, patching, pricing, store
+from services.core.domain.contracts import (
+    ApplyDraftPatch,
+    DraftBody,
+    ErrorCode,
+    ToolContext,
+    ToolError,
+    canonical_hash,
+)
+from services.core.domain.events import Event
+from services.core.domain.fences import Fences, check_fences
+from services.core.domain.gate import allowed_tools, check_gate
+from services.core.domain.jobs import not_assigned
+from services.core.domain.phase import Phase
+from services.core.domain.results import PatchResult
+from services.core.domain.vocab import DraftKind, DraftStatus, Role
+
+TOOL = "apply_draft_patch"
+
+
+def _correlation(ctx: ToolContext) -> str:
+    return f"{ctx.session_id}:{ctx.turn_id}"
+
+
+def _load_target(
+    conn: Connection, ctx: ToolContext, wo: store.WorkOrder
+) -> tuple[store.DraftRow | None, Phase] | ToolError:
+    """Lock and load the draft this call is about, then run the phase gate."""
+    draft = (store.load_draft(conn, ctx.draft_id, lock=True) if ctx.draft_id
+             else store.current_draft(conn, wo.id, lock=True))
+    if draft is not None and draft.work_order_id != wo.id:
+        return ToolError(code=ErrorCode.ILLEGAL_STATE, message="That draft is for another job")
+    phase = store.phase_of(conn, draft)
+    version = draft.state.version if draft else None
+    if (rejected := check_gate(TOOL, phase, version)) is not None:
+        return rejected
+    return draft, phase
+
+
+def _check_version(
+    ctx: ToolContext, draft: store.DraftRow | None, phase: Phase
+) -> ToolError | None:
+    """A stale call is rejected, never fixed up (non-negotiable 4)."""
+    if draft is None:
+        if ctx.expected_version not in (None, 0):
+            return ToolError(code=ErrorCode.STALE_VERSION, message="There is no draft yet")
+        return None
+    version = draft.state.version
+    if ctx.draft_id is None:
+        return ToolError(code=ErrorCode.STALE_VERSION, current_version=version,
+                         message=f"A draft already exists (draft_id {draft.id}). Read it first")
+    if ctx.expected_version != version:
+        return ToolError(code=ErrorCode.STALE_VERSION, current_version=version,
+                         message="The draft changed. Read it again before patching")
+    if draft.kind != DraftKind.AUTHORISE:
+        return ToolError(code=ErrorCode.ILLEGAL_STATE, phase=phase.value,
+                         message="Only a repair authorisation draft can be patched here")
+    return None
+
+
+def _write_version(
+    conn: Connection, wo: store.WorkOrder, draft: store.DraftRow | None, body: DraftBody,
+    digest: str,
+) -> tuple[str, int]:
+    """Insert the first version or update to the next one, and keep the history row."""
+    as_json = body.model_dump_json()
+    if draft is None:
+        draft_id = str(conn.execute(
+            text("INSERT INTO drafts (work_order_id, kind, version, status, canonical_hash, body)"
+                 " VALUES (:w, :k, 1, :s, :h, CAST(:b AS jsonb)) RETURNING id"),
+            {"w": wo.id, "k": DraftKind.AUTHORISE.value, "s": DraftStatus.OPEN.value,
+             "h": digest, "b": as_json}).scalar_one())
+        version = 1
+    else:
+        draft_id, version = draft.id, draft.state.version + 1
+        conn.execute(
+            text("UPDATE drafts SET version = :v, status = :s, canonical_hash = :h,"
+                 " body = CAST(:b AS jsonb) WHERE id = CAST(:d AS uuid)"),
+            {"v": version, "s": DraftStatus.OPEN.value, "h": digest, "b": as_json, "d": draft_id})
+    conn.execute(
+        text("INSERT INTO draft_versions (draft_id, version, canonical_hash, body)"
+             " VALUES (CAST(:d AS uuid), :v, :h, CAST(:b AS jsonb))"),
+        {"d": draft_id, "v": version, "h": digest, "b": as_json})
+    return draft_id, version
+
+
+def _supersede(conn: Connection, draft_id: str) -> tuple[int, int]:
+    """A material change ends every approval and open confirmation window of the old version."""
+    approvals = conn.execute(
+        text("UPDATE approvals SET superseded = true WHERE draft_id = CAST(:d AS uuid)"
+             " AND NOT superseded RETURNING id"), {"d": draft_id}).all()
+    windows = conn.execute(
+        text("UPDATE confirmations SET closed = true WHERE draft_id = CAST(:d AS uuid)"
+             " AND NOT closed AND accepted_at IS NULL RETURNING id"), {"d": draft_id}).all()
+    return len(approvals), len(windows)
+
+
+def _announce(
+    conn: Connection, actor_id: str, wo_id: str, corr: str, draft_id: str, version: int,
+    digest: str, superseded: int, closed: int,
+) -> None:
+    audit.record(conn, corr, actor_id, "draft.patched",
+                 {"draft_id": draft_id, "version": version, "hash": digest,
+                  "superseded_approvals": superseded, "closed_windows": closed})
+    def emit(event: Event, data: dict | None = None) -> None:
+        bus.publish(conn, event, work_order_id=wo_id, correlation_id=corr, draft_id=draft_id,
+                    version=version, data=data)
+
+    emit(Event.DRAFT_PATCHED, {"hash": digest})
+    if superseded:
+        emit(Event.APPROVAL_SUPERSEDED, {"count": superseded})
+    if closed:
+        emit(Event.CONFIRMATION_WINDOW, {"state": "closed"})
+
+
+def apply_draft_patch(
+    conn: Connection,
+    actor_id: str,
+    work_order_id: str,
+    patch: ApplyDraftPatch,
+    fences: Fences,
+) -> PatchResult | ToolError:
+    ctx = patch.ctx
+    if (stale := check_fences(fences, actor_id, ctx)) is not None:
+        return stale
+    user = store.get_user(conn, actor_id)
+    wo = store.lock_work_order(conn, work_order_id)  # lock order: work order, then draft
+    if wo is None or not store.can_access(user, wo) or (user and user.role != Role.TECHNICIAN):
+        return not_assigned()
+
+    target = _load_target(conn, ctx, wo)
+    if isinstance(target, ToolError):
+        return target
+    draft, phase = target
+    if (problem := _check_version(ctx, draft, phase)) is not None:
+        return problem
+
+    new_lines = patching.apply_patch(draft.body.lines if draft else [], patch,
+                                     store.load_catalog(conn, wo.serial_no))
+    if isinstance(new_lines, ToolError):
+        return new_lines
+    inputs = store.load_pricing_inputs(conn, wo.serial_no)
+    priced = pricing.price_lines(new_lines, inputs)
+    notes = patch.notes if patch.notes is not None else (draft.body.notes if draft else "")
+    body = DraftBody(work_order_id=wo.id, kind=DraftKind.AUTHORISE.value, lines=priced,
+                     contract_id=inputs.contract_id, notes=notes)
+    digest = canonical_hash(body)
+
+    if draft is not None and digest == draft.state.canonical_hash:
+        # Nothing material changed: no new version, approvals and windows stay valid.
+        if body.notes != draft.body.notes:
+            conn.execute(
+                text("UPDATE drafts SET body = CAST(:b AS jsonb) WHERE id = CAST(:d AS uuid)"),
+                {"b": body.model_dump_json(), "d": draft.id})
+        return PatchResult(draft_id=draft.id, version=draft.state.version, canonical_hash=digest,
+                           lines=priced, changed=False, phase=phase.value,
+                           allowed_tools=allowed_tools(phase))
+
+    draft_id, version = _write_version(conn, wo, draft, body, digest)
+    superseded, closed = _supersede(conn, draft_id)
+    _announce(conn, actor_id, wo.id, _correlation(ctx), draft_id, version, digest,
+              superseded, closed)
+    return PatchResult(draft_id=draft_id, version=version, canonical_hash=digest, lines=priced,
+                       changed=True, superseded_approvals=superseded, phase=Phase.DRAFTING.value,
+                       allowed_tools=allowed_tools(Phase.DRAFTING))

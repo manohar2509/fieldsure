@@ -1,17 +1,51 @@
+# Local stack. The database is plain Postgres 16; on Google Cloud the same code talks to Cloud SQL
+# and only DATABASE_URL changes. Data lives in the pgdata volume until `make db-reset`.
+# Fixed project name, so every git worktree shares one local database and one port.
+name: fieldsure
+
 services:
   db:
     image: postgres:16
-    environment: { POSTGRES_USER: fieldsure, POSTGRES_PASSWORD: fieldsure, POSTGRES_DB: fieldsure }
-    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: fieldsure
+      POSTGRES_PASSWORD: fieldsure
+      POSTGRES_DB: fieldsure
+    ports: ["${FIELDSURE_DB_PORT:-5432}:5432"]
     volumes:
-      - ./services/core/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fieldsure -d fieldsure"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   core:
     build: { context: ., dockerfile: services/core/Dockerfile }
-    env_file: .env
-    depends_on: [db]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside the compose network the database host is `db`, not localhost.
+      DATABASE_URL: postgresql+psycopg://fieldsure:fieldsure@db:5432/fieldsure
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-dev-only-change-me-dev-only-change-me}
+    # Migrations are idempotent, so applying them on every start is safe.
+    command: >
+      sh -c "python -m services.core.db.engine &&
+             uvicorn services.core.app.main:app --host 0.0.0.0 --port 8080"
+    depends_on:
+      db: { condition: service_healthy }
     ports: ["8080:8080"]
+
   worker:
     build: { context: ., dockerfile: services/worker/Dockerfile }
-    env_file: .env
-    depends_on: [db]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://fieldsure:fieldsure@db:5432/fieldsure
+    depends_on:
+      db: { condition: service_healthy }
     ports: ["8081:8080"]
+
+volumes:
+  pgdata:
