@@ -143,4 +143,37 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Screens" });
     expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ops"]);
   });
+
+  it("sets the page language from the signed-in user's profile", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url === "/v1/auth/config")
+          return Promise.resolve(
+            new Response(JSON.stringify({ google_client_id: null, demo_login_enabled: false })),
+          );
+        if (url === "/v1/auth/refresh")
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                access_token: "t",
+                token_type: "bearer",
+                expires_in: 900,
+                user: techUser,
+              }),
+            ),
+          );
+        if (url === "/v1/events") return new Promise(() => {});
+        if (url === "/v1/jobs") return Promise.resolve(new Response("[]"));
+        return Promise.resolve(new Response("{}"));
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/tech"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await screen.findByText(/Ravi · technician/);
+    expect(document.documentElement.lang).toBe("hi-Latn");
+  });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { asLang, LANG_ATTR } from "./core/copy";
 import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
 import {
@@ -42,6 +43,11 @@ export function App() {
       active = false;
     };
   }, []);
+
+  const signedInLanguage = session?.user.language;
+  useEffect(() => {
+    document.documentElement.lang = LANG_ATTR[asLang(signedInLanguage)];
+  }, [signedInLanguage]);
 
   async function handleSignOut() {
     await logoutSession().catch(() => undefined);

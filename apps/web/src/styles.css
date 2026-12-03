@@ -1,20 +1,50 @@
 :root {
-  --bg: #f6f7f9;
+  --bg: #f4f6f8;
   --card: #fff;
-  --text: #1b1f24;
-  --muted: #5b6573;
-  --line: #d6dbe2;
-  --accent: #0b5cad;
-  --warn-bg: #fff4d6;
-  --warn-text: #5c4300;
-  --error: #a4161a;
+  --text: #0f1419;
+  --muted: #3d4753;
+  --line: #6b7684;
+  --line-soft: #d6dbe2;
+  --accent: #0a4f96;
+  --on-accent: #fff;
+  --go: #09602a;
+  --on-go: #fff;
+  --stop: #a30f14;
+  --on-stop: #fff;
+  --warn-bg: #fff1c7;
+  --warn-text: #4a3500;
+  --ok-bg: #e6f4ea;
+  --error: #a30f14;
+  --focus: #b35c00;
+  --border: 1px;
+  --space: 0.75rem;
   font-family:
     system-ui,
     -apple-system,
     "Segoe UI",
+    "Noto Sans",
+    "Noto Sans Devanagari",
+    "Noto Sans Telugu",
     sans-serif;
+  font-size: 18px;
+  line-height: 1.45;
   color: var(--text);
   background: var(--bg);
+  color-scheme: light;
+}
+
+/* "Bright sun": pure black on white, thicker borders, no grey text. */
+:root.bright-sun {
+  --bg: #fff;
+  --text: #000;
+  --muted: #000;
+  --line: #000;
+  --line-soft: #000;
+  --accent: #003a75;
+  --go: #004d1a;
+  --stop: #8a0000;
+  --error: #8a0000;
+  --border: 2px;
 }
 
 * {
@@ -23,6 +53,17 @@
 
 body {
   margin: 0;
+  background: var(--bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 h1,
@@ -70,7 +111,10 @@ nav {
 
 nav a {
   color: var(--accent);
-  padding: 0.25rem 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0 0.25rem;
 }
 
 nav a[aria-current="page"] {
@@ -96,20 +140,56 @@ input {
   font: inherit;
 }
 
+button,
+select {
+  min-height: 3.5rem;
+}
+
 button {
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.375rem;
+  padding: 0 1.25rem;
+  border: var(--border) solid var(--accent);
+  border-radius: 0.5rem;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
+}
+
+select,
+input {
+  min-height: 3.5rem;
+  padding: 0 0.75rem;
+}
+
+/* The one main action on a screen. */
+button.primary {
+  min-height: 4.5rem;
+  width: 100%;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+button.go {
+  background: var(--go);
+  border-color: var(--go);
+  color: var(--on-go);
+}
+
+button.stop {
+  background: var(--stop);
+  border-color: var(--stop);
+  color: var(--on-stop);
+}
+
+button.secondary {
+  background: var(--card);
+  color: var(--accent);
 }
 
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 a:focus-visible {
-  outline: 3px solid #f0a000;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -140,7 +220,6 @@ button:disabled {
 
 .stack input {
   width: 100%;
-  min-height: 2.75rem;
 }
 
 .two-column {
@@ -157,7 +236,7 @@ button:disabled {
 
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
+  border: var(--border) solid var(--line-soft);
   border-radius: 0.5rem;
   padding: 1rem;
   margin: 1rem 0;
@@ -260,13 +339,17 @@ tfoot td {
   font-weight: 700;
 }
 
-.row {
+/* Neighbouring buttons are never closer than 12 px. */
+.row,
+.actions,
+.action-row {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 fieldset {
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-soft);
   margin: 0.75rem 0;
 }
 
@@ -277,7 +360,7 @@ fieldset label {
 
 .ptt {
   width: 100%;
-  min-height: 4rem;
+  min-height: 4.5rem;
   font-size: 1.1rem;
 }
 
