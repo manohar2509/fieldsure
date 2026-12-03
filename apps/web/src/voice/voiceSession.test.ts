@@ -1,0 +1,161 @@
+import { describe, expect, it, vi } from "vitest";
+import type { AudioEngine, AudioEngineEvents } from "./audioEngine";
+import { int16ToBytes } from "./pcm";
+import { encodeMessage, type ClientMessage } from "./protocol";
+import { VoiceSession } from "./voiceSession";
+import type { VoiceAction } from "./voiceState";
+
+class FakeSocket {
+  static OPEN = 1;
+  readyState = 1;
+  binaryType = "";
+  sent: (string | ArrayBuffer)[] = [];
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  send(data: string | ArrayBuffer) {
+    this.sent.push(data);
+  }
+  close = vi.fn();
+  receive(data: string | ArrayBuffer) {
+    this.onmessage?.({ data } as MessageEvent);
+  }
+  get json(): ClientMessage[] {
+    return this.sent.filter((d): d is string => typeof d === "string").map((d) => JSON.parse(d));
+  }
+  get audio() {
+    return this.sent.filter((d) => typeof d !== "string");
+  }
+}
+
+async function setup() {
+  vi.stubGlobal("WebSocket", FakeSocket);
+  const socket = new FakeSocket();
+  const engine = {
+    start: vi.fn().mockResolvedValue(undefined),
+    stop: vi.fn(),
+    play: vi.fn(),
+    flush: vi.fn(),
+  };
+  let events!: AudioEngineEvents;
+  const actions: VoiceAction[] = [];
+  const session = new VoiceSession({
+    token: "tok",
+    workOrderId: "WO-4412",
+    createSocket: () => socket as unknown as WebSocket,
+    createEngine: (e) => {
+      events = e;
+      return engine as AudioEngine;
+    },
+    dispatch: (a) => actions.push(a),
+  });
+  const started = session.start();
+  socket.onopen?.();
+  await started;
+  return { session, socket, engine, events, actions };
+}
+
+const frame = Int16Array.from([1, 2, 3]);
+
+describe("VoiceSession", () => {
+  it("sends the token in the first message, not in a URL, then starts the audio", async () => {
+    const { socket, engine, actions } = await setup();
+    expect(socket.json[0]).toEqual({
+      type: "hello",
+      token: "tok",
+      work_order_id: "WO-4412",
+      mode: "listening",
+    });
+    expect(engine.start).toHaveBeenCalled();
+    expect(actions.at(-1)).toEqual({ type: "open" });
+  });
+
+  it("sends microphone frames as binary while listening", async () => {
+    const { socket, events } = await setup();
+    events.onFrame(frame);
+    expect(socket.audio).toEqual([int16ToBytes(frame)]);
+  });
+
+  it("sends audio in push-to-talk only while the button is held", async () => {
+    const { session, socket, events } = await setup();
+    session.setMode("ptt");
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    session.pttDown();
+    events.onFrame(frame);
+    session.pttUp();
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(1);
+    expect(socket.json.map((m) => m.type)).toEqual(["hello", "set_mode", "ptt_start", "ptt_stop"]);
+  });
+
+  it("flushes playback first and then tells the server when the technician speaks over the reply", async () => {
+    const { socket, engine, events, actions } = await setup();
+    events.onPlaybackStart();
+    events.onVoice("start");
+    expect(engine.flush).toHaveBeenCalledTimes(1);
+    expect(socket.json.at(-1)).toEqual({ type: "interrupt" });
+    expect(actions).toContainEqual({ type: "barge_in" });
+  });
+
+  it("does not interrupt when nothing is playing", async () => {
+    const { socket, engine, events } = await setup();
+    events.onVoice("start");
+    expect(engine.flush).not.toHaveBeenCalled();
+    expect(socket.json.map((m) => m.type)).toEqual(["hello"]);
+  });
+
+  it("plays binary audio from the server and drops queued audio on a flush message", async () => {
+    const { socket, engine } = await setup();
+    socket.receive(int16ToBytes(frame));
+    expect(engine.play).toHaveBeenCalledWith(frame);
+    socket.receive(encodeMessage({ type: "flush" }));
+    expect(engine.flush).toHaveBeenCalled();
+  });
+
+  it("reports the end of playback to the server", async () => {
+    const { socket, events } = await setup();
+    events.onPlaybackStart();
+    events.onPlaybackDone();
+    expect(socket.json.at(-1)).toEqual({ type: "playback_done" });
+  });
+
+  it("sends the tap confirmation bound to version and hash", async () => {
+    const { session, socket } = await setup();
+    session.tapConfirm("D-1", 4, "abcd");
+    expect(socket.json.at(-1)).toEqual({
+      type: "tap_confirm",
+      draft_id: "D-1",
+      version: 4,
+      hash: "abcd",
+    });
+  });
+
+  it("reports a refused microphone and stops", async () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const socket = new FakeSocket();
+    const actions: VoiceAction[] = [];
+    const engine = {
+      start: vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError")),
+      stop: vi.fn(),
+      play: vi.fn(),
+      flush: vi.fn(),
+    };
+    const session = new VoiceSession({
+      token: "t",
+      workOrderId: "WO-1",
+      createSocket: () => socket as unknown as WebSocket,
+      createEngine: () => engine,
+      dispatch: (a) => actions.push(a),
+    });
+    const started = session.start();
+    socket.onopen?.();
+    await started;
+    expect(actions.at(-1)).toMatchObject({
+      type: "closed",
+      error: expect.stringContaining("Microphone permission"),
+    });
+    expect(engine.stop).toHaveBeenCalled();
+  });
+});
