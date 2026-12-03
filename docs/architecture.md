@@ -424,7 +424,7 @@ An unarmed window expires 120 s after `prepare_confirmation` and an armed one 30
 
 ### 18.8 Open questions for the owner
 
-1. **Procurement source, approved.** It has no inventory rows, so a line commits with `reserve: false`. The frozen ERP adapter has no purchase-request method. Worker explicitly skips procurement lines for ERP reservations and quotations and records the limitation. A future adapter extension is needed to fulfill procurement.
+1. **Procurement source, approved.** It has no inventory rows, so a line commits with `reserve: false`. The frozen ERP adapter has no purchase-request method. Worker creates no stock reservation or purchase request for procurement lines and records the limitation. Billable procurement lines remain quoted so the ERP quotation total matches the authorised estimate; no fulfillment is claimed. A future adapter extension is needed to fulfill procurement.
 2. **Read-back language, approved.** Localized server templates for `en`, `hi-en`, `te-en` follow users.language. Critical operation phrases are derived from the same template. Telugu wording is awaiting owner review.
 3. **One id per commit.** `receipt_id` equals `operation_id`; there is no short label like `R-4412-1`. A label can be derived from the work order and the commit count if the screens want one.
 4. **Approval notes** are kept in the audit log and sent in `approval.decided`, not in a column. A screen that loads late shows the decision but not the note.

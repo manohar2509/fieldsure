@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from enum import StrEnum
 
 from pydantic import ValidationError
 from sqlalchemy import Connection, Engine, exists, func, select, update
@@ -15,15 +14,9 @@ from sqlalchemy import Connection, Engine, exists, func, select, update
 from services.core.db.repo import bus
 from services.core.db.tables import outbox
 from services.core.domain.events import Event
+from services.core.domain.vocab import OutboxStatus
 from services.worker.erp.base import ErpAdapter, ErpError, ErpRejected
 from services.worker.outbox.payload import Snapshot
-
-
-class DeliveryState(StrEnum):
-    PENDING = "PENDING"
-    SYNCED = "SYNCED"
-    FAILED = "FAILED"
-    SUPERSEDED = "SUPERSEDED"
 
 
 @dataclass(frozen=True)
@@ -37,9 +30,9 @@ def pending_events(conn: Connection, limit: int = 100) -> list[str]:
     previous = outbox.alias("previous")
     blocked = exists(select(previous.c.id).where(
         previous.c.work_order_id == outbox.c.work_order_id,
-        previous.c.seq < outbox.c.seq, previous.c.status != DeliveryState.SYNCED))
+        previous.c.seq < outbox.c.seq, previous.c.status != OutboxStatus.SYNCED))
     return list(conn.execute(select(outbox.c.event_id).where(
-        outbox.c.status == DeliveryState.PENDING, ~blocked,
+        outbox.c.status == OutboxStatus.PENDING, ~blocked,
     ).order_by(outbox.c.id).limit(limit)).scalars())
 
 
@@ -49,11 +42,11 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
                            .with_for_update()).mappings().first()
         if row is None:
             return Delivery(event_id, "missing")
-        if row["status"] != DeliveryState.PENDING:
+        if row["status"] != OutboxStatus.PENDING:
             return Delivery(event_id, row["status"])
         predecessor = conn.execute(select(outbox.c.id).where(
             outbox.c.work_order_id == row["work_order_id"], outbox.c.seq < row["seq"],
-            outbox.c.status != DeliveryState.SYNCED).limit(1)).first()
+            outbox.c.status != OutboxStatus.SYNCED).limit(1)).first()
         if predecessor:
             return Delivery(event_id, "blocked", 5)
         attempts = row["attempts"] + 1
@@ -66,17 +59,17 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
             refs = authorise(erp, snapshot)
         except (ErpError, ValidationError) as err:
             retryable = isinstance(err, ErpError) and err.retryable
-            state = DeliveryState.PENDING if retryable else DeliveryState.FAILED
+            state = OutboxStatus.PENDING if retryable else OutboxStatus.FAILED
             conn.execute(update(outbox).where(outbox.c.id == row["id"]).values(
                 status=state, attempts=attempts, last_error=str(err)[:2000]))
             if not retryable:
                 _publish(conn, row, "failed")
             return Delivery(event_id, state, min(300, 2 ** min(attempts, 9)) if retryable else 0)
         conn.execute(update(outbox).where(outbox.c.id == row["id"]).values(
-            status=DeliveryState.SYNCED, attempts=attempts, erp_ref=json.dumps(refs),
+            status=OutboxStatus.SYNCED, attempts=attempts, erp_ref=json.dumps(refs),
             last_error=None, synced_at=func.clock_timestamp()))
         _publish(conn, row, "synced")
-        return Delivery(event_id, DeliveryState.SYNCED)
+        return Delivery(event_id, OutboxStatus.SYNCED)
 
 
 def _publish(conn, row, state):
