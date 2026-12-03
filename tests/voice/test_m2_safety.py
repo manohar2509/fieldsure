@@ -32,3 +32,16 @@ def test_localized_readback_keeps_english_parts_quantity_and_money_critical():
     assert readback_matches("Final repair manzoor. 2 kilo gas. Customer charge 6,400 rupaye", critical)
     assert readback_matches("Repair anumatinchu. gas 2 kg. 6400 రూపాయలు", critical)
     assert not readback_matches("Repair manzoor. gas 3 kilo. 6400 rupaye", critical)
+
+
+def test_indian_currency_grouping_matches_critical_amount():
+    assert readback_matches("Customer charge ₹1,23,456.50", ["123456.50"])
+    assert not readback_matches("Customer charge ₹1,23,456.50", ["123456.51"])
+
+
+def test_unarmed_window_expires_after_server_readback_timeout():
+    sim = Sim()
+    sim.open_window()
+    acts = sim.wait(121)
+    assert of(acts, m.CloseWindow)[0].reason == "expired"
+    assert sim.state.window is None

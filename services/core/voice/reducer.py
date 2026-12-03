@@ -112,7 +112,7 @@ def on_event(state: VoiceState, event: Event) -> tuple[VoiceState, tuple[Action,
         return state, ()
     run = _Run(state)
     # Expire before handling inputs: a delayed final transcript must never beat the timer.
-    if state.window is not None and state.window.armed and event.at >= state.window.deadline:
+    if state.window is not None and event.at >= state.window.deadline:
         run.close_window("expired")
     _HANDLERS[type(event)](run, event)
     run.settle(event.at)
@@ -194,7 +194,7 @@ class _Run:
         if s.idle_deadline is not None and at >= s.idle_deadline:
             self.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
         s = self.s
-        if s.window is not None and s.window.armed and at >= s.window.deadline:
+        if s.window is not None and at >= s.window.deadline:
             self.close_window("expired")
         if s.speech_open and not s.ptt_active and at - s.speech_since > SPEECH_OPEN_MAX_S:
             self.set(speech_open=False)
@@ -508,7 +508,8 @@ def _on_window_signal(r: _Run, e: m.DomainSignal) -> None:
     state = e.data.get("state")
     if state == "opened" and e.draft_id is not None and e.version is not None:
         r.set(window=Window(nonce=str(e.data["nonce"]), draft_id=e.draft_id, version=e.version,
-                            critical=tuple(e.data.get("critical", ()))),
+                            critical=tuple(e.data.get("critical", ())),
+                            deadline=e.at + float(e.data.get("ttl_s", 120.0))),
               phase=Phase.READING_BACK, readback_text=r.s.turn_text)
     elif state == "closed" and r.s.window is not None and (
         e.data.get("nonce") in (None, r.s.window.nonce)
