@@ -14,3 +14,4 @@ eval/results/*.csv
 .DS_Store
 build/
 .mypy_cache/
+apps/web/src/api/schema.gen.ts
