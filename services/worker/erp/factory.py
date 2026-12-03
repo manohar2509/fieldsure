@@ -32,6 +32,11 @@ def make_adapter(env: Mapping[str, str] | None = None) -> ErpAdapter:
             raise RuntimeError("ERP_WAREHOUSE_MAP_JSON must be a JSON object") from err
         if not isinstance(wh_map, dict):
             raise RuntimeError("ERP_WAREHOUSE_MAP_JSON must be a JSON object")
+        for key, binding in bindings.items():
+            if isinstance(binding, dict) and isinstance(binding.get("warehouse"), str):
+                parts = key.split(":", 2)
+                if len(parts) == 3 and parts[2] not in wh_map:
+                    wh_map[parts[2]] = binding["warehouse"]
         return ErpNextAdapter(env["ERP_BASE_URL"], env["ERP_API_KEY"], env["ERP_API_SECRET"],
                               reservation_bindings=bindings, warehouse_map=wh_map)
     raise RuntimeError(f"ERP_MODE must be fake or erpnext, not {mode!r}")
