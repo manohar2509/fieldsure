@@ -43,12 +43,6 @@ export function OpsTeamPanel({
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseSummary[]>([]);
   const { toasts, push, dismiss } = useToasts();
-  const setError = (text: string | null) => {
-    if (text) push(text, true);
-  };
-  const setNotice = (text: string | null) => {
-    if (text) push(text);
-  };
   const [invited, setInvited] = useState<{ name: string; email: string; role: UserRole } | null>(
     null,
   );
@@ -77,12 +71,12 @@ export function OpsTeamPanel({
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load team");
+        push(err instanceof Error ? err.message : "Failed to load team", true);
       });
     return () => {
       active = false;
     };
-  }, [api, reloadKey]);
+  }, [api, reloadKey, push]);
 
   async function handleInvite(event: FormEvent) {
     event.preventDefault();
@@ -107,7 +101,7 @@ export function OpsTeamPanel({
       setInvited({ name: created.name, email: email.trim(), role: created.role });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not invite this person. Try again.");
+      push(err instanceof Error ? err.message : "Could not invite this person. Try again.", true);
     }
   }
 
@@ -116,14 +110,14 @@ export function OpsTeamPanel({
     const nextStatus = u.status === "disabled" ? "active" : "disabled";
     try {
       await api.updateUser(u.id, { status: nextStatus });
-      setNotice(
+      push(
         nextStatus === "disabled"
           ? `${u.name} can no longer sign in.`
           : `${u.name} can sign in again.`,
       );
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change this person. Try again.");
+      push(err instanceof Error ? err.message : "Could not change this person. Try again.", true);
     }
   }
 
@@ -132,19 +126,19 @@ export function OpsTeamPanel({
     try {
       const res = await api.assignWorkOrder(workOrderId, techId);
       const tech = users.find((u) => u.id === res.assigned_to);
-      setNotice(`${res.id} is now with ${tech ? tech.name : res.assigned_to}.`);
+      push(`${res.id} is now with ${tech ? tech.name : res.assigned_to}.`);
       onAssigned();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not assign this job. Try again.");
+      push(err instanceof Error ? err.message : "Could not assign this job. Try again.", true);
     }
   }
 
   async function copyInvite(email: string) {
     try {
       await navigator.clipboard?.writeText(inviteLink(email));
-      setNotice(`Invite link for ${email} copied.`);
+      push(`Invite link for ${email} copied.`);
     } catch {
-      setNotice(`Could not copy. The link is ${inviteLink(email)}`);
+      push(`Could not copy. The link is ${inviteLink(email)}`);
     }
   }
 

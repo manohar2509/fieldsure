@@ -143,6 +143,7 @@ button.primary-choice {
 
 .job-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.125rem;
   width: 100%;
   min-height: 4.5rem;

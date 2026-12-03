@@ -33,6 +33,60 @@ describe("Ops screen", () => {
     expect(rows[1]).not.toHaveTextContent("draft.patched");
   });
 
+  it("filters events by work order and by words", async () => {
+    const fake = fakes();
+    renderWith(fake, <Ops />);
+    await screen.findByText("Nothing has happened yet.");
+    fake.emit({
+      event: "draft.patched",
+      work_order_id: "WO-4412",
+      correlation_id: "c-1",
+      version: 2,
+    });
+    fake.emit({
+      event: "commit.done",
+      work_order_id: "WO-4420",
+      correlation_id: "c-2",
+      version: 3,
+    });
+    await screen.findByRole("table");
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Work order"), "WO-4420");
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText(/Saved to the database/)).toBeInTheDocument();
+    expect(screen.queryByText(/The order was changed/)).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Work order"), "");
+    await userEvent.type(screen.getByLabelText("Search events"), "changed");
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.queryByText(/Saved to the database/)).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Search events"), "zzz");
+    expect(screen.getByText("No events match this filter.")).toBeInTheDocument();
+  });
+
+  it("shows events as stacked cards, not a table, on a phone", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    const fake = fakes();
+    renderWith(fake, <Ops />);
+    await screen.findByText("Nothing has happened yet.");
+    fake.emit({
+      event: "commit.done",
+      work_order_id: "WO-4412",
+      correlation_id: "c-2",
+      version: 3,
+    });
+    const list = await screen.findByRole("list", { name: "Events" });
+    expect(within(list).getByText("Saved to the database (version 3)")).toBeInTheDocument();
+    expect(within(list).getByText("WO-4412")).toBeInTheDocument();
+    expect(within(list).queryByText("c-2")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
   it("shows the stream status", async () => {
     renderWith(fakes(), <Ops />);
     expect(await screen.findByText(/Live updates: connected/)).toBeInTheDocument();
