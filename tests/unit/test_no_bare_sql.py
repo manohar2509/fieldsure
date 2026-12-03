@@ -1,19 +1,21 @@
 """Queries are written with SQLAlchemy Core against db/tables.py, not as SQL strings.
 
 Raw SQL is allowed only where it belongs: migrations (DDL) and the seed's one TRUNCATE.
+This covers Core and the worker.
 """
 import ast
 import re
 from pathlib import Path
 
 CORE = Path("services/core")
+ROOTS = (CORE, Path("services/worker"))
 ALLOWED = (CORE / "db" / "migrations", CORE / "db" / "seed.py")
 SQL_STRING = re.compile(r"\b(SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b",
                         re.DOTALL)
 
 
 def checked_files():
-    for path in sorted(CORE.rglob("*.py")):
+    for path in sorted(p for root in ROOTS for p in root.rglob("*.py")):
         if not any(path == a or a in path.parents for a in ALLOWED):
             yield path
 

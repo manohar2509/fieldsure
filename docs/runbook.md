@@ -130,3 +130,57 @@ Cloud SQL (not created yet; about $8 to $10 a month while it runs, so ask first)
 - Run the migrations as a one-off job or through the Cloud SQL Auth Proxy with
   `make migrate DB_URL=...`. Do not rely on the app container for production migrations.
 
+
+## Worker and platform (M1)
+
+### ERP adapters (`services/worker/erp`)
+- `ERP_MODE=fake` (default) uses `FakeErpAdapter`: stock equals the demo seed (van V-17 has RF-410A
+  5000 g, the depot has PT-01 1), and a repeated write with the same event id returns the same record.
+- `ERP_MODE=erpnext` uses `ErpNextAdapter` and needs `ERP_BASE_URL`, `ERP_API_KEY` and
+  `ERP_API_SECRET`. M1 builds `get_stock` only (Frappe `Bin`, actual and reserved quantity). Writes
+  raise `NotImplementedError` until M2.
+- An ERPNext item code is our part id and an ERPNext warehouse name is our warehouse id. Quantities
+  must be whole base units; a fraction is refused, not rounded.
+- Reads time out after 3 s to connect and 5 s to read, and are tried 3 times on a timeout, a 429 or
+  a 5xx. Any other 4xx, or a reply that is not the expected JSON, is `ErpRejected` at once.
+
+### Stock mirror (`services/worker/stock/mirror.py`)
+`stock_for_job(conn, erp, work_order_id)` reads the stock of the parts fitted to the job's equipment
+and replaces their `stock_mirror` rows. If the ERP is unreachable, rows under 60 seconds old are
+used and `from_mirror` is true, but only when every part has one; otherwise `ErpUnavailable`
+("ask the technician to wait"). A refused request (`ErpRejected`) never falls back to the mirror.
+Nothing calls it yet: see change request 8 in `docs/change-requests.md`.
+
+### Worker app
+Run it with `uvicorn services.worker.main:app` or `docker compose up worker`. `/healthz` is open.
+`/tasks/*` need a Google ID token from `fieldsure-tasks-invoker` and answer 501 until M2 and M4.
+Set `TASKS_OIDC_AUDIENCE` (the worker's URL) and `TASKS_INVOKER_EMAIL`; without them the task
+routes answer 503. `deploy.sh` sets both.
+
+### Checks
+`make lint`, `make test` and `make test-integrity` cover the worker. `tests/unit/test_architecture.py`
+holds the worker layer rules, and `test_no_bare_sql.py` scans the worker too.
+
+### Pipeline and GCP setup (`infra/gcp`)
+Written and read through, never run (3 Dec 2026). `gcloud` flags were checked against `--help` only.
+Run once, in this order, after the owner approves the costs:
+
+| Step | Script | What it does | Cost |
+|---|---|---|---|
+| 1 | `setup-iam.sh` | Creates `fieldsure-build`, grants the roles each account needs | none |
+| 2 | `setup-secrets.sh` | DB password, JWT key, database URLs, ERP key slots in Secret Manager | cents |
+| 3 | `setup-cloudsql.sh` | Instance `fieldsure-db`, databases `fieldsure_staging` and `fieldsure_prod`, user | about $10 to $12 a month |
+| 4 | `make deploy-staging` | `cloudbuild.yaml`: lint, tests, build, push, then `deploy.sh staging` | free tier |
+| 5 | `make promote TAG=<build id>` | `promote.yaml`: `deploy.sh prod` with an image from staging | none |
+
+`deploy.sh` runs the migrations as a Cloud Run job, deploys core (public, JWT) and worker (private),
+and lets the invoker call the worker. Services and secrets are named `fieldsure-core`,
+`fieldsure-worker` (prod) and the same with `-staging`. Staging runs `ERP_MODE=fake` unless
+`_ERP_MODE=erpnext` and `_ERP_BASE_URL` are passed to the build. Roll back by shifting traffic to the
+previous revision:
+
+```bash
+gcloud run services update-traffic fieldsure-core --region asia-south1 --to-revisions=<revision>=100
+```
+
+Not built yet: the smoke test step (M2 onward), Cloud Scheduler, monitoring and alerts.
