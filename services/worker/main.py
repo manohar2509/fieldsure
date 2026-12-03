@@ -1,24 +1,15 @@
-"""fieldsure-worker entry point (Cloud Tasks and Scheduler only). Stubs until M2."""
-from fastapi import FastAPI, HTTPException
+"""fieldsure-worker entry point (Cloud Tasks and Scheduler only). Routes follow docs/api.md."""
+from fastapi import FastAPI
 
-app = FastAPI(title="fieldsure-worker")
-
-
-@app.get("/healthz")
-def healthz() -> dict:
-    return {"ok": True, "service": "worker"}
+from services.worker.lifespan import lifespan
+from services.worker.routes import routers
 
 
-@app.post("/tasks/sync")
-def sync():
-    raise HTTPException(status_code=501, detail="sync not implemented yet")
+def create_app() -> FastAPI:
+    app = FastAPI(title="fieldsure-worker", lifespan=lifespan)
+    for router in routers:
+        app.include_router(router)
+    return app
 
 
-@app.post("/tasks/report")
-def report():
-    raise HTTPException(status_code=501, detail="report not implemented yet")
-
-
-@app.post("/tasks/reconcile")
-def reconcile():
-    raise HTTPException(status_code=501, detail="reconcile not implemented yet")
+app = create_app()
