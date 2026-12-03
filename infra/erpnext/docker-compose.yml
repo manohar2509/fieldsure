@@ -1,0 +1,101 @@
+# Local ERPNext v15 Docker backup (for Mac / fallback if Frappe Cloud trial expires).
+# Usage:
+#   docker compose -f infra/erpnext/docker-compose.yml up -d
+#   Site will be available at http://localhost:8080 (Administrator / admin)
+
+services:
+  db:
+    image: mariadb:10.6
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+    volumes:
+      - erpnext-db-data:/var/lib/mysql
+    healthcheck:
+      test: mysqladmin ping -h localhost --password=admin
+      interval: 5s
+      retries: 10
+
+  redis-cache:
+    image: redis:6.2-alpine
+
+  redis-queue:
+    image: redis:6.2-alpine
+
+  configurator:
+    image: frappe/erpnext:v15
+    command:
+      - bash
+      - -c
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache "redis://redis-cache:6379";
+        bench set-config -g redis_queue "redis://redis-queue:6379";
+        bench set-config -g redis_socketio "redis://redis-queue:6379";
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+
+  create-site:
+    image: frappe/erpnext:v15
+    command:
+      - bash
+      - -c
+      - >
+        wait-for-it -t 120 db:3306;
+        if [ ! -d sites/frontend ]; then
+          bench new-site --mariadb-user-host-login-scope=% --db-root-password=admin --admin-password=admin --install-app erpnext frontend;
+          bench --site frontend set-config developer_mode 1;
+        fi
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+
+  backend:
+    image: frappe/erpnext:v15
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+    depends_on:
+      create-site:
+        condition: service_completed_successfully
+
+  frontend:
+    image: frappe/erpnext:v15
+    command: nginx-entrypoint.sh
+    environment:
+      BACKEND: backend:8000
+      FRAPPE_SITE_NAME_HEADER: frontend
+    ports:
+      - "8080:8080"
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+    depends_on:
+      backend:
+        condition: service_started
+
+  queue-short:
+    image: frappe/erpnext:v15
+    command: bench worker --queue short,default
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  erpnext-db-data:
+  erpnext-sites:

@@ -398,3 +398,21 @@ Still required before marking the M2 staging gate passed:
 The Python run emits upstream FastAPI/httpx deprecation and ADK experimental-store
 warnings. They did not fail validation. No Gemini or ERPNext network call is part
 of the automated tests recorded above.
+
+## Live ERPNext v15 & Local `frappe_docker` Backup (3 Dec 2026)
+
+### Frappe Cloud ERPNext v15 (`https://erpnext-fieldsure.m.frappe.cloud`)
+Live verification completed against Company `CoolServ` (`abbr: CS`) with `ERP_MODE=erpnext` and credentials in local `.env` (gitignored, no secrets in repo):
+- Stock Reservation enabled in `Stock Settings`.
+- Custom fields added: unique `fieldsure_event_id` on `Stock Reservation Entry`, `Quotation`, `Maintenance Visit`, `Stock Entry`, `Sales Invoice`; `fieldsure_last_event_id` (`allow_on_submit=1`) on `Stock Reservation Entry` and `Quotation`.
+- Property Setter `Stock Reservation Entry-reserved_qty-allow_on_submit=1` added so M3 partial reservation releases (`PUT reserved_qty`) succeed after submission.
+- Seeded `CL-01`, warehouses `V-17 - CS` and `DEPOT-MADHAPUR - CS` (mapped via `ERP_WAREHOUSE_MAP_JSON`), items `RF-410A` (`Gram`, HSN 8-digit for `india_compliance`), `PT-01`/`EV-01`/`PT-S`/`PT-D` (`Nos`), serial nos `VRF-02`/`VRF-05`, opening stock `MAT-STE-00001` (`5000` g and `1` pc), and submitted Sales Order `SAL-ORD-2026-00002` with `reserve_stock=0` so FieldSure owns `Stock Reservation Entry` creation.
+- Live API smoke verified: `get_stock`, `reserve` + duplicate idempotency (`MAT-SRE-2026-00004`), partial `release_quantity` (2000 -> 500), full `release_quantity` (500 -> 0), `create_quotation` + `amend_quotation` (`SAL-QTN-2026-00001`), and `upsert_visit` (`MAT-MVS-2026-00001`, including mandatory `service_person` and `work_done` fields).
+
+### Local Mac `frappe_docker` Backup (`infra/erpnext/`)
+- `frappe/erpnext:v15` image pulled locally (`docker pull frappe/erpnext:v15`).
+- Compose stack and instructions in `infra/erpnext/docker-compose.yml` and `infra/erpnext/README.md` (`http://localhost:8080`, `Administrator` / `admin`) as a \$0 offline fallback if the Frappe Cloud trial expires.
+
+### Local Full-Stack Rehearsal (`Core :8000` + `Worker :8001` + `Web :5173`)
+- Verified `ADC_OK` (GCP Application Default Credentials), Postgres 16 migrated & seeded, Core (`:8000`), Worker (`:8001`, `ERP_MODE=erpnext`), and Web (`:5173`) running together.
+- Verified in browser: `/ops` (`Event stream: connected`, jobs `WO-4301`/`WO-4412`/`WO-4420`, `Stale approval` stress check -> `blocked (APPROVAL_REQUIRED)`) and `/tech` (`WO-4412` + `Start talking` microphone UI).
