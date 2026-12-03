@@ -36,13 +36,22 @@ class ErpNextAdapter(ErpAdapter):
     def __init__(self, base_url: str, api_key: str, api_secret: str, *,
                  transport: httpx.BaseTransport | None = None,
                  sleep: Callable[[float], None] = time.sleep,
-                 reservation_bindings: dict | None = None) -> None:
+                 reservation_bindings: dict | None = None,
+                 warehouse_map: dict[str, str] | None = None) -> None:
         self._client = httpx.Client(
             base_url=base_url, timeout=TIMEOUT, transport=transport,
             headers={"Authorization": f"token {api_key}:{api_secret}",
                      "Accept": "application/json"})
         self._sleep = sleep
         self._reservation_bindings = reservation_bindings or {}
+        self._warehouse_map = dict(warehouse_map or {})
+        self._reverse_warehouse_map = {v: k for k, v in self._warehouse_map.items()}
+
+    def _erp_warehouse(self, warehouse_id: str) -> str:
+        return self._warehouse_map.get(warehouse_id, warehouse_id)
+
+    def _fs_warehouse(self, erp_warehouse: str) -> str:
+        return self._reverse_warehouse_map.get(erp_warehouse, erp_warehouse)
 
     def close(self) -> None:
         self._client.close()
@@ -57,9 +66,15 @@ class ErpNextAdapter(ErpAdapter):
         }
         rows = self._get("/api/resource/Bin", params)
         try:
-            return [StockLevel(warehouse_id=row["warehouse"], part_id=row["item_code"],
-                               actual_qty=_whole(row["actual_qty"]),
-                               reserved_qty=_whole(row["reserved_qty"])) for row in rows]
+            return [
+                StockLevel(
+                    warehouse_id=self._fs_warehouse(row["warehouse"]),
+                    part_id=row["item_code"],
+                    actual_qty=_whole(row["actual_qty"]),
+                    reserved_qty=_whole(row["reserved_qty"]),
+                )
+                for row in rows
+            ]
         except (KeyError, TypeError) as err:
             raise ErpRejected("ERPNext Bin row is missing a field") from err
 
@@ -78,9 +93,14 @@ class ErpNextAdapter(ErpAdapter):
                 or any(type(binding.get(k)) is not int or binding[k] < qty
                        for k in ("available_qty", "voucher_qty"))):
             raise ErpRejected(f"ERP reservation binding missing or invalid for {key}")
+        wh_name = (
+            binding["warehouse"]
+            if isinstance(binding.get("warehouse"), str) and binding.get("warehouse")
+            else self._erp_warehouse(warehouse_id)
+        )
         return self._create(event_id, "Stock Reservation Entry", {
             **{k: binding[k] for k in (*required_text, "available_qty", "voucher_qty")},
-            "item_code": part_id, "warehouse": warehouse_id, "reserved_qty": qty,
+            "item_code": part_id, "warehouse": wh_name, "reserved_qty": qty,
             "voucher_type": "Sales Order", "reservation_based_on": "Qty", "docstatus": 1,
         })
 
@@ -232,12 +252,16 @@ class ErpNextAdapter(ErpAdapter):
 
     def upsert_visit(self, event_id: str, work_order_id: str, data: dict) -> ErpRef:
         work_order = data["work_order"]
+        summary = f"{data.get('outcome', 'Authorised')} ({data['operation_id']})"
+        service_person = work_order.get("service_person") or "Sales Team"
         return self._create(event_id, "Maintenance Visit", {
             "customer": work_order["client_id"],
             "mntc_date": data["committed_at"][:10],
             "maintenance_type": "Unscheduled", "completion_status": "Partially Completed",
             "purposes": [{"item_code": line["part_id"],
                           "serial_no": work_order["serial_no"],
+                          "service_person": service_person,
+                          "work_done": summary,
                           "description": f"Authorised by {data['operation_id']}"}
                          for line in data["lines"]],
         })
@@ -248,7 +272,7 @@ class ErpNextAdapter(ErpAdapter):
         items = [
             {
                 "item_code": line["part_id"],
-                "s_warehouse": line["warehouse_id"],
+                "s_warehouse": self._erp_warehouse(line["warehouse_id"]),
                 "qty": line["qty"],
             }
             for line in lines
@@ -358,7 +382,7 @@ class ErpNextAdapter(ErpAdapter):
         if (
             doc.get("reservation_based_on") != "Qty"
             or doc.get("item_code") != part_id
-            or doc.get("warehouse") != warehouse_id
+            or doc.get("warehouse") not in (warehouse_id, self._erp_warehouse(warehouse_id))
             or doc.get("fieldsure_event_id") != original_event_id
         ):
             raise ErpRejected("ERPNext reservation identity mismatch")
