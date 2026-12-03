@@ -3,12 +3,13 @@
 One LISTEN connection per instance feeds every browser. A slow browser gets a `resync` event
 instead of blocking the others: the screen should then reload its state from the API.
 """
+
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 from services.core.db.repo import bus
 
@@ -60,7 +61,9 @@ class EventHub:
         finally:
             self._subs.discard(q)
 
-    async def stream(self) -> AsyncIterator[str]:
+    async def stream(
+        self, visible: Callable[[dict], Awaitable[bool]] | None = None
+    ) -> AsyncIterator[str]:
         with self.subscribe() as q:
             yield ": connected\n\n"
             while True:
@@ -69,4 +72,5 @@ class EventHub:
                 except TimeoutError:
                     yield ": ping\n\n"
                     continue
-                yield to_sse(payload)
+                if visible is None or await visible(payload):
+                    yield to_sse(payload)
