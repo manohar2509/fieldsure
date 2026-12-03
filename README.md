@@ -6,6 +6,9 @@ Team Vaani. Build with Google Gemini, Track 2 (Voice-Driven Agentic Workflow).
 
 Status: M1 merged; M2 safe authorisation implemented and verified locally on `codex/m2-integration`. Live Gemini, ERPNext and staging acceptance remain to be rehearsed. See `docs/architecture.md` section 18 for the contract, `docs/runbook.md` for verification and setup, and `docs/spec-v4.2.md` for the safety model.
 
+Next: [M2 to M3 handoff](docs/M2-M3-HANDOFF.md), including the merge recommendation,
+live acceptance gate and cancellation implementation plan.
+
 ## Run locally
 ```
 cp .env.example .env

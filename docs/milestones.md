@@ -2,6 +2,21 @@
 
 Each milestone ends with a working deploy on staging and a passing smoke test. Agents: Core, Voice, Worker (worker and platform), Web (web and evidence). Times are targets for the weekend and move with the real deadline.
 
+## Current checkpoint, 3 December 2026
+
+M1 is merged on remote main. M2 is implemented and verified locally on
+`codex/m2-integration`; staging, spoken Gemini and live ERPNext acceptance remain
+open. See [the M2 to M3 handoff](M2-M3-HANDOFF.md) for the publication/merge
+recommendation, verification limits, live gate and concrete M3 work split.
+
+The lists below retain the original plan, not a declaration that every listed
+test or deployment has passed. Several M3 voice safeguards and approval
+supersession are already implemented in M2 and should be extended, not rebuilt.
+T12 and T21 need the pending cancellation path. T23 was dropped under approved
+single-tenant scope (change request 6); all other named cases need an explicit
+test/evidence mapping. The M3 ERP contract must address partial reservation release
+and quotation amendment before parallel implementation changes frozen interfaces.
+
 ## M0 Foundations (this PR)
 Repo, CLAUDE.md, docs, frozen interfaces, stubs, CI. Human setup: GCP project and credits, budget alerts, APIs on, ERPNext trial, local tools.
 Done when: PR merged, full spec and design docs in `docs/`, `make test` green, GCP and ERPNext accounts ready.

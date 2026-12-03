@@ -2,6 +2,11 @@
 
 ## Current implementation checkpoint, 3 Dec 2026
 
+Read [the M2 to M3 transition handoff](M2-M3-HANDOFF.md) for the merge
+recommendation, verified checkpoint, outstanding live acceptance, cancellation
+contract gaps and next-session instructions. It supersedes the historical starter
+tasks below for deciding what to build next.
+
 The historical M0 sections below are retained for context. M1 is merged on main at
 `3bdd169`; Core, Voice, Worker and Web M2 are integrated locally on
 `codex/m2-integration`. Main and the existing Claude worktrees were not changed.
