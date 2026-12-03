@@ -880,3 +880,53 @@ button.reject {
   display: flex;
   align-items: center;
 }
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tabs .tab {
+  min-height: 56px;
+  min-width: 96px;
+}
+
+.tabs .tab.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.stress-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.field-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.assign-list {
+  list-style: none;
+  padding: 0;
+}
+
+.assign-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}

@@ -179,6 +179,34 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
       blocked: true,
       code: "APPROVAL_REQUIRED",
     }),
+    listUsers: vi.fn().mockResolvedValue({
+      users: [
+        {
+          id: "U-RAVI",
+          org_id: "ORG",
+          email: "ravi@coolserv.demo",
+          name: "Ravi",
+          phone: null,
+          role: "technician",
+          status: "active",
+          language: "hi-en",
+          van_warehouse_id: "VAN-1",
+          depot_warehouse_id: null,
+          default_tech_cap_paise: null,
+          employee_code: null,
+          territory: null,
+          approval_limit_paise: null,
+        },
+      ],
+      warehouses: [{ id: "VAN-1", name: "Van 1", kind: "van" }],
+    }),
+    inviteUser: vi
+      .fn()
+      .mockImplementation((body: { name: string; role: string }) =>
+        Promise.resolve({ id: "U-NEW", name: body.name, role: body.role }),
+      ),
+    updateUser: vi.fn().mockResolvedValue({}),
+    assignWorkOrder: vi.fn().mockResolvedValue({ id: "WO-4412", assigned_to: "U-RAVI" }),
     listJobs: vi.fn().mockResolvedValue(opts.jobs ?? [job()]),
     getJob: vi.fn().mockResolvedValue(context()),
     getDraft: vi.fn().mockResolvedValue(opts.draft ?? draft()),

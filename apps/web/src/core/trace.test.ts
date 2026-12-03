@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addRow, MAX_TRACE_ROWS, toTraceRow } from "./trace";
+import { addRow, MAX_TRACE_ROWS, sentence, toTraceRow } from "./trace";
+import { EVENT_NAMES } from "./vocab";
 
 describe("trace rows", () => {
   it("carries the name, correlation id, version and time", () => {
@@ -14,6 +15,7 @@ describe("trace rows", () => {
     expect(row).toEqual({
       id: 1,
       name: "draft.patched",
+      sentence: "The order was changed (version 2)",
       workOrderId: "WO-4412",
       correlationId: "c-1",
       version: 2,
@@ -34,5 +36,41 @@ describe("trace rows", () => {
     for (let i = 0; i < MAX_TRACE_ROWS + 5; i++) rows = addRow(rows, toTraceRow(i, { event: "x" }));
     expect(rows).toHaveLength(MAX_TRACE_ROWS);
     expect(rows[0]?.id).toBe(MAX_TRACE_ROWS + 4);
+  });
+
+  it("has a plain sentence for every event name, and keeps the raw name for hover", () => {
+    for (const name of EVENT_NAMES) {
+      const text = sentence({ event: name });
+      expect(text, name).not.toBe(name);
+      expect(text.length, name).toBeGreaterThan(10);
+      expect(toTraceRow(1, { event: name }).name).toBe(name);
+    }
+  });
+
+  it("tells a manager's yes from a no", () => {
+    expect(sentence({ event: "approval.decided", version: 5, decision: "approved" })).toBe(
+      "The manager approved (version 5)",
+    );
+    expect(sentence({ event: "approval.decided", version: 5, decision: "rejected" })).toBe(
+      "The manager said no (version 5)",
+    );
+    expect(sentence({ event: "approval.decided" })).toBe("The manager decided");
+  });
+
+  it("says why a window closed and why a save was refused", () => {
+    const closed = (reason: string) =>
+      sentence({ event: "confirmation.window", state: "closed", reason });
+    expect(closed("expired")).toMatch(/ran out/);
+    expect(closed("superseded")).toMatch(/order changed/);
+    expect(sentence({ event: "confirmation.window", state: "armed" })).toMatch(
+      /waiting for the confirm words/,
+    );
+    expect(sentence({ event: "commit.rejected", code: "STALE_VERSION" })).toBe(
+      "The save was refused: STALE_VERSION",
+    );
+  });
+
+  it("shows an unknown event as it came", () => {
+    expect(sentence({ event: "something.new" })).toBe("something.new");
   });
 });

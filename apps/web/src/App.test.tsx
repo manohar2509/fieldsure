@@ -146,7 +146,8 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByText(/Team & onboarding/);
+    await userEvent.click(await screen.findByRole("tab", { name: "Team" }));
+    await screen.findByRole("heading", { name: "Team" });
     const nav = screen.getByRole("navigation", { name: "Screens" });
     expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ops"]);
   });
