@@ -30,7 +30,8 @@ NEGATIONS = frozenset({
 def canonical_text(text: str) -> str:
     """Lower case, no punctuation, digits as ascii, number words as digits, units as kg and g."""
     s = text.lower().translate(DIGIT_TABLES[0]).translate(DIGIT_TABLES[1])
-    s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)
+    s = re.sub(r"\b\d{1,3}(?:,\d{2})*,\d{3}\b",
+               lambda match: match.group().replace(",", ""), s)
     s = ATTACHED_UNIT.sub(" ", s)
     s = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", s)
     # Punctuation and symbols become spaces. Combining marks in Hindi and Telugu stay.
@@ -47,7 +48,9 @@ def canonical_text(text: str) -> str:
             out.append("g")
         else:
             out.append(tok.strip("-'"))
-    return " ".join(t for t in out if t)
+    # Currency words vary in mixed language transcripts; the amount remains critical.
+    return " ".join(t for t in out if t not in {"rupee", "rupees", "rupaye", "rupay",
+                                               "rupey", "rs", "रुपये", "రూపాయలు", ""})
 
 
 def _has_tokens(haystack: list[str], needle: list[str]) -> bool:

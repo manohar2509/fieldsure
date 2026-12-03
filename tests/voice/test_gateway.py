@@ -29,6 +29,9 @@ class FakePorts:
         self.ended: list[str] = []
         self.summary = "[system] Reconnected. Draft v3 holds R410A 3000 g."
 
+    async def transcript(self, role: str, text: str, finished: bool) -> None:
+        pass
+
     async def play(self, data: bytes) -> None:
         self.played.append(data)
 
@@ -82,6 +85,7 @@ class Rig:
         return self
 
     async def __aexit__(self, *exc) -> None:
+        self.ports.commit_gate.set()
         await self.gw.stop()
         if self.task:
             self.task.cancel()
@@ -178,7 +182,8 @@ async def test_a_duplicate_server_event_is_injected_once():
         await rig.model(m.TurnComplete())
         rig.gw.feed(signal)
         await settle()
-        assert rig.conn.texts() == ["[system] approval granted for draft v7"]
+        assert rig.conn.texts() == ["[system] approval granted for draft v7. Call get_operation_status "
+                                  "before speaking, then prepare_confirmation if allowed."]
 
 
 async def test_nothing_is_injected_while_the_model_is_speaking():
@@ -188,7 +193,8 @@ async def test_nothing_is_injected_while_the_model_is_speaking():
         await settle()
         assert rig.conn.texts() == []
         await rig.model(m.TurnComplete())
-        assert rig.conn.texts() == ["[system] approval granted for draft v7"]
+        assert rig.conn.texts() == ["[system] approval granted for draft v7. Call get_operation_status "
+                                  "before speaking, then prepare_confirmation if allowed."]
 
 
 async def test_haan_confirm_starts_the_commit_without_blocking_the_audio_loop():

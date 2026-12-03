@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Protocol
@@ -31,6 +32,7 @@ TICK_S = 1.0
 class Ports(Protocol):
     """Everything the gateway does outside the Live connection."""
 
+    async def transcript(self, role: str, text: str, finished: bool) -> None: ...
     async def play(self, data: bytes) -> None: ...
     async def flush_playback(self) -> None: ...
     async def show_tap(self, reason: str) -> None: ...
@@ -59,15 +61,16 @@ class Gateway:
     clock: Callable[[], float] = time.monotonic
     mode: Mode = Mode.LISTENING
     state: VoiceState = field(init=False)
-    actions_seen: list[m.Action] = field(default_factory=list)  # for tests and the trace screen
+    actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
 
     def __post_init__(self) -> None:
         self.state = VoiceState.start(self.clock(), self.mode)
-        self._inbox: asyncio.Queue[Event | None] = asyncio.Queue()
+        self._inbox: asyncio.Queue[Event | None] = asyncio.Queue(maxsize=256)
         self._conn: LiveConnection | None = None
         self._pump: asyncio.Task[None] | None = None
         self._ticker: asyncio.Task[None] | None = None
         self._done = asyncio.Event()
+        self._submissions: set[asyncio.Task[None]] = set()
 
     # ---- inputs from outside the model ------------------------------------------------
 
@@ -93,12 +96,19 @@ class Gateway:
             event = await self._inbox.get()
             if event is None:
                 break
-            self.state, actions = on_event(self.state, event)
-            for action in actions:
-                self.actions_seen.append(action)
-                await self._execute(action)
-            if self.state.closed:
-                break
+            try:
+                if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
+                    await self.ports.transcript(
+                        "user" if isinstance(event, m.InputTranscript) else "model",
+                        event.text, event.finished)
+                self.state, actions = on_event(self.state, event)
+                for action in actions:
+                    self.actions_seen.append(action)
+                    await self._execute(action)
+                if self.state.closed:
+                    break
+            finally:
+                self._inbox.task_done()
         await self.stop()
 
     async def stop(self) -> None:
@@ -113,10 +123,17 @@ class Gateway:
         if self._conn is not None:
             await self._conn.close()
             self._conn = None
+        # A commit already executing owns its transaction. Let it finish and retrieve its
+        # result even when the browser disconnected; cancellation cannot undo a thread's SQL.
+        if self._submissions:
+            await asyncio.shield(asyncio.gather(*self._submissions, return_exceptions=True))
 
     async def _pump_model(self, conn: LiveConnection) -> None:
         async for event in conn.events():
             self._inbox.put_nowait(event)
+            # ADK resumes tool execution after yielding its event. Finish fence changes
+            # before letting it continue, so a barge-in cannot race the tool callback.
+            await self._inbox.join()
 
     async def _tick(self) -> None:
         while True:
@@ -151,7 +168,9 @@ class Gateway:
                 await self.ports.close_window(action)
             case m.SubmitConfirmation():
                 # Runs on its own so a slow commit never blocks audio or barge-in.
-                asyncio.create_task(self.ports.submit_confirmation(action))
+                task = asyncio.create_task(self.ports.submit_confirmation(action))
+                self._submissions.add(task)
+                task.add_done_callback(self._submission_finished)
             case m.ShowTapConfirm(reason):
                 await self.ports.show_tap(reason)
             case m.RejectToolCall(call_id, code):
@@ -164,6 +183,11 @@ class Gateway:
                 log.info(message)
             case _:
                 pass
+
+    def _submission_finished(self, task: asyncio.Task[None]) -> None:
+        self._submissions.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            log.error("confirmation submission failed", exc_info=task.exception())
 
     async def _renew(self, reason: str, mode: Mode) -> None:
         """Close this Live session and open the next one, starting with a server summary."""
@@ -178,6 +202,8 @@ class Gateway:
             await old.close()
         session_id, summary = await self.ports.new_live_session(reason, mode)
         self.runtime.session_id = session_id
+        self.runtime.user_spoke(0)
+        self.state = replace(self.state, turn=0)
         self.mode = mode
         await self.start(first_turn=summary)
         self.feed(m.LiveReconnected(mode=mode, at=self.clock()))

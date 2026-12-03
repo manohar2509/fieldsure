@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Literal
 
 
 class Mode(str, Enum):
@@ -234,7 +235,7 @@ class SubmitConfirmation:  # the executor writes the confirmation and commits
     draft_id: str
     version: int
     turn: int
-    source: str  # "voice" or "tap"
+    source: Literal["voice", "tap", "push_to_talk"]
 
 
 @dataclass(frozen=True)

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Literal
 
 from services.core.domain.contracts import ErrorCode
 from services.core.domain.state.gate import check_gate
@@ -111,6 +111,9 @@ def on_event(state: VoiceState, event: Event) -> tuple[VoiceState, tuple[Action,
     if state.closed:
         return state, ()
     run = _Run(state)
+    # Expire before handling inputs: a delayed final transcript must never beat the timer.
+    if state.window is not None and event.at >= state.window.deadline:
+        run.close_window("expired")
     _HANDLERS[type(event)](run, event)
     run.settle(event.at)
     return run.s, tuple(run.acts)
@@ -174,7 +177,7 @@ class _Run:
         if count >= MAX_READBACK_TRIES:
             self.do(m.ShowTapConfirm(reason))
 
-    def confirm(self, w: Window, source: str) -> None:
+    def confirm(self, w: Window, source: Literal["voice", "tap", "push_to_talk"]) -> None:
         self.do(m.SubmitConfirmation(w.nonce, w.draft_id, w.version, self.s.turn, source))
         self.set(window=None, committing=True, readback_text="")
 
@@ -191,7 +194,7 @@ class _Run:
         if s.idle_deadline is not None and at >= s.idle_deadline:
             self.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
         s = self.s
-        if s.window is not None and s.window.armed and at >= s.window.deadline:
+        if s.window is not None and at >= s.window.deadline:
             self.close_window("expired")
         if s.speech_open and not s.ptt_active and at - s.speech_since > SPEECH_OPEN_MAX_S:
             self.set(speech_open=False)
@@ -290,7 +293,7 @@ def _on_input_transcript(r: _Run, e: m.InputTranscript) -> None:
         r.do(m.Log("late transcript of an earlier utterance ignored"))
         return
     if matches_confirmation(e.text):
-        r.confirm(w, "voice")
+        r.confirm(w, "push_to_talk" if s.mode is Mode.PTT else "voice")
     else:
         r.close_window("not_a_confirmation")
 
@@ -471,7 +474,9 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
         decision = e.data.get("decision")
         if decision == "approved":
             r.set(phase=Phase.APPROVED, approved=True)
-            r.queue_injection(f"[system] approval granted for draft v{e.version}",
+            r.queue_injection(
+                f"[system] approval granted for draft v{e.version}. "
+                "Call get_operation_status before speaking, then prepare_confirmation if allowed.",
                               f"{key}:approved")
         else:
             r.set(phase=Phase.DRAFTING, approved=False)
@@ -491,6 +496,10 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
         r.set(committing=False, window=None, phase=r.phase_after_window(), readback_text="")
         code = e.data.get("code", "UNKNOWN")
         r.queue_injection(f"[system] request rejected: {code}", f"{key}:rejected:{code}")
+    elif e.kind == "erp.sync" and e.data.get("state") == "synced":
+        operation = e.data.get("operation_id", e.draft_id)
+        r.queue_injection(f"[system] ERP sync completed for operation {operation}. "
+                          "Call get_operation_status before speaking.", f"erp.synced:{operation}")
     elif e.kind == "erp.sync" and e.data.get("state") == "failed":
         r.queue_injection(f"[system] sync failed for draft v{e.version}", f"{key}:sync-failed")
 
@@ -499,10 +508,13 @@ def _on_window_signal(r: _Run, e: m.DomainSignal) -> None:
     state = e.data.get("state")
     if state == "opened" and e.draft_id is not None and e.version is not None:
         r.set(window=Window(nonce=str(e.data["nonce"]), draft_id=e.draft_id, version=e.version,
-                            critical=tuple(e.data.get("critical", ()))),
+                            critical=tuple(e.data.get("critical", ())),
+                            deadline=e.at + float(e.data.get("ttl_s", 120.0))),
               phase=Phase.READING_BACK, readback_text=r.s.turn_text)
-    elif state == "closed":
-        # Postgres already closed it, so there is nothing to tell the executor.
+    elif state == "closed" and r.s.window is not None and (
+        e.data.get("nonce") in (None, r.s.window.nonce)
+    ):
+        # A delayed close of the replaced window must not close the new one.
         r.close_window(str(e.data.get("reason", "closed")), tell_executor=False)
 
 
