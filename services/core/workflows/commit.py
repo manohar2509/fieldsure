@@ -1,0 +1,330 @@
+"""One-transaction authorisation, consumed confirmation, receipt and durable outbox."""
+
+from datetime import UTC, datetime
+from typing import NoReturn
+
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.exc import DBAPIError
+
+from services.core.db.repo import audit, bus, store
+from services.core.db.repo.sessions import PgFences
+from services.core.db.tables import (
+    confirmations,
+    drafts,
+    inventory,
+    live_sessions,
+    operation_lines,
+    operations,
+    outbox,
+    parts,
+    work_orders,
+)
+from services.core.domain.contracts import ErrorCode, Receipt, ToolContext, ToolError
+from services.core.domain.events import Event
+from services.core.domain.operations import operation_id_for
+from services.core.domain.results import CommitReply, ConfirmRequest
+from services.core.domain.state.fences import check_fences
+from services.core.domain.vocab import DraftKind, DraftStatus, OutboxStatus, Role, WorkOrderStatus
+from services.core.workflows import approvals, confirmation, validation
+from services.core.workflows.jobs import not_assigned
+
+
+class Refused(Exception):
+    def __init__(self, error):
+        self.error = error
+
+
+def refuse(code, message) -> NoReturn:
+    raise Refused(ToolError(code=code, message=message))
+
+
+def _commit(conn, actor_id, request: ConfirmRequest):
+    # Read only to locate lock keys. Every authority check happens again under locks.
+    found = store.load_draft(conn, request.draft_id)
+    if found is None:
+        raise Refused(not_assigned())
+    session = None
+    # Tap also takes the active-session lock before the work order, serializing reconnects.
+    PgFences(conn).active_session(actor_id)
+    if request.channel != "tap":
+        if request.session_id is None or request.turn is None:
+            refuse(ErrorCode.STALE_SESSION, "Voice confirmation needs its session and turn")
+        fences = PgFences(conn)
+        error = check_fences(
+            fences, actor_id, ToolContext(session_id=request.session_id, turn_id=request.turn)
+        )
+        if error:
+            raise Refused(error)
+        session = (
+            conn.execute(
+                select(live_sessions)
+                .where(live_sessions.c.id == request.session_id)
+                .with_for_update(read=True)
+            )
+            .mappings()
+            .one()
+        )
+    wo = store.lock_work_order(conn, found.work_order_id)
+    user = store.get_user(conn, actor_id)
+    if wo is None or user is None or not store.can_access(user, wo) or user.role != Role.TECHNICIAN:
+        raise Refused(not_assigned())
+    draft = store.load_draft(conn, request.draft_id, lock=True)
+    if draft is None:
+        raise Refused(not_assigned())
+    operation_id = operation_id_for(draft.id)
+    prior = (
+        conn.execute(select(operations).where(operations.c.id == operation_id)).mappings().first()
+    )
+    if prior:
+        if request.hash is not None and request.hash != draft.state.canonical_hash:
+            refuse(
+                ErrorCode.OPERATION_CONFLICT, "This operation already committed a different hash"
+            )
+        if request.nonce is not None:
+            old = (
+                conn.execute(select(confirmations).where(confirmations.c.nonce == request.nonce))
+                .mappings()
+                .first()
+            )
+            if (
+                old is None
+                or old["draft_id"] != draft.id
+                or old["actor_id"] != actor_id
+                or old["canonical_hash"] != draft.state.canonical_hash
+            ):
+                refuse(ErrorCode.OPERATION_CONFLICT, "This operation has a different confirmation")
+        if request.version != prior["version"]:
+            refuse(ErrorCode.STALE_VERSION, "This operation has a different version")
+        return CommitReply(replayed=True, receipt=Receipt.model_validate(prior["receipt"]))
+    if wo.status != WorkOrderStatus.OPEN or draft.kind != DraftKind.AUTHORISE:
+        refuse(ErrorCode.ILLEGAL_STATE, "This job is not open for authorisation")
+    if draft.state.version != request.version:
+        raise Refused(
+            ToolError(
+                code=ErrorCode.STALE_VERSION,
+                current_version=draft.state.version,
+                message="The draft changed",
+            )
+        )
+    snap = validation.snapshot(conn, wo, lock=True)  # policy, sorted inventory
+    c = confirmations.c
+    query = select(confirmations).where(c.draft_id == draft.id, c.actor_id == actor_id)
+    query = (
+        query.where(c.nonce == request.nonce)
+        if request.channel != "tap"
+        else query.where(c.closed.is_(False))
+    )
+    window = (
+        conn.execute(query.order_by(c.expires_at.desc()).limit(1).with_for_update())
+        .mappings()
+        .first()
+    )
+    if window is None:
+        refuse(ErrorCode.CONFIRMATION_REQUIRED, "Read back this exact draft first")
+    body, result, snap = validation.evaluated(conn, wo, draft, snap)
+    error = validation.blocker(result)
+    if error:
+        if error.code == ErrorCode.INSUFFICIENT_STOCK:
+            error.code = ErrorCode.STOCK_CONFLICT
+        raise Refused(error)
+    digest = (
+        request.hash if request.channel == "tap" else (window["canonical_hash"] if window else None)
+    )
+    if digest != draft.state.canonical_hash or result.canonical_hash != digest:
+        refuse(ErrorCode.APPROVAL_MISMATCH, "The confirmed pricing or draft changed")
+    error = approvals.require_approval(conn, draft, result)
+    if error:
+        raise Refused(error)
+    if window is None or window["closed"] or window["accepted_at"] is not None:
+        refuse(ErrorCode.CONFIRMATION_REQUIRED, "Read back this exact draft first")
+    now = datetime.now(UTC)
+    if window["expires_at"] is None or window["expires_at"] <= now:
+        refuse(ErrorCode.CONFIRMATION_EXPIRED, "The confirmation window expired")
+    if window["version"] != request.version or window["canonical_hash"] != digest:
+        refuse(ErrorCode.APPROVAL_MISMATCH, "The read-back is for another draft version")
+    if request.channel != "tap":
+        assert session is not None
+        if (
+            window["session_id"] != request.session_id
+            or window["session_epoch"] != session["epoch"]
+        ):
+            refuse(ErrorCode.STALE_SESSION, "The read-back belongs to an old session")
+        if window["armed_at"] is None:
+            refuse(ErrorCode.CONFIRMATION_REQUIRED, "Finish playback before confirming")
+        if request.turn <= window["turn"]:
+            refuse(ErrorCode.STALE_TURN, "Confirmation must be a fresh utterance")
+    conn.execute(
+        update(confirmations)
+        .where(c.id == window["id"])
+        .values(accepted_at=now, method=request.channel, closed=True)
+    )
+    for line in body.lines:
+        if snap.sources[line.warehouse_id] == "procurement":
+            continue
+        reserved = conn.execute(
+            update(inventory)
+            .where(
+                inventory.c.warehouse_id == line.warehouse_id,
+                inventory.c.part_id == line.part_id,
+                inventory.c.on_hand - inventory.c.reserved >= line.qty,
+            )
+            .values(reserved=inventory.c.reserved + line.qty)
+            .returning(inventory.c.part_id)
+        ).first()
+        if reserved is None:
+            refuse(ErrorCode.STOCK_CONFLICT, "Stock changed before reservation")
+    receipt = Receipt(
+        operation_id=operation_id,
+        kind=draft.kind,
+        version=request.version,
+        total_paise=result.total_paise,
+        lines=body.lines,
+    )
+    conn.execute(
+        insert(operations).values(
+            id=operation_id,
+            draft_id=draft.id,
+            version=request.version,
+            kind=draft.kind,
+            receipt=receipt.model_dump(mode="json"),
+            committed_at=now,
+        )
+    )
+    for number, line in enumerate(body.lines, 1):
+        conn.execute(
+            insert(operation_lines).values(
+                operation_id=operation_id,
+                line_no=number,
+                part_id=line.part_id,
+                warehouse_id=line.warehouse_id,
+                qty=line.qty,
+                unit_price_paise=line.rate_paise,
+                billable=line.billable,
+            )
+        )
+    seq = conn.execute(
+        select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
+    ).scalar_one()
+    event_id = f"{operation_id}:{draft.kind}"
+    approval = approvals.decision_row(conn, draft) if result.needs_manager else None
+    units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    payload_lines = [
+        {
+            "line_no": number,
+            "unit": units[line.part_id],
+            **line.model_dump(),
+            "source_kind": snap.sources[line.warehouse_id],
+            "reserve": snap.sources[line.warehouse_id] != "procurement",
+        }
+        for number, line in enumerate(body.lines, 1)
+    ]
+    payload = {
+        "schema": 1,
+        "event_id": event_id,
+        "operation_id": operation_id,
+        "receipt_id": operation_id,
+        "kind": draft.kind,
+        "outcome": "REPAIR_AUTHORISED",
+        "seq": seq,
+        "committed_at": now.isoformat(),
+        "work_order": {
+            "id": wo.id,
+            "client_id": wo.client_id,
+            "serial_no": wo.serial_no,
+            "contract_id": body.contract_id,
+            "assigned_to": wo.assigned_to,
+        },
+        "draft": {"id": draft.id, "version": request.version, "canonical_hash": digest},
+        "lines": payload_lines,
+        "total_paise": result.total_paise,
+        "approval": {
+            "manager_id": approval["manager_id"],
+            "decided_at": approval["decided_at"].isoformat(),
+        }
+        if approval
+        else None,
+        "confirmation": {"channel": request.channel, "accepted_at": now.isoformat()},
+        "notes": body.notes,
+    }
+    conn.execute(
+        insert(outbox).values(
+            event_id=event_id,
+            work_order_id=wo.id,
+            seq=seq,
+            kind=draft.kind,
+            payload=payload,
+            status=OutboxStatus.PENDING,
+        )
+    )
+    conn.execute(update(drafts).where(drafts.c.id == draft.id).values(status=DraftStatus.COMMITTED))
+    conn.execute(
+        update(work_orders)
+        .where(work_orders.c.id == wo.id)
+        .values(status=WorkOrderStatus.AUTHORISED)
+    )
+    audit.record(
+        conn, draft.id, actor_id, "commit.done", {"operation_id": operation_id, "hash": digest}
+    )
+    validation.announce(conn, wo, draft, result, snap, "commit")
+    confirmation.emit(
+        conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
+    )
+    bus.publish(
+        conn,
+        Event.COMMIT_DONE,
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        version=request.version,
+        correlation_id=draft.id,
+        data={
+            "receipt_id": operation_id,
+            "outcome": "REPAIR_AUTHORISED",
+            "sync": OutboxStatus.PENDING,
+            "total_paise": result.total_paise,
+        },
+    )
+    return CommitReply(replayed=False, receipt=receipt)
+
+
+def confirm_and_commit(begin, actor_id: str, request: ConfirmRequest, fences=None):
+    """Own the transaction. Retry only PostgreSQL deadlocks/serialization failures."""
+    error = None
+    for attempt in range(3):
+        try:
+            with begin() as conn:
+                return _commit(conn, actor_id, request)
+        except Refused as refusal:
+            error = refusal.error
+            break
+        except DBAPIError as failure:
+            if getattr(failure.orig, "sqlstate", None) not in {"40001", "40P01"} or attempt == 2:
+                raise
+    assert error is not None
+    with begin() as conn:
+        draft = store.load_draft(conn, request.draft_id)
+        wo = store.get_work_order(conn, draft.work_order_id) if draft else None
+        if draft and wo and store.can_access(store.get_user(conn, actor_id), wo):
+            if error.code == ErrorCode.CONFIRMATION_EXPIRED:
+                for nonce in conn.execute(
+                    select(confirmations.c.nonce).where(
+                        confirmations.c.draft_id == draft.id,
+                        confirmations.c.actor_id == actor_id,
+                        confirmations.c.closed.is_(False),
+                        confirmations.c.expires_at <= func.now(),
+                    )
+                ).scalars():
+                    confirmation.close_window(conn, actor_id, nonce, "expired")
+            bus.publish(
+                conn,
+                Event.COMMIT_REJECTED,
+                work_order_id=wo.id,
+                draft_id=draft.id,
+                version=draft.state.version,
+                correlation_id=draft.id,
+                data={
+                    "code": error.code.value,
+                    "message": error.message,
+                    "source": request.channel,
+                },
+            )
+    return error

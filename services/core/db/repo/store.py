@@ -3,6 +3,7 @@
 Writers lock in this order: live session, work order, draft, inventory, confirmation (spec 9.3).
 `lock_work_order` and `load_draft(lock=True)` take two of those locks; call them in that order.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -76,6 +77,7 @@ def can_access(user: User | None, wo: WorkOrder | None) -> bool:
 
 # ---- users and work orders ---------------------------------------------------
 
+
 def get_user(conn: Connection, user_id: str) -> User | None:
     row = conn.execute(select(users.c.id, users.c.role).where(users.c.id == user_id)).first()
     return User(*row) if row else None
@@ -83,8 +85,9 @@ def get_user(conn: Connection, user_id: str) -> User | None:
 
 def _work_order_query(work_order_id: str) -> Select:
     w = work_orders.c
-    return select(w.id, w.status, w.client_id, w.serial_no, w.assigned_to,
-                  w.tech_cap_paise).where(w.id == work_order_id)
+    return select(w.id, w.status, w.client_id, w.serial_no, w.assigned_to, w.tech_cap_paise).where(
+        w.id == work_order_id
+    )
 
 
 def get_work_order(conn: Connection, work_order_id: str) -> WorkOrder | None:
@@ -99,6 +102,7 @@ def lock_work_order(conn: Connection, work_order_id: str) -> WorkOrder | None:
 
 # ---- drafts and their phase --------------------------------------------------
 
+
 def _draft_query() -> Select:
     d = drafts.c
     return select(d.id, d.work_order_id, d.kind, d.version, d.status, d.canonical_hash, d.body)
@@ -106,7 +110,9 @@ def _draft_query() -> Select:
 
 def _draft_from(row) -> DraftRow:
     return DraftRow(
-        id=str(row.id), work_order_id=row.work_order_id, kind=row.kind,
+        id=str(row.id),
+        work_order_id=row.work_order_id,
+        kind=row.kind,
         state=DraftState(row.status, row.version, row.canonical_hash),
         body=DraftBody.model_validate(row.body),
     )
@@ -114,9 +120,12 @@ def _draft_from(row) -> DraftRow:
 
 def current_draft(conn: Connection, work_order_id: str, lock: bool = False) -> DraftRow | None:
     """The newest draft that is not cancelled or superseded."""
-    query = (_draft_query()
-             .where(drafts.c.work_order_id == work_order_id, drafts.c.status.not_in(_CLOSED))
-             .order_by(drafts.c.created_at.desc(), drafts.c.id.desc()).limit(1))
+    query = (
+        _draft_query()
+        .where(drafts.c.work_order_id == work_order_id, drafts.c.status.not_in(_CLOSED))
+        .order_by(drafts.c.created_at.desc(), drafts.c.id.desc())
+        .limit(1)
+    )
     row = conn.execute(query.with_for_update() if lock else query).first()
     return _draft_from(row) if row else None
 
@@ -137,10 +146,13 @@ def phase_of(conn: Connection, draft: DraftRow | None) -> Phase:
         return Phase.IDLE
     a, c = approvals.c, confirmations.c
     approval_rows = conn.execute(
-        select(a.version, a.canonical_hash, a.decision, a.superseded).where(a.draft_id == draft.id))
+        select(a.version, a.canonical_hash, a.decision, a.superseded).where(a.draft_id == draft.id)
+    )
     confirmation_rows = conn.execute(
-        select(c.version, c.canonical_hash, c.armed_at, c.accepted_at, c.closed)
-        .where(c.draft_id == draft.id))
+        select(c.version, c.canonical_hash, c.armed_at, c.accepted_at, c.closed).where(
+            c.draft_id == draft.id, c.expires_at > func.now()
+        )
+    )
     return derive_phase(
         draft.state,
         [ApprovalState(*r) for r in approval_rows],
@@ -149,6 +161,7 @@ def phase_of(conn: Connection, draft: DraftRow | None) -> Phase:
 
 
 # ---- catalogue, contract and stock -------------------------------------------
+
 
 def load_parts(conn: Connection) -> dict[str, PartInfo]:
     p = parts.c
@@ -165,7 +178,8 @@ def load_aliases(conn: Connection) -> list[tuple[str, str]]:
 
 def fitted_parts(conn: Connection, serial_no: str) -> set[str]:
     rows = conn.execute(
-        select(equipment_parts.c.part_id).where(equipment_parts.c.serial_no == serial_no))
+        select(equipment_parts.c.part_id).where(equipment_parts.c.serial_no == serial_no)
+    )
     return {r[0] for r in rows}
 
 
@@ -179,7 +193,8 @@ def load_catalog(conn: Connection, serial_no: str) -> Catalog:
 
 def contract_of(conn: Connection, serial_no: str) -> str | None:
     return conn.execute(
-        select(equipment.c.contract_id).where(equipment.c.serial_no == serial_no)).scalar_one()
+        select(equipment.c.contract_id).where(equipment.c.serial_no == serial_no)
+    ).scalar_one()
 
 
 def load_pricing_inputs(conn: Connection, serial_no: str) -> PricingInputs:
@@ -188,21 +203,35 @@ def load_pricing_inputs(conn: Connection, serial_no: str) -> PricingInputs:
     contract_id = conn.execute(
         select(equipment.c.contract_id)
         .select_from(equipment.join(contracts, contracts.c.id == equipment.c.contract_id))
-        .where(equipment.c.serial_no == serial_no,
-               contracts.c.valid_from <= today, today <= contracts.c.valid_to)).scalar()
-    covered = {} if contract_id is None else {
-        r.part_id: r.covered for r in conn.execute(
-            select(contract_coverage.c.part_id, contract_coverage.c.covered)
-            .where(contract_coverage.c.contract_id == contract_id))}
-    rates = {r.id: r.unit_price_paise for r in conn.execute(
-        select(parts.c.id, parts.c.unit_price_paise))}
+        .where(
+            equipment.c.serial_no == serial_no,
+            contracts.c.valid_from <= today,
+            today <= contracts.c.valid_to,
+        )
+    ).scalar()
+    covered = (
+        {}
+        if contract_id is None
+        else {
+            r.part_id: r.covered
+            for r in conn.execute(
+                select(contract_coverage.c.part_id, contract_coverage.c.covered).where(
+                    contract_coverage.c.contract_id == contract_id
+                )
+            )
+        }
+    )
+    rates = {
+        r.id: r.unit_price_paise for r in conn.execute(select(parts.c.id, parts.c.unit_price_paise))
+    }
     return PricingInputs(contract_id=contract_id, covered=covered, rates=rates)
 
 
 def client_summary(conn: Connection, client_id: str) -> tuple[str, int]:
     """Client name and pre-approval cap in paise."""
-    row = conn.execute(select(clients.c.name, clients.c.preapproval_cap_paise)
-                       .where(clients.c.id == client_id)).one()
+    row = conn.execute(
+        select(clients.c.name, clients.c.preapproval_cap_paise).where(clients.c.id == client_id)
+    ).one()
     return row.name, row.preapproval_cap_paise
 
 
@@ -212,15 +241,38 @@ def coverage_lines(conn: Connection, contract_id: str | None) -> list[CoverageLi
     rows = conn.execute(
         select(contract_coverage.c.part_id, contract_coverage.c.covered)
         .where(contract_coverage.c.contract_id == contract_id)
-        .order_by(contract_coverage.c.part_id))
+        .order_by(contract_coverage.c.part_id)
+    )
     return [CoverageLine(part_id=r.part_id, covered=r.covered) for r in rows]
 
 
 def stock_lines(conn: Connection) -> list[StockLine]:
     i = inventory.c
     rows = conn.execute(
-        select(i.warehouse_id, warehouses.c.kind, i.part_id, i.on_hand, i.reserved)
-        .select_from(inventory.join(warehouses, warehouses.c.id == i.warehouse_id))
-        .order_by(i.warehouse_id, i.part_id))
-    return [StockLine(warehouse_id=r.warehouse_id, warehouse_kind=r.kind, part_id=r.part_id,
-                      available=r.on_hand - r.reserved) for r in rows]
+        select(
+            i.warehouse_id,
+            warehouses.c.kind,
+            i.part_id,
+            i.on_hand,
+            i.reserved,
+            parts.c.name,
+            parts.c.unit,
+        )
+        .select_from(
+            inventory.join(warehouses, warehouses.c.id == i.warehouse_id).join(
+                parts, parts.c.id == i.part_id
+            )
+        )
+        .order_by(i.warehouse_id, i.part_id)
+    )
+    return [
+        StockLine(
+            warehouse_id=r.warehouse_id,
+            warehouse_kind=r.kind,
+            part_id=r.part_id,
+            available=r.on_hand - r.reserved,
+            name=r.name,
+            unit=r.unit,
+        )
+        for r in rows
+    ]

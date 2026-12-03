@@ -1,0 +1,166 @@
+"""Request and decide exact-version manager approvals."""
+
+from sqlalchemy import insert, select, update
+
+from services.core.db.repo import audit, bus, store
+from services.core.db.tables import approvals, drafts
+from services.core.domain.contracts import ErrorCode, ToolError
+from services.core.domain.events import Event
+from services.core.domain.results import ApprovalReply
+from services.core.domain.state.gate import allowed_tools
+from services.core.domain.vocab import DraftStatus, Role
+from services.core.workflows import validation
+from services.core.workflows.jobs import not_assigned
+
+
+def decision_row(conn, draft):
+    a = approvals.c
+    return (
+        conn.execute(
+            select(approvals).where(
+                a.draft_id == draft.id,
+                a.version == draft.state.version,
+                a.canonical_hash == draft.state.canonical_hash,
+                a.superseded.is_(False),
+            )
+        )
+        .mappings()
+        .first()
+    )
+
+
+def require_approval(conn, draft, result):
+    row = decision_row(conn, draft)
+    if result.needs_manager and (row is None or row["decision"] != "approved"):
+        return ToolError(
+            code=ErrorCode.APPROVAL_REQUIRED, message="This exact draft needs manager approval"
+        )
+    return None
+
+
+def request_approval(conn, actor_id, work_order_id, request, fences):
+    loaded = validation.target(
+        conn, actor_id, work_order_id, request.ctx, fences, "request_approval"
+    )
+    if isinstance(loaded, ToolError):
+        return loaded
+    wo, draft, phase = loaded
+    _, result, _ = validation.evaluated(conn, wo, draft)
+    error = validation.blocker(result)
+    if error:
+        return error
+    if result.canonical_hash != draft.state.canonical_hash:
+        return ToolError(
+            code=ErrorCode.APPROVAL_MISMATCH, message="Pricing changed. Patch and review the draft"
+        )
+    if not result.needs_manager or decision_row(conn, draft):
+        return ToolError(
+            code=ErrorCode.ILLEGAL_STATE, message="Change the draft before requesting approval"
+        )
+    already = draft.state.status == DraftStatus.AWAITING_APPROVAL
+    reasons = [f for f in result.findings if f.severity == "warn"]
+    if not already:
+        conn.execute(
+            update(drafts)
+            .where(drafts.c.id == draft.id)
+            .values(status=DraftStatus.AWAITING_APPROVAL)
+        )
+        bus.publish(
+            conn,
+            Event.APPROVAL_REQUESTED,
+            work_order_id=wo.id,
+            draft_id=draft.id,
+            version=draft.state.version,
+            correlation_id=draft.id,
+            data={
+                "hash": result.canonical_hash,
+                "total_paise": result.total_paise,
+                "technician_id": actor_id,
+                "reasons": [
+                    {"rule": f.rule.value, "code": f.code.value, "message": f.message}
+                    for f in reasons
+                ],
+            },
+        )
+    phase = store.phase_of(conn, store.load_draft(conn, draft.id))
+    return ApprovalReply(
+        version=draft.state.version,
+        canonical_hash=draft.state.canonical_hash,
+        reasons=reasons,
+        already_requested=already,
+        phase=phase.value,
+        allowed_tools=allowed_tools(phase),
+    )
+
+
+def decide(conn, actor_id, draft_id, request):
+    user = store.get_user(conn, actor_id)
+    if user is None or user.role != Role.MANAGER:
+        return ToolError(code=ErrorCode.FORBIDDEN, message="Only a manager can approve")
+    found = store.load_draft(conn, draft_id)
+    if found is None:
+        return not_assigned()
+    wo = store.lock_work_order(conn, found.work_order_id)
+    draft = store.load_draft(conn, draft_id, lock=True)
+    if draft is None or wo is None:
+        return not_assigned()
+    if draft.state.version != request.version:
+        return ToolError(
+            code=ErrorCode.STALE_VERSION,
+            current_version=draft.state.version,
+            message="The draft changed",
+        )
+    if draft.state.canonical_hash != request.hash:
+        return ToolError(code=ErrorCode.APPROVAL_MISMATCH, message="The draft hash changed")
+    previous = decision_row(conn, draft)
+    if previous and previous["decision"] != request.decision:
+        return ToolError(code=ErrorCode.ILLEGAL_STATE, message="This version was already decided")
+    if draft.state.status != DraftStatus.AWAITING_APPROVAL:
+        return ToolError(
+            code=ErrorCode.ILLEGAL_STATE, message="This draft is not waiting for approval"
+        )
+    if not previous:
+        _, result, _ = validation.evaluated(
+            conn, wo, draft, validation.snapshot(conn, wo, lock=True)
+        )
+        if request.decision == "approved":
+            error = validation.blocker(result)
+            if error:
+                return error
+            if result.canonical_hash != request.hash:
+                return ToolError(code=ErrorCode.APPROVAL_MISMATCH, message="Pricing changed")
+        conn.execute(
+            insert(approvals).values(
+                draft_id=draft.id,
+                version=request.version,
+                canonical_hash=request.hash,
+                manager_id=actor_id,
+                decision=request.decision,
+            )
+        )
+        detail = {
+            "decision": request.decision,
+            "reason": request.note or "",
+            "manager_id": actor_id,
+            "hash": request.hash,
+        }
+        audit.record(conn, draft.id, actor_id, "approval.decided", detail)
+        bus.publish(
+            conn,
+            Event.APPROVAL_DECIDED,
+            work_order_id=wo.id,
+            draft_id=draft.id,
+            version=request.version,
+            correlation_id=draft.id,
+            data=detail,
+        )
+    phase = store.phase_of(conn, draft)
+    return {
+        "ok": True,
+        "draft_id": draft.id,
+        "version": request.version,
+        "canonical_hash": request.hash,
+        "decision": request.decision,
+        "phase": phase.value,
+        "allowed_tools": allowed_tools(phase),
+    }

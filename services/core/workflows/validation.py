@@ -1,0 +1,218 @@
+"""Server snapshots, version checks and rule evaluation shared by all save paths."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import Connection, func, select
+
+from services.core.db.repo import bus, store
+from services.core.db.tables import (
+    clients,
+    contract_coverage,
+    contracts,
+    equipment,
+    equipment_parts,
+    inventory,
+    operation_lines,
+    operations,
+    parts,
+    warehouses,
+)
+from services.core.domain.contracts import (
+    DraftBody,
+    ErrorCode,
+    ToolContext,
+    ToolError,
+    canonical_hash,
+)
+from services.core.domain.events import Event
+from services.core.domain.results import ValidateReply
+from services.core.domain.rules import pricing
+from services.core.domain.rules.evaluate import Snapshot, evaluate
+from services.core.domain.state.fences import Fences, check_fences
+from services.core.domain.state.gate import allowed_tools, check_gate
+from services.core.domain.vocab import Role
+from services.core.workflows.jobs import not_assigned
+
+
+def target(conn, actor_id, work_order_id, ctx: ToolContext, fences: Fences, tool):
+    error = check_fences(fences, actor_id, ctx)
+    if error:
+        return error
+    wo = store.lock_work_order(conn, work_order_id)
+    user = store.get_user(conn, actor_id)
+    if wo is None or user is None or not store.can_access(user, wo) or user.role != Role.TECHNICIAN:
+        return not_assigned()
+    draft = store.load_draft(conn, ctx.draft_id or "", lock=True)
+    if draft is None or draft.work_order_id != wo.id:
+        return not_assigned()
+    phase = store.phase_of(conn, draft)
+    if ctx.expected_version != draft.state.version:
+        return ToolError(
+            code=ErrorCode.STALE_VERSION,
+            current_version=draft.state.version,
+            message="The draft changed",
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase),
+        )
+    error = check_gate(tool, phase, draft.state.version)
+    return error if error else (wo, draft, phase)
+
+
+def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snapshot:
+    fitted = store.fitted_parts(conn, wo.serial_no)
+    if lock:
+        # Policy locks precede inventory. Restrict locks to this visit's asset and catalogue.
+        conn.execute(
+            select(clients).where(clients.c.id == wo.client_id).with_for_update(read=True)
+        ).all()
+        asset = (
+            conn.execute(
+                select(equipment)
+                .where(equipment.c.serial_no == wo.serial_no)
+                .with_for_update(read=True)
+            )
+            .mappings()
+            .one()
+        )
+        if asset["contract_id"]:
+            conn.execute(
+                select(contracts)
+                .where(contracts.c.id == asset["contract_id"])
+                .with_for_update(read=True)
+            ).all()
+            conn.execute(
+                select(contract_coverage)
+                .where(contract_coverage.c.contract_id == asset["contract_id"])
+                .order_by(contract_coverage.c.part_id)
+                .with_for_update(read=True)
+            ).all()
+        conn.execute(
+            select(equipment_parts)
+            .where(equipment_parts.c.serial_no == wo.serial_no)
+            .order_by(equipment_parts.c.part_id)
+            .with_for_update(read=True)
+        ).all()
+        conn.execute(
+            select(parts)
+            .where(parts.c.id.in_(fitted))
+            .order_by(parts.c.id)
+            .with_for_update(read=True)
+        ).all()
+    stock_query = (
+        select(inventory)
+        .where(inventory.c.part_id.in_(fitted))
+        .order_by(inventory.c.warehouse_id, inventory.c.part_id)
+    )
+    rows = conn.execute(stock_query.with_for_update() if lock else stock_query).all()
+    committed = conn.execute(
+        select(
+            func.coalesce(func.sum(operation_lines.c.qty * operation_lines.c.unit_price_paise), 0)
+        )
+        .select_from(
+            operation_lines.join(
+                operations, operations.c.id == operation_lines.c.operation_id
+            ).join(store.drafts, store.drafts.c.id == operations.c.draft_id)
+        )
+        .where(
+            store.drafts.c.work_order_id == wo.id,
+            operations.c.kind == "authorise",
+            operation_lines.c.billable.is_(True),
+        )
+    ).scalar_one()
+    history: dict[str, list[tuple[str, int]]] = {}
+    query = (
+        select(operation_lines.c.part_id, store.drafts.c.work_order_id, operations.c.committed_at)
+        .select_from(
+            operation_lines.join(operations, operations.c.id == operation_lines.c.operation_id)
+            .join(store.drafts, store.drafts.c.id == operations.c.draft_id)
+            .join(store.work_orders, store.work_orders.c.id == store.drafts.c.work_order_id)
+        )
+        .where(
+            store.work_orders.c.serial_no == wo.serial_no,
+            store.work_orders.c.id != wo.id,
+            operations.c.kind == "authorise",
+        )
+    )
+    now = datetime.now(UTC)
+    for row in conn.execute(query):
+        days = (now - row.committed_at).days
+        if 0 <= days <= 90:
+            history.setdefault(row.part_id, []).append((row.work_order_id, days))
+    return Snapshot(
+        limits=dict(store.load_catalog(conn, wo.serial_no).limits),
+        fitted=store.fitted_parts(conn, wo.serial_no),
+        stock={(r.warehouse_id, r.part_id): r.on_hand - r.reserved for r in rows},
+        sources=dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all()),
+        tech_cap_paise=wo.tech_cap_paise,
+        client_cap_paise=store.client_summary(conn, wo.client_id)[1],
+        committed_paise=int(committed),
+        history=history,
+    )
+
+
+def evaluated(conn, wo, draft, snap=None):
+    inputs = store.load_pricing_inputs(conn, wo.serial_no)
+    body = DraftBody(
+        **{
+            **draft.body.model_dump(),
+            "lines": pricing.price_lines(draft.body.lines, inputs),
+            "contract_id": inputs.contract_id,
+        }
+    )
+    snap = snap or snapshot(conn, wo)
+    findings = evaluate(body, snap)
+    phase = store.phase_of(conn, draft)
+    result = ValidateReply(
+        ok=not any(f.severity == "block" for f in findings),
+        version=draft.state.version,
+        canonical_hash=canonical_hash(body),
+        findings=findings,
+        total_paise=sum(ln.amount_paise for ln in body.lines),
+        needs_manager=any(f.severity == "warn" for f in findings),
+        phase=phase.value,
+        allowed_tools=allowed_tools(phase),
+    )
+    return body, result, snap
+
+
+def announce(conn, wo, draft, result, snap, stage="validate"):
+    bus.publish(
+        conn,
+        Event.RULES_EVALUATED,
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        version=draft.state.version,
+        correlation_id=draft.id,
+        data={
+            "stage": stage,
+            "ok": result.ok,
+            "needs_manager": result.needs_manager,
+            "hash": result.canonical_hash,
+            "total_paise": result.total_paise,
+            "findings": [f.model_dump(mode="json") for f in result.findings],
+            "caps": caps(snap),
+        },
+    )
+
+
+def caps(snap):
+    return {
+        "tech_cap_paise": snap.tech_cap_paise,
+        "client_cap_paise": snap.client_cap_paise,
+        "committed_paise": snap.committed_paise,
+    }
+
+
+def blocker(result):
+    first = next((f for f in result.findings if f.severity == "block"), None)
+    return ToolError(code=first.code, message=first.message) if first else None
+
+
+def validate_draft(conn, actor_id, work_order_id, request, fences):
+    loaded = target(conn, actor_id, work_order_id, request.ctx, fences, "validate_draft")
+    if isinstance(loaded, ToolError):
+        return loaded
+    wo, draft, _ = loaded
+    _, result, snap = evaluated(conn, wo, draft)
+    announce(conn, wo, draft, result, snap)
+    return result

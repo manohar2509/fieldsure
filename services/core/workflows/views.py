@@ -1,14 +1,21 @@
 """Read models for the REST API: job list and draft view. Read only, no locks."""
+
 from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection, func, select
 
 from services.core.db.repo import store
-from services.core.db.tables import approvals, clients, work_orders
+from services.core.db.tables import approvals, clients, confirmations, work_orders
 from services.core.domain.contracts import ErrorCode, ToolError
-from services.core.domain.results import ApprovalView, DraftView, JobSummary
+from services.core.domain.results import (
+    ApprovalView,
+    ConfirmationView,
+    DraftLineView,
+    DraftView,
+    JobSummary,
+)
 from services.core.domain.state.gate import allowed_tools
 from services.core.domain.vocab import READ_ALL_ROLES
 
@@ -16,22 +23,36 @@ from services.core.domain.vocab import READ_ALL_ROLES
 def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     """A technician sees assigned jobs. Managers and ops see every job."""
     w = work_orders.c
-    query = (select(w.id, w.status, w.client_id, clients.c.name.label("client_name"),
-                    w.serial_no, w.assigned_to)
-             .select_from(work_orders.join(clients, clients.c.id == w.client_id))
-             .order_by(w.id))
+    query = (
+        select(
+            w.id,
+            w.status,
+            w.client_id,
+            clients.c.name.label("client_name"),
+            w.serial_no,
+            w.assigned_to,
+        )
+        .select_from(work_orders.join(clients, clients.c.id == w.client_id))
+        .order_by(w.id)
+    )
     if user.role not in READ_ALL_ROLES:
         query = query.where(w.assigned_to == user.id)
     jobs = []
     for r in conn.execute(query).all():
         draft = store.current_draft(conn, r.id)
-        jobs.append(JobSummary(
-            work_order_id=r.id, status=r.status, client_id=r.client_id,
-            client_name=r.client_name, serial_no=r.serial_no, assigned_to=r.assigned_to,
-            draft_id=draft.id if draft else None,
-            draft_version=draft.state.version if draft else None,
-            phase=store.phase_of(conn, draft).value,
-        ))
+        jobs.append(
+            JobSummary(
+                work_order_id=r.id,
+                status=r.status,
+                client_id=r.client_id,
+                client_name=r.client_name,
+                serial_no=r.serial_no,
+                assigned_to=r.assigned_to,
+                draft_id=draft.id if draft else None,
+                draft_version=draft.state.version if draft else None,
+                phase=store.phase_of(conn, draft).value,
+            )
+        )
     return jobs
 
 
@@ -53,17 +74,62 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
     phase = store.phase_of(conn, draft)
     a = approvals.c
     approval_views = [
-        ApprovalView(version=r.version, canonical_hash=r.canonical_hash, decision=r.decision,
-                     superseded=r.superseded, manager_id=r.manager_id,
-                     decided_at=r.decided_at.isoformat())
+        ApprovalView(
+            version=r.version,
+            canonical_hash=r.canonical_hash,
+            decision=r.decision,
+            superseded=r.superseded,
+            manager_id=r.manager_id,
+            decided_at=r.decided_at.isoformat(),
+        )
         for r in conn.execute(
-            select(a.version, a.canonical_hash, a.decision, a.superseded, a.manager_id,
-                   a.decided_at).where(a.draft_id == draft.id).order_by(a.decided_at, a.id))
+            select(
+                a.version, a.canonical_hash, a.decision, a.superseded, a.manager_id, a.decided_at
+            )
+            .where(a.draft_id == draft.id)
+            .order_by(a.decided_at, a.id)
+        )
     ]
+    window = (
+        conn.execute(
+            select(confirmations).where(
+                confirmations.c.draft_id == draft.id,
+                confirmations.c.closed.is_(False),
+                confirmations.c.expires_at > func.now(),
+            )
+        )
+        .mappings()
+        .first()
+    )
+    confirmation = (
+        {
+            "state": "armed" if window["armed_at"] else "opened",
+            "readback_text": window["readback_text"],
+            "expires_at": window["expires_at"].isoformat(),
+            "version": window["version"],
+            "canonical_hash": window["canonical_hash"],
+        }
+        if window
+        else None
+    )
+    catalogue = store.load_parts(conn)
     return DraftView(
-        draft_id=draft.id, work_order_id=draft.work_order_id, kind=draft.kind,
-        status=draft.state.status, phase=phase.value, version=draft.state.version,
-        canonical_hash=draft.state.canonical_hash, lines=draft.body.lines,
-        notes=draft.body.notes, total_paise=sum(ln.amount_paise for ln in draft.body.lines),
-        approvals=approval_views, allowed_tools=allowed_tools(phase),
+        draft_id=draft.id,
+        work_order_id=draft.work_order_id,
+        kind=draft.kind,
+        status=draft.state.status,
+        phase=phase.value,
+        version=draft.state.version,
+        canonical_hash=draft.state.canonical_hash,
+        lines=[
+            DraftLineView(
+                **ln.model_dump(), name=catalogue[ln.part_id].name, unit=catalogue[ln.part_id].unit
+            )
+            for ln in draft.body.lines
+        ],
+        notes=draft.body.notes,
+        total_paise=sum(ln.amount_paise for ln in draft.body.lines),
+        confirmation=ConfirmationView(**confirmation) if confirmation else None,
+        approvals=approval_views,
+        allowed_tools=allowed_tools(phase),
     )
