@@ -17,7 +17,7 @@ Read `docs/HANDOVER.md` first (status, decisions, what is missing). Then read: `
 ## Ownership (stay in your folders)
 | Agent | Owns |
 |---|---|
-| Core | `services/core/domain`, `services/core/db`, `tests/integrity` |
+| Core | `services/core/domain`, `services/core/db`, `services/core/workflows`, `tests/integrity` |
 | Voice | `services/core/voice`, `services/core/understanding`, `tests/voice` |
 | Worker and platform | `services/worker`, `erp/`, `infra/`, `tests/erp` |
 | Web and evidence | `apps/web`, `eval/` |

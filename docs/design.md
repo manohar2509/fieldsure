@@ -181,7 +181,7 @@ You are the only person on the team, so the plan treats you as **architect, revi
 
 | Agent | Owns (folders) | Delivers |
 | --- | --- | --- |
-| **Agent 1: Core** | `services/core/domain`, `services/core/db`, `tests/integrity` | Schema, workflow, rules, approvals, commit (all four operations), T01–T28 |
+| **Agent 1: Core** | `services/core/domain`, `services/core/db`, `services/core/workflows`, `tests/integrity` | Schema, workflow, rules, approvals, commit (all four operations), T01–T28 |
 | **Agent 2: Voice** | `services/core/voice`, `tests/voice` | Live gateway, interruptions, fencing, event injection, voice confirmation, push-to-talk, cost meter, understanding (normaliser, aliases, embeddings) |
 | **Agent 3: Worker and platform** | `services/worker`, `erp/`, `infra/`, `tests/erp` | ERP adapter, outbox, reports, reconciler, E01–E06, Cloud Build, IAM, monitoring, runbook |
 | **Agent 4: Web and evidence** | `apps/web`, `eval/` | Three screens, noise harness, ablation, scorecard, README |

@@ -44,9 +44,10 @@ Browser (/tech)                 fieldsure-core (Cloud Run)                      
 | Voice gateway | `services/core/voice` | One Live session per technician. Relays audio, runs the session reducer, injects server events, enforces fences |
 | Live adapter | `services/core/voice` | Thin `LiveModelAdapter` interface. One implementation: ADK |
 | Tool wrappers | `services/core/voice` | Eleven functions from `contracts.py`. The model supplies only domain arguments and `expected_version` |
-| Domain | `services/core/domain` | State machine, rules, canonical hash, commit, receipts. No ADK or Google imports |
+| Domain | `services/core/domain` | Pure logic: phase and gate, rules (patching, pricing, part matching), canonical hash, contracts. No database, web or Google imports |
 | Understanding | `services/core/understanding` | Number words, digits, fractions, unit aliases, part aliases, embedding suggestions |
-| Event bus | `services/core/domain` | Postgres LISTEN/NOTIFY to SSE, and to the gateway for injection |
+| Workflows | `services/core/workflows` | The use cases and the tools: job context, resolve part, patch draft, read views (M2 adds approval, confirmation, commit) |
+| Event bus | `services/core/db/repo/bus.py` | Postgres NOTIFY on commit and the LISTEN loop for SSE and for the gateway |
 | Worker | `services/worker` | Outbox dispatch, ERP sync, reports, reconciliation |
 | Web | `apps/web` | `/tech`, `/manager`, `/ops` |
 
@@ -54,29 +55,28 @@ Browser (/tech)                 fieldsure-core (Cloud Run)                      
 
 ```
 services/core/
-  app/        HTTP only: main, lifespan, deps, auth, events_sse, routes/ (one module per resource)
-  db/         engine, Alembic migrations, seed, schema.sql (frozen v1 baseline)
-  domain/
-    contracts.py events.py         frozen interfaces
-    vocab.py results.py            enums and result models
-    phase.py gate.py fences.py     pure state logic: phase, which tool is legal, fences
-    patching.py pricing.py parts.py  pure logic over data passed in
-    store.py audit.py bus.py sessions.py  SQL: reads and locks, audit rows, events, live sessions
-    jobs.py drafts.py views.py     use cases that orchestrate the above
-    tools.py                       the one import for the voice layer
-  voice/ understanding/            Voice agent
+  app/         HTTP only: main, lifespan, deps, auth, events_sse, routes/ (one module per resource)
+  workflows/   use cases: jobs, parts, drafts, views, and tools (the one import for the voice layer)
+  db/          engine, tables.py, seed, Alembic migrations, schema.sql (frozen v1 baseline)
+    repo/      SQL repositories: store (reads, locks), sessions (live sessions, fences), audit, bus
+  domain/      pure logic, no database, web or Google imports
+    contracts.py events.py     frozen interfaces
+    vocab.py results.py        enums and result models
+    state/                     phase, gate (which tool is legal when), fences
+    rules/                     patching, pricing, part matching (R01 to R11 grow here)
+  voice/ understanding/        Voice agent
 tests/
-  unit/       no database, no network
-  integrity/  real Postgres: one file per feature, shared helpers.py and conftest.py
+  unit/        no database, no network
+  integrity/   real Postgres: one file per feature, shared helpers.py and conftest.py
 ```
 
-Rules the code follows:
-1. Dependencies point down. `app` calls `domain`. Pure modules never import SQLAlchemy, ADK or Google libraries. SQL lives in `store`, `audit`, `bus`, `sessions` and the use cases, never in `app`.
-2. Routes are read only and thin. A change to a draft goes through a tool, never through REST.
-3. Statuses and roles are enums in `vocab`, not loose strings.
-4. Every rejection is a `ToolError` with a code from `ErrorCode`. A call is rejected, never fixed up.
-5. Every pure function has unit tests. Every business rule has a positive and a negative test, and the save path runs on real Postgres.
-6. `docs/api.md` and the served routes are checked against each other by a test.
+Rules the code follows, each checked by a test:
+1. Dependencies point down: `app` calls `workflows`; `workflows` use `db` and `domain`; `db` uses `domain`; `domain` imports nothing from the others. `tests/unit/test_architecture.py` reads the imports.
+2. No bare SQL. Queries are SQLAlchemy Core against `db/tables.py`, with row locks and `returning`. Raw SQL is allowed only in migrations and the seed's TRUNCATE. `tests/unit/test_no_bare_sql.py` scans for it, and `tests/integrity/test_tables_match_database.py` keeps `tables.py` equal to the migrated database.
+3. Routes are read only and thin. A change to a draft goes through a tool, never through REST. `tests/unit/test_routes_match_api_doc.py` keeps the routes and `docs/api.md` equal.
+4. Statuses and roles are enums in `vocab`, not loose strings.
+5. Every rejection is a `ToolError` with a code from `ErrorCode`. A call is rejected, never fixed up.
+6. Every pure function has unit tests. Every business rule has a positive and a negative test, and the save path runs on real Postgres.
 7. `make lint` runs ruff (errors, import order, likely bugs, simpler code) and mypy. CI runs both.
 
 ## 4. Voice gateway
