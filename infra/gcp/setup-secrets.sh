@@ -4,7 +4,7 @@
 # environment and are never printed.
 #
 # Needs the Secret Manager API on. Cost: Secret Manager gives 6 active versions a month free and
-# charges $0.06 for each further one, so these 7 secrets cost a few cents a month at most.
+# charges $0.06 for each further one, so these 6 secrets cost a few cents a month at most.
 #
 # The ERP key and secret come from ERP_API_KEY and ERP_API_SECRET in the environment of whoever
 # runs this. If they are unset, those two secrets are created without a version. Deploy with
