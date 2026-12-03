@@ -59,12 +59,13 @@ describe("Manager screen", () => {
     expect(await screen.findByText("Rejected. T-17 has been told.")).toBeInTheDocument();
   });
 
-  it("puts Approve and Reject on their own rows so they are never side by side", async () => {
+  it("keeps Approve and Reject in one decision group, styled apart, with no inline row", async () => {
     renderWith(fakes(), <Manager />);
     const approve = await screen.findByRole("button", { name: "APPROVE" });
     const reject = screen.getByRole("button", { name: "Reject" });
     expect(approve).toHaveClass("primary", "go");
-    expect(reject).toHaveClass("secondary");
+    expect(reject).toHaveClass("reject");
+    expect(reject).not.toHaveClass("go");
     expect(approve.parentElement).toBe(reject.parentElement);
     expect(approve.parentElement).toHaveClass("decision");
     expect(approve.parentElement?.querySelector(".row")).toBeNull();

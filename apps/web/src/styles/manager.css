@@ -1,0 +1,325 @@
+/* Manager: decide fast, on a phone with one hand or at a desk. Compact density. */
+main.manager {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+main.manager > * {
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  main.manager {
+    grid-template-columns: 20rem minmax(0, 1fr);
+  }
+}
+
+.manager-queue {
+  display: grid;
+  gap: var(--s-3);
+}
+
+/* One waiting request needs no list on a phone; the card is the page. */
+.manager-queue.single .queue {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .manager-queue.single .queue {
+    display: grid;
+  }
+
+  .manager-queue {
+    position: sticky;
+    top: 4.25rem;
+  }
+}
+
+.queue {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+button.queue-item {
+  display: grid;
+  gap: 0.125rem;
+  justify-items: start;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--s-2) var(--s-3);
+  text-align: left;
+  font-weight: var(--fw-regular);
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-lg);
+}
+
+button.queue-item strong {
+  font-weight: var(--fw-semibold);
+}
+
+button.queue-item span {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+button.queue-item[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.manager-card {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 46rem;
+}
+
+.manager-card .card {
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.approval-section {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border-top: 1px solid var(--line-soft);
+}
+
+.approval-head {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-4);
+}
+
+.approval-head .sub {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.reason-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.reason-list li {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.reason-list li::before {
+  content: "!";
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--warn-text);
+  color: var(--warn-bg);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  transform: translateY(0.0625rem);
+}
+
+.manager-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.manager-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--s-4);
+  align-items: baseline;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.manager-line:last-child {
+  border-bottom: 0;
+}
+
+.manager-line .where {
+  grid-column: 1;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.manager-line .amount {
+  grid-column: 2;
+  grid-row: 1;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-medium);
+}
+
+.manager-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-3);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.manager-changed {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-line);
+}
+
+.manager-changed .approval-head {
+  gap: var(--s-3);
+}
+
+.manager-decided {
+  opacity: 0.75;
+}
+
+/* ---- Cap bar with a legend ---- */
+.cap-bar {
+  position: relative;
+  height: 0.5rem;
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+  margin: var(--s-3) 0 var(--s-2);
+}
+
+.cap-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+.cap-mark {
+  position: absolute;
+  top: -0.3125rem;
+  bottom: -0.3125rem;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.cap-mark.client {
+  background: var(--stop);
+}
+
+.cap-legend {
+  display: grid;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.cap-legend > p {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.cap-legend > p::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 0.875rem;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.cap-legend > p.client::before {
+  background: var(--stop);
+}
+
+/* ---- Decision: sticky, Approve under the thumb, Reject a clear 24 px away ---- */
+.decision-bar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  padding-bottom: max(var(--s-3), env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  box-shadow: 0 -6px 16px rgb(16 24 40 / 0.06);
+}
+
+.decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+/* Wide enough for one row: Reject on the left, Approve under the right thumb. */
+@media (min-width: 40rem) {
+  .decision {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .decision .reject {
+    order: -1;
+  }
+}
+
+.decision button {
+  width: 100%;
+  min-height: var(--control-h-lg);
+}
+
+.decision button.go {
+  min-height: 3.25rem;
+  font-size: var(--fs-lg);
+}
+
+.note {
+  display: grid;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+.note input {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+  color: var(--text);
+}
+
+.decided {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+}
+
+.safety {
+  font-size: var(--fs-sm);
+}
+
+.technical summary {
+  min-height: 2rem;
+  font-size: var(--fs-sm);
+}
+
+.technical {
+  padding: 0 var(--s-4) var(--s-3);
+}
+
+.manager-fyi {
+  display: grid;
+  gap: var(--s-2);
+}

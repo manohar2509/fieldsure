@@ -1,9 +1,36 @@
 import type { JobContext } from "../core/api";
 import { formatRupees } from "../core/money";
+import { DataTable, type Column } from "./ui/DataTable";
+
+type StockLine = JobContext["stock"][number];
+
+const COLUMNS: Column<StockLine>[] = [
+  { key: "warehouse", header: "Warehouse", title: true, cell: (line) => line.warehouse_id },
+  {
+    key: "part",
+    header: "Part",
+    cell: (line) => (
+      <>
+        {line.name}
+        <small className="muted part-detail">{line.part_id}</small>
+      </>
+    ),
+  },
+  {
+    key: "available",
+    header: "Available",
+    align: "end",
+    cell: (line) => (
+      <span className="tnum">
+        {line.available} {line.unit}
+      </span>
+    ),
+  },
+];
 
 export function JobPanel({ job }: { job: JobContext }) {
   return (
-    <section className="card" aria-labelledby="job-panel">
+    <section className="card stack" aria-labelledby="job-panel">
       <h3 id="job-panel">
         {job.work_order_id} · {job.client_name}
       </h3>
@@ -12,36 +39,17 @@ export function JobPanel({ job }: { job: JobContext }) {
       </p>
       <dl className="facts">
         <dt>Technician limit</dt>
-        <dd>{formatRupees(job.tech_cap_paise)}</dd>
+        <dd className="money">{formatRupees(job.tech_cap_paise)}</dd>
         <dt>Client pre-approval limit</dt>
-        <dd>{formatRupees(job.client_preapproval_cap_paise)}</dd>
+        <dd className="money">{formatRupees(job.client_preapproval_cap_paise)}</dd>
       </dl>
-      <table>
-        <caption>Stock</caption>
-        <thead>
-          <tr>
-            <th scope="col">Warehouse</th>
-            <th scope="col">Part</th>
-            <th scope="col" className="num">
-              Available
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {job.stock.map((line) => (
-            <tr key={`${line.warehouse_id}-${line.part_id}`}>
-              <th scope="row">{line.warehouse_id}</th>
-              <td>
-                {line.name}
-                <small className="muted part-detail">{line.part_id}</small>
-              </td>
-              <td className="num">
-                {line.available} {line.unit}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <h4>Stock</h4>
+      <DataTable
+        caption="Stock"
+        columns={COLUMNS}
+        rows={job.stock}
+        rowKey={(line) => `${line.warehouse_id}-${line.part_id}`}
+      />
     </section>
   );
 }

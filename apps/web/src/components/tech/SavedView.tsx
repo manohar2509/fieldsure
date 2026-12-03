@@ -2,6 +2,7 @@ import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import type { DraftModel } from "../../core/draftModel";
 import type { SourceKind } from "../../core/techStage";
+import { Icon } from "../ui/Icon";
 import { ActionBar } from "./ActionBar";
 import { sourceText } from "./Basket";
 
@@ -44,7 +45,7 @@ export function SavedView({
     <>
       <div className="tech-scroll saved">
         <p className="tick" aria-hidden="true">
-          ✓
+          <Icon name="check" size={28} />
         </p>
         <h2 aria-live="polite">{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
         <ul className="plain-list">
@@ -76,13 +77,13 @@ export function SavedView({
         <p className="muted" role="status">
           {syncText(copy, receipt)}
         </p>
-        <button type="button" className="secondary" onClick={onDetails}>
+        <button type="button" onClick={onDetails}>
           {copy.details}
         </button>
       </div>
       <ActionBar>
         {!voiceActive && (
-          <button type="button" className="secondary" onClick={onStart}>
+          <button type="button" onClick={onStart}>
             {copy.start}
           </button>
         )}

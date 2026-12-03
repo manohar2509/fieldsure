@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "../ui/Icon";
 
 export function TechHeader({
   title,
@@ -22,21 +23,21 @@ export function TechHeader({
   return (
     <header className="tech-header">
       {onBack && (
-        <button type="button" className="icon secondary" aria-label={backLabel} onClick={onBack}>
-          <span aria-hidden="true">←</span>
+        <button type="button" className="icon" aria-label={backLabel} onClick={onBack}>
+          <Icon name="back" />
         </button>
       )}
       <div className="tech-title">
         <h1>{title}</h1>
-        {subtitle && <p className="muted">{subtitle}</p>}
+        {subtitle && <p className="sub">{subtitle}</p>}
         {status && (
           <p className="tech-status" role="status">
-            <span aria-hidden="true">{statusOn ? "●" : "○"}</span> {status}
+            <span className={`dot ${statusOn ? "on" : ""}`} aria-hidden="true" /> {status}
           </p>
         )}
       </div>
-      <button type="button" className="icon secondary" aria-label={menuLabel} onClick={onMenu}>
-        <span aria-hidden="true">☰</span>
+      <button type="button" className="icon" aria-label={menuLabel} onClick={onMenu}>
+        <Icon name="menu" />
       </button>
     </header>
   );

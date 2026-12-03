@@ -1,0 +1,136 @@
+/*
+ * Design tokens. Every colour, size and space in the app comes from here.
+ * Colour tokens are plain hex values on purpose: src/core/contrast.test.ts reads them and checks
+ * the contrast ratios. Documented in docs/ux/design-system.md.
+ */
+:root {
+  /* Neutrals, cool grey */
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --surface-2: #eef0f3;
+  --surface-3: #e3e6eb;
+  --text: #14181f;
+  --muted: #4a5565;
+  --line: #7a8494;
+  --line-soft: #dcdfe5;
+  --line-strong: #c3c8d1;
+
+  /* Brand: one blue */
+  --accent: #174ea6;
+  --accent-hover: #123f86;
+  --accent-tint: #e8effb;
+  --on-accent: #ffffff;
+  --focus: #0b57d0;
+
+  /* Semantic */
+  --go: #0b5d2a;
+  --go-hover: #08481f;
+  --on-go: #ffffff;
+  --ok-bg: #e5f4ea;
+  --ok-text: #0b5d2a;
+  --stop: #a8201a;
+  --stop-hover: #861712;
+  --on-stop: #ffffff;
+  --error: #a8201a;
+  --stop-bg: #fceceb;
+  --stop-text: #6e100c;
+  --warn-bg: #fff3d1;
+  --warn-text: #5a3a00;
+  --warn-line: #e0b84a;
+  --info-bg: #e8effb;
+  --info-text: #123f86;
+
+  /* Type */
+  --font:
+    system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Kohinoor Devanagari",
+    "Kohinoor Telugu", "Nirmala UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --fs-3xl: 2rem;
+  --lh-tight: 1.25;
+  --lh-body: 1.5;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* Space: 4 px base, 8 px steps */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.25rem;
+  --s-6: 1.5rem;
+  --s-8: 2rem;
+  --s-10: 2.5rem;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --border: 1px;
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-2: 0 2px 8px rgb(16 24 40 / 0.1), 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-3: 0 12px 32px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.08);
+  --scrim: rgb(16 24 40 / 0.5);
+
+  /* Density. Compact is the default (manager, ops, sign in). */
+  --fs-base: var(--fs-md);
+  --control-h: 2.25rem;
+  --control-h-lg: 2.75rem;
+  --primary-h: 2.75rem;
+  --pad-card: var(--s-4);
+  --row-h: 2.5rem;
+  --touch: 2.25rem;
+
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: var(--lh-body);
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+/* Comfortable: the technician, gloves on. Large targets only for the primary action and for the
+   controls that really need a thumb; everything else stays refined. */
+.density-comfortable {
+  --fs-base: var(--fs-lg);
+  --control-h: 3rem;
+  --control-h-lg: 3.5rem;
+  --primary-h: 4.5rem;
+  --pad-card: var(--s-4);
+  --row-h: 3.5rem;
+  --touch: 3rem;
+}
+
+/* "Bright sun": pure black on white, no grey text, stronger borders. */
+:root.bright-sun {
+  --bg: #ffffff;
+  --surface-2: #f2f2f2;
+  --surface-3: #e6e6e6;
+  --text: #000000;
+  --muted: #000000;
+  --line: #000000;
+  --line-soft: #000000;
+  --line-strong: #000000;
+  --accent: #00346a;
+  --accent-hover: #00244a;
+  --accent-tint: #e6eefa;
+  --go: #004515;
+  --go-hover: #003010;
+  --stop: #7c0000;
+  --stop-hover: #5c0000;
+  --error: #7c0000;
+  --stop-text: #4a0000;
+  --warn-text: #3d2700;
+  --focus: #00346a;
+  --border: 2px;
+}

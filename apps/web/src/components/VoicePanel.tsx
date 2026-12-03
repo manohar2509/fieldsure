@@ -91,11 +91,7 @@ export function VoiceBar({
   return (
     <ActionBar>
       {ptt && <TalkButton voice={voice} copy={copy} />}
-      <button
-        type="button"
-        className={ptt ? "secondary stop-small" : "primary stop"}
-        onClick={voice.stop}
-      >
+      <button type="button" className={ptt ? "stop-small" : "primary stop"} onClick={voice.stop}>
         {copy.stop}
       </button>
     </ActionBar>

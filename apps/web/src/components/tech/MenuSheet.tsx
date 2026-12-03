@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LANGUAGES, type Copy, type Lang } from "../../core/copy";
 import { setPrefs, type Prefs } from "../../core/prefs";
-import { Sheet } from "./Sheet";
+import { Sheet } from "../ui/Sheet";
 
 function Switch({
   label,
@@ -14,13 +14,13 @@ function Switch({
 }) {
   return (
     <label className="switch">
+      <span>{label}</span>
       <input
         type="checkbox"
         role="switch"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
-      <span>{label}</span>
     </label>
   );
 }
@@ -55,7 +55,7 @@ export function MenuSheet({
               <button
                 key={lang}
                 type="button"
-                className={lang === language ? "primary-choice" : "secondary"}
+                className={lang === language ? "primary-choice" : undefined}
                 aria-pressed={lang === language}
                 onClick={() => onLanguage(lang)}
               >
@@ -89,13 +89,13 @@ export function MenuSheet({
               <button type="button" className="stop" onClick={onSignOut}>
                 {copy.signOutYes}
               </button>
-              <button type="button" className="secondary" onClick={() => setAsking(false)}>
+              <button type="button" onClick={() => setAsking(false)}>
                 {copy.keep}
               </button>
             </div>
           </div>
         ) : (
-          <button type="button" className="secondary" onClick={() => setAsking(true)}>
+          <button type="button" onClick={() => setAsking(true)}>
             {copy.signOut}
           </button>
         ))}

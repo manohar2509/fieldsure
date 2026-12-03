@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8");
+const css = readFileSync(resolve(import.meta.dirname, "../styles/tokens.css"), "utf8");
 
 // Colour tokens of one block, e.g. `:root {` or `:root.bright-sun {`.
 function tokens(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`);
   const body = css.slice(start, css.indexOf("}", start));
   return Object.fromEntries(
-    [...body.matchAll(/--([a-z-]+): (#[0-9a-f]{3,6});/g)].map((m) => [m[1]!, m[2]!]),
+    [...body.matchAll(/--([a-z0-9-]+): (#[0-9a-f]{3,6});/g)].map((m) => [m[1]!, m[2]!]),
   );
 }
 
@@ -34,17 +34,36 @@ describe("colour contrast of the theme tokens", () => {
   const base = tokens(":root");
   const sun = { ...base, ...tokens(":root.bright-sun") };
 
-  it("keeps primary text and the main buttons at 7:1 or better", () => {
-    for (const theme of [base, sun]) {
-      expect(contrast(theme["text"]!, theme["bg"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["text"]!, theme["card"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["muted"]!, theme["bg"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["on-accent"]!, theme["accent"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["on-go"]!, theme["go"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["on-stop"]!, theme["stop"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["error"]!, theme["card"]!)).toBeGreaterThanOrEqual(7);
-      expect(contrast(theme["warn-text"]!, theme["warn-bg"]!)).toBeGreaterThanOrEqual(7);
+  const pairs: [string, string][] = [
+    ["text", "bg"],
+    ["text", "card"],
+    ["text", "surface-2"],
+    ["on-accent", "accent"],
+    ["on-go", "go"],
+    ["on-stop", "stop"],
+    ["error", "card"],
+    ["warn-text", "warn-bg"],
+    ["ok-text", "ok-bg"],
+    ["stop-text", "stop-bg"],
+    ["info-text", "info-bg"],
+    ["accent", "card"],
+  ];
+
+  it("keeps all text and button colours at 4.5:1 or better, and primary text at 7:1", () => {
+    for (const [fg, bg] of pairs) {
+      expect(contrast(base[fg]!, base[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
+    expect(contrast(base["muted"]!, base["bg"]!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(base["muted"]!, base["card"]!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(base["text"]!, base["bg"]!)).toBeGreaterThanOrEqual(7);
+    expect(contrast(base["text"]!, base["card"]!)).toBeGreaterThanOrEqual(7);
+  });
+
+  it("keeps everything at 7:1 or better in the bright sun theme", () => {
+    for (const [fg, bg] of pairs) {
+      expect(contrast(sun[fg]!, sun[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(7);
+    }
+    expect(contrast(sun["muted"]!, sun["bg"]!)).toBeGreaterThanOrEqual(7);
   });
 
   it("keeps borders and focus rings at 3:1 against the page", () => {

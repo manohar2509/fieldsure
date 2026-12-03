@@ -3,6 +3,7 @@ import { asLang, copyFor, LANG_ATTR } from "./core/copy";
 import { usePrefs } from "./core/prefs";
 import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
+import { UserMenu } from "./components/ui/UserMenu";
 import {
   fetchAuthConfig,
   logoutSession,
@@ -18,9 +19,15 @@ import { Tech } from "./screens/Tech";
 import { ServicesFromToken } from "./services";
 
 const ROLE_NAV: Record<UserAccount["role"], { to: string; label: string }> = {
-  technician: { to: "/tech", label: "Technician" },
-  manager: { to: "/manager", label: "Manager" },
-  ops: { to: "/ops", label: "Ops" },
+  technician: { to: "/tech", label: "Jobs" },
+  manager: { to: "/manager", label: "Approvals" },
+  ops: { to: "/ops", label: "Operations" },
+};
+
+const ROLE_BADGE: Record<UserAccount["role"], string> = {
+  technician: "Technician",
+  manager: "Manager",
+  ops: "Ops",
 };
 
 export function App() {
@@ -71,29 +78,29 @@ export function App() {
   return (
     <ServicesFromToken token={session?.access_token ?? ""}>
       {user?.role !== "technician" && (
-        <header className="top">
-          <h1>FieldSure</h1>
+        <header className="shell-header">
+          <span className="brand-mark">FieldSure</span>
           {user && navItem && (
-            <>
-              <nav aria-label="Screens">
-                <NavLink to={navItem.to}>{navItem.label}</NavLink>
-              </nav>
-              <div className="user-bar">
-                <span className="chip">
-                  {user.name} · {user.role}
-                </span>
-                <button type="button" onClick={() => void handleSignOut()}>
-                  Sign out
-                </button>
-              </div>
-            </>
+            <nav aria-label="Screens" className="shell-nav">
+              <NavLink to={navItem.to}>{navItem.label}</NavLink>
+            </nav>
+          )}
+          <span className="shell-spacer" />
+          {user && (
+            <UserMenu
+              name={user.name}
+              roleLabel={ROLE_BADGE[user.role]}
+              onSignOut={() => void handleSignOut()}
+            />
           )}
         </header>
       )}
 
       {booting ? (
         <main>
-          <p className="muted">{copyFor("en").restoring}</p>
+          <p className="muted" role="status">
+            {copyFor("en").restoring}
+          </p>
         </main>
       ) : !user ? (
         <Routes>

@@ -1,0 +1,407 @@
+/* Reset, typography, forms and buttons. */
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  font-size: var(--fs-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: var(--lh-tight);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.005em;
+}
+
+h1 {
+  font-size: var(--fs-xl);
+}
+
+h2 {
+  font-size: var(--fs-lg);
+}
+
+h3 {
+  font-size: var(--fs-md);
+}
+
+h4 {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding-left: var(--s-5);
+}
+
+a {
+  color: var(--accent);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+code {
+  padding: 0.0625rem 0.3125rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--s-3);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+small {
+  font-size: var(--fs-sm);
+}
+
+.part-detail {
+  display: block;
+  font-weight: var(--fw-regular);
+}
+
+.tnum {
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+/* Numbers that line up: money, quantities, times. */
+.num,
+.money,
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.num {
+  text-align: right;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Buttons ----
+   Default is the quiet outlined button. Variants: .brand .go .stop (filled), .quiet (no border).
+   .primary is a size, not a colour: the main action of a screen. It is 72 px on the technician
+   screen and 44 px where the density is compact. */
+button {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  padding: 0 var(--s-4);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font-weight: var(--fw-medium);
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+button:active:not(:disabled) {
+  background: var(--surface-3);
+}
+
+button.brand,
+button.go,
+button.stop {
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--shadow-1);
+}
+
+:root.bright-sun button.brand,
+:root.bright-sun button.go,
+:root.bright-sun button.stop {
+  border-color: currentcolor;
+}
+
+button.brand {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.brand:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+button.go {
+  background: var(--go);
+  color: var(--on-go);
+}
+
+button.go:hover:not(:disabled) {
+  background: var(--go-hover);
+}
+
+button.stop {
+  background: var(--stop);
+  color: var(--on-stop);
+}
+
+button.stop:hover:not(:disabled) {
+  background: var(--stop-hover);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+
+button.quiet:hover:not(:disabled) {
+  background: var(--accent-tint);
+}
+
+button.reject {
+  color: var(--stop);
+  border-color: var(--stop);
+}
+
+button.reject:hover:not(:disabled) {
+  background: var(--stop-bg);
+}
+
+button.primary {
+  min-height: var(--primary-h);
+  width: 100%;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+}
+
+.density-comfortable button.primary {
+  font-size: var(--fs-xl);
+  letter-spacing: 0.01em;
+}
+
+button.sm {
+  min-height: 1.75rem;
+  padding: 0 var(--s-3);
+  font-size: var(--fs-sm);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button.icon {
+  width: var(--touch);
+  min-height: var(--touch);
+  padding: 0;
+  flex: none;
+}
+
+/* ---- Form controls ---- */
+input,
+select,
+textarea {
+  font: inherit;
+  min-height: var(--control-h);
+  padding: 0 var(--s-3);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  width: 100%;
+}
+
+select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.0625rem) 50%,
+    calc(100% - 0.75rem) 50%;
+  background-size:
+    0.3125rem 0.3125rem,
+    0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
+}
+
+input:disabled,
+select:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+label.field {
+  display: grid;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+label.field > input,
+label.field > select {
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-base);
+  color: var(--text);
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+/* A real switch: a checkbox with role="switch", drawn as a track and a knob. */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: var(--row-h);
+}
+
+.switch input {
+  appearance: none;
+  flex: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  min-height: 0;
+  padding: 0;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: -0.5625rem;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  transition: transform 0.15s;
+}
+
+.switch input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch input:checked::after {
+  transform: translateX(1.125rem);
+  border-color: var(--card);
+}
+
+details > summary {
+  cursor: pointer;
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  list-style: none;
+  font-weight: var(--fw-medium);
+  color: var(--accent);
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(-45deg);
+  transition: transform 0.12s;
+  flex: none;
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}

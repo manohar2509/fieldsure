@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Copy } from "../../core/copy";
 import type { DraftModel } from "../../core/draftModel";
 import { techReason } from "../../core/reasons";
+import { Icon } from "../ui/Icon";
 
 const LONG_WAIT_S = 120;
 
@@ -28,7 +29,7 @@ export function WaitingView({ draft, copy }: { draft: DraftModel; copy: Copy }) 
         </div>
       )}
       <p className="waiting-icon" aria-hidden="true">
-        ◔
+        <Icon name="clock" size={28} />
       </p>
       <h2 aria-live="polite">{copy.waitingTitle}</h2>
       <p className="timer" aria-hidden="true">
@@ -41,7 +42,7 @@ export function WaitingView({ draft, copy }: { draft: DraftModel; copy: Copy }) 
           ))}
         </ul>
       )}
-      <p>{copy.total(draft.totalShort)}</p>
+      <p className="money">{copy.total(draft.totalShort)}</p>
       {seconds >= LONG_WAIT_S && <p className="muted">{copy.waitingLong}</p>}
       <p className="muted">{copy.waitingTell}</p>
       <p className="muted">{copy.waitingFree}</p>

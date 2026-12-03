@@ -1,6 +1,15 @@
 import type { JobSummary } from "../core/api";
 import { isPhase } from "../core/vocab";
 import { PHASE_LABEL } from "../core/draftModel";
+import { EmptyState } from "./ui/EmptyState";
+import { Chip, type Tone } from "./ui/Chip";
+
+const PHASE_TONE: Record<string, Tone> = {
+  AWAITING_APPROVAL: "warn",
+  READING_BACK: "info",
+  AWAITING_CONFIRMATION: "info",
+  COMMITTED: "ok",
+};
 
 interface Props {
   jobs: JobSummary[];
@@ -9,7 +18,7 @@ interface Props {
 }
 
 export function JobList({ jobs, selectedId, onSelect }: Props) {
-  if (jobs.length === 0) return <p className="muted">No jobs to show.</p>;
+  if (jobs.length === 0) return <EmptyState title="No jobs to show." />;
   return (
     <ul className="job-list" aria-label="Jobs">
       {jobs.map((job) => {
@@ -26,10 +35,10 @@ export function JobList({ jobs, selectedId, onSelect }: Props) {
               <span>
                 {job.client_name} · {job.serial_no}
               </span>
-              <span className="muted">
+              <Chip tone={PHASE_TONE[job.phase] ?? "neutral"}>
                 {isPhase(job.phase) ? PHASE_LABEL[job.phase] : job.phase}
                 {job.draft_version !== null && ` · v${job.draft_version}`}
-              </span>
+              </Chip>
             </button>
           </li>
         );
