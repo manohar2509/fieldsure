@@ -10,6 +10,7 @@ import re
 import unicodedata
 
 from services.core.understanding.numbers import (
+    ATTACHED_UNIT,
     DIGIT_TABLES,
     GRAM_WORDS,
     KILO_WORDS,
@@ -30,7 +31,7 @@ def canonical_text(text: str) -> str:
     """Lower case, no punctuation, digits as ascii, number words as digits, units as kg and g."""
     s = text.lower().translate(DIGIT_TABLES[0]).translate(DIGIT_TABLES[1])
     s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)
-    s = re.sub(r"(?<=\d)(?=[^\W\d_])", " ", s)
+    s = ATTACHED_UNIT.sub(" ", s)
     s = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", s)
     # Punctuation and symbols become spaces. Combining marks in Hindi and Telugu stay.
     s = "".join(

@@ -115,10 +115,17 @@ DIGIT_TABLES = (
 )
 
 
+_UNIT_WORDS = sorted(_KILO | _GRAM | _PIECE, key=len, reverse=True)
+# A unit glued to a digit, as in "3kg". Part names such as "R410A" are left whole.
+ATTACHED_UNIT = re.compile(
+    r"(?<=\d)(?=(?:" + "|".join(re.escape(w) for w in _UNIT_WORDS) + r")(?![^\W\d_]))"
+)
+
+
 def _tokens(phrase: str) -> list[str]:
     s = phrase.lower().translate(DIGIT_TABLES[0]).translate(DIGIT_TABLES[1])
     s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)  # 2,500 -> 2500
-    s = re.sub(r"(?<=\d)(?=[^\W\d_])", " ", s)  # 3kg -> 3 kg
+    s = ATTACHED_UNIT.sub(" ", s)  # 3kg -> 3 kg
     s = re.sub(r"[,;:!?।]", " , ", s)  # a comma is a correction boundary candidate
     s = re.sub(r"(?<!\d)\.(?!\d)", " ", s)  # a full stop, not a decimal point
     return [t for t in s.split() if t]

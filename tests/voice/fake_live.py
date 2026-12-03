@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from services.core.voice import messages as m
 from services.core.voice.messages import Event, Mode
@@ -47,11 +47,14 @@ class FakeConnection:
                 self.clock.now += item.seconds
                 await asyncio.sleep(0)
                 continue
-            yield item
+            yield self._stamp(item)
             await asyncio.sleep(0)
         # Stay open and serve events pushed by the test, until closed or told to stop.
         while (extra := await self._extra.get()) is not None:
-            yield extra
+            yield self._stamp(extra)
+
+    def _stamp(self, event: Event) -> Event:
+        return event if event.at else replace(event, at=self.clock.now)
 
     def push(self, event: Event) -> None:
         self._extra.put_nowait(event)
