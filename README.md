@@ -4,7 +4,7 @@ A voice agent for commercial HVAC repair jobs, built on Gemini Live. A technicia
 
 Team Vaani. Build with Google Gemini, Track 2 (Voice-Driven Agentic Workflow).
 
-Status: M1 merged; M2 safe authorisation implemented and verified locally on `codex/m2-integration`. Live Gemini, ERPNext and staging acceptance remain to be rehearsed. See `docs/architecture.md` section 18 for the contract, `docs/runbook.md` for verification and setup, and `docs/spec-v4.2.md` for the safety model.
+Status: M2 safe authorisation merged into main at `dcd8912`; M3 cancellation is in progress on `codex/m3-integration` under approved change requests 15/16. Live Gemini, ERPNext and staging acceptance remain to be rehearsed. See `docs/architecture.md` section 18 for the authorisation contract, [the M3 contract](docs/M3-CONTRACT.md) for cancellation, `docs/runbook.md` for verification and setup, and `docs/spec-v4.2.md` for the safety model.
 
 Next: [M2 to M3 handoff](docs/M2-M3-HANDOFF.md), including the merge recommendation,
 live acceptance gate and cancellation implementation plan.

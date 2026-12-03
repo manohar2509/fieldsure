@@ -115,7 +115,10 @@ existing identity/sequence/work-order/draft/confirmation envelope and:
 - Original operation/event IDs and prior cancellation event ID when relevant.
 - Releases with reservation ID, original line number, original reservation event
   key, part/unit/source, physical reserve flag, cancellation quantity and absolute
-  `expected_qty`/`remaining_qty` targets.
+  `expected_qty`/`remaining_qty` targets, plus explicit retained `issued_qty`.
+  Financial before/after quantity equals the corresponding unissued target plus
+  issued quantity. The released quantity must match both physical and financial
+  deltas; issued charges do not disappear.
 - Complete original-price remaining lines before and after this compensation,
   released value, revised total and reason.
 
@@ -175,7 +178,10 @@ No custom field or live ERP record has been created by this design work.
 Explicit live limits: submitted/ordered quotations and removing every remaining
 quotation item have no agreed native compensation semantics yet. Fail visibly
 instead of creating dummy items or claiming ERP sync succeeded. Missing event-marker
-fields/permissions also fail closed. Standard `modified` guards cannot defend
+fields/permissions also fail closed. Native ERP release refuses a consumed or
+picked reservation entry; local accounting can retain issued charges while
+cancelling an unused portion, but that does not prove the deployed ERP can perform
+the matching adjustment. Standard `modified` guards cannot defend
 against arbitrary direct SQL that bypasses ERP validation. Cloud/ERP provisioning
 and deployment are separate owner actions, not approved by requests 15/16.
 

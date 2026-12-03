@@ -1,6 +1,7 @@
 """The model-facing tool entry points. There is deliberately no commit tool."""
 
 from services.core.workflows.approvals import request_approval
+from services.core.workflows.cancellation import propose_cancellation
 from services.core.workflows.confirmation import prepare_confirmation
 from services.core.workflows.drafts import apply_draft_patch
 from services.core.workflows.jobs import get_job_context
@@ -17,6 +18,7 @@ __all__ = [
     "choose_option",
     "request_approval",
     "prepare_confirmation",
+    "propose_cancellation",
     "get_operation_status",
 ]
 
@@ -41,8 +43,12 @@ def _with_phase(handler):
                     draft = store.current_draft(conn, wo.id)
                 if draft is None or (wo is not None and draft.work_order_id == wo.id):
                     phase = store.phase_of(conn, draft)
+                    draft_kind = draft.kind if draft else None
                     return result.model_copy(
-                        update={"phase": phase.value, "allowed_tools": allowed_tools(phase)}
+                        update={
+                            "phase": phase.value,
+                            "allowed_tools": allowed_tools(phase, draft_kind),
+                        }
                     )
         return result
 
@@ -53,4 +59,5 @@ validate_draft = _with_phase(validate_draft)
 choose_option = _with_phase(choose_option)
 request_approval = _with_phase(request_approval)
 prepare_confirmation = _with_phase(prepare_confirmation)
+propose_cancellation = _with_phase(propose_cancellation)
 get_operation_status = _with_phase(get_operation_status)

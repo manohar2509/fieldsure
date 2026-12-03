@@ -34,6 +34,8 @@ def build(
     aliases: list[tuple[str, str]],
     language: str | None,
 ) -> tuple[str, list[str]]:
+    if body.kind == "cancel" and body.cancellation is not None:
+        return _build_cancellation(body, parts, warehouses, aliases, language)
     templates = {
         "en": (
             "Final: authorise repair",
@@ -84,4 +86,80 @@ def build(
     if total:
         critical.append(money(total, grouped=False))
     text = ". ".join([opening, *lines, f"{charge} ₹{money(total)}" if total else free, ending])
+    return text, list(dict.fromkeys(critical))
+
+
+def _build_cancellation(
+    body: DraftBody,
+    parts: dict[str, PartInfo],
+    warehouses: dict[str, str],
+    aliases: list[tuple[str, str]],
+    language: str | None,
+) -> tuple[str, list[str]]:
+    assert body.cancellation is not None
+    templates = {
+        "en": (
+            "Final: cancel unused lines",
+            "cancel",
+            "Released value",
+            "No released charge",
+            "Remaining estimate",
+            "No remaining customer charge",
+            'Confirm only to cancel these unused parts. Say "haan confirm" to confirm.',
+        ),
+        "hi-en": (
+            "Final: unused parts cancel karna hai",
+            "cancel",
+            "Kam hua charge",
+            "Koi charge kam nahi hua",
+            "Bacha hua estimate",
+            "Customer ka charge ab nahi hai",
+            'Yeh sirf unused parts cancel karne ke liye hai. '
+            'Confirm karne ke liye "haan confirm" boliye.',
+        ),
+        "te-en": (
+            "Final: unused parts cancel cheyali",
+            "cancel",
+            "Thaggina charge",
+            "Charge thaggaledu",
+            "Migilina estimate",
+            "Customer charge ledu",
+            'Idi kevalam unused parts cancel cheyadaniki matrame. '
+            'Confirm cheyadaniki "avunu confirm" cheppandi.',
+        ),
+    }
+    opening, operation, released_label, no_released, remaining_label, no_remaining, ending = (
+        templates.get(language or "", templates["en"])
+    )
+    critical = [operation]
+    lines = []
+    alias_parts: dict[str, set[str]] = {}
+    for alias, part_id in aliases:
+        alias_parts.setdefault(alias.lower(), set()).add(part_id)
+    for line in body.lines:
+        part = parts[line.part_id]
+        qty = quantity(line.qty, part.unit)
+        lines.append(
+            f"Cancel {qty} {part.name}, {'covered' if not line.billable else 'charged'}, "
+            f"from {warehouses[line.warehouse_id or '']}"
+        )
+        names = [
+            part.name.lower(),
+            *sorted(alias for alias, ids in alias_parts.items() if ids == {part.part_id}),
+        ]
+        critical.extend(
+            [
+                "|".join(dict.fromkeys(names)),
+                f"{qty}|{line.qty} g" if part.unit == "g" and line.qty >= 1000 else qty,
+            ]
+        )
+    released = sum(line.amount_paise for line in body.lines)
+    remaining = body.cancellation.remaining_total_paise
+    if released:
+        critical.append(money(released, grouped=False))
+    if remaining:
+        critical.append(money(remaining, grouped=False))
+    released_text = f"{released_label} ₹{money(released)}" if released else no_released
+    remaining_text = f"{remaining_label} ₹{money(remaining)}" if remaining else no_remaining
+    text = ". ".join([opening, *lines, released_text, remaining_text, ending])
     return text, list(dict.fromkeys(critical))

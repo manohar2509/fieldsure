@@ -9,6 +9,11 @@ from sqlalchemy.exc import DBAPIError
 from services.core.db.repo import audit, bus, store
 from services.core.db.repo.sessions import PgFences
 from services.core.db.tables import (
+    approvals as approvals_table,
+)
+from services.core.db.tables import (
+    cancellation_allocations,
+    cancellation_fyis,
     confirmations,
     drafts,
     inventory,
@@ -17,8 +22,14 @@ from services.core.db.tables import (
     operations,
     outbox,
     parts,
+    reservation_lines,
+    warehouses,
     work_orders,
 )
+from services.core.domain.cancellation import (
+    CancellationSelection as PolicySelection,
+)
+from services.core.domain.cancellation import evaluate_cancellation
 from services.core.domain.contracts import ErrorCode, Receipt, ToolContext, ToolError
 from services.core.domain.events import Event
 from services.core.domain.operations import operation_id_for
@@ -95,7 +106,12 @@ def _commit(conn, actor_id, request: ConfirmRequest):
                 refuse(ErrorCode.OPERATION_CONFLICT, "This operation has a different confirmation")
         if request.version != prior["version"]:
             refuse(ErrorCode.STALE_VERSION, "This operation has a different version")
-        return CommitReply(replayed=True, receipt=Receipt.model_validate(prior["receipt"]))
+        outcome = "LINES_CANCELLED" if prior["kind"] == DraftKind.CANCEL else "REPAIR_AUTHORISED"
+        return CommitReply(
+            replayed=True, outcome=outcome, receipt=Receipt.model_validate(prior["receipt"])
+        )
+    if draft.kind == DraftKind.CANCEL:
+        return _commit_cancellation(conn, actor_id, request, session, wo, draft, operation_id)
     if wo.status != WorkOrderStatus.OPEN or draft.kind != DraftKind.AUTHORISE:
         refuse(ErrorCode.ILLEGAL_STATE, "This job is not open for authorisation")
     if draft.state.version != request.version:
@@ -202,6 +218,24 @@ def _commit(conn, actor_id, request: ConfirmRequest):
                 billable=line.billable,
             )
         )
+        conn.execute(
+            insert(reservation_lines).values(
+                reservation_id=f"{operation_id}:{number}",
+                work_order_id=wo.id,
+                original_operation_id=operation_id,
+                original_line_no=number,
+                part_id=line.part_id,
+                warehouse_id=line.warehouse_id,
+                original_qty=line.qty,
+                remaining_qty=line.qty,
+                issued_qty=0,
+                dispatched_qty=0,
+                reserve=snap.sources[line.warehouse_id] != "procurement",
+                rate_paise=line.rate_paise,
+                billable=line.billable,
+                created_at=now,
+            )
+        )
     seq = conn.execute(
         select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
     ).scalar_one()
@@ -260,7 +294,7 @@ def _commit(conn, actor_id, request: ConfirmRequest):
     conn.execute(
         update(work_orders)
         .where(work_orders.c.id == wo.id)
-        .values(status=WorkOrderStatus.AUTHORISED)
+        .values(status=WorkOrderStatus.AUTHORISED, version=work_orders.c.version + 1)
     )
     audit.record(
         conn, draft.id, actor_id, "commit.done", {"operation_id": operation_id, "hash": digest}
@@ -284,6 +318,376 @@ def _commit(conn, actor_id, request: ConfirmRequest):
         },
     )
     return CommitReply(replayed=False, receipt=receipt)
+
+
+def _lock_and_verify_window(
+    conn, actor_id, request: ConfirmRequest, session, draft, digest: str, now: datetime
+):
+    c = confirmations.c
+    query = select(confirmations).where(c.draft_id == draft.id, c.actor_id == actor_id)
+    query = (
+        query.where(c.nonce == request.nonce)
+        if request.channel != "tap"
+        else query.where(c.closed.is_(False))
+    )
+    window = (
+        conn.execute(query.order_by(c.expires_at.desc()).limit(1).with_for_update())
+        .mappings()
+        .first()
+    )
+    if window is None or window["closed"] or window["accepted_at"] is not None:
+        refuse(ErrorCode.CONFIRMATION_REQUIRED, "Read back this exact draft first")
+    if window["expires_at"] is None or window["expires_at"] <= now:
+        refuse(ErrorCode.CONFIRMATION_EXPIRED, "The confirmation window expired")
+    if window["version"] != request.version or window["canonical_hash"] != digest:
+        refuse(ErrorCode.APPROVAL_MISMATCH, "The read-back is for another draft version")
+    if request.channel != "tap":
+        assert session is not None
+        if (
+            window["session_id"] != request.session_id
+            or window["session_epoch"] != session["epoch"]
+        ):
+            refuse(ErrorCode.STALE_SESSION, "The read-back belongs to an old session")
+        if window["armed_at"] is None:
+            refuse(ErrorCode.CONFIRMATION_REQUIRED, "Finish playback before confirming")
+        if request.turn <= window["turn"]:
+            refuse(ErrorCode.STALE_TURN, "Confirmation must be a fresh utterance")
+    conn.execute(
+        update(confirmations)
+        .where(c.id == window["id"])
+        .values(accepted_at=now, method=request.channel, closed=True)
+    )
+    return window
+
+
+def _commit_cancellation(
+    conn, actor_id, request: ConfirmRequest, session, wo, draft, operation_id: str
+):
+    meta = draft.body.cancellation
+    if wo.status != WorkOrderStatus.AUTHORISED or meta is None:
+        refuse(ErrorCode.ILLEGAL_STATE, "This job is not open for cancellation")
+    if draft.state.version != request.version:
+        raise Refused(
+            ToolError(
+                code=ErrorCode.STALE_VERSION,
+                current_version=draft.state.version,
+                message="The draft changed",
+            )
+        )
+    reservations = store.load_reservations(
+        conn, wo.id, meta.original_operation_id, lock=True
+    )
+    if not reservations:
+        refuse(ErrorCode.ILLEGAL_STATE, "No active reservation found for that operation")
+    physical_keys = sorted({(r.warehouse_id, r.part_id) for r in reservations if r.reserve})
+    for wh_id, part_id in physical_keys:
+        conn.execute(
+            select(inventory)
+            .where(inventory.c.warehouse_id == wh_id, inventory.c.part_id == part_id)
+            .with_for_update()
+        ).first()
+    selections = [
+        PolicySelection(
+            original_operation_id=meta.original_operation_id,
+            original_line_no=sel.original_line_no,
+            reservation_id=sel.reservation_id,
+            qty=sel.qty,
+        )
+        for sel in meta.selections
+    ]
+    decision = evaluate_cancellation(
+        meta.original_operation_id,
+        meta.expected_work_order_version,
+        wo.version,
+        reservations,
+        selections,
+    )
+    if isinstance(decision, ToolError):
+        raise Refused(decision)
+    body, result, _ = validation.evaluated(conn, wo, draft)
+    error = validation.blocker(result)
+    if error:
+        raise Refused(error)
+    digest = request.hash if request.channel == "tap" else draft.state.canonical_hash
+    if digest != draft.state.canonical_hash or result.canonical_hash != digest:
+        refuse(ErrorCode.APPROVAL_MISMATCH, "The confirmed cancellation or draft changed")
+    now = datetime.now(UTC)
+    window = _lock_and_verify_window(conn, actor_id, request, session, draft, digest, now)
+
+    for rel in decision.releases:
+        updated_res = conn.execute(
+            update(reservation_lines)
+            .where(
+                reservation_lines.c.reservation_id == rel.line.reservation_id,
+                reservation_lines.c.remaining_qty - reservation_lines.c.dispatched_qty >= rel.qty,
+            )
+            .values(remaining_qty=reservation_lines.c.remaining_qty - rel.qty)
+            .returning(reservation_lines.c.reservation_id)
+        ).first()
+        if updated_res is None:
+            refuse(ErrorCode.OVER_RELEASE, "Reservation balance changed before cancellation")
+        if rel.physical_release_qty > 0:
+            updated_inv = conn.execute(
+                update(inventory)
+                .where(
+                    inventory.c.warehouse_id == rel.line.warehouse_id,
+                    inventory.c.part_id == rel.line.part_id,
+                    inventory.c.reserved >= rel.physical_release_qty,
+                )
+                .values(reserved=inventory.c.reserved - rel.physical_release_qty)
+                .returning(inventory.c.part_id)
+            ).first()
+            if updated_inv is None:
+                refuse(ErrorCode.OVER_RELEASE, "Reserved stock changed before cancellation")
+
+    receipt = Receipt(
+        operation_id=operation_id,
+        kind=draft.kind,
+        version=request.version,
+        total_paise=decision.released_paise,
+        lines=body.lines,
+        original_operation_id=decision.original_operation_id,
+        released_paise=decision.released_paise,
+        remaining_total_paise=decision.remaining_total_paise,
+    )
+    conn.execute(
+        insert(operations).values(
+            id=operation_id,
+            draft_id=draft.id,
+            version=request.version,
+            kind=draft.kind,
+            receipt=receipt.model_dump(mode="json"),
+            committed_at=now,
+        )
+    )
+    for number, rel in enumerate(decision.releases, 1):
+        conn.execute(
+            insert(operation_lines).values(
+                operation_id=operation_id,
+                line_no=number,
+                part_id=rel.line.part_id,
+                warehouse_id=rel.line.warehouse_id,
+                qty=rel.qty,
+                unit_price_paise=rel.line.rate_paise,
+                billable=rel.line.billable,
+            )
+        )
+        conn.execute(
+            insert(cancellation_allocations).values(
+                operation_id=operation_id,
+                line_no=number,
+                reservation_id=rel.line.reservation_id,
+                qty=rel.qty,
+                physical_release_qty=rel.physical_release_qty,
+                amount_paise=rel.amount_paise,
+                reason=meta.reason,
+                created_at=now,
+            )
+        )
+
+    orig_op = (
+        conn.execute(
+            select(operations.c.draft_id, operations.c.version).where(
+                operations.c.id == meta.original_operation_id
+            )
+        )
+        .mappings()
+        .first()
+    )
+    original_manager_id = None
+    if orig_op is not None:
+        original_manager_id = conn.execute(
+            select(approvals_table.c.manager_id)
+            .where(
+                approvals_table.c.draft_id == orig_op["draft_id"],
+                approvals_table.c.version == orig_op["version"],
+                approvals_table.c.decision == "approved",
+                approvals_table.c.superseded.is_(False),
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+
+    conn.execute(
+        insert(cancellation_fyis).values(
+            operation_id=operation_id,
+            original_operation_id=decision.original_operation_id,
+            work_order_id=wo.id,
+            reason=meta.reason,
+            released_paise=decision.released_paise,
+            remaining_total_paise=decision.remaining_total_paise,
+            original_manager_id=original_manager_id,
+            committed_at=now,
+        )
+    )
+
+    seq = conn.execute(
+        select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
+    ).scalar_one()
+    prior_cancel_event = conn.execute(
+        select(outbox.c.event_id)
+        .where(outbox.c.work_order_id == wo.id, outbox.c.kind == DraftKind.CANCEL.value)
+        .order_by(outbox.c.seq.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    event_id = f"{operation_id}:{draft.kind}"
+    original_event_id = f"{decision.original_operation_id}:{DraftKind.AUTHORISE.value}"
+    units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    source_kinds = dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all())
+
+    releases_payload = [
+        {
+            "reservation_id": rel.line.reservation_id,
+            "original_line_no": rel.line.original_line_no,
+            "original_reservation_event_id": (
+                f"{original_event_id}:reservation:{rel.line.original_line_no}"
+            ),
+            "part_id": rel.line.part_id,
+            "unit": units[rel.line.part_id],
+            "warehouse_id": rel.line.warehouse_id,
+            "source_kind": source_kinds[rel.line.warehouse_id],
+            "reserve": rel.line.reserve,
+            "qty": rel.qty,
+            "expected_qty": rel.line.remaining_qty,
+            "remaining_qty": rel.remaining_qty,
+            "issued_qty": rel.line.issued_qty,
+            "rate_paise": rel.line.rate_paise,
+            "billable": rel.line.billable,
+            "amount_paise": rel.amount_paise,
+        }
+        for rel in decision.releases
+    ]
+    before_lines_payload = [
+        {
+            "original_line_no": line.original_line_no,
+            "reservation_id": line.reservation_id,
+            "part_id": line.part_id,
+            "unit": units[line.part_id],
+            "warehouse_id": line.warehouse_id,
+            "source_kind": source_kinds[line.warehouse_id],
+            "reserve": line.reserve,
+            "qty": line.remaining_qty + line.issued_qty,
+            "remaining_qty": line.remaining_qty,
+            "issued_qty": line.issued_qty,
+            "rate_paise": line.rate_paise,
+            "billable": line.billable,
+            "amount_paise": (line.remaining_qty + line.issued_qty) * line.rate_paise
+            if line.billable
+            else 0,
+        }
+        for line in reservations
+        if line.remaining_qty + line.issued_qty > 0
+    ]
+    remaining_lines_payload = [
+        {
+            "original_line_no": rem.line.original_line_no,
+            "reservation_id": rem.line.reservation_id,
+            "part_id": rem.line.part_id,
+            "unit": units[rem.line.part_id],
+            "warehouse_id": rem.line.warehouse_id,
+            "source_kind": source_kinds[rem.line.warehouse_id],
+            "reserve": rem.line.reserve,
+            "qty": rem.qty,
+            "remaining_qty": rem.remaining_qty,
+            "issued_qty": rem.line.issued_qty,
+            "rate_paise": rem.line.rate_paise,
+            "billable": rem.line.billable,
+            "amount_paise": rem.amount_paise,
+        }
+        for rem in decision.remaining_lines
+    ]
+    payload = {
+        "schema": 2,
+        "event_id": event_id,
+        "operation_id": operation_id,
+        "receipt_id": operation_id,
+        "original_operation_id": decision.original_operation_id,
+        "original_event_id": original_event_id,
+        "prior_cancellation_event_id": prior_cancel_event,
+        "kind": draft.kind,
+        "outcome": "LINES_CANCELLED",
+        "seq": seq,
+        "committed_at": now.isoformat(),
+        "work_order": {
+            "id": wo.id,
+            "client_id": wo.client_id,
+            "serial_no": wo.serial_no,
+            "contract_id": body.contract_id,
+            "assigned_to": wo.assigned_to,
+            "version": wo.version + 1,
+        },
+        "draft": {"id": draft.id, "version": request.version, "canonical_hash": digest},
+        "reason": meta.reason,
+        "releases": releases_payload,
+        "before_lines": before_lines_payload,
+        "remaining_lines": remaining_lines_payload,
+        "released_paise": decision.released_paise,
+        "remaining_total_paise": decision.remaining_total_paise,
+        "confirmation": {"channel": request.channel, "accepted_at": now.isoformat()},
+        "notes": body.notes,
+    }
+    conn.execute(
+        insert(outbox).values(
+            event_id=event_id,
+            work_order_id=wo.id,
+            seq=seq,
+            kind=draft.kind,
+            payload=payload,
+            status=OutboxStatus.PENDING,
+        )
+    )
+    conn.execute(update(drafts).where(drafts.c.id == draft.id).values(status=DraftStatus.COMMITTED))
+    conn.execute(
+        update(work_orders)
+        .where(work_orders.c.id == wo.id)
+        .values(version=work_orders.c.version + 1)
+    )
+    audit.record(
+        conn,
+        draft.id,
+        actor_id,
+        "commit.done",
+        {
+            "operation_id": operation_id,
+            "original_operation_id": decision.original_operation_id,
+            "hash": digest,
+            "released_paise": decision.released_paise,
+            "remaining_total_paise": decision.remaining_total_paise,
+        },
+    )
+    confirmation.emit(
+        conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
+    )
+    bus.publish(
+        conn,
+        Event.CANCELLATION_FYI,
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        version=request.version,
+        correlation_id=draft.id,
+        data={
+            "operation_id": operation_id,
+            "original_operation_id": decision.original_operation_id,
+            "reason": meta.reason,
+            "released_paise": decision.released_paise,
+            "remaining_total_paise": decision.remaining_total_paise,
+            "original_manager_id": original_manager_id,
+        },
+    )
+    bus.publish(
+        conn,
+        Event.COMMIT_DONE,
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        version=request.version,
+        correlation_id=draft.id,
+        data={
+            "receipt_id": operation_id,
+            "outcome": "LINES_CANCELLED",
+            "sync": OutboxStatus.PENDING,
+            "total_paise": decision.remaining_total_paise,
+        },
+    )
+    return CommitReply(replayed=False, outcome="LINES_CANCELLED", receipt=receipt)
 
 
 def confirm_and_commit(begin, actor_id: str, request: ConfirmRequest, fences=None):

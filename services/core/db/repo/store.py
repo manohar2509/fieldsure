@@ -23,12 +23,14 @@ from services.core.db.tables import (
     inventory,
     part_aliases,
     parts,
+    reservation_lines,
     users,
     warehouses,
     work_orders,
 )
+from services.core.domain.cancellation import ReservationLine
 from services.core.domain.contracts import DraftBody
-from services.core.domain.results import CoverageLine, PartInfo, StockLine
+from services.core.domain.results import CoverageLine, PartInfo, ReservationView, StockLine
 from services.core.domain.rules.patching import Catalog
 from services.core.domain.rules.pricing import PricingInputs
 from services.core.domain.state.phase import (
@@ -57,6 +59,7 @@ class WorkOrder:
     serial_no: str
     assigned_to: str
     tech_cap_paise: int
+    version: int = 1
 
 
 @dataclass(frozen=True)
@@ -85,9 +88,9 @@ def get_user(conn: Connection, user_id: str) -> User | None:
 
 def _work_order_query(work_order_id: str) -> Select:
     w = work_orders.c
-    return select(w.id, w.status, w.client_id, w.serial_no, w.assigned_to, w.tech_cap_paise).where(
-        w.id == work_order_id
-    )
+    return select(
+        w.id, w.status, w.client_id, w.serial_no, w.assigned_to, w.tech_cap_paise, w.version
+    ).where(w.id == work_order_id)
 
 
 def get_work_order(conn: Connection, work_order_id: str) -> WorkOrder | None:
@@ -276,3 +279,98 @@ def stock_lines(conn: Connection) -> list[StockLine]:
         )
         for r in rows
     ]
+
+
+def load_reservations(
+    conn: Connection,
+    work_order_id: str,
+    original_operation_id: str | None = None,
+    lock: bool = False,
+) -> list[ReservationLine]:
+    r = reservation_lines.c
+    query = select(
+        r.original_operation_id,
+        r.original_line_no,
+        r.reservation_id,
+        r.part_id,
+        r.warehouse_id,
+        r.original_qty,
+        r.remaining_qty,
+        r.issued_qty,
+        r.dispatched_qty,
+        r.reserve,
+        r.rate_paise,
+        r.billable,
+    ).where(r.work_order_id == work_order_id)
+    if original_operation_id is not None:
+        query = query.where(r.original_operation_id == original_operation_id)
+    query = query.order_by(r.original_line_no)
+    rows = conn.execute(query.with_for_update() if lock else query).all()
+    return [
+        ReservationLine(
+            original_operation_id=row.original_operation_id,
+            original_line_no=row.original_line_no,
+            reservation_id=row.reservation_id,
+            part_id=row.part_id,
+            warehouse_id=row.warehouse_id,
+            original_qty=row.original_qty,
+            remaining_qty=row.remaining_qty,
+            issued_qty=row.issued_qty,
+            dispatched_qty=row.dispatched_qty,
+            reserve=row.reserve,
+            rate_paise=row.rate_paise,
+            billable=row.billable,
+        )
+        for row in rows
+    ]
+
+
+def reservation_summary(
+    conn: Connection, work_order_id: str
+) -> tuple[str | None, list[ReservationView], int]:
+    r = reservation_lines.c
+    rows = conn.execute(
+        select(
+            r.reservation_id,
+            r.original_operation_id,
+            r.original_line_no,
+            r.part_id,
+            parts.c.name,
+            parts.c.unit,
+            r.warehouse_id,
+            r.original_qty,
+            r.remaining_qty,
+            r.issued_qty,
+            r.dispatched_qty,
+            r.reserve,
+            r.rate_paise,
+            r.billable,
+        )
+        .select_from(reservation_lines.join(parts, parts.c.id == r.part_id))
+        .where(r.work_order_id == work_order_id)
+        .order_by(r.original_line_no)
+    ).all()
+    views = [
+        ReservationView(
+            reservation_id=row.reservation_id,
+            original_operation_id=row.original_operation_id,
+            original_line_no=row.original_line_no,
+            part_id=row.part_id,
+            name=row.name,
+            unit=row.unit,
+            warehouse_id=row.warehouse_id,
+            qty=row.original_qty,
+            remaining_qty=row.remaining_qty,
+            issued_qty=row.issued_qty,
+            dispatched_qty=row.dispatched_qty,
+            reserve=row.reserve,
+            rate_paise=row.rate_paise,
+            billable=row.billable,
+        )
+        for row in rows
+    ]
+    source_op = views[0].original_operation_id if views else None
+    estimate = sum(
+        (v.remaining_qty + v.issued_qty) * v.rate_paise for v in views if v.billable
+    )
+    return source_op, views, estimate

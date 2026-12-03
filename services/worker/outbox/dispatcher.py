@@ -15,8 +15,8 @@ from services.core.db.repo import bus
 from services.core.db.tables import outbox
 from services.core.domain.events import Event
 from services.core.domain.vocab import OutboxStatus
-from services.worker.erp.base import ErpAdapter, ErpError, ErpRejected
-from services.worker.outbox.payload import Snapshot
+from services.worker.erp.base import ErpAdapter, ErpError, ErpRef, ErpRejected
+from services.worker.outbox.payload import CancelSnapshot, Snapshot, parse_snapshot
 
 
 @dataclass(frozen=True)
@@ -51,12 +51,15 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
             return Delivery(event_id, "blocked", 5)
         attempts = row["attempts"] + 1
         try:
-            snapshot = Snapshot.model_validate(row["payload"])
+            snapshot = parse_snapshot(row["payload"])
             if (snapshot.event_id != event_id or snapshot.seq != row["seq"]
                     or snapshot.work_order.id != row["work_order_id"]
                     or snapshot.kind != row["kind"]):
                 raise ErpRejected("outbox identity differs from its snapshot")
-            refs = authorise(erp, snapshot)
+            if isinstance(snapshot, CancelSnapshot):
+                refs = cancel(conn, erp, snapshot)
+            else:
+                refs = authorise(erp, snapshot)
         except (ErpError, ValidationError) as err:
             retryable = isinstance(err, ErpError) and err.retryable
             state = OutboxStatus.PENDING if retryable else OutboxStatus.FAILED
@@ -99,4 +102,99 @@ def authorise(erp: ErpAdapter, snapshot: Snapshot) -> dict:
             f"{snapshot.event_id}:quotation", snapshot.work_order.id, billable))
     refs["visit"] = vars(erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id,
                                          snapshot.model_dump(by_alias=True)))
+    return refs
+
+
+def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
+    orig_row = (
+        conn.execute(
+            select(outbox).where(
+                outbox.c.event_id == snapshot.original_event_id,
+                outbox.c.work_order_id == snapshot.work_order.id,
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if orig_row is None or orig_row["status"] != OutboxStatus.SYNCED or not orig_row["erp_ref"]:
+        raise ErpRejected("original authorisation outbox row is not synced")
+    orig_refs = json.loads(orig_row["erp_ref"])
+    res_by_line = {
+        item["line_no"]: ErpRef(item["doctype"], item["name"])
+        for item in orig_refs.get("reservations", [])
+    }
+
+    refs: dict = {"releases": [], "unsupported_procurement": []}
+    for rel in snapshot.releases:
+        if not rel.reserve:
+            refs["unsupported_procurement"].append(rel.original_line_no)
+            continue
+        orig_ref = res_by_line.get(rel.original_line_no)
+        if orig_ref is None:
+            raise ErpRejected(f"missing original ERP reservation for line {rel.original_line_no}")
+        updated = erp.release_quantity(
+            f"{snapshot.event_id}:release:{rel.original_line_no}",
+            orig_ref,
+            rel.expected_qty,
+            rel.remaining_qty,
+            part_id=rel.part_id,
+            warehouse_id=rel.warehouse_id,
+            original_event_id=rel.original_reservation_event_id,
+        )
+        refs["releases"].append(
+            {
+                "original_line_no": rel.original_line_no,
+                "remaining_qty": rel.remaining_qty,
+                **vars(updated),
+            }
+        )
+
+    if orig_refs.get("quotation"):
+        expected_billable = [
+            {**ln.model_dump(), "client_id": snapshot.work_order.client_id}
+            for ln in snapshot.before_lines
+            if ln.billable
+        ]
+        after_billable = [
+            {**ln.model_dump(), "client_id": snapshot.work_order.client_id}
+            for ln in snapshot.remaining_lines
+            if ln.billable
+        ]
+        if after_billable:
+            after_lines = after_billable
+        elif snapshot.remaining_lines:
+            # Hero quotation retains remaining covered lines at zero price.
+            after_lines = [
+                {**ln.model_dump(), "client_id": snapshot.work_order.client_id}
+                for ln in snapshot.remaining_lines
+            ]
+        else:
+            raise ErpRejected("cannot remove every remaining quotation item")
+        refs["quotation"] = vars(
+            erp.amend_quotation(
+                f"{snapshot.event_id}:quotation",
+                ErpRef(**orig_refs["quotation"]),
+                snapshot.work_order.id,
+                after_lines,
+                client_id=snapshot.work_order.client_id,
+                original_event_id=f"{snapshot.original_event_id}:quotation",
+                expected_lines=expected_billable,
+            )
+        )
+
+    visit_data = {
+        **snapshot.model_dump(by_alias=True),
+        "lines": [
+            {
+                "part_id": rel.part_id,
+                "qty": rel.qty,
+                "warehouse_id": rel.warehouse_id,
+                "reason": snapshot.reason,
+            }
+            for rel in snapshot.releases
+        ],
+    }
+    refs["visit"] = vars(
+        erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id, visit_data)
+    )
     return refs

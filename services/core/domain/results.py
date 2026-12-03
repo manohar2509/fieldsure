@@ -101,6 +101,8 @@ class PatchResult(Model):
     superseded_approvals: int = 0
     phase: str
     allowed_tools: list[str]
+    cancellation: CancellationMetadata | None = None
+    remaining_total_paise: int | None = None
 
 
 class JobSummary(Model):

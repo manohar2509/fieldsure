@@ -22,6 +22,7 @@ def get_job_context(conn: Connection, actor_id: str, work_order_id: str) -> JobC
     contract_id = store.contract_of(conn, wo.serial_no)
     draft = store.current_draft(conn, wo.id)
     phase = store.phase_of(conn, draft)
+    source_op, reservations, estimate = store.reservation_summary(conn, wo.id)
     return JobContext(
         work_order_id=wo.id, status=wo.status, client_id=wo.client_id, client_name=client_name,
         serial_no=wo.serial_no, contract_id=contract_id,
@@ -30,5 +31,9 @@ def get_job_context(conn: Connection, actor_id: str, work_order_id: str) -> JobC
         stock=store.stock_lines(conn),
         draft_id=draft.id if draft else None,
         draft_version=draft.state.version if draft else None,
-        phase=phase.value, allowed_tools=allowed_tools(phase),
+        phase=phase.value, allowed_tools=allowed_tools(phase, draft.kind if draft else None),
+        work_order_version=wo.version,
+        source_operation_id=source_op,
+        reservation_lines=reservations,
+        estimate_paise=estimate,
     )

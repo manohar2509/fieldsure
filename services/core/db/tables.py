@@ -82,7 +82,8 @@ equipment_parts = _table("equipment_parts", _text("serial_no", primary_key=True)
 work_orders = _table("work_orders", _text("id", primary_key=True),
                      _text("client_id", nullable=False), _text("serial_no", nullable=False),
                      _text("assigned_to", nullable=False), _text("status", nullable=False),
-                     _bigint("tech_cap_paise", nullable=False))
+                     _bigint("tech_cap_paise", nullable=False),
+                     _int("version", nullable=False, server_default=sa.text("1")))
 
 warehouses = _table("warehouses", _text("id", primary_key=True), _text("name", nullable=False),
                     _text("kind", nullable=False))
@@ -169,3 +170,45 @@ live_sessions = _table("live_sessions", _text("id", primary_key=True),
                        _text("user_id", nullable=False), _int("epoch", nullable=False),
                        _int("turn", nullable=False, server_default=sa.text("0")),
                        _ts("started_at", nullable=False, server_default=_NOW), _ts("closed_at"))
+
+reservation_lines = _table(
+    "reservation_lines",
+    _text("reservation_id", primary_key=True),
+    _text("work_order_id", nullable=False),
+    _text("original_operation_id", nullable=False),
+    _int("original_line_no", nullable=False),
+    _text("part_id", nullable=False),
+    _text("warehouse_id", nullable=False),
+    _bigint("original_qty", nullable=False),
+    _bigint("remaining_qty", nullable=False),
+    _bigint("issued_qty", nullable=False, server_default=sa.text("0")),
+    _bigint("dispatched_qty", nullable=False, server_default=sa.text("0")),
+    _bool("reserve", nullable=False),
+    _bigint("rate_paise", nullable=False),
+    _bool("billable", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+)
+
+cancellation_allocations = _table(
+    "cancellation_allocations",
+    _text("operation_id", primary_key=True),
+    _int("line_no", primary_key=True),
+    _text("reservation_id", nullable=False),
+    _bigint("qty", nullable=False),
+    _bigint("physical_release_qty", nullable=False),
+    _bigint("amount_paise", nullable=False),
+    _text("reason", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+)
+
+cancellation_fyis = _table(
+    "cancellation_fyis",
+    _text("operation_id", primary_key=True),
+    _text("original_operation_id", nullable=False),
+    _text("work_order_id", nullable=False),
+    _text("reason", nullable=False),
+    _bigint("released_paise", nullable=False),
+    _bigint("remaining_total_paise", nullable=False),
+    _text("original_manager_id"),
+    _ts("committed_at", nullable=False, server_default=_NOW),
+)

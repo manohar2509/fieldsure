@@ -57,3 +57,108 @@ class Snapshot(BaseModel):
         if len({line.line_no for line in self.lines}) != len(self.lines):
             raise ValueError("duplicate line number")
         return self
+
+
+class CancelRelease(BaseModel):
+    model_config = ConfigDict(extra="ignore", strict=True)
+    reservation_id: str = Field(min_length=1)
+    original_line_no: StrictInt = Field(gt=0)
+    original_reservation_event_id: str = Field(min_length=1)
+    part_id: str
+    unit: Literal["g", "pc"]
+    warehouse_id: str
+    source_kind: Literal["van", "depot", "procurement"]
+    reserve: StrictBool
+    qty: StrictInt = Field(gt=0)
+    expected_qty: StrictInt = Field(gt=0)
+    remaining_qty: StrictInt = Field(ge=0)
+    issued_qty: StrictInt = Field(ge=0)
+    rate_paise: StrictInt = Field(ge=0)
+    billable: StrictBool
+    amount_paise: StrictInt = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_release(self):
+        if self.expected_qty - self.remaining_qty != self.qty:
+            raise ValueError("release qty differs from expected minus remaining")
+        if self.amount_paise != (self.qty * self.rate_paise if self.billable else 0):
+            raise ValueError("release amount differs from its integer price")
+        if self.reserve != (self.source_kind != "procurement"):
+            raise ValueError("reservation flag differs from source")
+        return self
+
+
+class CancelStateLine(BaseModel):
+    model_config = ConfigDict(extra="ignore", strict=True)
+    original_line_no: StrictInt = Field(gt=0)
+    reservation_id: str = Field(min_length=1)
+    part_id: str
+    unit: Literal["g", "pc"]
+    warehouse_id: str
+    source_kind: Literal["van", "depot", "procurement"]
+    reserve: StrictBool
+    qty: StrictInt = Field(gt=0)
+    remaining_qty: StrictInt = Field(ge=0)
+    issued_qty: StrictInt = Field(ge=0)
+    rate_paise: StrictInt = Field(ge=0)
+    billable: StrictBool
+    amount_paise: StrictInt = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_state_line(self):
+        if self.qty != self.remaining_qty + self.issued_qty:
+            raise ValueError("line qty differs from remaining plus issued")
+        if self.amount_paise != (self.qty * self.rate_paise if self.billable else 0):
+            raise ValueError("line amount differs from its integer price")
+        return self
+
+
+class CancelSnapshot(BaseModel):
+    model_config = ConfigDict(extra="allow", strict=True)
+    schema_version: Literal[2] = Field(alias="schema")
+    event_id: str
+    operation_id: str
+    receipt_id: str
+    original_operation_id: str
+    original_event_id: str
+    prior_cancellation_event_id: str | None = None
+    kind: Literal["cancel"]
+    seq: StrictInt = Field(gt=0)
+    committed_at: str
+    work_order: WorkOrder
+    reason: Literal["CUSTOMER_DECLINED"]
+    releases: list[CancelRelease] = Field(min_length=1)
+    before_lines: list[CancelStateLine] = Field(min_length=1)
+    remaining_lines: list[CancelStateLine]
+    released_paise: StrictInt = Field(ge=0)
+    remaining_total_paise: StrictInt = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_totals(self):
+        datetime.fromisoformat(self.committed_at)
+        if sum(rel.amount_paise for rel in self.releases) != self.released_paise:
+            raise ValueError("released_paise differs from release amounts")
+        if sum(line.amount_paise for line in self.remaining_lines) != self.remaining_total_paise:
+            raise ValueError("remaining_total_paise differs from remaining line amounts")
+        if len({rel.original_line_no for rel in self.releases}) != len(self.releases):
+            raise ValueError("duplicate original_line_no in releases")
+        before_by_line = {line.original_line_no: line for line in self.before_lines}
+        after_by_line = {line.original_line_no: line for line in self.remaining_lines}
+        for rel in self.releases:
+            before = before_by_line.get(rel.original_line_no)
+            if before is None or before.remaining_qty != rel.expected_qty:
+                raise ValueError("release expected_qty differs from before_lines")
+            after_qty = (
+                after_by_line[rel.original_line_no].qty
+                if rel.original_line_no in after_by_line
+                else 0
+            )
+            if before.qty - after_qty != rel.qty:
+                raise ValueError("financial delta differs from release qty")
+        return self
+
+
+def parse_snapshot(payload: dict) -> Snapshot | CancelSnapshot:
+    if payload.get("kind") == "cancel" or payload.get("schema") == 2:
+        return CancelSnapshot.model_validate(payload)
+    return Snapshot.model_validate(payload)

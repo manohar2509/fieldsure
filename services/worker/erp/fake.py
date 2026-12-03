@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from typing import cast
 
 from services.core.db import seed
-from services.worker.erp.base import ErpAdapter, ErpRef, StockLevel
+from services.worker.erp.base import ErpAdapter, ErpRef, ErpRejected, StockLevel
 
 
 def demo_stock() -> list[StockLevel]:
@@ -25,6 +25,8 @@ class FakeErpAdapter(ErpAdapter):
         self.records: dict[str, ErpRef] = {}
         self.cancelled: set[ErpRef] = set()
         self.payloads: dict[str, dict] = {}
+        self.reservations: dict[str, dict] = {}
+        self.quotations: dict[str, dict] = {}
 
     def get_stock(self, part_ids: list[str]) -> list[StockLevel]:
         return [level for level in self.stock if level.part_id in part_ids]
@@ -33,14 +35,124 @@ class FakeErpAdapter(ErpAdapter):
                 qty: int) -> ErpRef:
         self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "part_id": part_id,
                                             "warehouse_id": warehouse_id, "qty": qty})
-        return self._create(event_id, "Stock Reservation Entry")
+        ref = self._create(event_id, "Stock Reservation Entry")
+        self.reservations.setdefault(
+            ref.name,
+            {
+                "work_order_id": work_order_id,
+                "part_id": part_id,
+                "warehouse_id": warehouse_id,
+                "qty": qty,
+                "original_event_id": event_id,
+                "docstatus": 1,
+                "last_event_id": None,
+            },
+        )
+        return ref
 
     def release(self, event_id: str, reservation: ErpRef) -> None:
         self.cancelled.add(reservation)
 
+    def release_quantity(
+        self,
+        event_id: str,
+        reservation: ErpRef,
+        expected_qty: int,
+        remaining_qty: int,
+        *,
+        part_id: str,
+        warehouse_id: str,
+        original_event_id: str,
+    ) -> ErpRef:
+        if type(expected_qty) is not int or type(remaining_qty) is not int:
+            raise ErpRejected("quantities must be strict integers")
+        if expected_qty <= 0 or remaining_qty < 0 or remaining_qty >= expected_qty:
+            raise ErpRejected("invalid release quantity target")
+        if reservation.doctype != "Stock Reservation Entry":
+            raise ErpRejected("reservation ref must be Stock Reservation Entry")
+        state = self.reservations.get(reservation.name)
+        if state is None:
+            raise ErpRejected(f"unknown reservation {reservation.name}")
+        target_docstatus = 2 if remaining_qty == 0 else 1
+        if state["last_event_id"] == event_id:
+            if state["qty"] != remaining_qty or state["docstatus"] != target_docstatus:
+                raise ErpRejected("reservation state disagrees with retry")
+            return reservation
+        if (
+            state["docstatus"] != 1
+            or state["part_id"] != part_id
+            or state["warehouse_id"] != warehouse_id
+            or state["original_event_id"] != original_event_id
+            or state["qty"] != expected_qty
+        ):
+            raise ErpRejected("reservation state does not match expected release")
+        state["qty"] = remaining_qty
+        state["docstatus"] = target_docstatus
+        state["last_event_id"] = event_id
+        if remaining_qty == 0:
+            self.cancelled.add(reservation)
+        return reservation
+
     def create_quotation(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         self.payloads.setdefault(event_id, {"lines": lines})
-        return self._create(event_id, "Quotation")
+        ref = self._create(event_id, "Quotation")
+        self.quotations.setdefault(
+            ref.name,
+            {
+                "work_order_id": work_order_id,
+                "client_id": lines[0]["client_id"] if lines else "",
+                "lines": [dict(line) for line in lines],
+                "original_event_id": event_id,
+                "docstatus": 0,
+                "last_event_id": None,
+            },
+        )
+        return ref
+
+    def amend_quotation(
+        self,
+        event_id: str,
+        quotation: ErpRef,
+        work_order_id: str,
+        lines: list[dict],
+        *,
+        client_id: str,
+        original_event_id: str,
+        expected_lines: list[dict],
+    ) -> ErpRef:
+        if not lines:
+            raise ErpRejected("cannot remove every remaining quotation item")
+        if quotation.doctype != "Quotation":
+            raise ErpRejected("quotation ref must be Quotation")
+        state = self.quotations.get(quotation.name)
+        if state is None:
+            raise ErpRejected(f"unknown quotation {quotation.name}")
+
+        def norm(items: list[dict]) -> list[tuple[str, int, int, int]]:
+            return [
+                (
+                    item["part_id"],
+                    int(item["qty"]),
+                    int(item["rate_paise"]),
+                    int(item["amount_paise"]),
+                )
+                for item in items
+            ]
+
+        if state["last_event_id"] == event_id:
+            if norm(state["lines"]) != norm(lines):
+                raise ErpRejected("quotation state disagrees with retry")
+            return quotation
+        if (
+            state["docstatus"] != 0
+            or state["client_id"] != client_id
+            or state["original_event_id"] != original_event_id
+            or norm(state["lines"]) != norm(expected_lines)
+        ):
+            raise ErpRejected("quotation state does not match expected amendment")
+        state["lines"] = [dict(line) for line in lines]
+        state["last_event_id"] = event_id
+        return quotation
 
     def upsert_visit(self, event_id: str, work_order_id: str, data: dict) -> ErpRef:
         self.payloads.setdefault(event_id, data)

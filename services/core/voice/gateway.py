@@ -99,6 +99,8 @@ class Gateway:
                 break
             try:
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
+                    if isinstance(event, m.InputTranscript) and event.finished:
+                        self.runtime.last_utterance = event.text
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",
                         event.text, event.finished)

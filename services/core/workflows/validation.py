@@ -17,10 +17,19 @@ from services.core.db.tables import (
     parts,
     warehouses,
 )
+from services.core.domain.cancellation import (
+    CancellationSelection as PolicySelection,
+)
+from services.core.domain.cancellation import evaluate_cancellation
 from services.core.domain.contracts import (
     RULES_VERSION,
+    CancellationMetadata,
+    CancellationSelection,
     DraftBody,
+    DraftLine,
     ErrorCode,
+    Finding,
+    RuleId,
     ToolContext,
     ToolError,
     canonical_hash,
@@ -31,7 +40,7 @@ from services.core.domain.rules import pricing
 from services.core.domain.rules.evaluate import Snapshot, evaluate
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
-from services.core.domain.vocab import Role
+from services.core.domain.vocab import DraftKind, Role, WorkOrderStatus
 from services.core.workflows.jobs import not_assigned
 
 
@@ -53,9 +62,9 @@ def target(conn, actor_id, work_order_id, ctx: ToolContext, fences: Fences, tool
             current_version=draft.state.version,
             message="The draft changed",
             phase=phase.value,
-            allowed_tools=allowed_tools(phase),
+            allowed_tools=allowed_tools(phase, draft.kind),
         )
-    error = check_gate(tool, phase, draft.state.version)
+    error = check_gate(tool, phase, draft.state.version, draft.kind)
     return error if error else (wo, draft, phase)
 
 
@@ -120,6 +129,21 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
             operation_lines.c.billable.is_(True),
         )
     ).scalar_one()
+    cancelled = conn.execute(
+        select(
+            func.coalesce(func.sum(operation_lines.c.qty * operation_lines.c.unit_price_paise), 0)
+        )
+        .select_from(
+            operation_lines.join(
+                operations, operations.c.id == operation_lines.c.operation_id
+            ).join(store.drafts, store.drafts.c.id == operations.c.draft_id)
+        )
+        .where(
+            store.drafts.c.work_order_id == wo.id,
+            operations.c.kind == "cancel",
+            operation_lines.c.billable.is_(True),
+        )
+    ).scalar_one()
     history: dict[str, list[tuple[str, int]]] = {}
     query = (
         select(operation_lines.c.part_id, store.drafts.c.work_order_id, operations.c.committed_at)
@@ -146,12 +170,117 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
         sources=dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all()),
         tech_cap_paise=wo.tech_cap_paise,
         client_cap_paise=store.client_summary(conn, wo.client_id)[1],
-        committed_paise=int(committed),
+        committed_paise=max(0, int(committed) - int(cancelled)),
         history=history,
     )
 
 
+def _evaluated_cancellation(conn, wo, draft, snap):
+    snap = snap or snapshot(conn, wo)
+    phase = store.phase_of(conn, draft)
+    meta = draft.body.cancellation
+    if wo.status != WorkOrderStatus.AUTHORISED or meta is None:
+        return draft.body, ValidateReply(
+            ok=False,
+            version=draft.state.version,
+            canonical_hash=draft.state.canonical_hash,
+            findings=[
+                Finding(
+                    rule=RuleId.R10,
+                    severity="block",
+                    code=ErrorCode.ILLEGAL_STATE,
+                    message="This job is not open for cancellation",
+                )
+            ],
+            total_paise=sum(ln.amount_paise for ln in draft.body.lines),
+            needs_manager=False,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft.kind),
+        ), snap
+    reservations = store.load_reservations(conn, wo.id, meta.original_operation_id)
+    selections = [
+        PolicySelection(
+            original_operation_id=meta.original_operation_id,
+            original_line_no=sel.original_line_no,
+            reservation_id=sel.reservation_id,
+            qty=sel.qty,
+        )
+        for sel in meta.selections
+    ]
+    decision = evaluate_cancellation(
+        meta.original_operation_id,
+        meta.expected_work_order_version,
+        wo.version,
+        reservations,
+        selections,
+    )
+    if isinstance(decision, ToolError):
+        return draft.body, ValidateReply(
+            ok=False,
+            version=draft.state.version,
+            canonical_hash=draft.state.canonical_hash,
+            findings=[
+                Finding(
+                    rule=RuleId.R10,
+                    severity="block",
+                    code=decision.code,
+                    message=decision.message,
+                )
+            ],
+            total_paise=sum(ln.amount_paise for ln in draft.body.lines),
+            needs_manager=False,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft.kind),
+        ), snap
+    body = DraftBody(
+        work_order_id=wo.id,
+        kind=DraftKind.CANCEL.value,
+        lines=[
+            DraftLine(
+                part_id=rel.line.part_id,
+                qty=rel.qty,
+                warehouse_id=rel.line.warehouse_id,
+                billable=rel.line.billable,
+                coverage="excluded" if rel.line.billable else "covered",
+                rate_paise=rel.line.rate_paise,
+                amount_paise=rel.amount_paise,
+            )
+            for rel in decision.releases
+        ],
+        contract_id=draft.body.contract_id,
+        rules_version=draft.body.rules_version,
+        notes=draft.body.notes,
+        cancellation=CancellationMetadata(
+            original_operation_id=decision.original_operation_id,
+            expected_work_order_version=decision.work_order_version,
+            reason=meta.reason,
+            selections=[
+                CancellationSelection(
+                    original_line_no=rel.line.original_line_no,
+                    reservation_id=rel.line.reservation_id,
+                    qty=rel.qty,
+                )
+                for rel in decision.releases
+            ],
+            remaining_total_paise=decision.remaining_total_paise,
+        ),
+    )
+    result = ValidateReply(
+        ok=True,
+        version=draft.state.version,
+        canonical_hash=canonical_hash(body),
+        findings=[],
+        total_paise=decision.released_paise,
+        needs_manager=False,
+        phase=phase.value,
+        allowed_tools=allowed_tools(phase, draft.kind),
+    )
+    return body, result, snap
+
+
 def evaluated(conn, wo, draft, snap=None):
+    if draft.kind == DraftKind.CANCEL:
+        return _evaluated_cancellation(conn, wo, draft, snap)
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
     body = DraftBody(
         **{

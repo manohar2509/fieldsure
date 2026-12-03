@@ -87,6 +87,50 @@ class ErpNextAdapter(ErpAdapter):
     def release(self, event_id: str, reservation: ErpRef) -> None:
         raise NotImplementedError(WRITES_LATER)
 
+    def release_quantity(
+        self,
+        event_id: str,
+        reservation: ErpRef,
+        expected_qty: int,
+        remaining_qty: int,
+        *,
+        part_id: str,
+        warehouse_id: str,
+        original_event_id: str,
+    ) -> ErpRef:
+        if type(expected_qty) is not int or type(remaining_qty) is not int:
+            raise ErpRejected("quantities must be strict integers")
+        if expected_qty <= 0 or remaining_qty < 0 or remaining_qty >= expected_qty:
+            raise ErpRejected("invalid release quantity target")
+        if reservation.doctype != "Stock Reservation Entry":
+            raise ErpRejected("reservation ref must be Stock Reservation Entry")
+        doc = self._get_doc(reservation.doctype, reservation.name)
+        self._check_reservation_identity(doc, part_id, warehouse_id, original_event_id)
+        target_docstatus = 2 if remaining_qty == 0 else 1
+        if doc.get("fieldsure_last_event_id") == event_id:
+            if (
+                doc.get("docstatus") != target_docstatus
+                or (remaining_qty > 0 and _whole(doc.get("reserved_qty", -1)) != remaining_qty)
+            ):
+                raise ErpRejected("ERPNext reservation state disagrees with retry")
+            return reservation
+        if doc.get("docstatus") != 1 or _whole(doc.get("reserved_qty", -1)) != expected_qty:
+            raise ErpRejected("ERPNext reservation quantity or status changed")
+        patch: dict[str, object] = {
+            "fieldsure_last_event_id": event_id,
+            "modified": doc.get("modified"),
+        }
+        if remaining_qty == 0:
+            patch["docstatus"] = 2
+        else:
+            patch["reserved_qty"] = remaining_qty
+        self._put_doc(reservation, patch, lambda updated: (
+            updated.get("fieldsure_last_event_id") == event_id
+            and updated.get("docstatus") == target_docstatus
+            and (remaining_qty == 0 or _whole(updated.get("reserved_qty", -1)) == remaining_qty)
+        ))
+        return reservation
+
     def create_quotation(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         if not lines:
             raise ErpRejected("quotation needs at least one billable line")
@@ -98,6 +142,93 @@ class ErpNextAdapter(ErpAdapter):
             "quotation_to": "Customer", "party_name": lines[0]["client_id"],
             "items": items, "currency": "INR",
         })
+
+    def amend_quotation(
+        self,
+        event_id: str,
+        quotation: ErpRef,
+        work_order_id: str,
+        lines: list[dict],
+        *,
+        client_id: str,
+        original_event_id: str,
+        expected_lines: list[dict],
+    ) -> ErpRef:
+        if not lines:
+            raise ErpRejected("cannot remove every remaining quotation item")
+        if quotation.doctype != "Quotation":
+            raise ErpRejected("quotation ref must be Quotation")
+        doc = self._get_doc(quotation.doctype, quotation.name)
+        if (
+            doc.get("docstatus") != 0
+            or doc.get("party_name") != client_id
+            or doc.get("fieldsure_event_id") != original_event_id
+            or doc.get("currency", "INR") != "INR"
+        ):
+            raise ErpRejected("ERPNext quotation identity or status mismatch")
+
+        def norm_expected(items: list[dict]) -> list[tuple[str, int, str, str]]:
+            return [
+                (
+                    item["part_id"],
+                    int(item["qty"]),
+                    _currency(int(item["rate_paise"])),
+                    _currency(int(item["amount_paise"])),
+                )
+                for item in items
+            ]
+
+        def norm_doc(items: object) -> list[tuple[str, int, str, str]]:
+            if not isinstance(items, list):
+                raise ErpRejected("ERPNext quotation items missing")
+            out = []
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ErpRejected("ERPNext quotation item malformed")
+                rate_val = item.get("rate")
+                amount_val = item.get("amount")
+                out.append((
+                    str(item.get("item_code", "")),
+                    _whole(item.get("qty", -1)),
+                    f"{float(rate_val):.2f}"
+                    if isinstance(rate_val, (int, float))
+                    else str(rate_val),
+                    f"{float(amount_val):.2f}"
+                    if isinstance(amount_val, (int, float))
+                    else str(amount_val),
+                ))
+            return out
+
+        target_norm = norm_expected(lines)
+        if doc.get("fieldsure_last_event_id") == event_id:
+            if norm_doc(doc.get("items")) != target_norm:
+                raise ErpRejected("ERPNext quotation state disagrees with retry")
+            return quotation
+        if norm_doc(doc.get("items")) != norm_expected(expected_lines):
+            raise ErpRejected("ERPNext quotation items changed outside FieldSure")
+        erp_items = [
+            {
+                "item_code": line["part_id"],
+                "qty": line["qty"],
+                "rate": _currency(line["rate_paise"]),
+                "amount": _currency(line["amount_paise"]),
+            }
+            for line in lines
+        ]
+        self._put_doc(
+            quotation,
+            {
+                "items": erp_items,
+                "fieldsure_last_event_id": event_id,
+                "modified": doc.get("modified"),
+            },
+            lambda updated: (
+                updated.get("fieldsure_last_event_id") == event_id
+                and updated.get("docstatus") == 0
+                and norm_doc(updated.get("items")) == target_norm
+            ),
+        )
+        return quotation
 
     def upsert_visit(self, event_id: str, work_order_id: str, data: dict) -> ErpRef:
         work_order = data["work_order"]
@@ -163,6 +294,41 @@ class ErpNextAdapter(ErpAdapter):
             raise ErpUnavailable("ERPNext create outcome is unknown; lookup on retry") from err
         return ErpRef(doctype, name)
 
+    def _get_doc(self, doctype: str, name: str) -> dict:
+        path = f"/api/resource/{quote(doctype, safe='')}/{quote(name, safe='')}"
+        for attempt in range(READ_ATTEMPTS - 1):
+            try:
+                return _doc_data(self._send(path, {}))
+            except ErpUnavailable:
+                self._sleep(BACKOFF_SECONDS * 2 ** attempt)
+        return _doc_data(self._send(path, {}))
+
+    def _check_reservation_identity(
+        self, doc: dict, part_id: str, warehouse_id: str, original_event_id: str
+    ) -> None:
+        if (
+            doc.get("reservation_based_on") != "Qty"
+            or doc.get("item_code") != part_id
+            or doc.get("warehouse") != warehouse_id
+            or doc.get("fieldsure_event_id") != original_event_id
+        ):
+            raise ErpRejected("ERPNext reservation identity mismatch")
+        if _whole(doc.get("delivered_qty", 0)) != 0 or _whole(doc.get("picked_qty", 0)) != 0:
+            raise ErpRejected("ERPNext reservation already picked or delivered")
+
+    def _put_doc(self, ref: ErpRef, patch: dict, verify_retry) -> None:
+        path = f"/api/resource/{quote(ref.doctype, safe='')}/{quote(ref.name, safe='')}"
+        try:
+            response = self._client.put(path, json=patch)
+        except httpx.TransportError as err:
+            raise ErpUnavailable("ERPNext update did not answer; lookup on retry") from err
+        if response.status_code in (409, 417):
+            current = self._get_doc(ref.doctype, ref.name)
+            if verify_retry(current):
+                return
+            raise ErpRejected(f"ERPNext update conflict ({response.status_code})")
+        _check_status(response)
+
     def _get(self, path: str, params: dict[str, str]) -> list[dict]:
         """GET, retried when the failure can pass. Returns the `data` list of the reply."""
         for attempt in range(READ_ATTEMPTS - 1):
@@ -194,6 +360,17 @@ def _data(response: httpx.Response) -> list[dict]:
     except (ValueError, KeyError, TypeError) as err:
         raise ErpRejected("ERPNext reply is not the expected JSON") from err
     if not isinstance(data, list):
+        raise ErpRejected("ERPNext reply is not the expected JSON")
+    return data
+
+
+def _doc_data(response: httpx.Response) -> dict:
+    _check_status(response)
+    try:
+        data = response.json()["data"]
+    except (ValueError, KeyError, TypeError) as err:
+        raise ErpRejected("ERPNext reply is not the expected JSON") from err
+    if not isinstance(data, dict):
         raise ErpRejected("ERPNext reply is not the expected JSON")
     return data
 

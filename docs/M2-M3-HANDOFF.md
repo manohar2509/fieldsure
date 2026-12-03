@@ -9,8 +9,8 @@ not be inspected because the CLI is signed out. Cloud Build returned no global o
 `asia-south1` triggers; no cloud deployment was run.
 
 Current work is on `codex/m3-integration`. See [M3-CONTRACT.md](M3-CONTRACT.md) for
-the proposed concrete cancellation boundary and requests 15/16. Frozen interface
-approval and the live M2 gate remain outstanding. The recommendation and original
+the concrete cancellation boundary. The owner explicitly approved requests 15/16;
+implementation is in progress. The live M2 gate remains outstanding. The recommendation and original
 checkpoint below are retained as history.
 
 ## Decision and next steps
@@ -203,3 +203,40 @@ Close the live M2 gate and design the M3 contract before implementing cancellati
 Use isolated worktrees for parallel implementation after shared contracts are
 approved. Update this handoff and the runbook with decisions and actual evidence;
 do not rely on the previous chat's memory or claim unrun checks passed.
+
+## T01 to T24 and E01 to E06 test mapping (local checkpoint, 3 December 2026)
+
+All local cases below pass on real PostgreSQL 16, Voice fakes/Postgres, or mocked HTTP ERP transports. Live Gemini audio and live ERPNext v15 acceptance remain separate gates.
+
+| ID | Case | Automated test(s) |
+| --- | --- | --- |
+| T01 | Commit without required approval | `tests/integrity/test_m2_authorisation.py::test_commit_refusal_rolls_back` |
+| T02 | Technician calls manager endpoint (403) | `tests/integrity/test_m2_api.py::test_invalid_body_and_role_have_http_codes` |
+| T03 | Billable total above customer cap | `tests/unit/test_m2_rules_readback.py`, `tests/integrity/test_m2_authorisation.py::test_commit_refusal_rolls_back` |
+| T04 | Stale approval after material edit | `tests/integrity/test_m2_authorisation.py::test_patch_supersedes_approval_and_window`, `tests/integrity/test_m2_http_flow.py::test_browser_stale_card_refused_without_approval_or_stock_change` |
+| T05 | Reverting draft to prior values still requires approval | `tests/integrity/test_m3_audit_gaps.py::test_t05_reverting_draft_to_old_values_still_requires_fresh_approval` |
+| T06 | No model commit tool | `tests/voice/test_tools_schema.py::test_there_is_no_commit_tool_anywhere`, `tests/unit/test_phase_gate.py::test_unknown_tool_is_rejected` |
+| T07 | Expired or wrong-version confirmation | `tests/integrity/test_m2_authorisation.py::test_expired_window_phase_retry_and_tap_without_playback` |
+| T08 | Idempotent retry returns same receipt | `tests/integrity/test_m2_authorisation.py::test_hero_commit_and_idempotent_retry` |
+| T09 | Concurrent last-unit stock race | `tests/integrity/test_m2_authorisation.py::test_last_stock_unit_two_jobs_only_one_commit` |
+| T10 | Late tool call after correction | `tests/voice/test_tools_pg.py::test_a_call_from_before_the_technician_spoke_again_is_stale` |
+| T11 | DB failure mid-commit rolls back all writes | `tests/integrity/test_m3_audit_gaps.py::test_t11_mid_commit_failure_rolls_back_all_writes` |
+| T12 | Unused gas cancellation, sensor retained | `tests/integrity/test_m3_cancellation.py::test_t12_full_gas_cancellation_retains_sensor_and_leaves_on_hand_unchanged` |
+| T13 | Partial "haan confirm" then correction | `tests/voice/test_reducer_confirmation.py::test_a_partial_transcript_is_never_a_confirmation` |
+| T14 | Confirmation before verified read-back | `tests/voice/test_reducer_confirmation.py::test_wrong_quantity_in_the_read_back_does_not_arm` |
+| T15 | Delayed transcript from old utterance/session | `tests/voice/test_reducer_confirmation.py::test_a_late_transcript_of_an_earlier_utterance_is_ignored_and_the_window_stays_open`, `tests/voice/test_m2_ports_pg.py::test_replaced_socket_cannot_arm_new_sessions_window_or_renew` |
+| T16 | Late tool call after interruption (`STALE_TURN`) | `tests/voice/test_tools_pg.py::test_the_domain_checks_the_fence_again_at_the_mutation` |
+| T17 | Concurrent initial draft/authorisation | `tests/integrity/test_patch_concurrency.py::test_two_sessions_creating_a_draft_at_once_make_exactly_one` |
+| T18 | Cumulative visit cap (`6,400 + 3,200 > 8,000`) | `tests/integrity/test_m3_audit_gaps.py::test_t18_cumulative_visit_cap_blocks_excess_draft` |
+| T19 | Contract/rate change after approval | `tests/integrity/test_m2_authorisation.py::test_policy_change_after_readback_cannot_commit` |
+| T20 | Same operation id, different payload (`OPERATION_CONFLICT`) | `tests/integrity/test_m3_audit_gaps.py::test_t20_and_t24_commit_first_then_stale_correction_and_operation_conflict` |
+| T21 | Duplicate cancellation / over-release | `tests/integrity/test_m3_cancellation.py::test_t21_partial_cancellation_retry_and_over_release_blocked` |
+| T22 | Ordered outbox delivery (predecessor blocks successor) | `tests/erp/test_outbox.py::test_ordering_and_failed_predecessor_block_next`, `tests/erp/test_m3_cancellation_erp.py::test_core_to_worker_cancellation_syncs_and_blocks_until_authorise_synced` |
+| T23 | Cross-tenant isolation | Dropped under approved single-tenant scope (CR6); user/role isolation in `test_api_read.py`, `test_m2_api.py` |
+| T24 | Correction races commit (both lock orders) | `tests/integrity/test_m2_authorisation.py::test_correction_wins_work_order_lock_against_old_confirm`, `tests/integrity/test_m3_audit_gaps.py::test_t20_and_t24_commit_first_then_stale_correction_and_operation_conflict` |
+| E01 | ERP down (retryable `ErpUnavailable`, `PENDING`) | `tests/erp/test_erpnext_adapter.py::test_a_connection_error_is_unavailable`, `tests/erp/test_core_outbox_integration.py::test_transient_erp_failure_keeps_committed_receipt_pending_until_recovery` |
+| E02 | ERP slow (read retries; write timeout not blindly retried) | `tests/erp/test_erpnext_adapter.py::test_a_timeout_is_retried_then_reported_as_unavailable`, `tests/erp/test_erpnext_adapter.py::test_write_refusal_is_classified_without_inline_retry` |
+| E03 | Timeout after save recovered via event key | `tests/erp/test_erpnext_adapter.py::test_timeout_after_erp_saved_is_recovered_by_lookup_without_second_post`, `tests/erp/test_m3_cancellation_erp.py::test_partial_cancellation_and_erpnext_timeout_recovery` |
+| E04 | Rejected request (`ErpRejected`, `FAILED`, blocks successor) | `tests/erp/test_outbox.py::test_permanent_rejection_blocks_successor_and_is_not_retried` |
+| E05 | Direct ERP edit detected and refused | `tests/erp/test_m3_cancellation_erp.py::test_partial_cancellation_and_erpnext_timeout_recovery` |
+| E06 | Out-of-order cancellation blocked until authorise `SYNCED` | `tests/erp/test_m3_cancellation_erp.py::test_core_to_worker_cancellation_syncs_and_blocks_until_authorise_synced` |

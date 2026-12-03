@@ -113,6 +113,8 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
         else None
     )
     catalogue = store.load_parts(conn)
+    assert wo is not None
+    source_op, reservations, estimate = store.reservation_summary(conn, wo.id)
     return DraftView(
         draft_id=draft.id,
         work_order_id=draft.work_order_id,
@@ -131,5 +133,13 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
         total_paise=sum(ln.amount_paise for ln in draft.body.lines),
         confirmation=ConfirmationView(**confirmation) if confirmation else None,
         approvals=approval_views,
-        allowed_tools=allowed_tools(phase),
+        allowed_tools=allowed_tools(phase, draft.kind),
+        work_order_version=wo.version,
+        source_operation_id=source_op,
+        reservation_lines=reservations,
+        estimate_paise=estimate,
+        cancellation=draft.body.cancellation,
+        remaining_total_paise=(
+            draft.body.cancellation.remaining_total_paise if draft.body.cancellation else None
+        ),
     )

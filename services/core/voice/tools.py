@@ -17,7 +17,7 @@ import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
@@ -30,6 +30,7 @@ from services.core.domain.contracts import (
     ErrorCode,
     GetOperationStatus,
     PrepareConfirmation,
+    ProposeCancellation,
     RequestApproval,
     ResolvePart,
     ToolContext,
@@ -39,6 +40,8 @@ from services.core.domain.contracts import (
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
+from services.core.domain.vocab import DraftKind
+from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.workflows import tools
 
 
@@ -58,9 +61,12 @@ class SessionRuntime:
     turn: int = 0  # the fence's turn generation as this process last saw it
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
+    last_utterance: str = ""
 
     def user_spoke(self, turn: int) -> None:
         """The fence moved. The model's next output starts a new response."""
+        if turn != self.turn:
+            self.last_utterance = ""
         self.turn = turn
         self.response_open = False
 
@@ -82,11 +88,11 @@ class LineIn(BaseModel):
     warehouse_id: str | None = Field(default=None, description="Stock source, only if named")
 
 
-def _json(result: BaseModel, phase: Phase) -> dict[str, Any]:
+def _json(result: BaseModel, phase: Phase, draft_kind: str | None = None) -> dict[str, Any]:
     """A tool reply for the model, always with the phase and the legal next tools."""
     out = result.model_dump(mode="json")
     if not out.get("allowed_tools"):
-        out["allowed_tools"] = allowed_tools(phase)
+        out["allowed_tools"] = allowed_tools(phase, draft_kind)
     if out.get("phase") is None:
         out["phase"] = phase.value
     return out
@@ -94,10 +100,15 @@ def _json(result: BaseModel, phase: Phase) -> dict[str, Any]:
 
 def _phase_and_version(
     rt: SessionRuntime, conn: Connection
-) -> tuple[Phase, int | None, str | None]:
+) -> tuple[Phase, int | None, str | None, str | None]:
     draft = store.current_draft(conn, rt.work_order_id)
     phase = store.phase_of(conn, draft)
-    return phase, (draft.state.version if draft else None), (draft.id if draft else None)
+    return (
+        phase,
+        (draft.state.version if draft else None),
+        (draft.id if draft else None),
+        (draft.kind if draft else None),
+    )
 
 
 def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
@@ -109,8 +120,13 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     ) -> dict | None:
         def check() -> dict[str, Any] | None:
             with rt.begin() as conn:
-                phase, version, _ = _phase_and_version(rt, conn)
-                refused: ToolError | None = check_gate(tool.name, phase, version)
+                phase, version, _, draft_kind = _phase_and_version(rt, conn)
+                gate_kind = (
+                    DraftKind.CANCEL.value
+                    if tool.name == "resolve_part" and phase == Phase.COMMITTED
+                    else draft_kind
+                )
+                refused: ToolError | None = check_gate(tool.name, phase, version, gate_kind)
                 if refused is None:
                     ctx = ToolContext(session_id=rt.session_id, turn_id=rt.response_turn)
                     refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
@@ -118,9 +134,9 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                     return None
                 if refused.code in (ErrorCode.STALE_SESSION, ErrorCode.STALE_TURN):
                     refused = refused.model_copy(update={
-                        "allowed_tools": allowed_tools(phase), "phase": phase.value,
+                        "allowed_tools": allowed_tools(phase, draft_kind), "phase": phase.value,
                         "current_version": version})
-                return _json(refused, phase)
+                return _json(refused, phase, draft_kind)
 
         return await asyncio.to_thread(check)
 
@@ -140,8 +156,8 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 result = tools.get_job_context(conn, rt.actor_id, rt.work_order_id)
-                phase, _, _ = _phase_and_version(rt, conn)
-                return _json(result, phase)
+                phase, _, _, draft_kind = _phase_and_version(rt, conn)
+                return _json(result, phase, draft_kind)
 
         return await asyncio.to_thread(run)
 
@@ -149,10 +165,10 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         """Turn a spoken part name into a part id. Ask the technician if the answer is ambiguous."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
-                phase, _, draft_id = _phase_and_version(rt, conn)
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
                 call = ResolvePart(ctx=ctx(draft_id, expected_version), spoken_name=spoken_name)
                 result = tools.resolve_part(conn, call, serial_no=rt.serial_no)
-                return _json(result, phase)
+                return _json(result, phase, draft_kind)
 
         return await asyncio.to_thread(run)
 
@@ -166,7 +182,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         """Change the draft. Pass expected_version from the last reply, or 0 for the first draft."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
-                phase, _, draft_id = _phase_and_version(rt, conn)
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
                 patch = ApplyDraftPatch(
                     ctx=ctx(draft_id, expected_version),
                     add=[DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
@@ -178,19 +194,19 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 result = tools.apply_draft_patch(
                     conn, rt.actor_id, rt.work_order_id, patch, rt.make_fences(conn))
                 if isinstance(result, ToolError):
-                    return _json(result, phase)
-                return _json(result, Phase(result.phase))
+                    return _json(result, phase, draft_kind)
+                return _json(result, Phase(result.phase), draft_kind)
 
         return await asyncio.to_thread(run)
 
     def execute(request_type: Any, method: str, expected_version: int | None,
                 **kwargs: Any) -> dict[str, Any]:
         with rt.begin() as conn:
-            phase, _, draft_id = _phase_and_version(rt, conn)
+            phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
             request = request_type(ctx=ctx(draft_id, expected_version), **kwargs)
             result = getattr(tools, method)(
                 conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
-            return _json(result, phase)
+            return _json(result, phase, draft_kind)
 
     async def validate_draft(expected_version: int) -> dict[str, Any]:
         """Check coverage, stock, repeat repairs and spending caps for this draft version."""
@@ -224,20 +240,84 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     ).model_dump(mode="json")
             return result
 
+    async def propose_cancellation(
+        expected_version: int,
+        original_operation_id: str,
+        expected_work_order_version: int,
+        part_ids: list[str],
+        quantities: dict[str, int] | None = None,
+        reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED",
+    ) -> dict[str, Any]:
+        """Propose or revise cancelling unused reserved parts after authorisation."""
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                if quantities and rt.last_utterance.strip():
+                    parsed = parse_quantity(rt.last_utterance)
+                    if isinstance(parsed, Clarify):
+                        return _json(
+                            ToolError(
+                                code=ErrorCode.CLARIFY,
+                                message=(
+                                    f"Quantity is ambiguous ({parsed.reason}). "
+                                    "Ask the technician to clarify."
+                                ),
+                                phase=phase.value,
+                                allowed_tools=allowed_tools(phase, draft_kind),
+                            ),
+                            phase,
+                            draft_kind,
+                        )
+                    if (
+                        isinstance(parsed, Quantity)
+                        and len(quantities) == 1
+                        and next(iter(quantities.values())) != parsed.qty
+                    ):
+                        requested = next(iter(quantities.values()))
+                        return _json(
+                            ToolError(
+                                code=ErrorCode.CLARIFY,
+                                message=(
+                                    f"Spoken quantity ({parsed.qty} {parsed.unit}) "
+                                    f"disagrees with {requested}. Ask the technician to clarify."
+                                ),
+                                phase=phase.value,
+                                allowed_tools=allowed_tools(phase, draft_kind),
+                            ),
+                            phase,
+                            draft_kind,
+                        )
+                request = ProposeCancellation(
+                    ctx=ctx(draft_id, expected_version),
+                    original_operation_id=original_operation_id,
+                    expected_work_order_version=expected_work_order_version,
+                    part_ids=part_ids,
+                    quantities=quantities,
+                    reason=reason,
+                )
+                result = tools.propose_cancellation(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)
+                )
+                if isinstance(result, ToolError):
+                    return _json(result, phase, draft_kind)
+                return _json(result, Phase(result.phase), DraftKind.CANCEL.value)
+
+        return await asyncio.to_thread(run)
+
     async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
         """Read this job's approval, confirmation, receipt and ERP status."""
         def run() -> dict[str, Any]:
             from services.core.domain.operations import operation_id_for
 
             with rt.begin() as conn:
-                phase, version, draft_id = _phase_and_version(rt, conn)
+                phase, version, draft_id, draft_kind = _phase_and_version(rt, conn)
                 request = GetOperationStatus(ctx=ctx(draft_id, version),
                                              operation_id=(operation_id or (
                                                  operation_id_for(draft_id) if draft_id else "")))
                 result = tools.get_operation_status(
                     conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
-                return _json(result, phase)
+                return _json(result, phase, draft_kind)
         return await asyncio.to_thread(run)
 
     return [get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
-            request_approval, prepare_confirmation, get_operation_status]
+            request_approval, prepare_confirmation, propose_cancellation, get_operation_status]

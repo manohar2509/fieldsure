@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from services.core.domain.contracts import TOOL_NAMES, ErrorCode, ToolError
 from services.core.domain.state.phase import Phase
+from services.core.domain.vocab import DraftKind
 
 ALL = frozenset(Phase)
 _EDITING = frozenset(
@@ -18,6 +19,15 @@ _EDITING = frozenset(
         Phase.APPROVED,
         Phase.READING_BACK,
         Phase.AWAITING_CONFIRMATION,
+    }
+)
+_CANCEL_EDITING = frozenset(
+    {
+        Phase.IDLE,
+        Phase.DRAFTING,
+        Phase.READING_BACK,
+        Phase.AWAITING_CONFIRMATION,
+        Phase.COMMITTED,
     }
 )
 
@@ -40,19 +50,41 @@ GATE: dict[str, frozenset[Phase]] = {
     "propose_credit_note": frozenset({Phase.IDLE, Phase.COMMITTED}),
 }
 
+_CANCEL_GATE: dict[str, frozenset[Phase]] = {
+    "get_job_context": ALL,
+    "get_operation_status": ALL,
+    "resolve_part": _CANCEL_EDITING,
+    "propose_cancellation": _CANCEL_EDITING,
+    "validate_draft": frozenset({Phase.DRAFTING}),
+    "prepare_confirmation": frozenset(
+        {Phase.DRAFTING, Phase.READING_BACK, Phase.AWAITING_CONFIRMATION}
+    ),
+}
 
-def allowed_tools(phase: Phase) -> list[str]:
-    return [t for t in TOOL_NAMES if phase in GATE.get(t, frozenset())]
+
+def _phases_for(tool: str, draft_kind: str | None = None) -> frozenset[Phase]:
+    if draft_kind == DraftKind.CANCEL:
+        return _CANCEL_GATE.get(tool, frozenset())
+    return GATE.get(tool, frozenset())
 
 
-def check_gate(tool: str, phase: Phase, current_version: int | None = None) -> ToolError | None:
+def allowed_tools(phase: Phase, draft_kind: str | None = None) -> list[str]:
+    return [t for t in TOOL_NAMES if phase in _phases_for(t, draft_kind)]
+
+
+def check_gate(
+    tool: str,
+    phase: Phase,
+    current_version: int | None = None,
+    draft_kind: str | None = None,
+) -> ToolError | None:
     """Return None when the tool may run now, else a rejection the model can read."""
-    if phase in GATE.get(tool, frozenset()):
+    if phase in _phases_for(tool, draft_kind):
         return None
     return ToolError(
         code=ErrorCode.ILLEGAL_STATE,
         message=f"{tool} is not allowed while the draft is {phase.value}",
         phase=phase.value,
-        allowed_tools=allowed_tools(phase),
+        allowed_tools=allowed_tools(phase, draft_kind),
         current_version=current_version,
     )

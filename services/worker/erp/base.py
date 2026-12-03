@@ -47,7 +47,33 @@ class ErpAdapter(ABC):
     def release(self, event_id: str, reservation: ErpRef) -> None: ...
 
     @abstractmethod
+    def release_quantity(
+        self,
+        event_id: str,
+        reservation: ErpRef,
+        expected_qty: int,
+        remaining_qty: int,
+        *,
+        part_id: str,
+        warehouse_id: str,
+        original_event_id: str,
+    ) -> ErpRef: ...
+
+    @abstractmethod
     def create_quotation(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef: ...
+
+    @abstractmethod
+    def amend_quotation(
+        self,
+        event_id: str,
+        quotation: ErpRef,
+        work_order_id: str,
+        lines: list[dict],
+        *,
+        client_id: str,
+        original_event_id: str,
+        expected_lines: list[dict],
+    ) -> ErpRef: ...
 
     @abstractmethod
     def upsert_visit(self, event_id: str, work_order_id: str, data: dict) -> ErpRef: ...

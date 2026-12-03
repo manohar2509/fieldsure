@@ -3,11 +3,21 @@
 from sqlalchemy import func, select
 
 from services.core.db.repo import store
-from services.core.db.tables import audit_log, confirmations, drafts, operations, outbox
+from services.core.db.tables import (
+    audit_log,
+    cancellation_fyis,
+    clients,
+    confirmations,
+    drafts,
+    operations,
+    outbox,
+    work_orders,
+)
 from services.core.domain.contracts import ErrorCode, Receipt, ToolError
 from services.core.domain.operations import operation_id_for
 from services.core.domain.results import (
     ApprovalItem,
+    CancellationFyi,
     ERPView,
     OperationStatus,
     PendingApprovals,
@@ -16,7 +26,7 @@ from services.core.domain.results import (
 from services.core.domain.rules.evaluate import evaluate
 from services.core.domain.state.fences import check_fences
 from services.core.domain.state.gate import allowed_tools
-from services.core.domain.vocab import READ_ALL_ROLES, DraftStatus
+from services.core.domain.vocab import READ_ALL_ROLES, DraftKind, DraftStatus
 from services.core.workflows import approvals, validation, views
 from services.core.workflows.jobs import not_assigned
 
@@ -37,10 +47,11 @@ def receipt_view(conn, actor_id, operation_id):
         return not_assigned()
     receipt = Receipt.model_validate(row["receipt"])
     receipt.erp_status = sync["status"]
+    outcome = "LINES_CANCELLED" if row["kind"] == DraftKind.CANCEL else "REPAIR_AUTHORISED"
     return ReceiptView(
         work_order_id=wo.id,
         draft_id=draft.id,
-        outcome="REPAIR_AUTHORISED",
+        outcome=outcome,
         committed_at=row["committed_at"].isoformat(),
         receipt=receipt,
         erp=ERPView(
@@ -107,8 +118,44 @@ def pending(conn, actor_id):
                 caps=validation.caps(snap),
             )
         )
+    cancellations = [
+        CancellationFyi(
+            operation_id=r.operation_id,
+            original_operation_id=r.original_operation_id,
+            work_order_id=r.work_order_id,
+            client_name=r.client_name,
+            serial_no=r.serial_no,
+            reason=r.reason,
+            released_paise=r.released_paise,
+            remaining_total_paise=r.remaining_total_paise,
+            committed_at=r.committed_at.isoformat(),
+        )
+        for r in conn.execute(
+            select(
+                cancellation_fyis.c.operation_id,
+                cancellation_fyis.c.original_operation_id,
+                cancellation_fyis.c.work_order_id,
+                clients.c.name.label("client_name"),
+                work_orders.c.serial_no,
+                cancellation_fyis.c.reason,
+                cancellation_fyis.c.released_paise,
+                cancellation_fyis.c.remaining_total_paise,
+                cancellation_fyis.c.committed_at,
+            )
+            .select_from(
+                cancellation_fyis.join(
+                    work_orders, work_orders.c.id == cancellation_fyis.c.work_order_id
+                ).join(clients, clients.c.id == work_orders.c.client_id)
+            )
+            .order_by(
+                cancellation_fyis.c.committed_at.desc(),
+                cancellation_fyis.c.operation_id.desc(),
+            )
+        )
+    ]
     return PendingApprovals(
-        items=sorted(items, key=lambda item: (item.requested_at, item.draft_id))
+        items=sorted(items, key=lambda item: (item.requested_at, item.draft_id)),
+        cancellations=cancellations,
     )
 
 
@@ -178,5 +225,5 @@ def get_operation_status(conn, actor_id, work_order_id, request, fences):
         receipt=receipt.receipt if isinstance(receipt, ReceiptView) else None,
         outcome=receipt.outcome if isinstance(receipt, ReceiptView) else None,
         erp_status=receipt.erp.status if isinstance(receipt, ReceiptView) else None,
-        allowed_tools=allowed_tools(phase),
+        allowed_tools=allowed_tools(phase, draft.kind),
     )

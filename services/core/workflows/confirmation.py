@@ -101,7 +101,7 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
         canonical_hash=draft.state.canonical_hash,
         readback_text=text,
         phase=phase.value,
-        allowed_tools=allowed_tools(phase),
+        allowed_tools=allowed_tools(phase, draft.kind),
     )
 
 
