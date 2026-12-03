@@ -111,3 +111,17 @@ def test_approval_and_patch_signals_move_the_phase():
     assert sim.state.phase is Phase.APPROVED and sim.state.approved
     sim.send(m.DomainSignal("draft.patched", "D1", 4), dt=1)
     assert sim.state.phase is Phase.DRAFTING and not sim.state.approved
+
+
+def test_the_phase_in_a_tool_reply_updates_the_reducer():
+    sim = Sim(phase=Phase.IDLE)
+    sim.send(m.ToolCallRequested("c1", "apply_draft_patch", 0))
+    sim.send(m.ToolCallFinished("c1", phase="DRAFTING"))
+    assert sim.state.phase is Phase.DRAFTING
+
+
+def test_a_tool_reply_without_a_phase_leaves_it_alone():
+    sim = Sim(phase=Phase.APPROVED)
+    sim.send(m.ToolCallRequested("c1", "get_job_context", 0))
+    sim.send(m.ToolCallFinished("c1"))
+    assert sim.state.phase is Phase.APPROVED

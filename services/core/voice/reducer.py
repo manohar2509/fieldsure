@@ -340,6 +340,8 @@ def _on_tool_requested(r: _Run, e: m.ToolCallRequested) -> None:
 
 def _on_tool_finished(r: _Run, e: m.ToolCallFinished) -> None:
     r.set(tool_calls=r.s.tool_calls - {e.call_id}, tool_since_complete=True)
+    if e.phase is not None and not r.s.committing:
+        _on_phase(r, m.PhaseObserved(e.phase, e.at))
 
 
 def _on_go_away(r: _Run, e: m.GoAway) -> None:

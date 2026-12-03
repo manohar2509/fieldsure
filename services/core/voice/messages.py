@@ -67,6 +67,7 @@ class ToolCallRequested:
 @dataclass(frozen=True)
 class ToolCallFinished:
     call_id: str
+    phase: str | None = None  # the phase the tool reply reported, mirrored by the reducer
     at: float = 0.0
 
 
