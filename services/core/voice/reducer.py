@@ -17,6 +17,9 @@ Rules, with the spec line each comes from:
   is open. The same event is never injected twice.
 - The Live connection is renewed only when it is safe: never while reading back, waiting for a
   confirmation, committing, or while the model or the technician is speaking.
+- The idle timer does not run while the draft waits for the manager (AWAITING_APPROVAL). That
+  wait ends the session only after WAITING_LIMIT_S, counted from when the wait began and kept
+  across renewals. A true disconnect still ends the browser's socket.
 """
 from __future__ import annotations
 
@@ -37,6 +40,7 @@ RENEW_AFTER_S = 480.0  # ask for a renewal at the next safe moment after 8 minut
 RENEW_HARD_S = 525.0  # the provider closes at about 9 minutes, so fail closed before that
 GO_AWAY_MARGIN_S = 5.0
 IDLE_TIMEOUT_S = 120.0
+WAITING_LIMIT_S = 1800.0  # a draft waiting for the manager keeps the session open this long
 SPEECH_OPEN_MAX_S = 10.0  # a lost "activity end" must not block injections for ever
 MAX_READBACK_TRIES = 2
 _WINDOW_PHASES = frozenset({Phase.READING_BACK, Phase.AWAITING_CONFIRMATION})
@@ -71,6 +75,7 @@ class VoiceState:
     connected: bool = True
     connected_at: float = 0.0
     last_activity: float = 0.0
+    waiting_since: float | None = None  # when the draft began waiting for the manager
     closed: bool = False
     # the model and the speaker
     model_busy: bool = False
@@ -199,9 +204,17 @@ class _Run:
             self.close_window("expired")
         if s.speech_open and not s.ptt_active and at - s.speech_since > SPEECH_OPEN_MAX_S:
             self.set(speech_open=False)
+        self._track_waiting(at)
         self._flush_injection()
         self._renewal(at)
         self._idle_timeout(at)
+
+    def _track_waiting(self, at: float) -> None:
+        waiting = self.s.phase is Phase.AWAITING_APPROVAL
+        if waiting and self.s.waiting_since is None:
+            self.set(waiting_since=at)
+        elif not waiting and self.s.waiting_since is not None:
+            self.set(waiting_since=None)
 
     def _model_quiet(self) -> bool:
         s = self.s
@@ -250,10 +263,13 @@ class _Run:
 
     def _idle_timeout(self, at: float) -> None:
         s = self.s
-        if (
-            s.connected and s.window is None and not s.committing
-            and at - s.last_activity >= IDLE_TIMEOUT_S
-        ):
+        if not (s.connected and s.window is None and not s.committing):
+            return
+        if s.waiting_since is not None:
+            if at - s.waiting_since >= WAITING_LIMIT_S:
+                self.do(m.CloseSession("waiting_timeout"))
+                self.set(closed=True)
+        elif at - s.last_activity >= IDLE_TIMEOUT_S:
             self.do(m.CloseSession("idle_timeout"))
             self.set(closed=True)
 

@@ -4,7 +4,7 @@ from dataclasses import replace
 from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from services.core.voice.messages import Mode
-from services.core.voice.reducer import IDLE_TIMEOUT_S, RENEW_AFTER_S
+from services.core.voice.reducer import IDLE_TIMEOUT_S, RENEW_AFTER_S, WAITING_LIMIT_S
 from tests.voice.sim import Sim, of
 
 
@@ -206,6 +206,66 @@ def test_an_open_window_keeps_the_session_alive():
     sim.armed_window()
     sim.wait(25)
     assert of(sim.log, m.CloseSession) == []
+
+
+def _waiting_sim() -> Sim:
+    sim = Sim()
+    sim.send(m.DomainSignal("approval.requested", "d1", 3))
+    assert sim.state.phase is Phase.AWAITING_APPROVAL
+    return sim
+
+
+def _wait_through(sim: Sim, seconds: float) -> list:
+    """Wait in steps shorter than a renewal, reconnecting whenever the executor renews."""
+    out: list = []
+    left = seconds
+    while left > 0:
+        step = min(left, 100.0)
+        out += sim.wait(step)
+        left -= step
+        if of(out, m.RenewLive) and not sim.state.connected:
+            sim.send(m.LiveReconnected(mode=Mode.LISTENING))
+    return out
+
+
+def test_a_draft_waiting_for_the_manager_is_not_closed_for_idleness():
+    sim = _waiting_sim()
+    assert of(_wait_through(sim, 900), m.CloseSession) == []
+
+
+def test_drafting_still_closes_after_the_idle_timeout():
+    sim = Sim(phase=Phase.DRAFTING)
+    assert of(sim.wait(IDLE_TIMEOUT_S + 1), m.CloseSession) == [m.CloseSession("idle_timeout")]
+
+
+def test_a_waiting_session_closes_after_the_hard_limit():
+    sim = _waiting_sim()
+    assert of(_wait_through(sim, WAITING_LIMIT_S - 100), m.CloseSession) == []
+    assert of(_wait_through(sim, 150), m.CloseSession) == [m.CloseSession("waiting_timeout")]
+
+
+def test_renewing_the_connection_does_not_restart_the_hard_limit():
+    sim = _waiting_sim()
+    sim.wait(RENEW_AFTER_S + 1)
+    assert of(sim.log, m.RenewLive)
+    sim.send(m.LiveReconnected(mode=Mode.LISTENING))
+    assert of(_wait_through(sim, WAITING_LIMIT_S - RENEW_AFTER_S - 120), m.CloseSession) == []
+    assert of(_wait_through(sim, 150), m.CloseSession) == [m.CloseSession("waiting_timeout")]
+
+
+def test_after_the_manager_decides_the_idle_timer_runs_again():
+    sim = _waiting_sim()
+    _wait_through(sim, 600)
+    sim.send(m.DomainSignal("approval.decided", "d1", 3, {"decision": "rejected"}))
+    assert sim.state.waiting_since is None
+    assert of(sim.wait(IDLE_TIMEOUT_S - 5), m.CloseSession) == []
+    assert of(sim.wait(10), m.CloseSession) == [m.CloseSession("idle_timeout")]
+
+
+def test_a_disconnect_while_waiting_reopens_the_session():
+    sim = _waiting_sim()
+    sim.send(m.LiveDisconnected("network"))
+    assert of(sim.log, m.RenewLive)[-1].reason == "disconnect"
 
 
 def test_usage_tokens_add_up_by_kind():
