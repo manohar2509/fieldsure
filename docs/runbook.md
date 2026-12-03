@@ -234,6 +234,19 @@ Capture is a 16 kHz mono AudioWorklet with echo cancellation, noise suppression 
 on. Playback is a 24 kHz worklet with a 1.5 s bound. If the technician speaks while the reply plays,
 the browser empties the playback queue at once and then sends `interrupt`.
 
+### Web UX Release 1 (4 Dec 2026)
+
+- All technician text comes from `apps/web/src/core/copy.ts` (en, hi-en, romanised te-en). The
+  language is the signed-in user's profile language. Strings for native review are in
+  `docs/ux/native-review-list.md`.
+- Technician device switches (sound, vibration, noisy place, bright sun) live in the menu and are
+  kept in `localStorage` (`fieldsure.prefs`). Sound uses Web Audio, vibration uses
+  `navigator.vibrate`, the screen stays on with the Wake Lock API. Each one does nothing if the
+  browser lacks it.
+- The voice socket reconnects by itself (1, 2, 4, 8, 16, 30 s) while the page is visible. It never
+  retries a refused microphone, and a new try always starts a new session.
+- Ops has Live and Team tabs. Reset demo data asks first.
+
 ## Voice M2 browser integration (3 Dec 2026)
 
 `/v1/voice` now accepts the browser protocol in `apps/web/src/voice/protocol.ts`: send a first JSON `hello` with JWT, work order and mode within 10 seconds, then binary signed PCM16 mono at 16 kHz. The server sends PCM at 24 kHz, transcripts, mode, flush, tap fallback and error messages. Tokens in URLs, a repeated hello, foreign jobs and non-technician roles are rejected. Control messages are limited to 8 KiB and audio frames to one second.
