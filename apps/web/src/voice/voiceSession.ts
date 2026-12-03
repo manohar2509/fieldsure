@@ -61,7 +61,7 @@ export class VoiceSession {
       // Permission can finish after Stop/unmount; the earlier stop cleared this.engine.
       engine.stop();
       this.stop();
-      dispatch({ type: "closed", error: describe(error) });
+      dispatch({ type: "closed", error: describe(error), code: errorKind(error) });
     }
   }
 
@@ -178,6 +178,12 @@ export class VoiceSession {
   private send(message: ClientMessage): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(encodeMessage(message));
   }
+}
+
+function errorKind(error: unknown): "permission" | "network" {
+  return error instanceof DOMException && error.name === "NotAllowedError"
+    ? "permission"
+    : "network";
 }
 
 function describe(error: unknown): string {

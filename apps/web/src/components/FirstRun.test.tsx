@@ -1,0 +1,148 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { copyFor } from "../core/copy";
+import { fakes, renderWith } from "../test/fakes";
+import { Tech } from "../screens/Tech";
+import { FirstRun } from "./FirstRun";
+
+afterEach(() => {
+  localStorage.clear();
+  Reflect.deleteProperty(navigator, "mediaDevices");
+});
+
+function mic(result: "allow" | "refuse") {
+  const stop = vi.fn();
+  const getUserMedia = vi.fn(async () => {
+    if (result === "refuse") throw new DOMException("no", "NotAllowedError");
+    return { getTracks: () => [{ stop }] };
+  });
+  Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia }, configurable: true });
+  return { getUserMedia, stop };
+}
+
+const view = (over: Partial<Parameters<typeof FirstRun>[0]> = {}) => {
+  const props = {
+    name: "Ravi",
+    copy: copyFor("en"),
+    onLanguage: vi.fn(),
+    onDone: vi.fn(),
+    ...over,
+  };
+  render(<FirstRun {...props} />);
+  return props;
+};
+
+describe("FirstRun", () => {
+  it("offers the three languages in their own script and sets the one chosen", async () => {
+    const props = view();
+    expect(screen.getByText("Hello Ravi")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "हिन्दी + English" })).toHaveAttribute("lang", "hi");
+    expect(screen.getByRole("button", { name: "తెలుగు + English" })).toHaveAttribute("lang", "te");
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    expect(props.onLanguage).toHaveBeenCalledWith("te-en");
+    expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
+  });
+
+  it("asks for the microphone once, releases it, and moves on to the practice", async () => {
+    const { getUserMedia, stop } = mic("allow");
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(stop).toHaveBeenCalled();
+    expect(await screen.findByText("Practice")).toBeInTheDocument();
+  });
+
+  it("shows the steps and a retry when the microphone is refused, then recovers", async () => {
+    const refused = mic("refuse");
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The microphone is blocked.");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    mic("allow");
+    await userEvent.click(screen.getByRole("button", { name: "TRY AGAIN" }));
+    expect(await screen.findByText("Practice")).toBeInTheDocument();
+    expect(refused.getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a browser with no microphone support as a refusal", async () => {
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("practises the confirm words on this phone only, then finishes", async () => {
+    mic("allow");
+    const props = view();
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
+    await screen.findByText("Practice");
+    await userEvent.click(screen.getByRole("button", { name: "Tap here when you have said it" }));
+    expect(screen.getByText("Valve")).toBeInTheDocument();
+    expect(screen.getByText(/YES CONFIRM/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Tap here when you have said it" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Good. You are ready.");
+    await userEvent.click(screen.getByRole("button", { name: "FINISH" }));
+    expect(props.onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the person skip the practice", async () => {
+    mic("allow");
+    const props = view();
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
+    await screen.findByText("Practice");
+    await userEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(props.onDone).toHaveBeenCalled();
+  });
+});
+
+describe("first run inside the technician screen", () => {
+  const user = {
+    id: "T-17",
+    org_id: "ORG",
+    email: null,
+    name: "Ravi",
+    phone: null,
+    role: "technician" as const,
+    status: "active" as const,
+    language: "en",
+    van_warehouse_id: null,
+    depot_warehouse_id: null,
+    default_tech_cap_paise: null,
+    employee_code: null,
+    territory: null,
+    approval_limit_paise: null,
+    region: null,
+    notify_email: null,
+  };
+
+  it("is shown once, saves the language through the profile, and then never again", async () => {
+    mic("allow");
+    const fake = fakes();
+    const updated = { ...user, language: "hi-en" };
+    fake.api.updatePreferences = vi.fn().mockResolvedValue(updated);
+    const onUserUpdated = vi.fn();
+    const first = renderWith(fake, <Tech user={user} onUserUpdated={onUserUpdated} />);
+    await userEvent.click(await screen.findByRole("button", { name: "हिन्दी + English" }));
+    expect(fake.api.updatePreferences).toHaveBeenCalledWith({ language: "hi-en" });
+    expect(onUserUpdated).toHaveBeenCalledWith(updated);
+    await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    expect(await screen.findByRole("heading", { name: "Today's jobs" })).toBeInTheDocument();
+    first.unmount();
+
+    renderWith(fakes(), <Tech user={user} />);
+    expect(await screen.findByRole("heading", { name: "Today's jobs" })).toBeInTheDocument();
+    expect(screen.queryByText("Choose your language")).not.toBeInTheDocument();
+  });
+
+  it("is not shown to someone with no jobs in a way that blocks the empty state", async () => {
+    localStorage.setItem("fieldsure.firstRun.T-17", "1");
+    renderWith(fakes({ jobs: [] }), <Tech user={user} />);
+    expect(await screen.findByText("No job now. Ask the office.")).toBeInTheDocument();
+  });
+});

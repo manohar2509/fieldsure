@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { job } from "./test/fakes";
 import { App } from "./App";
 
@@ -33,6 +33,8 @@ const opsUser = {
   language: "en",
   van_warehouse_id: null,
 };
+
+afterEach(() => localStorage.clear());
 
 describe("App", () => {
   it("shows login screen when no refresh session exists and supports demo sign-in", async () => {
@@ -85,14 +87,19 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
+    localStorage.setItem("fieldsure.firstRun.T-17", "1");
     await screen.findByText(/Sign in to FieldSure/);
-    await userEvent.click(screen.getByRole("button", { name: /Ravi \(T-17/ }));
+    // Demo people are folded away and named by first name only, with no ids or language codes.
+    expect(screen.getByText("Demo people").closest("details")).not.toBeNull();
+    expect(screen.queryByText(/T-17|hi-en|te-en/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ravi" }));
     await screen.findAllByText(/Sunrise Hospital/);
 
-    // Role-locked nav: technician only sees Technician link, never Manager or Ops
-    const nav = screen.getByRole("navigation", { name: "Screens" });
-    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/tech"]);
-    expect(screen.getByText(/Ravi · technician/)).toBeInTheDocument();
+    // Role isolation: the technician has no screen switcher and no way to /manager or /ops, and
+    // sees the technician home in their own language.
+    expect(screen.queryByRole("navigation", { name: "Screens" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Namaste Ravi")).toBeInTheDocument();
   });
 
   it("restores ops session on reload and isolates ops from manager screen", async () => {
@@ -139,8 +146,42 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
-    await screen.findByText(/Team & onboarding/);
+    await userEvent.click(await screen.findByRole("tab", { name: "Team" }));
+    await screen.findByRole("heading", { name: "Team" });
     const nav = screen.getByRole("navigation", { name: "Screens" });
     expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ops"]);
+  });
+
+  it("sets the page language from the signed-in user's profile", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url === "/v1/auth/config")
+          return Promise.resolve(
+            new Response(JSON.stringify({ google_client_id: null, demo_login_enabled: false })),
+          );
+        if (url === "/v1/auth/refresh")
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                access_token: "t",
+                token_type: "bearer",
+                expires_in: 900,
+                user: techUser,
+              }),
+            ),
+          );
+        if (url === "/v1/events") return new Promise(() => {});
+        if (url === "/v1/jobs") return Promise.resolve(new Response("[]"));
+        return Promise.resolve(new Response("{}"));
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/tech"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await screen.findByText("Namaste Ravi");
+    expect(document.documentElement.lang).toBe("hi-Latn");
   });
 });

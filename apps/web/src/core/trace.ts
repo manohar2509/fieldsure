@@ -5,6 +5,8 @@ import type { CoreEvent } from "./sse";
 export interface TraceRow {
   id: number;
   name: string;
+  // The same event in plain words for a person who does not read event names.
+  sentence: string;
   workOrderId: string;
   correlationId: string;
   version: number | null;
@@ -13,10 +15,74 @@ export interface TraceRow {
 
 export const MAX_TRACE_ROWS = 500;
 
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+
+// One plain sentence for each event name in domain/events.py. The raw name stays available on
+// hover. An unknown name is shown as it came.
+export function sentence(event: CoreEvent): string {
+  const v = event.version == null ? "" : ` (version ${event.version})`;
+  switch (event.event) {
+    case "draft.patched":
+      return `The order was changed${v}`;
+    case "voice.interrupted":
+      return "The technician spoke over the agent and it stopped";
+    case "rules.evaluated":
+      return "The rules were checked";
+    case "approval.requested":
+      return `Sent to the manager for approval${v}`;
+    case "approval.decided": {
+      const decision = text(event["decision"]);
+      if (decision === "approved") return `The manager approved${v}`;
+      if (decision === "rejected") return `The manager said no${v}`;
+      return `The manager decided${v}`;
+    }
+    case "approval.superseded":
+      return "An earlier approval no longer counts because the order changed";
+    case "confirmation.window": {
+      const state = text(event["state"]);
+      if (state === "opened") return "The read-back started and the confirm window opened";
+      if (state === "armed")
+        return "The read-back finished and the window is waiting for the confirm words";
+      if (state === "closed") {
+        const reason = text(event["reason"]);
+        if (reason === "expired") return "The confirm window ran out";
+        if (reason === "superseded") return "The confirm window closed because the order changed";
+        return "The confirm window closed";
+      }
+      return "The confirm window changed";
+    }
+    case "confirmation.accepted":
+      return "The technician's confirmation was accepted";
+    case "commit.done":
+      return `Saved to the database${v}`;
+    case "commit.rejected": {
+      const code = text(event["code"]);
+      return `The save was refused${code ? `: ${code}` : ""}`;
+    }
+    case "cancellation.fyi":
+      return "A cancellation was saved";
+    case "erp.sync": {
+      const status = text(event["status"]);
+      return status
+        ? `The office system update is ${status.toLowerCase()}`
+        : "The office system was updated";
+    }
+    case "report.ready":
+      return "The service report is ready";
+    case "latency.sample":
+      return "A timing sample was recorded";
+    case "cost.sample":
+      return "A cost sample was recorded";
+    default:
+      return event.event;
+  }
+}
+
 export function toTraceRow(id: number, event: CoreEvent): TraceRow {
   return {
     id,
     name: event.event,
+    sentence: sentence(event),
     workOrderId: event.work_order_id ?? "",
     correlationId: event.correlation_id ?? "",
     version: event.version ?? null,

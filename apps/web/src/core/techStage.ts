@@ -1,0 +1,65 @@
+// Which screen of the technician's job view to show. It comes from the draft phase and kind and
+// from whether the server has opened a confirmation window; nothing here decides anything.
+
+import type { DraftModel } from "./draftModel";
+import type { JobContext } from "./api";
+import { isPhase } from "./vocab";
+
+export type Stage = "ready" | "basket" | "waiting" | "approved" | "decide" | "saved";
+
+export function stageOf(draft: DraftModel | null, hasWindow: boolean): Stage {
+  if (!draft) return "ready";
+  switch (draft.phase) {
+    case "AWAITING_APPROVAL":
+      return "waiting";
+    case "APPROVED":
+      return "approved";
+    case "READING_BACK":
+    case "AWAITING_CONFIRMATION":
+      return hasWindow ? "decide" : "approved";
+    case "COMMITTED":
+      return "saved";
+    default:
+      return draft.lines.length > 0 ? "basket" : "ready";
+  }
+}
+
+export type JobStatusKey = "none" | "drafting" | "waiting" | "approved" | "decide" | "saved";
+
+// A short plain status for a job card, from the phase the job list carries.
+export function jobStatusKey(phase: string): JobStatusKey {
+  if (!isPhase(phase)) return "drafting";
+  switch (phase) {
+    case "IDLE":
+      return "none";
+    case "DRAFTING":
+      return "drafting";
+    case "AWAITING_APPROVAL":
+      return "waiting";
+    case "APPROVED":
+      return "approved";
+    case "READING_BACK":
+    case "AWAITING_CONFIRMATION":
+      return "decide";
+    case "COMMITTED":
+    case "CLOSED":
+      return "saved";
+  }
+}
+
+// Phases in which the technician has something to look at or answer, so the job opens by itself.
+export const ATTENTION_PHASES = [
+  "AWAITING_APPROVAL",
+  "APPROVED",
+  "READING_BACK",
+  "AWAITING_CONFIRMATION",
+];
+
+export type SourceKind = "van" | "depot" | "procurement";
+
+// What kind of place each warehouse id is, from the job's stock lines. Display only.
+export function warehouseKinds(context: JobContext | null): Record<string, SourceKind> {
+  const kinds: Record<string, SourceKind> = {};
+  for (const line of context?.stock ?? []) kinds[line.warehouse_id] = line.warehouse_kind;
+  return kinds;
+}
