@@ -281,17 +281,6 @@ button.job-card:hover:not(:disabled) {
   }
 }
 
-.mic-level-slot {
-  min-height: 1.5rem;
-  width: 100%;
-  display: grid;
-  place-items: center;
-}
-
-.mic-level-slot:empty {
-  display: none;
-}
-
 .example {
   font-size: var(--fs-xl);
   font-weight: var(--fw-medium);

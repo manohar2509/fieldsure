@@ -162,14 +162,12 @@ describe("Tech job states", () => {
     expect(document.body.textContent).not.toContain("V-17");
   });
 
-  it("uses the comfortable density and leaves a slot under the mic ring for a level meter", async () => {
+  it("uses the comfortable density and shows the live microphone level", async () => {
     const fake = fakes({ jobs: [job({ draft_id: null, draft_version: null, phase: "IDLE" })] });
     const { container } = renderWith(fake, <Tech />);
     await startJob(fake);
     expect(container.querySelector("main.tech")).toHaveClass("density-comfortable");
-    const slot = container.querySelector(".mic-level-slot");
-    expect(slot).not.toBeNull();
-    expect(slot?.previousElementSibling).toHaveClass("mic-ring");
+    expect(screen.getByRole("meter")).toBeInTheDocument();
   });
 
   it("asks the technician to speak when there is no draft yet", async () => {

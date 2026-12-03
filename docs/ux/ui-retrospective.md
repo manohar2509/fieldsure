@@ -177,5 +177,5 @@ Not done, and why:
 
 - Dark theme: not built. The tokens make it a small change if it is wanted.
 - A visual timeline rail for the Live trace: the table is kept because Ops tests and screen readers rely on its row structure.
-- Mic level meter: left to the mic and voice work. `components/tech/MicLevelSlot.tsx` is the one integration point and renders an empty reserved row today.
+- Mic level meter: built by the mic and voice work (`components/MicLevel.tsx`). The empty reserved row this review left for it was removed when the two branches were integrated.
 - Structured reject reasons (UX plan M-3) and any other item that needs a frozen interface: untouched.

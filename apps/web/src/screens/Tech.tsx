@@ -4,7 +4,6 @@ import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { Basket } from "../components/tech/Basket";
-import { MicLevelSlot } from "../components/tech/MicLevelSlot";
 import { Icon } from "../components/ui/Icon";
 import { SavedView } from "../components/tech/SavedView";
 import { TechHeader } from "../components/tech/TechHeader";
@@ -346,7 +345,6 @@ function JobScreen({
                 >
                   <Icon name="mic" size={36} />
                 </div>
-                <MicLevelSlot listening={voice.state.connection === "open"} />
                 <h2>{copy.ready}</h2>
                 <p className="example">{copy.example}</p>
                 <p className="muted">{copy.nothingYet}</p>
