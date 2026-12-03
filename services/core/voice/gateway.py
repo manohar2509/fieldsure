@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Protocol
@@ -60,11 +61,11 @@ class Gateway:
     clock: Callable[[], float] = time.monotonic
     mode: Mode = Mode.LISTENING
     state: VoiceState = field(init=False)
-    actions_seen: list[m.Action] = field(default_factory=list)  # for tests and the trace screen
+    actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
 
     def __post_init__(self) -> None:
         self.state = VoiceState.start(self.clock(), self.mode)
-        self._inbox: asyncio.Queue[Event | None] = asyncio.Queue()
+        self._inbox: asyncio.Queue[Event | None] = asyncio.Queue(maxsize=256)
         self._conn: LiveConnection | None = None
         self._pump: asyncio.Task[None] | None = None
         self._ticker: asyncio.Task[None] | None = None

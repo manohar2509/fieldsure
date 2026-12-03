@@ -215,11 +215,11 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             from services.core.domain.operations import operation_id_for
 
             with rt.begin() as conn:
-                phase, _, draft_id = _phase_and_version(rt, conn)
+                phase, version, draft_id = _phase_and_version(rt, conn)
                 if operation_id is None and draft_id is None:
                     return _json(ToolError(code=ErrorCode.NOT_ASSIGNED,
                                            message="No operation for this job"), phase)
-                request = GetOperationStatus(ctx=ctx(draft_id, None),
+                request = GetOperationStatus(ctx=ctx(draft_id, version),
                                              operation_id=(operation_id or
                                                            operation_id_for(str(draft_id))))
                 result = tools.get_operation_status(

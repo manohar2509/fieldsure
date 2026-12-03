@@ -233,3 +233,13 @@ Microphone: the browser asks for permission on "Start talking" and needs HTTPS o
 Capture is a 16 kHz mono AudioWorklet with echo cancellation, noise suppression and automatic gain
 on. Playback is a 24 kHz worklet with a 1.5 s bound. If the technician speaks while the reply plays,
 the browser empties the playback queue at once and then sends `interrupt`.
+
+## Voice M2 browser integration (3 Dec 2026)
+
+`/v1/voice` now accepts the browser protocol in `apps/web/src/voice/protocol.ts`: send a first JSON `hello` with JWT, work order and mode within 10 seconds, then binary signed PCM16 mono at 16 kHz. The server sends PCM at 24 kHz, transcripts, mode, flush, tap fallback and error messages. Tokens in URLs, a repeated hello, foreign jobs and non-technician roles are rejected. Control messages are limited to 8 KiB and audio frames to one second.
+
+The eight exposed tools cover context, resolution, patches, validation, stock source choice, approval requests, read-back preparation and operation status. The model has no commit or approval-decision tool. The server injects identity, job, draft, session and turn. `prepare_confirmation` uses the technician's stored language and the server read-back is checked for critical fields after browser playback ends. Both the unarmed 120-second and armed 30-second windows expire before delayed input is processed.
+
+The browser transport opens a Postgres session on connect and renewal, forwards committed domain events only for the selected job, and scopes opened/armed confirmation events using their `session_id:turn` correlation id. A replaced socket cannot renew itself or arm another session's window. The gateway processes speech fence changes before allowing ADK to resume tool execution. A commit already running finishes even if the socket disconnects; its committed Core reply also reaches the reducer, so a missed notification cannot leave it waiting indefinitely.
+
+Local verification uses the fake Live adapter, fake browser and real Postgres for the save paths. No new Gemini or ERPNext calls were made. A browser-to-real-Gemini staging rehearsal, Telugu wording review and plant-room noise measurements remain required before claiming the milestone acceptance gate passed. The known ADK provider-resumption limitation in the earlier Voice spike still applies.

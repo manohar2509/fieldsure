@@ -156,7 +156,13 @@ class SocketPorts:
             if self.gateway:
                 self.gateway.feed(m.DomainSignal(
                     "commit.rejected", data={"code": result.code.value}))
-        # Successful commits arrive through the committed database event, never a model claim.
+        elif self.gateway:
+            # A committed Core reply is authoritative too. The notification may be delayed
+            # or lost; the reducer deduplicates this with commit.done from the event hub.
+            self.gateway.feed(m.DomainSignal(
+                "commit.done", request.draft_id, request.version,
+                {"receipt_id": result.receipt.operation_id, "outcome": result.outcome,
+                 "sync": result.receipt.erp_status, "total_paise": result.receipt.total_paise}))
 
     async def error(self, error: ToolError) -> None:
         await self.send({"type": "error", "code": error.code.value, "message": error.message})
