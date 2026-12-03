@@ -68,7 +68,7 @@ def make_email_notifier() -> EmailNotifier:
         return NoopEmailNotifier()
     port = int(os.environ.get("SMTP_PORT", "587"))
     username = os.environ.get("SMTP_USER", "").strip()
-    password = os.environ.get("SMTP_PASSWORD", "").strip()
+    password = os.environ.get("SMTP_PASSWORD", "").replace(" ", "").strip()
     sender = os.environ.get("SMTP_FROM", username or "noreply@fieldsure.local").strip()
     return SmtpEmailNotifier(
         SmtpConfig(
