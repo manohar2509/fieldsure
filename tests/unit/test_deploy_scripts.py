@@ -145,3 +145,23 @@ def test_build_files_carry_the_auth_settings_into_the_deploy_step(name):
     for key in ("GOOGLE_OAUTH_CLIENT_ID", "BOOTSTRAP_OPS_EMAILS", "DEMO_LOGIN_ENABLED"):
         assert f"_{key}:" in text, f"{name} has no _{key} substitution"
         assert f"- {key}=$_{key}" in text, f"{name} does not pass {key} to deploy.sh"
+
+
+def test_seed_staging_runs_the_seed_in_the_staging_job_and_waits(sandbox):
+    stub = sandbox / "bin" / "gcloud"
+    result = subprocess.run([str(sandbox / "infra/gcp/seed-staging.sh")], capture_output=True,
+                            text=True, check=False,
+                            env={**os.environ, "PATH": f"{sandbox / 'bin'}:{os.environ['PATH']}"})
+    assert result.returncode == 0, result.stderr
+    args = (sandbox / "args.txt").read_text().split("\n")
+    assert args[:3] == ["run", "jobs", "execute"]
+    assert "fieldsure-migrate-staging" in args
+    assert "--args=-m,services.core.db.seed" in args and "--wait" in args
+    assert stub.exists()
+
+
+def test_seed_staging_cannot_be_pointed_at_prod():
+    text = (GCP / "seed-staging.sh").read_text()
+    code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
+    assert any(ln.strip() == "environment staging" for ln in code)
+    assert not [ln for ln in code if "prod" in ln or '"$1"' in ln]

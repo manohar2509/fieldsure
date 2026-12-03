@@ -459,4 +459,7 @@ What changed in `infra/gcp`:
 - `tests/unit/test_deploy_scripts.py` checks all of this without touching the cloud: scripts parse,
   the probe avoids `/healthz`, the env file keeps commas, prod refuses demo login, and `submit.sh`
   builds the right command against a stub `gcloud`.
+- `seed-staging.sh` (`make seed-staging`) loads the synthetic demo data into the staging database by
+  running the migration job's image with the seed command. A deploy migrates but never seeds, so
+  invited users survive a deploy. It empties the demo tables first and cannot be pointed at prod.
 
