@@ -12,6 +12,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 5 | Money and versions in the canonical hash | Approved 3 Dec 2026, applied in contracts.py |
 | 6 | Tenant scoping | Decided 3 Dec 2026: single tenant, T23 dropped |
 | 7 | Phase is derived | Docs only, done |
+| 8 | Worker route for the stock refresh | Open, from the Worker agent, 3 Dec 2026 |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -125,3 +126,23 @@ schema has no tenant column. **Decision (owner, 3 Dec 2026): one tenant (CoolSer
 the demo. T23 is dropped.** The per-user and per-role checks stay: a technician sees and changes
 only assigned jobs, only a manager approves, and the tests for those remain. Multi-tenant
 support would need a tenant column on every table and is not planned.
+
+## 8. Worker route for the stock refresh (docs/api.md) - open
+
+**What:** add `POST /tasks/stock-refresh` to the fieldsure-worker section of `docs/api.md`. Body:
+`{"work_order_id": "WO-4412"}`. Reply: `{"from_mirror": false, "stock": [{"warehouse_id", "part_id",
+"actual_qty", "reserved_qty"}]}`. 404 for an unknown work order, 503 when the ERP is unreachable
+and the stock mirror is older than 60 seconds. Same Cloud Tasks OIDC check as the other task routes.
+
+**Why:** the stock mirror and its refresh are built (`services/worker/stock/mirror.py`,
+`stock_for_job`), but nothing can call them. The only worker routes in the frozen doc are
+`/tasks/sync`, `/tasks/report` and `/tasks/reconcile`, and none of them is a stock read. The route
+is a few lines once approved; it is not built so that the doc and the code stay equal.
+
+**Open question for the owner:** the worker accepts only a token from `fieldsure-tasks-invoker`.
+Core would have to ask for the refresh as that account (it already has `serviceAccountUser` on it
+from `infra/gcp/setup-iam.sh`) or the check has to also accept `fieldsure-core`. Also decide
+whether Core's `get_job_context` should call the worker for live stock or keep reading its own
+`inventory` table for M1.
+
+**Needed by:** M1 demo ("a draft with live ERP stock").
