@@ -22,3 +22,29 @@ What this means:
 - Service accounts: `fieldsure-core`, `fieldsure-worker`, `fieldsure-tasks-invoker`. The invoker gets `run.invoker` on the worker service once it exists.
 - Artifact Registry `fieldsure-images` and Cloud Tasks queue `fieldsure-outbox`, both in asia-south1.
 - Not created yet: Cloud SQL, Cloud Run services, secrets.
+
+## Local database (Docker) and Cloud SQL later
+
+Locally the database is a Postgres 16 container from `docker-compose.yml`, with its data in the
+`pgdata` volume. The code only ever reads `DATABASE_URL`, so moving to Cloud SQL changes that one
+value and nothing else.
+
+| Command | What it does |
+|---|---|
+| `make db-up` | Start the Postgres container and wait until it is healthy |
+| `make migrate` | Apply the Alembic migrations to it |
+| `make reset-demo` | Migrate, then reload the demo data (empties the demo tables) |
+| `make test-integrity` | Run the real-Postgres tests. Each test module gets its own throwaway database on this container, so the dev data is not touched |
+| `make dev` | Start the whole stack. The core container runs the migrations on start |
+| `make db-down` / `make db-reset` | Stop it / stop it and delete the data volume |
+
+Set `FIELDSURE_DB_PORT` if another Postgres already uses port 5432.
+
+Cloud SQL (not created yet; about $8 to $10 a month while it runs, so ask first):
+- Instance `fieldsure-db`, databases `fieldsure_staging` and `fieldsure_prod`.
+- On Cloud Run, attach the instance and use the socket URL, for example
+  `postgresql+psycopg://USER:PASSWORD@/fieldsure_prod?host=/cloudsql/vaani-field-copilot-2026:asia-south1:fieldsure-db`.
+  The password comes from Secret Manager as an environment variable.
+- Run the migrations as a one-off job or through the Cloud SQL Auth Proxy with
+  `make migrate DB_URL=...`. Do not rely on the app container for production migrations.
+

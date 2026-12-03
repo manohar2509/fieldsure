@@ -1,0 +1,4 @@
+"""One module per resource in docs/api.md. `routers` is what main.py mounts."""
+from services.core.app.routes import drafts, events, health, jobs, pending
+
+routers = [health.router, jobs.router, drafts.router, events.router, pending.router]

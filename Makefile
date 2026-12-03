@@ -1,12 +1,23 @@
-.PHONY: migrate dev test test-integrity lint deploy-staging promote reset-demo
-migrate:
-	python -m services.core.db.engine
+.PHONY: db-up db-down db-reset migrate dev test test-integrity lint deploy-staging promote reset-demo
+# Host-side commands reach the compose database on localhost. Override DB_URL for another one.
+DB_URL ?= postgresql+psycopg://fieldsure:fieldsure@localhost:$(or $(FIELDSURE_DB_PORT),5432)/fieldsure
+ADMIN_URL ?= postgresql+psycopg://fieldsure:fieldsure@localhost:$(or $(FIELDSURE_DB_PORT),5432)/postgres
+
+db-up:
+	docker compose up -d --wait db
+db-down:
+	docker compose down
+db-reset:  ## wipes the local database volume
+	docker compose down -v
+	docker compose up -d --wait db
+migrate: db-up
+	DATABASE_URL=$(DB_URL) python -m services.core.db.engine
 dev:
 	docker compose up --build
 test:
 	python -m pytest -m "not integrity and not erp" -q
-test-integrity:
-	python -m pytest -m integrity -q
+test-integrity: db-up  ## each test module gets its own throwaway database on the compose Postgres
+	FIELDSURE_TEST_PG_ADMIN_URL=$(ADMIN_URL) python -m pytest -m integrity -q
 lint:
 	ruff check .
 	mypy
@@ -14,5 +25,5 @@ deploy-staging:
 	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=staging
 promote:
 	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=prod
-reset-demo:
-	python -m services.core.db.seed
+reset-demo: migrate
+	DATABASE_URL=$(DB_URL) python -m services.core.db.seed
