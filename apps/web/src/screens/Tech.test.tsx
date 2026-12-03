@@ -1,8 +1,8 @@
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserAccount } from "../core/auth";
-import { resetPrefsCache } from "../core/prefs";
+import { markFirstRunDone, resetPrefsCache } from "../core/prefs";
 import { context, draft, fakes, job, renderWith, type Fakes } from "../test/fakes";
 import { Tech } from "./Tech";
 
@@ -25,6 +25,8 @@ const ravi = (over: Partial<UserAccount> = {}): UserAccount => ({
   notify_email: null,
   ...over,
 });
+
+beforeEach(() => markFirstRunDone("T-17"));
 
 afterEach(() => {
   localStorage.clear();

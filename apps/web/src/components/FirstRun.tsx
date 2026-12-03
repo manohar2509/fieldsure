@@ -1,0 +1,151 @@
+import { useState } from "react";
+import { LANGUAGES, type Copy, type Lang } from "../core/copy";
+import { ActionBar } from "./tech/ActionBar";
+
+type Step = "language" | "mic" | "micRefused" | "practice";
+
+// What the language buttons say, in their own script.
+const OWN_SCRIPT: Record<Lang, { text: string; lang: string }> = {
+  "hi-en": { text: "हिन्दी + English", lang: "hi" },
+  "te-en": { text: "తెలుగు + English", lang: "te" },
+  en: { text: "English", lang: "en" },
+};
+
+async function askForMicrophone(): Promise<boolean> {
+  try {
+    const stream = await navigator.mediaDevices?.getUserMedia({ audio: true });
+    stream?.getTracks().forEach((track) => track.stop());
+    return !!stream;
+  } catch {
+    return false;
+  }
+}
+
+// The first time a technician signs in: choose a language, allow the microphone (with the steps to
+// fix it if refused), and practise the confirm words once. The practice is on this phone only and
+// never calls the server.
+export function FirstRun({
+  name,
+  copy,
+  onLanguage,
+  onDone,
+}: {
+  name: string;
+  copy: Copy;
+  onLanguage(language: Lang): void;
+  onDone(): void;
+}) {
+  const [step, setStep] = useState<Step>("language");
+  const [practice, setPractice] = useState<0 | 1 | 2>(0);
+
+  async function allow() {
+    setStep((await askForMicrophone()) ? "practice" : "micRefused");
+  }
+
+  return (
+    <>
+      <div className="tech-scroll first-run">
+        {step === "language" && (
+          <>
+            <h1>{copy.welcome(name)}</h1>
+            <h2>{copy.chooseLanguage}</h2>
+            <div className="choice-row">
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  className="primary secondary"
+                  lang={OWN_SCRIPT[lang].lang}
+                  onClick={() => {
+                    onLanguage(lang);
+                    setStep("mic");
+                  }}
+                >
+                  {OWN_SCRIPT[lang].text}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {step === "mic" && (
+          <>
+            <h2>{copy.micTitle}</h2>
+            <p>{copy.micBody}</p>
+          </>
+        )}
+        {step === "micRefused" && (
+          <>
+            <h2 role="alert">{copy.micRefused}</h2>
+            <ol>
+              {copy.micSteps.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          </>
+        )}
+        {step === "practice" && (
+          <>
+            <h2>{copy.practiceTitle}</h2>
+            <p className="example">{copy.practiceSay}</p>
+            {practice >= 1 && (
+              <>
+                <ul className="basket">
+                  <li className="basket-line">
+                    <span className="basket-qty">1</span>
+                    <span className="basket-body">
+                      <strong>{copy.practiceBasket}</strong>
+                    </span>
+                  </li>
+                </ul>
+                <p>{copy.practiceThen}</p>
+                <p className={`phrase-chip phrase ${practice >= 2 ? "lit" : ""}`}>
+                  <strong>&ldquo;{copy.phrase}&rdquo;</strong>
+                </p>
+              </>
+            )}
+            {practice >= 2 && <p role="status">{copy.practiceDone}</p>}
+          </>
+        )}
+      </div>
+      <ActionBar>
+        {step === "mic" && (
+          <button type="button" className="primary go" onClick={() => void allow()}>
+            {copy.micButton}
+          </button>
+        )}
+        {step === "micRefused" && (
+          <>
+            <button type="button" className="primary go" onClick={() => void allow()}>
+              {copy.tryAgain}
+            </button>
+            <button type="button" className="secondary" onClick={onDone}>
+              {copy.skip}
+            </button>
+          </>
+        )}
+        {step === "practice" && (
+          <>
+            {practice < 2 ? (
+              <button
+                type="button"
+                className="primary go"
+                onClick={() => setPractice((p) => (p === 0 ? 1 : 2))}
+              >
+                {copy.practiceTap}
+              </button>
+            ) : (
+              <button type="button" className="primary go" onClick={onDone}>
+                {copy.finish}
+              </button>
+            )}
+            {practice < 2 && (
+              <button type="button" className="secondary" onClick={onDone}>
+                {copy.skip}
+              </button>
+            )}
+          </>
+        )}
+      </ActionBar>
+    </>
+  );
+}

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { job } from "./test/fakes";
 import { App } from "./App";
 
@@ -33,6 +33,8 @@ const opsUser = {
   language: "en",
   van_warehouse_id: null,
 };
+
+afterEach(() => localStorage.clear());
 
 describe("App", () => {
   it("shows login screen when no refresh session exists and supports demo sign-in", async () => {
@@ -85,8 +87,12 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
+    localStorage.setItem("fieldsure.firstRun.T-17", "1");
     await screen.findByText(/Sign in to FieldSure/);
-    await userEvent.click(screen.getByRole("button", { name: /Ravi \(T-17/ }));
+    // Demo people are folded away and named by first name only, with no ids or language codes.
+    expect(screen.getByText("Demo people").closest("details")).not.toBeNull();
+    expect(screen.queryByText(/T-17|hi-en|te-en/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ravi" }));
     await screen.findAllByText(/Sunrise Hospital/);
 
     // Role isolation: the technician has no screen switcher and no way to /manager or /ops, and

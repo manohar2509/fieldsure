@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
+import { FirstRun } from "../components/FirstRun";
 import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
@@ -13,7 +14,7 @@ import type { JobSummary } from "../core/api";
 import type { UserAccount } from "../core/auth";
 import type { Lang } from "../core/copy";
 import { toDraftModel } from "../core/draftModel";
-import { usePrefs } from "../core/prefs";
+import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
 import { ATTENTION_PHASES, stageOf, warehouseKinds } from "../core/techStage";
 import {
   useCueOnChange,
@@ -55,6 +56,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [autoOpened, setAutoOpened] = useState(false);
+  const [welcomed, setWelcomed] = useState(() => !user || firstRunDone(user.id));
 
   useWakeLock(voice.active);
 
@@ -104,6 +106,22 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
       onClose={() => setMenu(false)}
     />
   );
+
+  if (!welcomed && user) {
+    return (
+      <main className="tech">
+        <FirstRun
+          name={user.name}
+          copy={copy}
+          onLanguage={changeLanguage}
+          onDone={() => {
+            markFirstRunDone(user.id);
+            setWelcomed(true);
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="tech">

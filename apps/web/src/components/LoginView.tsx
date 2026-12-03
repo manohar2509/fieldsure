@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { copyFor } from "../core/copy";
 import { loginDemo, loginWithGoogle, type AuthConfig, type AuthSession } from "../core/auth";
 
 declare global {
@@ -17,12 +18,15 @@ declare global {
   }
 }
 
+// Names only. The ids are what the server needs, not what a person should read.
 const DEMO_USERS = [
-  { id: "T-17", label: "Ravi (T-17 · Technician · hi-en)" },
-  { id: "T-22", label: "Suresh (T-22 · Technician · te-en)" },
-  { id: "M-03", label: "Priya (M-03 · Manager)" },
-  { id: "O-01", label: "Ops Desk (O-01 · Ops)" },
+  { id: "T-17", label: "Ravi" },
+  { id: "T-22", label: "Suresh" },
+  { id: "M-03", label: "Priya" },
+  { id: "O-01", label: "Ops Desk" },
 ];
+
+const copy = copyFor("en");
 
 export function LoginView({
   config,
@@ -105,13 +109,11 @@ export function LoginView({
   return (
     <main className="login-panel">
       <section className="card">
-        <h2>Sign in to FieldSure</h2>
-        <p className="muted">
-          Access is provisioned by your Ops administrator. Sign in with your invited Google account.
-        </p>
+        <h2>{copy.signIn}</h2>
+        <p className="muted">{copy.signInHelp}</p>
         {invitedEmail && (
-          <p className="muted">
-            Invited account: <strong>{invitedEmail}</strong>
+          <p className="invited">
+            <strong>{copy.signInAs(invitedEmail)}</strong>
           </p>
         )}
         {error && (
@@ -122,15 +124,12 @@ export function LoginView({
         {config.google_client_id ? (
           <div ref={googleBtnRef} className="google-signin-slot" />
         ) : (
-          !config.demo_login_enabled && (
-            <p className="muted">
-              Sign-in is not configured on this server (missing Google OAuth client ID).
-            </p>
-          )
+          !config.demo_login_enabled && <p className="muted">{copy.signInNotConfigured}</p>
         )}
         {config.demo_login_enabled && (
-          <div className="demo-login-list">
-            <h3>Demo personas</h3>
+          <details className="demo-login-list" open={!config.google_client_id}>
+            <summary>{copy.demoFold}</summary>
+            <p className="muted">{copy.demoHelp}</p>
             <div className="action-row">
               {DEMO_USERS.map((u) => (
                 <button
@@ -143,7 +142,7 @@ export function LoginView({
                 </button>
               ))}
             </div>
-          </div>
+          </details>
         )}
       </section>
     </main>

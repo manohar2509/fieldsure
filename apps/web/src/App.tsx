@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { asLang, LANG_ATTR } from "./core/copy";
+import { asLang, copyFor, LANG_ATTR } from "./core/copy";
 import { usePrefs } from "./core/prefs";
 import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
@@ -93,7 +93,7 @@ export function App() {
 
       {booting ? (
         <main>
-          <p className="muted">Restoring session...</p>
+          <p className="muted">{copyFor("en").restoring}</p>
         </main>
       ) : !user ? (
         <Routes>
