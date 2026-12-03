@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { asLang, LANG_ATTR } from "./core/copy";
+import { usePrefs } from "./core/prefs";
 import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
 import {
@@ -44,6 +45,11 @@ export function App() {
     };
   }, []);
 
+  const prefs = usePrefs();
+  useEffect(() => {
+    document.documentElement.classList.toggle("bright-sun", prefs.brightSun);
+  }, [prefs.brightSun]);
+
   const signedInLanguage = session?.user.language;
   useEffect(() => {
     document.documentElement.lang = LANG_ATTR[asLang(signedInLanguage)];
@@ -64,24 +70,26 @@ export function App() {
 
   return (
     <ServicesFromToken token={session?.access_token ?? ""}>
-      <header className="top">
-        <h1>FieldSure</h1>
-        {user && navItem && (
-          <>
-            <nav aria-label="Screens">
-              <NavLink to={navItem.to}>{navItem.label}</NavLink>
-            </nav>
-            <div className="user-bar">
-              <span className="chip">
-                {user.name} · {user.role}
-              </span>
-              <button type="button" onClick={() => void handleSignOut()}>
-                Sign out
-              </button>
-            </div>
-          </>
-        )}
-      </header>
+      {user?.role !== "technician" && (
+        <header className="top">
+          <h1>FieldSure</h1>
+          {user && navItem && (
+            <>
+              <nav aria-label="Screens">
+                <NavLink to={navItem.to}>{navItem.label}</NavLink>
+              </nav>
+              <div className="user-bar">
+                <span className="chip">
+                  {user.name} · {user.role}
+                </span>
+                <button type="button" onClick={() => void handleSignOut()}>
+                  Sign out
+                </button>
+              </div>
+            </>
+          )}
+        </header>
+      )}
 
       {booting ? (
         <main>
@@ -107,7 +115,11 @@ export function App() {
             path="/tech"
             element={
               user.role === "technician" ? (
-                <Tech user={user} onUserUpdated={handleUserUpdated} />
+                <Tech
+                  user={user}
+                  onUserUpdated={handleUserUpdated}
+                  onSignOut={() => void handleSignOut()}
+                />
               ) : (
                 <Navigate to={home} replace />
               )

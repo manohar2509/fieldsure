@@ -225,6 +225,7 @@ describe("VoiceSession", () => {
     expect(actions.at(-1)).toMatchObject({
       type: "closed",
       error: expect.stringContaining("Microphone permission"),
+      code: "permission",
     });
     expect(engine.stop).toHaveBeenCalled();
   });

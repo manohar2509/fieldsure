@@ -1,50 +1,33 @@
 import type { JobContext } from "../core/api";
-import { formatRupees } from "../core/money";
+import { formatRupeesShort } from "../core/money";
+import { warehouseKinds } from "../core/techStage";
+import { formatQty } from "../core/units";
+import { useCopy } from "../copy";
+import { sourceText } from "./tech/Basket";
 
+// What is still reserved on an authorised job, in plain words. No ids.
 export function ReservationCard({ context }: { context: JobContext }) {
+  const copy = useCopy();
   if (context.status !== "authorised" || !context.source_operation_id) return null;
-  const lines = context.reservation_lines ?? [];
+  const kinds = warehouseKinds(context);
+  const lines = (context.reservation_lines ?? []).filter(
+    (line) => line.remaining_qty - line.dispatched_qty > 0,
+  );
   return (
-    <section className="card" aria-labelledby="reservation-heading">
-      <h3 id="reservation-heading">Authorised scope remaining</h3>
-      <p>
-        Customer estimate: <strong>{formatRupees(context.estimate_paise)}</strong>
-      </p>
-      <p>
-        If the customer declines unused quantities, tell the voice assistant which part and how much
-        to cancel. Review its cancellation read-back, then confirm. Used or dispatched quantities
-        cannot be cancelled here.
-      </p>
-      <table>
-        <caption>Reservation balances</caption>
-        <thead>
-          <tr>
-            <th>Part and source</th>
-            <th>Unused, undispatched</th>
-            <th>Used or dispatched</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((line) => (
-            <tr key={line.reservation_id}>
-              <th scope="row">
-                {line.name}
-                <small className="muted part-detail">{line.warehouse_id}</small>
-              </th>
-              <td>
-                {line.remaining_qty - line.dispatched_qty} {line.unit}
-              </td>
-              <td>
-                {line.issued_qty + line.dispatched_qty} {line.unit}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted">
-        Cancellation reduces reserved quantities and the estimate. It does not issue stock or create
-        a refund.
-      </p>
+    <section aria-labelledby="reservation-heading">
+      <h3 id="reservation-heading">{copy.stockLeft}</h3>
+      <p>{copy.customerTotal(formatRupeesShort(context.estimate_paise))}</p>
+      <ul className="plain-list">
+        {lines.map((line) => (
+          <li key={line.reservation_id}>
+            <strong>{line.name}</strong>
+            {": "}
+            {formatQty(line.remaining_qty - line.dispatched_qty, line.unit)} {copy.unusedQty}
+            {sourceText(copy, kinds[line.warehouse_id]) &&
+              ` · ${sourceText(copy, kinds[line.warehouse_id])}`}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

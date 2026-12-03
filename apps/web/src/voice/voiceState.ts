@@ -17,7 +17,14 @@ export interface VoiceState {
   tapReason: string | null;
   transcript: TranscriptLine[];
   error: string | null;
+  // Why the session failed, in a form the screen can put in the user's language.
+  errorCode: ErrorKind | null;
+  // The socket dropped and a new one is being tried. `gaveUp` is set when the tries ran out.
+  reconnecting: boolean;
+  gaveUp: boolean;
 }
+
+export type ErrorKind = "permission" | "network" | "server";
 
 export const initialVoiceState: VoiceState = {
   connection: "idle",
@@ -28,12 +35,17 @@ export const initialVoiceState: VoiceState = {
   tapReason: null,
   transcript: [],
   error: null,
+  errorCode: null,
+  reconnecting: false,
+  gaveUp: false,
 };
 
 export type VoiceAction =
   | { type: "connecting" }
   | { type: "open" }
-  | { type: "closed"; error?: string }
+  | { type: "closed"; error?: string; code?: ErrorKind }
+  | { type: "reconnecting" }
+  | { type: "gave_up" }
   | { type: "server"; message: ServerMessage }
   | { type: "playback_started" }
   | { type: "playback_done" }
@@ -52,9 +64,20 @@ function addTranscript(lines: TranscriptLine[], next: TranscriptLine): Transcrip
 export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState {
   switch (action.type) {
     case "connecting":
-      return { ...initialVoiceState, connection: "connecting" };
+      return { ...initialVoiceState, connection: "connecting", reconnecting: state.reconnecting };
     case "open":
-      return { ...state, connection: "open", error: null };
+      return {
+        ...state,
+        connection: "open",
+        error: null,
+        errorCode: null,
+        reconnecting: false,
+        gaveUp: false,
+      };
+    case "reconnecting":
+      return { ...state, connection: "closed", reconnecting: true, gaveUp: false };
+    case "gave_up":
+      return { ...state, connection: "closed", reconnecting: false, gaveUp: true };
     case "closed":
       return {
         ...state,
@@ -62,6 +85,7 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
         pttHeld: false,
         modelSpeaking: false,
         error: action.error ?? state.error,
+        errorCode: action.code ?? state.errorCode,
       };
     case "playback_started":
       return { ...state, modelSpeaking: true, interrupted: false };
@@ -83,6 +107,7 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
             modelSpeaking: false,
             interrupted: false,
             error: null,
+            errorCode: null,
           };
         case "mode":
           return { ...state, mode: message.mode, pttHeld: false };
@@ -100,16 +125,20 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
             }),
           };
         case "error":
-          return { ...state, error: message.message };
+          return { ...state, error: message.message, errorCode: "server" };
       }
     }
   }
 }
 
-export function micLabel(state: VoiceState): string {
-  if (state.connection !== "open") return "Microphone off";
-  if (state.interrupted) return "Interrupted";
-  if (state.modelSpeaking) return "Speaking";
-  if (state.mode === "ptt") return state.pttHeld ? "Push to talk: talking" : "Push to talk";
-  return "Listening";
+// Which line of the catalogue describes the microphone right now.
+export function micKey(
+  state: VoiceState,
+): "off" | "connecting" | "listening" | "speaking" | "interrupted" | "ptt" | "pttHeld" {
+  if (state.connection === "connecting") return "connecting";
+  if (state.connection !== "open") return "off";
+  if (state.interrupted) return "interrupted";
+  if (state.modelSpeaking) return "speaking";
+  if (state.mode === "ptt") return state.pttHeld ? "pttHeld" : "ptt";
+  return "listening";
 }

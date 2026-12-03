@@ -1,109 +1,355 @@
-import { useReducer, useState } from "react";
-import { DraftCard } from "../components/DraftCard";
-import { JobList } from "../components/JobList";
-import { VoicePanel } from "../components/VoicePanel";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { DetailsSheet } from "../components/tech/DetailsSheet";
+import { HomeView, isOpenJob } from "../components/tech/HomeView";
+import { MenuSheet } from "../components/tech/MenuSheet";
+import { Basket } from "../components/tech/Basket";
+import { SavedView } from "../components/tech/SavedView";
+import { TechHeader } from "../components/tech/TechHeader";
+import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
-import { ReceiptPanel } from "../components/ReceiptPanel";
-import { ReservationCard } from "../components/ReservationCard";
+import { VoiceBar, voiceStatus } from "../components/VoicePanel";
+import { CopyProvider, useCopy, useLang } from "../copy";
+import type { JobSummary } from "../core/api";
 import type { UserAccount } from "../core/auth";
+import type { Lang } from "../core/copy";
 import { toDraftModel } from "../core/draftModel";
-import { useDraft, useJobContext, useJobs, useReloadTick } from "../hooks";
+import { usePrefs } from "../core/prefs";
+import { ATTENTION_PHASES, stageOf, warehouseKinds } from "../core/techStage";
+import {
+  useCueOnChange,
+  useCuePlayer,
+  useDraft,
+  useJobContext,
+  useJobs,
+  useOnline,
+  useReloadTick,
+  useResource,
+  useWakeLock,
+} from "../hooks";
 import { useServices } from "../services";
+import { useVoice, type VoiceHandle } from "../voice/useVoice";
 
-export function Tech({
-  user,
-  onUserUpdated,
-}: {
+interface Props {
   user?: UserAccount;
   onUserUpdated?(user: UserAccount): void;
-} = {}) {
+  onSignOut?(): void;
+}
+
+export function Tech(props: Props) {
+  return (
+    <CopyProvider language={props.user?.language ?? "en"}>
+      <TechScreen {...props} />
+    </CopyProvider>
+  );
+}
+
+function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   const api = useServices()?.api;
+  const copy = useCopy();
+  const lang = useLang();
+  const prefs = usePrefs();
   const { tick, status } = useReloadTick();
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const jobs = useJobs(tick + refresh);
+  const voice = useVoice();
   const [chosen, setChosen] = useState<string | null>(null);
-  const firstJob = jobs.data?.find((job) => job.status === "open") ?? jobs.data?.[0];
-  // Choose an open job once. Keep it selected after authorisation so its receipt stays visible.
-  if (chosen === null && firstJob) {
-    setChosen(firstJob.work_order_id);
+  const [menu, setMenu] = useState(false);
+  const [autoOpened, setAutoOpened] = useState(false);
+
+  useWakeLock(voice.active);
+
+  // The mic mode follows the noisy place switch while a session is open.
+  const lastNoisy = useRef(prefs.noisyPlace);
+  useEffect(() => {
+    if (lastNoisy.current === prefs.noisyPlace) return;
+    lastNoisy.current = prefs.noisyPlace;
+    if (voice.state.connection === "open") voice.setMode(prefs.noisyPlace ? "ptt" : "listening");
+  }, [prefs.noisyPlace, voice]);
+
+  // One open job that needs the technician (a decision, an answer) opens by itself, once.
+  const list = jobs.data;
+  const onlyOpen = list?.filter(isOpenJob);
+  const attention =
+    onlyOpen?.length === 1 && ATTENTION_PHASES.includes(onlyOpen[0]?.phase ?? "")
+      ? onlyOpen[0]
+      : undefined;
+  if (!autoOpened && attention) {
+    setAutoOpened(true);
+    setChosen(attention.work_order_id);
   }
-  const selectedId = chosen ?? firstJob?.work_order_id ?? null;
-  const job = jobs.data?.find((j) => j.work_order_id === selectedId) ?? null;
-  const draft = useDraft(job?.draft_id, tick + refresh);
-  const context = useJobContext(job?.work_order_id ?? null, tick + refresh);
-  const model = draft.data ? toDraftModel(draft.data) : null;
+
+  const job = list?.find((j) => j.work_order_id === chosen) ?? null;
+
+  function open(workOrderId: string) {
+    setChosen(workOrderId);
+  }
+
+  function back() {
+    voice.stop();
+    setChosen(null);
+  }
+
+  function changeLanguage(language: Lang) {
+    void api?.updatePreferences?.({ language }).then((updated) => onUserUpdated?.(updated));
+  }
+
+  const menuSheet = menu && (
+    <MenuSheet
+      copy={copy}
+      language={lang}
+      prefs={prefs}
+      canChangeLanguage={!!user && !!api?.updatePreferences}
+      onLanguage={changeLanguage}
+      onSignOut={onSignOut}
+      onClose={() => setMenu(false)}
+    />
+  );
 
   return (
     <main className="tech">
-      <div className="tech-header">
-        <h2>My jobs</h2>
-        {user && api?.updatePreferences && (
-          <label className="lang-picker">
-            Voice language{" "}
-            <select
-              aria-label="Voice language"
-              value={user.language}
-              onChange={(e) => {
-                const language = e.target.value;
-                void api.updatePreferences?.({ language }).then((updated) => {
-                  onUserUpdated?.(updated);
-                });
-              }}
-            >
-              <option value="hi-en">Hinglish (hi-en)</option>
-              <option value="te-en">Telugu-English (te-en)</option>
-              <option value="en">English (en)</option>
-            </select>
-          </label>
-        )}
-      </div>
-      {status === "closed" && <p className="error">Live updates are off. Trying to reconnect.</p>}
-      {jobs.error && (
-        <p className="error" role="alert">
-          {jobs.error}
-        </p>
-      )}
-      {jobs.data && <JobList jobs={jobs.data} selectedId={selectedId} onSelect={setChosen} />}
-      {job && (
+      {job ? (
+        <JobScreen
+          key={job.work_order_id}
+          job={job}
+          voice={voice}
+          tick={tick + refresh}
+          live={status === "open"}
+          reload={reload}
+          onBack={back}
+          onMenu={() => setMenu(true)}
+        />
+      ) : (
         <>
-          <h2>
-            {job.work_order_id} · {job.client_name}
-          </h2>
-          <p className="muted">Asset {job.serial_no}</p>
-          <VoicePanel key={job.work_order_id} workOrderId={job.work_order_id} draft={model} />
-          {context.error && (
+          <TechHeader
+            title={user ? copy.greeting(user.name) : copy.appName}
+            menuLabel={copy.menu}
+            onMenu={() => setMenu(true)}
+          />
+          {jobs.error && (
             <p className="error" role="alert">
-              {context.error}
+              {jobs.error}
             </p>
           )}
-          {context.data && !context.error && <ReservationCard context={context.data} />}
-          {draft.data && (
-            <ReadbackCard
-              key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}
-              draft={draft.data}
-              connected={status === "open" && !draft.error}
-              onConfirmed={reload}
+          {status === "closed" && <p className="banner">{copy.liveUpdatesOff}</p>}
+          {list && (
+            <HomeView
+              jobs={list}
+              copy={copy}
+              onOpen={open}
+              onStart={(id) => {
+                open(id);
+                voice.start(id);
+              }}
             />
-          )}
-          {draft.data?.phase === "COMMITTED" && (
-            <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick + refresh} />
-          )}
-          {draft.error && (
-            <p className="error" role="alert">
-              {draft.error}
-            </p>
-          )}
-          {model ? (
-            <DraftCard draft={model} />
-          ) : (
-            !draft.error && (
-              <p className="muted">
-                {job.draft_id ? "Loading the draft." : "No draft yet. Say what you need."}
-              </p>
-            )
           )}
         </>
       )}
+      {menuSheet}
     </main>
+  );
+}
+
+function JobScreen({
+  job,
+  voice,
+  tick,
+  live,
+  reload,
+  onBack,
+  onMenu,
+}: {
+  job: JobSummary;
+  voice: VoiceHandle;
+  tick: number;
+  live: boolean;
+  reload(): void;
+  onBack(): void;
+  onMenu(): void;
+}) {
+  const services = useServices();
+  const copy = useCopy();
+  const online = useOnline();
+  const draft = useDraft(job.draft_id, tick);
+  const context = useJobContext(job.work_order_id, tick);
+  const [details, setDetails] = useState(false);
+  const model = draft.data ? toDraftModel(draft.data) : null;
+  const stage = stageOf(model, !!draft.data?.confirmation);
+  const kinds = warehouseKinds(context.data);
+  const operationId = draft.data ? `OP-${draft.data.draft_id}` : null;
+  const receipt = useResource(
+    services && stage === "saved" && operationId ? operationId : null,
+    () => services!.api.getReceipt(operationId as string),
+    tick,
+  );
+  const { state } = voice;
+
+  const cues = useCuePlayer();
+  useCueOnChange(
+    {
+      phase: model?.phase ?? null,
+      confirmationState: draft.data?.confirmation?.state ?? null,
+      lastDecision: model?.lastDecision ?? null,
+      voiceOpen: state.connection === "open",
+      problem:
+        state.errorCode !== null || state.tapReason !== null || state.reconnecting || state.gaveUp,
+    },
+    cues,
+    state.modelSpeaking,
+  );
+
+  const rejected = model?.phase === "DRAFTING" && model.lastDecision === "rejected";
+  const needsTap = state.tapReason !== null && !!model;
+  const voiceProblem =
+    state.errorCode === "permission"
+      ? copy.micRefused
+      : state.errorCode !== null && !state.reconnecting && !state.gaveUp
+        ? copy.voiceFailed
+        : null;
+
+  return (
+    <>
+      <TechHeader
+        title={job.client_name}
+        subtitle={`${job.serial_no} · ${copy.jobNumber(job.work_order_id)}`}
+        status={voiceStatus(voice, copy)}
+        statusOn={state.connection === "open"}
+        backLabel={copy.backToJobs}
+        onBack={onBack}
+        menuLabel={copy.menu}
+        onMenu={onMenu}
+      />
+      {state.reconnecting && (
+        <p className="banner" role="status">
+          {copy.reconnecting}
+        </p>
+      )}
+      {!online && (
+        <p className="banner" role="status">
+          {copy.noNetwork}
+        </p>
+      )}
+      {online && !live && <p className="banner">{copy.liveUpdatesOff}</p>}
+      {voiceProblem && (
+        <p className="error" role="alert">
+          {voiceProblem}
+        </p>
+      )}
+      {needsTap && (
+        <p className="banner" role="status">
+          {copy.voiceFailed}
+        </p>
+      )}
+      {(context.error || draft.error) && (
+        <p className="error" role="alert">
+          {draft.error ?? context.error}
+        </p>
+      )}
+
+      {stage === "decide" && draft.data && (
+        <ReadbackCard
+          key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}
+          draft={draft.data}
+          connected={live && !draft.error}
+          context={context.data}
+          onConfirmed={reload}
+          onTick={() => cues.play("tick", { speaking: state.modelSpeaking })}
+        />
+      )}
+
+      {stage === "saved" && model && (
+        <SavedView
+          draft={model}
+          context={context.data}
+          receipt={receipt.data}
+          kinds={kinds}
+          copy={copy}
+          voiceActive={voice.active}
+          onNext={onBack}
+          onStart={() => voice.start(job.work_order_id)}
+          onDetails={() => setDetails(true)}
+        />
+      )}
+
+      {stage === "waiting" && model && (
+        <>
+          <WaitingView draft={model} copy={copy} />
+          <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+        </>
+      )}
+
+      {stage === "approved" && (
+        <>
+          <div className="tech-scroll">
+            <h2 role="status">{copy.managerYes}</h2>
+            <p className="muted">{copy.listenWait}</p>
+          </div>
+          <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+        </>
+      )}
+
+      {(stage === "basket" || stage === "ready") && (
+        <>
+          <div className="tech-scroll">
+            {rejected && (
+              <div className="banner banner-stop" role="status">
+                <strong>
+                  <span aria-hidden="true">✕ </span>
+                  {copy.managerNo}
+                </strong>
+                <p>{copy.managerNoNext}</p>
+              </div>
+            )}
+            {model?.voidedApproval && stage === "basket" && (
+              <div className="banner" role="status">
+                <strong>
+                  <span aria-hidden="true">⚠ </span>
+                  {copy.approvalChanged}
+                </strong>
+                <p>{copy.approvalVoid}</p>
+              </div>
+            )}
+            {stage === "basket" && model ? (
+              <>
+                <h2>{model.kind === "cancel" ? copy.cancelHeading : copy.writing}</h2>
+                <Basket draft={model} kinds={kinds} copy={copy} />
+                <p className="muted">{copy.wrongHint}</p>
+              </>
+            ) : (
+              <div className="listening">
+                <div
+                  className={`mic-ring ${voice.state.connection === "open" ? "on" : ""}`}
+                  aria-hidden="true"
+                >
+                  <span>🎤</span>
+                </div>
+                <h2>{copy.ready}</h2>
+                <p className="example">{copy.example}</p>
+                <p className="muted">{copy.nothingYet}</p>
+              </div>
+            )}
+            {state.transcript.length > 0 && (
+              <ol className="transcript" aria-label={copy.conversation}>
+                {state.transcript.slice(-2).map((line, index) => (
+                  <li key={index} className={line.role}>
+                    <span className="muted">{line.role === "user" ? copy.you : copy.agent}: </span>
+                    {line.text}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+        </>
+      )}
+
+      {details && (
+        <DetailsSheet
+          copy={copy}
+          receipt={receipt.data}
+          context={context.data}
+          onClose={() => setDetails(false)}
+        />
+      )}
+    </>
   );
 }

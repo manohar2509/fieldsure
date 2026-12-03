@@ -1,76 +1,358 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { draft, fakes, job, renderWith } from "../test/fakes";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { UserAccount } from "../core/auth";
+import { resetPrefsCache } from "../core/prefs";
+import { context, draft, fakes, job, renderWith, type Fakes } from "../test/fakes";
 import { Tech } from "./Tech";
 
-describe("Tech screen", () => {
-  it("keeps the authorised job selected when another open job remains", async () => {
-    const fake = fakes({ jobs: [job(), job({ work_order_id: "WO-4420", draft_id: null })] });
-    renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
-    fake.api.listJobs.mockResolvedValue([
-      job({ status: "authorised", phase: "COMMITTED" }),
-      job({ work_order_id: "WO-4420", draft_id: null }),
-    ]);
-    fake.api.getDraft.mockResolvedValue(draft({ phase: "COMMITTED", status: "committed" }));
-    fake.emit({ event: "commit.done", work_order_id: "WO-4412" });
-    expect(await screen.findByText(/The repair is not complete yet/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /WO-4412/ })).toHaveAttribute("aria-current", "true");
+const ravi = (over: Partial<UserAccount> = {}): UserAccount => ({
+  id: "T-17",
+  org_id: "ORG",
+  email: "ravi@x.demo",
+  name: "Ravi",
+  phone: null,
+  role: "technician",
+  status: "active",
+  language: "en",
+  van_warehouse_id: "V-17",
+  depot_warehouse_id: null,
+  default_tech_cap_paise: 300000,
+  employee_code: null,
+  territory: null,
+  approval_limit_paise: null,
+  region: null,
+  notify_email: null,
+  ...over,
+});
+
+afterEach(() => {
+  localStorage.clear();
+  resetPrefsCache();
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(navigator, "vibrate");
+  Reflect.deleteProperty(navigator, "wakeLock");
+});
+
+const start = () => userEvent.click(screen.getByRole("button", { name: "START" }));
+
+async function startJob(fake: Fakes) {
+  await screen.findByRole("button", { name: "START" });
+  await start();
+  await screen.findByRole("heading", { level: 1, name: "Aurora Mall" });
+  return fake;
+}
+
+const reading = (state = "opened") =>
+  draft({
+    phase: "READING_BACK",
+    confirmation: {
+      state,
+      version: 2,
+      canonical_hash: "0123456789abcdef0123",
+      readback_text: "Final: authorise 3 kg gas.",
+      expires_at: new Date(Date.now() + 30000).toISOString(),
+    },
   });
-  it("shows the job and its live draft with money in rupees, version and short hash", async () => {
+
+describe("Tech home", () => {
+  it("shows one open job as one big card with a full width start", async () => {
     renderWith(fakes(), <Tech />);
-    expect(await screen.findByText("RF-410A")).toBeInTheDocument();
-    expect(screen.getAllByText("₹9,600.00")).toHaveLength(2);
-    expect(screen.getByText("3000 g")).toBeInTheDocument();
-    expect(screen.getByText("Customer pays", { selector: "td" })).toBeInTheDocument();
-    expect(screen.getByText(/Version 2/)).toHaveTextContent("hash 01234567");
+    expect(await screen.findByRole("heading", { name: "Today's jobs" })).toBeInTheDocument();
+    expect(screen.getByText("Aurora Mall")).toBeInTheDocument();
+    expect(screen.getByText(/Job WO-4412/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "START" })).toHaveLength(1);
   });
 
-  it("tells the technician when a manager review is pending", async () => {
-    const fake = fakes({ draft: draft({ phase: "AWAITING_APPROVAL" }) });
+  it("starts the voice session for that job with one tap", async () => {
+    const fake = fakes();
     renderWith(fake, <Tech />);
-    expect(await screen.findByText(/Manager review pending\. Nothing/)).toBeInTheDocument();
+    await startJob(fake);
+    expect(fake.voice.start).toHaveBeenCalledTimes(1);
   });
 
-  it("says there is no draft yet for a job without one", async () => {
+  it("shows several open jobs as cards, with no start and no automatic choice", async () => {
+    const fake = fakes({
+      jobs: [
+        job(),
+        job({ work_order_id: "WO-4420", client_name: "Sunrise Hospital", draft_id: null }),
+      ],
+    });
+    renderWith(fake, <Tech />);
+    await screen.findByText("Sunrise Hospital");
+    expect(screen.queryByRole("button", { name: "START" })).not.toBeInTheDocument();
+    expect(fake.api.getDraft).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Sunrise Hospital/ }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Sunrise Hospital" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "START" })).toBeInTheDocument();
+  });
+
+  it("puts finished jobs under a fold and tells the technician when none is open", async () => {
+    const fake = fakes({
+      jobs: [job({ status: "authorised", phase: "COMMITTED" })],
+    });
+    renderWith(fake, <Tech />);
+    expect(await screen.findByText("No job now. Ask the office.")).toBeInTheDocument();
+    expect(screen.getByText("Past jobs (1)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "START" })).not.toBeInTheDocument();
+  });
+
+  it("opens an open job by itself when it needs the technician", async () => {
+    const fake = fakes({ jobs: [job({ phase: "READING_BACK" })], draft: reading() });
+    renderWith(fake, <Tech />);
+    expect(await screen.findByRole("button", { name: "CONFIRM" })).toBeInTheDocument();
+  });
+
+  it("does not open a job by itself while it is only being drafted", async () => {
+    renderWith(fakes({ jobs: [job({ phase: "DRAFTING" })] }), <Tech />);
+    expect(await screen.findByRole("heading", { name: "Today's jobs" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 1, name: "Aurora Mall" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows plain status words, never a phase name or a version", async () => {
     renderWith(
-      fakes({ jobs: [job({ draft_id: null, draft_version: null, phase: "IDLE" })] }),
+      fakes({
+        jobs: [
+          job({ phase: "AWAITING_APPROVAL", draft_version: 5 }),
+          job({ work_order_id: "WO-4420", draft_id: null }),
+        ],
+      }),
       <Tech />,
     );
-    expect(await screen.findByText(/No draft yet\. Say what you need/)).toBeInTheDocument();
+    await screen.findByText(/Waiting for the manager/);
+    expect(document.body.textContent).not.toMatch(/AWAITING|v5|Version/);
+  });
+
+  it("returns to the job list with the back button and stops the voice", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    await userEvent.click(screen.getByRole("button", { name: "Back to jobs" }));
+    expect(fake.voice.stop).toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { name: "Today's jobs" })).toBeInTheDocument();
+  });
+});
+
+describe("Tech job states", () => {
+  it("shows the basket in kilos and whole rupees with no version, hash or part id", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByText("R410A refrigerant gas")).toBeInTheDocument();
+    expect(screen.getByText("3 kg")).toBeInTheDocument();
+    expect(screen.getByText(/Customer pays ₹9,600/)).toBeInTheDocument();
+    expect(screen.getByText("Customer total ₹9,600")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/RF-410A|Version|hash|01234567|3000 g|\.00/);
+  });
+
+  it("names the source as van or depot from the job's stock", async () => {
+    const withSource = draft({
+      lines: [{ ...draft().lines[0]!, warehouse_id: "V-17" }],
+    });
+    const fake = fakes({ draft: withSource });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByText(/from van/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("V-17");
+  });
+
+  it("asks the technician to speak when there is no draft yet", async () => {
+    const fake = fakes({ jobs: [job({ draft_id: null, draft_version: null, phase: "IDLE" })] });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(screen.getByRole("heading", { name: "Speak" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing written yet")).toBeInTheDocument();
+  });
+
+  it("shows the waiting screen with fixed reasons and a timer when the manager is asked", async () => {
+    const waiting = draft({
+      phase: "AWAITING_APPROVAL",
+      findings: [
+        { rule: "R08", severity: "warn", code: "TECH_CAP_EXCEEDED", message: "model text" },
+        { rule: "R04", severity: "warn", code: "REPEAT_REPAIR", message: "PT-01 was replaced" },
+      ],
+    });
+    const fake = fakes({ draft: waiting });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByText("The manager is looking")).toBeInTheDocument();
+    expect(screen.getByText("The charge is more than your limit.")).toBeInTheDocument();
+    expect(screen.getByText("This part was replaced recently.")).toBeInTheDocument();
+    expect(screen.getByText("0:00")).toBeInTheDocument();
+    expect(screen.queryByText(/model text|PT-01/)).not.toBeInTheDocument();
+  });
+
+  it("shows the voided approval and the new request after a correction", async () => {
+    const voided = draft({
+      phase: "AWAITING_APPROVAL",
+      approvals: [
+        {
+          version: 1,
+          canonical_hash: "a",
+          decision: "approved",
+          superseded: true,
+          manager_id: "M-03",
+          decided_at: "2026-12-03T10:00:00Z",
+        },
+      ],
+    });
+    const fake = fakes({ draft: voided });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByText("Approval changed")).toBeInTheDocument();
+    expect(
+      screen.getByText("The old approval no longer counts. A new one was sent."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("The manager is looking")).toBeInTheDocument();
+  });
+
+  it("tells the technician when the manager said no, and offers the way on", async () => {
+    const rejected = draft({
+      approvals: [
+        {
+          version: 2,
+          canonical_hash: "a",
+          decision: "rejected",
+          superseded: false,
+          manager_id: "M-03",
+          decided_at: "2026-12-03T10:00:00Z",
+        },
+      ],
+    });
+    const fake = fakes({ draft: rejected });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByText("The manager said no")).toBeInTheDocument();
+    expect(screen.getByText(/Change the order by voice/)).toBeInTheDocument();
+  });
+
+  it("shows the decision screen with the confirm button inside the pinned bar", async () => {
+    const fake = fakes({ draft: reading("armed") });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    const confirm = await screen.findByRole("button", { name: "CONFIRM" });
+    expect(confirm.closest(".action-bar")).not.toBeNull();
+    expect(screen.getByText(/YES CONFIRM/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Listen and look" })).toBeInTheDocument();
+  });
+
+  it("confirms by tap with the version and hash, which the screen never shows", async () => {
+    const fake = fakes({ draft: reading() });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    await userEvent.click(await screen.findByRole("button", { name: "CONFIRM" }));
+    expect(fake.api.confirm).toHaveBeenCalledWith("D-1", {
+      version: 2,
+      hash: "0123456789abcdef0123",
+    });
+    expect(document.body.textContent).not.toMatch(/0123456789/);
+  });
+
+  it("shows a cancellation read-back with a red cancel button and money coming off", async () => {
+    const view = reading();
+    view.kind = "cancel";
+    const fake = fakes({ draft: view });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByRole("button", { name: "CANCEL" })).toHaveClass("stop");
+    expect(screen.getAllByText(/Customer's ₹9,600 comes off/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Customer pays/)).not.toBeInTheDocument();
+  });
+
+  it("shows the saved screen without internals and opens the details on one tap", async () => {
+    const fake = fakes({
+      jobs: [job({ phase: "COMMITTED" })],
+      draft: draft({ phase: "COMMITTED", status: "committed" }),
+    });
+    fake.api.listJobs.mockResolvedValue([job({ phase: "READING_BACK" })]);
+    fake.api.getDraft.mockResolvedValue(reading());
+    renderWith(fake, <Tech />);
+    await screen.findByRole("button", { name: "CONFIRM" });
+    fake.api.listJobs.mockResolvedValue([job({ status: "authorised", phase: "COMMITTED" })]);
+    fake.api.getDraft.mockResolvedValue(draft({ phase: "COMMITTED", status: "committed" }));
+    fake.emit({ event: "commit.done", work_order_id: "WO-4412" });
+    expect(await screen.findByText("Done!")).toBeInTheDocument();
+    expect(await screen.findByText("Office update is on its way")).toBeInTheDocument();
+    expect(screen.getByText(/The repair is not finished yet/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Aurora Mall" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/OP-D-1|Version|hash/);
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Details" });
+    expect(within(dialog).getByText("OP-D-1")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows a saved cancellation as money off, and says what stays", async () => {
+    const view = draft({ phase: "COMMITTED", status: "committed", kind: "cancel" });
+    const fake = fakes({ jobs: [job({ status: "authorised", phase: "COMMITTED" })], draft: view });
+    fake.api.getJob.mockResolvedValue({
+      ...context(),
+      status: "authorised",
+      source_operation_id: "OP-AUTH-1",
+      reservation_lines: [
+        {
+          reservation_id: "R1",
+          original_operation_id: "OP-AUTH-1",
+          original_line_no: 2,
+          part_id: "PT-01",
+          name: "Pressure transducer",
+          unit: "pc" as const,
+          warehouse_id: "V-17",
+          qty: 1,
+          remaining_qty: 1,
+          issued_qty: 0,
+          dispatched_qty: 0,
+          reserve: true,
+          rate_paise: 100,
+          billable: false,
+        },
+      ],
+    });
+    renderWith(fake, <Tech />);
+    await userEvent.click(await screen.findByText("Past jobs (1)"));
+    await userEvent.click(screen.getByRole("button", { name: /Aurora Mall/ }));
+    expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+    expect(screen.getByText(/Customer's ₹9,600 comes off/)).toBeInTheDocument();
+    expect(await screen.findByText("Pressure transducer stays")).toBeInTheDocument();
   });
 
   it("reloads the draft when an event arrives, and not for a sample event", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
+    await startJob(fake);
+    await screen.findByText("3 kg");
     expect(fake.api.getDraft).toHaveBeenCalledTimes(1);
 
-    fake.api.getDraft.mockResolvedValue(draft({ version: 3 }));
+    const changed = draft({ version: 3 });
+    changed.lines = [{ ...changed.lines[0]!, qty: 2500, amount_paise: 800000 }];
+    fake.api.getDraft.mockResolvedValue(changed);
     fake.emit({ event: "latency.sample" });
     expect(fake.api.getDraft).toHaveBeenCalledTimes(1);
 
     fake.emit({ event: "draft.patched", work_order_id: "WO-4412", version: 3 });
-    expect(await screen.findByText(/Version 3/)).toBeInTheDocument();
+    expect(await screen.findByText("2.5 kg")).toBeInTheDocument();
   });
 
   it("reloads state on resync", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
+    await screen.findByRole("button", { name: "START" });
     fake.resync();
-    await screen.findByText("RF-410A");
+    await screen.findByRole("button", { name: "START" });
     expect(fake.api.listJobs).toHaveBeenCalledTimes(2);
   });
+});
 
-  it("starts the voice session and shows the microphone state", async () => {
+describe("Tech voice", () => {
+  it("shows the microphone state in the header", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
-    await userEvent.click(screen.getByRole("button", { name: "Start talking" }));
-    expect(fake.voice.start).toHaveBeenCalled();
-
+    await startJob(fake);
     fake.voiceDispatch({ type: "open" });
     expect(await screen.findByText("Listening")).toBeInTheDocument();
     fake.voiceDispatch({ type: "playback_started" });
@@ -79,57 +361,248 @@ describe("Tech screen", () => {
     expect(screen.getByText("Interrupted")).toBeInTheDocument();
   });
 
-  it("holds to talk in push-to-talk mode", async () => {
+  it("stops the session with the stop button", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
-    await userEvent.click(screen.getByRole("button", { name: "Start talking" }));
+    await startJob(fake);
     fake.voiceDispatch({ type: "open" });
-    await userEvent.click(screen.getByLabelText("Push to talk"));
-    expect(fake.voice.setMode).toHaveBeenCalledWith("ptt");
-    fake.voiceDispatch({ type: "mode", mode: "ptt" });
-
-    const button = await screen.findByRole("button", { name: "Hold to talk" });
-    await userEvent.pointer([{ keys: "[MouseLeft>]", target: button }, { keys: "[/MouseLeft]" }]);
-    expect(fake.voice.pttDown).toHaveBeenCalled();
-    expect(fake.voice.pttUp).toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole("button", { name: "STOP" }));
+    expect(fake.voice.stop).toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "START" })).toBeInTheDocument();
   });
 
-  it("asks the technician to review the server card when voice confirmation fails", async () => {
+  it("holds to talk in a noisy place with one ptt_start and one ptt_stop", async () => {
+    localStorage.setItem("fieldsure.prefs", JSON.stringify({ noisyPlace: true }));
+    resetPrefsCache();
     const fake = fakes();
     renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
-    await userEvent.click(screen.getByRole("button", { name: "Start talking" }));
+    await startJob(fake);
     fake.voiceDispatch({ type: "open" });
-    expect(screen.queryByRole("button", { name: /Confirm version/ })).not.toBeInTheDocument();
+    expect(fake.voice.setMode).toHaveBeenCalledWith("ptt");
+    fake.voiceDispatch({ type: "mode", mode: "ptt" });
+    const button = await screen.findByRole("button", { name: "HOLD AND SPEAK" });
+    // Every clock read moves 500 ms on, so the press lasts longer than a tap.
+    let clock = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => (clock += 500));
+    await userEvent.pointer([{ keys: "[MouseLeft>]", target: button }, { keys: "[/MouseLeft]" }]);
+    expect(fake.voice.pttDown).toHaveBeenCalledTimes(1);
+    expect(fake.voice.pttUp).toHaveBeenCalledTimes(1);
+  });
 
+  it("taps to talk and taps again to send, with the same two messages", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch({ type: "mode", mode: "ptt" });
+    await userEvent.click(await screen.findByRole("button", { name: "HOLD AND SPEAK" }));
+    expect(fake.voice.pttDown).toHaveBeenCalledTimes(1);
+    expect(fake.voice.pttUp).not.toHaveBeenCalled();
+    const send = await screen.findByRole("button", { name: "TAP TO SEND" });
+    await userEvent.click(send);
+    expect(fake.voice.pttDown).toHaveBeenCalledTimes(1);
+    expect(fake.voice.pttUp).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("button", { name: "HOLD AND SPEAK" })).toBeInTheDocument();
+  });
+
+  it("moves a running session to push to talk when the noisy switch is turned on", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech user={ravi()} />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+    await userEvent.click(screen.getByRole("switch", { name: /Noisy place/ }));
+    expect(fake.voice.setMode).toHaveBeenCalledWith("ptt");
+    expect(JSON.parse(localStorage.getItem("fieldsure.prefs") ?? "{}").noisyPlace).toBe(true);
+    await userEvent.click(screen.getByRole("switch", { name: /Noisy place/ }));
+    expect(fake.voice.setMode).toHaveBeenLastCalledWith("listening");
+  });
+
+  it("asks the technician to use the button when voice confirmation fails", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    expect(screen.queryByRole("button", { name: "CONFIRM" })).not.toBeInTheDocument();
     fake.voiceDispatch({
       type: "server",
       message: { type: "show_tap", reason: "readback_failed" },
     });
-    expect(await screen.findByText(/Review the server read-back card below/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Confirm version/ })).not.toBeInTheDocument();
+    expect(await screen.findByText("Voice is not working. Press the button.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "CONFIRM" })).not.toBeInTheDocument();
   });
 
   it("stops the voice session when leaving the screen", async () => {
     const fake = fakes();
     const { unmount } = renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
-    await userEvent.click(screen.getByRole("button", { name: "Start talking" }));
+    await startJob(fake);
     unmount();
     expect(fake.voice.stop).toHaveBeenCalled();
   });
 
-  it("shows the transcript", async () => {
+  it("shows the last words heard and said", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
-    await screen.findByText("RF-410A");
-    await userEvent.click(screen.getByRole("button", { name: "Start talking" }));
+    await startJob(fake);
     fake.voiceDispatch({
       type: "server",
       message: { type: "transcript", role: "user", text: "do sensor badlo", finished: true },
     });
     const list = await screen.findByRole("list", { name: "Conversation" });
     expect(within(list).getByText(/do sensor badlo/)).toBeInTheDocument();
+  });
+
+  it("shows a clear banner while reconnecting and the backoff keeps the same job", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch({ type: "closed" });
+    expect(await screen.findByText("Reconnecting")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "STOP" })).toBeInTheDocument();
+    fake.voiceDispatch({ type: "open" });
+    expect(screen.queryByText("Reconnecting")).not.toBeInTheDocument();
+  });
+
+  it("offers one button when the tries ran out", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "gave_up" });
+    expect(await screen.findByText("Could not reconnect.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "TRY AGAIN" }));
+    expect(fake.voice.start).toHaveBeenCalledTimes(2);
+  });
+
+  it("says in the user's language why the microphone is off, never English from the voice layer", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech user={ravi({ language: "hi-en" })} />);
+    await screen.findByRole("button", { name: "SHURU" });
+    await userEvent.click(screen.getByRole("button", { name: "SHURU" }));
+    fake.voiceDispatch({
+      type: "closed",
+      error: "Microphone permission was refused. Allow it in the browser and try again.",
+      code: "permission",
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mic band kiya hua hai.");
+    expect(screen.queryByText(/permission was refused/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Tech languages and menu", () => {
+  it("shows Hinglish words and marks the language on the text", async () => {
+    const fake = fakes({
+      jobs: [job({ phase: "AWAITING_APPROVAL" })],
+      draft: draft({ phase: "AWAITING_APPROVAL" }),
+    });
+    const { container } = renderWith(fake, <Tech user={ravi({ language: "hi-en" })} />);
+    expect(await screen.findByText("Manager dekh rahe hain")).toBeInTheDocument();
+    expect(container.querySelector("[lang='hi-Latn']")).not.toBeNull();
+  });
+
+  it("shows Telugu-English words", async () => {
+    renderWith(fakes(), <Tech user={ravi({ language: "te-en" })} />);
+    expect(await screen.findByRole("heading", { name: "Ee roju pani" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "START CHEYYI" })).toBeInTheDocument();
+    expect(screen.getByText("Namaskaram Ravi")).toBeInTheDocument();
+  });
+
+  it("changes the language through the profile and shows the new words", async () => {
+    const fake = fakes();
+    const onUserUpdated = vi.fn();
+    fake.api.updatePreferences = vi.fn().mockResolvedValue(ravi({ language: "hi-en" }));
+    renderWith(fake, <Tech user={ravi()} onUserUpdated={onUserUpdated} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hindi + English" }));
+    expect(fake.api.updatePreferences).toHaveBeenCalledWith({ language: "hi-en" });
+    expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ language: "hi-en" }));
+  });
+
+  it("asks before signing out", async () => {
+    const onSignOut = vi.fn();
+    renderWith(fakes(), <Tech user={ravi()} onSignOut={onSignOut} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(onSignOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign out" }),
+    );
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the menu with Escape", async () => {
+    renderWith(fakes(), <Tech user={ravi()} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Tech cues and wake lock", () => {
+  function stubVibrate() {
+    const vibrate = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+    return vibrate;
+  }
+
+  it("vibrates when the manager answers, and not when the page first opens in that state", async () => {
+    const vibrate = stubVibrate();
+    const fake = fakes({
+      jobs: [job({ phase: "AWAITING_APPROVAL" })],
+      draft: draft({ phase: "AWAITING_APPROVAL" }),
+    });
+    renderWith(fake, <Tech />);
+    await screen.findByText("The manager is looking");
+    expect(vibrate).not.toHaveBeenCalled();
+    fake.api.listJobs.mockResolvedValue([job({ phase: "READING_BACK" })]);
+    fake.api.getDraft.mockResolvedValue(reading());
+    fake.emit({ event: "approval.decided", work_order_id: "WO-4412" });
+    await screen.findByRole("button", { name: "CONFIRM" });
+    expect(vibrate).toHaveBeenCalledWith([60, 80, 60]);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet when vibration is switched off", async () => {
+    const vibrate = stubVibrate();
+    localStorage.setItem("fieldsure.prefs", JSON.stringify({ vibration: false, sound: false }));
+    resetPrefsCache();
+    const fake = fakes({
+      jobs: [job({ phase: "AWAITING_APPROVAL" })],
+      draft: draft({ phase: "AWAITING_APPROVAL" }),
+    });
+    renderWith(fake, <Tech />);
+    await screen.findByText("The manager is looking");
+    fake.api.listJobs.mockResolvedValue([job({ phase: "READING_BACK" })]);
+    fake.api.getDraft.mockResolvedValue(reading());
+    fake.emit({ event: "approval.decided", work_order_id: "WO-4412" });
+    await screen.findByRole("button", { name: "CONFIRM" });
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it("holds a screen wake lock while a session is open and gives it back on stop", async () => {
+    const release = vi.fn().mockResolvedValue(undefined);
+    const request = vi.fn().mockResolvedValue({ release, addEventListener: vi.fn() });
+    Object.defineProperty(navigator, "wakeLock", { value: { request }, configurable: true });
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(request).not.toHaveBeenCalled();
+    fake.voiceDispatch({ type: "open" });
+    await act(async () => {});
+    expect(request).toHaveBeenCalledWith("screen");
+    await userEvent.click(await screen.findByRole("button", { name: "STOP" }));
+    expect(release).toHaveBeenCalled();
+  });
+
+  it("works with no vibrate and no wake lock at all", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    expect(await screen.findByText("Listening")).toBeInTheDocument();
   });
 });

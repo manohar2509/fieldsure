@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { DraftView, JobContext, JobSummary } from "./core/api";
 import {
   createCues,
@@ -150,4 +150,20 @@ export function useWakeLock(active: boolean): void {
     lock.acquire();
     return () => lock.release();
   }, [active]);
+}
+
+// False while the browser says there is no network. A hint for the banner, not a guarantee.
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      window.addEventListener("online", listener);
+      window.addEventListener("offline", listener);
+      return () => {
+        window.removeEventListener("online", listener);
+        window.removeEventListener("offline", listener);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
 }

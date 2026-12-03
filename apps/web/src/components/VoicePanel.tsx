@@ -1,115 +1,103 @@
-import { useEffect, useReducer, useState } from "react";
-import type { DraftModel } from "../core/draftModel";
-import { useServices, type VoiceController } from "../services";
-import { initialVoiceState, micLabel, voiceReducer } from "../voice/voiceState";
+import { useRef, useState } from "react";
+import type { Copy } from "../core/copy";
+import type { VoiceHandle } from "../voice/useVoice";
+import { micKey } from "../voice/voiceState";
+import { ActionBar } from "./tech/ActionBar";
 
-interface Props {
-  workOrderId: string;
-  draft: DraftModel | null;
+// A press shorter than this is a tap: it starts talking and the next tap sends. A longer press is
+// a hold: letting go sends. Both use the same two socket messages, ptt_start and ptt_stop.
+export const TAP_MS = 350;
+
+export function voiceStatus(voice: VoiceHandle, copy: Copy): string {
+  return copy.connection[micKey(voice.state)];
 }
 
-export function VoicePanel({ workOrderId, draft }: Props) {
-  const services = useServices();
-  const [state, dispatch] = useReducer(voiceReducer, initialVoiceState);
-  const [voice, setVoice] = useState<VoiceController | null>(null);
+function TalkButton({ voice, copy }: { voice: VoiceHandle; copy: Copy }) {
+  const [latched, setLatched] = useState(false);
+  const pressedAt = useRef<number | null>(null);
+  const wasLatched = useRef(false);
 
-  useEffect(() => () => voice?.stop(), [voice]);
-
-  const active = state.connection === "connecting" || state.connection === "open";
-
-  function start() {
-    if (!services) return;
-    const next = services.createVoice(workOrderId, dispatch);
-    setVoice(next);
-    void next.start();
+  function down() {
+    if (pressedAt.current !== null) return;
+    pressedAt.current = Date.now();
+    wasLatched.current = latched;
+    if (!latched) voice.pttDown();
   }
 
-  function stop() {
-    voice?.stop();
-    setVoice(null);
-    dispatch({ type: "closed" });
+  function up() {
+    const started = pressedAt.current;
+    if (started === null) return;
+    pressedAt.current = null;
+    if (wasLatched.current) {
+      setLatched(false);
+      voice.pttUp();
+    } else if (Date.now() - started < TAP_MS) {
+      setLatched(true);
+    } else {
+      voice.pttUp();
+    }
   }
 
+  const talking = latched || voice.state.pttHeld;
   return (
-    <section className="card" aria-labelledby="voice-heading">
-      <h3 id="voice-heading">Voice</h3>
-      <p className="mic" role="status">
-        {micLabel(state)}
-      </p>
-      {state.error && (
-        <p className="error" role="alert">
-          {state.error}
-        </p>
-      )}
-      <div className="row">
-        {active ? (
-          <button type="button" onClick={stop}>
-            Stop
-          </button>
-        ) : (
-          <button type="button" onClick={start}>
-            Start talking
-          </button>
-        )}
-      </div>
-      <fieldset disabled={state.connection !== "open"}>
-        <legend>How the microphone works</legend>
-        <label>
-          <input
-            type="radio"
-            name="mode"
-            checked={state.mode === "listening"}
-            onChange={() => voice?.setMode("listening")}
-          />
-          Always listening
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="mode"
-            checked={state.mode === "ptt"}
-            onChange={() => voice?.setMode("ptt")}
-          />
-          Push to talk
-        </label>
-      </fieldset>
-      {state.mode === "ptt" && state.connection === "open" && (
-        <button
-          type="button"
-          className="ptt"
-          aria-pressed={state.pttHeld}
-          onPointerDown={() => voice?.pttDown()}
-          onPointerUp={() => voice?.pttUp()}
-          onPointerLeave={() => voice?.pttUp()}
-          onPointerCancel={() => voice?.pttUp()}
-          onKeyDown={(event) => {
-            if ((event.key === " " || event.key === "Enter") && !event.repeat) voice?.pttDown();
-          }}
-          onKeyUp={(event) => {
-            if (event.key === " " || event.key === "Enter") voice?.pttUp();
-          }}
-        >
-          Hold to talk
+    <>
+      <p className="muted noisy-hint">{latched ? copy.talkingHint : copy.noisyHint}</p>
+      <button
+        type="button"
+        className={`primary ${talking ? "stop" : "go"} talk`}
+        aria-pressed={talking}
+        onPointerDown={down}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onPointerLeave={() => {
+          if (!wasLatched.current && !latched) up();
+        }}
+        onKeyDown={(event) => {
+          if ((event.key === " " || event.key === "Enter") && !event.repeat) down();
+        }}
+        onKeyUp={(event) => {
+          if (event.key === " " || event.key === "Enter") up();
+        }}
+      >
+        {latched ? copy.talking : copy.holdToTalk}
+      </button>
+    </>
+  );
+}
+
+// The bottom bar while the job is on screen and no other decision is pending: start, stop, or the
+// one big talk button in a noisy place.
+export function VoiceBar({
+  voice,
+  copy,
+  workOrderId,
+}: {
+  voice: VoiceHandle;
+  copy: Copy;
+  workOrderId: string;
+}) {
+  const { state } = voice;
+  if (!voice.active) {
+    return (
+      <ActionBar>
+        {state.gaveUp && <p className="error">{copy.reconnectFailed}</p>}
+        <button type="button" className="primary go" onClick={() => voice.start(workOrderId)}>
+          {state.gaveUp ? copy.tryAgain : copy.start}
         </button>
-      )}
-      {state.tapReason !== null && draft && (
-        <div className="banner">
-          <p>
-            Voice confirmation did not go through. Review the server read-back card below before
-            tapping to confirm.
-          </p>
-        </div>
-      )}
-      {state.transcript.length > 0 && (
-        <ol className="transcript" aria-label="Conversation">
-          {state.transcript.map((line, index) => (
-            <li key={index} className={line.role}>
-              <span className="muted">{line.role === "user" ? "You" : "FieldSure"}: </span>
-              {line.text}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+      </ActionBar>
+    );
+  }
+  const ptt = state.mode === "ptt" && state.connection === "open";
+  return (
+    <ActionBar>
+      {ptt && <TalkButton voice={voice} copy={copy} />}
+      <button
+        type="button"
+        className={ptt ? "secondary stop-small" : "primary stop"}
+        onClick={voice.stop}
+      >
+        {copy.stop}
+      </button>
+    </ActionBar>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   initialVoiceState,
-  micLabel,
+  micKey,
   voiceReducer,
   type VoiceAction,
   type VoiceState,
@@ -13,17 +13,17 @@ const open = run([{ type: "connecting" }, { type: "open" }]);
 
 describe("voiceReducer", () => {
   it("is off until the socket opens", () => {
-    expect(micLabel(initialVoiceState)).toBe("Microphone off");
-    expect(micLabel(run([{ type: "connecting" }]))).toBe("Microphone off");
-    expect(micLabel(open)).toBe("Listening");
+    expect(micKey(initialVoiceState)).toBe("off");
+    expect(micKey(run([{ type: "connecting" }]))).toBe("connecting");
+    expect(micKey(open)).toBe("listening");
   });
 
   it("shows Speaking while the reply plays and Interrupted after a flush", () => {
     const speaking = run([{ type: "playback_started" }], open);
-    expect(micLabel(speaking)).toBe("Speaking");
+    expect(micKey(speaking)).toBe("speaking");
     const flushed = run([{ type: "server", message: { type: "flush" } }], speaking);
-    expect(micLabel(flushed)).toBe("Interrupted");
-    expect(micLabel(run([{ type: "playback_started" }], flushed))).toBe("Speaking");
+    expect(micKey(flushed)).toBe("interrupted");
+    expect(micKey(run([{ type: "playback_started" }], flushed))).toBe("speaking");
   });
 
   it("marks a local barge-in as interrupted", () => {
@@ -33,8 +33,8 @@ describe("voiceReducer", () => {
 
   it("shows push to talk and whether the button is held", () => {
     const ptt = run([{ type: "server", message: { type: "mode", mode: "ptt" } }], open);
-    expect(micLabel(ptt)).toBe("Push to talk");
-    expect(micLabel(run([{ type: "ptt", held: true }], ptt))).toBe("Push to talk: talking");
+    expect(micKey(ptt)).toBe("ptt");
+    expect(micKey(run([{ type: "ptt", held: true }], ptt))).toBe("pttHeld");
   });
 
   it("keeps the unfinished transcript line current and then closes it", () => {
@@ -69,5 +69,32 @@ describe("voiceReducer", () => {
   it("starts clean on a new connection", () => {
     const dirty = run([{ type: "server", message: { type: "show_tap", reason: "x" } }], open);
     expect(run([{ type: "connecting" }], dirty).tapReason).toBeNull();
+  });
+
+  it("keeps a reconnect flag through a new attempt and clears it when the session opens", () => {
+    const trying = run([{ type: "reconnecting" }], open);
+    expect(trying).toMatchObject({ connection: "closed", reconnecting: true, gaveUp: false });
+    const again = run([{ type: "connecting" }], trying);
+    expect(again).toMatchObject({ connection: "connecting", reconnecting: true });
+    expect(run([{ type: "open" }], again)).toMatchObject({ reconnecting: false, gaveUp: false });
+  });
+
+  it("marks the end of the tries", () => {
+    const gone = run([{ type: "reconnecting" }, { type: "gave_up" }], open);
+    expect(gone).toMatchObject({ connection: "closed", reconnecting: false, gaveUp: true });
+  });
+
+  it("keeps why a session failed, so the screen can say it in the user's language", () => {
+    expect(run([{ type: "closed", error: "x", code: "permission" }], open).errorCode).toBe(
+      "permission",
+    );
+    const server = run(
+      [{ type: "server", message: { type: "error", code: "X", message: "m" } }],
+      open,
+    );
+    expect(server.errorCode).toBe("server");
+    expect(
+      run([{ type: "server", message: { type: "playback", id: "p" } }], server).errorCode,
+    ).toBeNull();
   });
 });

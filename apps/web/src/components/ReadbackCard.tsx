@@ -1,35 +1,78 @@
-import { useEffect, useState } from "react";
-import type { DraftView } from "../core/api";
+import { useEffect, useRef, useState } from "react";
+import type { DraftView, JobContext } from "../core/api";
 import { ApiError } from "../core/api";
+import { LANG_ATTR } from "../core/copy";
+import { toDraftModel } from "../core/draftModel";
+import { tickDue } from "../core/cues";
+import { warehouseKinds } from "../core/techStage";
+import { useCopy, useLang } from "../copy";
 import { useServices } from "../services";
+import { ConfirmRing } from "./ConfirmRing";
+import { ActionBar } from "./tech/ActionBar";
+import { Basket } from "./tech/Basket";
 
+// A refusal after which the window can never be used again.
+const CLOSING_CODES = [
+  "STALE_VERSION",
+  "APPROVAL_MISMATCH",
+  "CONFIRMATION_REQUIRED",
+  "CONFIRMATION_EXPIRED",
+  "ILLEGAL_STATE",
+  "OVER_RELEASE",
+  "OPERATION_CONFLICT",
+];
+const TIME_CODES = ["CONFIRMATION_REQUIRED", "CONFIRMATION_EXPIRED"];
+
+// The decision screen: what the server read out, the words to say, the time left, and the one
+// button that confirms by tap. The button is enabled only for an open window that belongs to the
+// version and hash on screen. It still sends that version and hash, which the technician never
+// sees. Confirming is never done for the person.
 export function ReadbackCard({
   draft,
   connected,
   onConfirmed,
+  context = null,
+  onTick,
 }: {
   draft: DraftView;
   connected: boolean;
   onConfirmed: () => void;
+  context?: JobContext | null;
+  onTick?: () => void;
 }) {
   const services = useServices();
+  const copy = useCopy();
+  const lang = useLang();
   const window = draft.confirmation;
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const [consumed, setConsumed] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tick = useRef(onTick);
+  useEffect(() => {
+    tick.current = onTick;
+  });
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  if (!window || !["READING_BACK", "AWAITING_CONFIRMATION"].includes(draft.phase)) return null;
-  const matches =
-    window.version === draft.version && window.canonical_hash === draft.canonical_hash;
-  const expiry = Date.parse(window.expires_at);
+
+  const model = toDraftModel(draft);
+  const expiry = window ? Date.parse(window.expires_at) : Number.NaN;
   const expired = !Number.isFinite(expiry) || now >= expiry;
-  const ready =
-    matches && !expired && !invalid && !consumed && ["opened", "armed"].includes(window.state);
+  const secondsLeft = expired ? 0 : Math.ceil((expiry - now) / 1000);
+  const open = !!window && ["opened", "armed"].includes(window.state);
+  const matches =
+    !!window && window.version === draft.version && window.canonical_hash === draft.canonical_hash;
+  const ready = matches && !expired && !invalid && !consumed && open;
+  const armed = ready && window?.state === "armed";
+
+  useEffect(() => {
+    if (armed && tickDue(true, secondsLeft)) tick.current?.();
+  }, [armed, secondsLeft]);
+
+  if (!window || !["READING_BACK", "AWAITING_CONFIRMATION"].includes(draft.phase)) return null;
 
   async function confirm() {
     if (!services || !ready || !connected || busy) return;
@@ -43,52 +86,79 @@ export function ReadbackCard({
       setConsumed(true);
       onConfirmed();
     } catch (cause) {
-      if (
-        cause instanceof ApiError &&
-        [
-          "STALE_VERSION",
-          "APPROVAL_MISMATCH",
-          "CONFIRMATION_REQUIRED",
-          "CONFIRMATION_EXPIRED",
-          "ILLEGAL_STATE",
-          "OVER_RELEASE",
-          "OPERATION_CONFLICT",
-        ].includes(cause.code ?? "")
-      )
-        setInvalid(true);
-      setError(cause instanceof Error ? cause.message : "Confirmation did not go through.");
+      const code = cause instanceof ApiError ? (cause.code ?? "") : "";
+      if (CLOSING_CODES.includes(code)) setInvalid(true);
+      setError(
+        TIME_CODES.includes(code)
+          ? copy.readbackClosed
+          : CLOSING_CODES.includes(code)
+            ? copy.confirmChanged
+            : copy.confirmFailed,
+      );
       onConfirmed();
     } finally {
       setBusy(false);
     }
   }
 
+  const cancel = draft.kind === "cancel";
+  const status = consumed
+    ? copy.confirmSaved
+    : ready
+      ? armed
+        ? ""
+        : copy.listenWait
+      : expired
+        ? copy.expired
+        : copy.readbackClosed;
+
   return (
-    <section className="card" aria-labelledby="readback-heading">
-      <h3 id="readback-heading">
-        {draft.kind === "cancel"
-          ? "Review cancellation before confirming"
-          : "Review before confirming"}
-      </h3>
-      <p>{window.readback_text}</p>
-      <p role="status">
-        {consumed
-          ? "Confirmation saved. Loading the receipt."
-          : !ready
-            ? "This confirmation is closed or expired. Request a fresh read-back."
-            : window.state === "armed"
-              ? "Ready for a fresh confirmation."
-              : "Reading back. You can review this card and confirm by tapping."}
-      </p>
-      {!connected && <p className="error">Waiting for live updates to reconnect.</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
+    <>
+      <div className="tech-scroll">
+        <h2 className={cancel ? "cancel-head" : ""}>
+          {cancel && <span aria-hidden="true">⚠ </span>}
+          {cancel ? copy.cancelHeading : copy.listenAndLook}
+        </h2>
+        <Basket draft={model} kinds={warehouseKinds(context)} copy={copy} />
+        {!cancel && <p className="muted">{copy.repairNotDone}</p>}
+        {ready && (
+          <div className={`phrase ${armed ? "lit" : ""}`}>
+            <p>{copy.sayPhrase}</p>
+            <p className="phrase-chip">
+              <strong>&ldquo;{copy.phrase}&rdquo;</strong>
+            </p>
+            {copy.phraseScript && (
+              <p className="phrase-script" lang={copy.phraseLang}>
+                {copy.phraseScript}
+              </p>
+            )}
+            <ConfirmRing secondsLeft={secondsLeft} copy={copy} armed={armed} />
+          </div>
+        )}
+        <details className="readout">
+          <summary>{copy.readbackHeading}</summary>
+          <p lang={LANG_ATTR[lang]}>{window.readback_text}</p>
+        </details>
+        <p role="status" className={expired && !consumed ? "error" : "muted"}>
+          {status}
         </p>
-      )}
-      <button type="button" disabled={!ready || !connected || busy} onClick={() => void confirm()}>
-        {busy ? "Confirming…" : `Confirm version ${draft.version}`}
-      </button>
-    </section>
+        {!connected && <p className="error">{copy.waitingConnection}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <ActionBar>
+        <button
+          type="button"
+          className={`primary ${cancel ? "stop" : "go"} ${ready && !armed ? "outlined" : ""}`}
+          disabled={!ready || !connected || busy}
+          onClick={() => void confirm()}
+        >
+          {busy ? copy.confirming : cancel ? copy.cancelButton : copy.confirm}
+        </button>
+      </ActionBar>
+    </>
   );
 }

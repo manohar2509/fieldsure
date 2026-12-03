@@ -89,10 +89,11 @@ describe("App", () => {
     await userEvent.click(screen.getByRole("button", { name: /Ravi \(T-17/ }));
     await screen.findAllByText(/Sunrise Hospital/);
 
-    // Role-locked nav: technician only sees Technician link, never Manager or Ops
-    const nav = screen.getByRole("navigation", { name: "Screens" });
-    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/tech"]);
-    expect(screen.getByText(/Ravi · technician/)).toBeInTheDocument();
+    // Role isolation: the technician has no screen switcher and no way to /manager or /ops, and
+    // sees the technician home in their own language.
+    expect(screen.queryByRole("navigation", { name: "Screens" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Namaste Ravi")).toBeInTheDocument();
   });
 
   it("restores ops session on reload and isolates ops from manager screen", async () => {
@@ -173,7 +174,7 @@ describe("App", () => {
         <App />
       </MemoryRouter>,
     );
-    await screen.findByText(/Ravi · technician/);
+    await screen.findByText("Namaste Ravi");
     expect(document.documentElement.lang).toBe("hi-Latn");
   });
 });
