@@ -228,3 +228,23 @@ def test_visit_uses_snapshot_customer_date_serial_and_operation():
 def test_malformed_lookup_name_is_rejected():
     with pytest.raises(ErpRejected, match="no record name"):
         writing_adapter(lambda _: httpx.Response(200, json={"data": [{}]})).find_by_event_id("E")
+
+
+def test_success_without_name_is_unknown_outcome_then_recovered_by_lookup():
+    saved = False
+    posts = []
+
+    def handler(request):
+        nonlocal saved
+        if request.method == "GET":
+            rows = [{"name": "SRE-1"}] if saved and request.url.path.endswith("Stock Reservation Entry") else []
+            return httpx.Response(200, json={"data": rows})
+        posts.append(request)
+        saved = True
+        return httpx.Response(200, json={"data": {}})
+
+    erp = writing_adapter(handler)
+    with pytest.raises(ErpUnavailable, match="outcome is unknown"):
+        erp.reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert erp.reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1).name == "SRE-1"
+    assert len(posts) == 1

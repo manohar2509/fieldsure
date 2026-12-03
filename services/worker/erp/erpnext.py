@@ -154,7 +154,7 @@ class ErpNextAdapter(ErpAdapter):
             if not isinstance(name, str) or not name:
                 raise ValueError("missing name")
         except (ValueError, KeyError, TypeError) as err:
-            raise ErpRejected("ERPNext create reply has no record name") from err
+            raise ErpUnavailable("ERPNext create outcome is unknown; lookup on retry") from err
         return ErpRef(doctype, name)
 
     def _get(self, path: str, params: dict[str, str]) -> list[dict]:
