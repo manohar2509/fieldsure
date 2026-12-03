@@ -140,7 +140,8 @@ def load_parts(conn: Connection) -> dict[str, PartInfo]:
 
 
 def load_aliases(conn: Connection) -> list[tuple[str, str]]:
-    return [(r.alias, r.part_id) for r in conn.execute(text("SELECT alias, part_id FROM part_aliases"))]
+    rows = conn.execute(text("SELECT alias, part_id FROM part_aliases"))
+    return [(r.alias, r.part_id) for r in rows]
 
 
 def fitted_parts(conn: Connection, serial_no: str) -> set[str]:

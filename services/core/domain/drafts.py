@@ -47,7 +47,9 @@ def _load_target(
     return draft, phase
 
 
-def _check_version(ctx: ToolContext, draft: store.DraftRow | None, phase: Phase) -> ToolError | None:
+def _check_version(
+    ctx: ToolContext, draft: store.DraftRow | None, phase: Phase
+) -> ToolError | None:
     """A stale call is rejected, never fixed up (non-negotiable 4)."""
     if draft is None:
         if ctx.expected_version not in (None, 0):
@@ -67,7 +69,8 @@ def _check_version(ctx: ToolContext, draft: store.DraftRow | None, phase: Phase)
 
 
 def _write_version(
-    conn: Connection, wo: store.WorkOrder, draft: store.DraftRow | None, body: DraftBody, digest: str
+    conn: Connection, wo: store.WorkOrder, draft: store.DraftRow | None, body: DraftBody,
+    digest: str,
 ) -> tuple[str, int]:
     """Insert the first version or update to the next one, and keep the history row."""
     as_json = body.model_dump_json()
@@ -109,13 +112,15 @@ def _announce(
     audit.record(conn, corr, actor_id, "draft.patched",
                  {"draft_id": draft_id, "version": version, "hash": digest,
                   "superseded_approvals": superseded, "closed_windows": closed})
-    common = {"work_order_id": wo_id, "correlation_id": corr, "draft_id": draft_id,
-              "version": version}
-    bus.publish(conn, Event.DRAFT_PATCHED, hash=digest, **common)
+    def emit(event: Event, data: dict | None = None) -> None:
+        bus.publish(conn, event, work_order_id=wo_id, correlation_id=corr, draft_id=draft_id,
+                    version=version, data=data)
+
+    emit(Event.DRAFT_PATCHED, {"hash": digest})
     if superseded:
-        bus.publish(conn, Event.APPROVAL_SUPERSEDED, count=superseded, **common)
+        emit(Event.APPROVAL_SUPERSEDED, {"count": superseded})
     if closed:
-        bus.publish(conn, Event.CONFIRMATION_WINDOW, state="closed", **common)
+        emit(Event.CONFIRMATION_WINDOW, {"state": "closed"})
 
 
 def apply_draft_patch(
@@ -154,15 +159,17 @@ def apply_draft_patch(
     if draft is not None and digest == draft.state.canonical_hash:
         # Nothing material changed: no new version, approvals and windows stay valid.
         if body.notes != draft.body.notes:
-            conn.execute(text("UPDATE drafts SET body = CAST(:b AS jsonb) WHERE id = CAST(:d AS uuid)"),
-                         {"b": body.model_dump_json(), "d": draft.id})
+            conn.execute(
+                text("UPDATE drafts SET body = CAST(:b AS jsonb) WHERE id = CAST(:d AS uuid)"),
+                {"b": body.model_dump_json(), "d": draft.id})
         return PatchResult(draft_id=draft.id, version=draft.state.version, canonical_hash=digest,
                            lines=priced, changed=False, phase=phase.value,
                            allowed_tools=allowed_tools(phase))
 
     draft_id, version = _write_version(conn, wo, draft, body, digest)
     superseded, closed = _supersede(conn, draft_id)
-    _announce(conn, actor_id, wo.id, _correlation(ctx), draft_id, version, digest, superseded, closed)
+    _announce(conn, actor_id, wo.id, _correlation(ctx), draft_id, version, digest,
+              superseded, closed)
     return PatchResult(draft_id=draft_id, version=version, canonical_hash=digest, lines=priced,
                        changed=True, superseded_approvals=superseded, phase=Phase.DRAFTING.value,
                        allowed_tools=allowed_tools(Phase.DRAFTING))

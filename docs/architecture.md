@@ -50,6 +50,35 @@ Browser (/tech)                 fieldsure-core (Cloud Run)                      
 | Worker | `services/worker` | Outbox dispatch, ERP sync, reports, reconciliation |
 | Web | `apps/web` | `/tech`, `/manager`, `/ops` |
 
+### 3a. Code layout and rules (built, Core M1)
+
+```
+services/core/
+  app/        HTTP only: main, lifespan, deps, auth, events_sse, routes/ (one module per resource)
+  db/         engine, Alembic migrations, seed, schema.sql (frozen v1 baseline)
+  domain/
+    contracts.py events.py         frozen interfaces
+    vocab.py results.py            enums and result models
+    phase.py gate.py fences.py     pure state logic: phase, which tool is legal, fences
+    patching.py pricing.py parts.py  pure logic over data passed in
+    store.py audit.py bus.py sessions.py  SQL: reads and locks, audit rows, events, live sessions
+    jobs.py drafts.py views.py     use cases that orchestrate the above
+    tools.py                       the one import for the voice layer
+  voice/ understanding/            Voice agent
+tests/
+  unit/       no database, no network
+  integrity/  real Postgres: one file per feature, shared helpers.py and conftest.py
+```
+
+Rules the code follows:
+1. Dependencies point down. `app` calls `domain`. Pure modules never import SQLAlchemy, ADK or Google libraries. SQL lives in `store`, `audit`, `bus`, `sessions` and the use cases, never in `app`.
+2. Routes are read only and thin. A change to a draft goes through a tool, never through REST.
+3. Statuses and roles are enums in `vocab`, not loose strings.
+4. Every rejection is a `ToolError` with a code from `ErrorCode`. A call is rejected, never fixed up.
+5. Every pure function has unit tests. Every business rule has a positive and a negative test, and the save path runs on real Postgres.
+6. `docs/api.md` and the served routes are checked against each other by a test.
+7. `make lint` runs ruff (errors, import order, likely bugs, simpler code) and mypy. CI runs both.
+
 ## 4. Voice gateway
 
 **Per technician connection, four async tasks:**

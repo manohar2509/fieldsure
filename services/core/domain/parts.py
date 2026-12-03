@@ -26,7 +26,9 @@ def normalise(spoken: str) -> str:
     return " ".join(kept.split())
 
 
-def _exact_names(parts: Mapping[str, PartInfo], aliases: Iterable[tuple[str, str]]) -> dict[str, set[str]]:
+def _exact_names(
+    parts: Mapping[str, PartInfo], aliases: Iterable[tuple[str, str]]
+) -> dict[str, set[str]]:
     names: dict[str, set[str]] = {}
     for alias, part_id in aliases:
         names.setdefault(normalise(alias), set()).add(part_id)
@@ -75,7 +77,9 @@ def match_part(
     return ResolveResult(status="unknown", message="No matching part. Ask them to say it again")
 
 
-def resolve_part(conn: Connection, call: ResolvePart, serial_no: str | None = None) -> ResolveResult:
+def resolve_part(
+    conn: Connection, call: ResolvePart, serial_no: str | None = None
+) -> ResolveResult:
     """`serial_no` comes from the job, never from the model."""
     fitted = None if serial_no is None else store.fitted_parts(conn, serial_no)
     return match_part(call.spoken_name, store.load_parts(conn), store.load_aliases(conn), fitted)

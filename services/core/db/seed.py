@@ -13,7 +13,8 @@ from services.core.domain.contracts import DraftBody, DraftLine, canonical_hash
 from services.core.domain.vocab import Role
 
 TABLES = [
-    "equipment_parts", "live_sessions", "usage_meter", "audit_log", "outbox", "credit_notes", "completions",
+    "equipment_parts", "live_sessions", "usage_meter", "audit_log", "outbox", "credit_notes",
+    "completions",
     "operation_lines", "operations", "confirmations", "approvals",
     "draft_versions", "drafts", "stock_mirror", "inventory", "warehouses",
     "work_orders", "equipment", "part_embeddings", "part_aliases", "parts",
@@ -76,31 +77,32 @@ def reset(conn: Connection) -> None:
 def _load(conn: Connection) -> None:
     for u in USERS:
         conn.execute(text("INSERT INTO users (id, name, role, language) VALUES (:i, :n, :r, :l)"),
-                     dict(zip(["i", "n", "r", "l"], u)))
+                     dict(zip(["i", "n", "r", "l"], u, strict=True)))
     conn.execute(text("INSERT INTO clients VALUES ('CL-01', 'Sunrise Hospital (demo)', 800000)"))
     conn.execute(text("INSERT INTO contracts VALUES ('C7', 'CL-01', '2026-01-01', '2027-12-31')"))
-    for part, covered in [("PT-01", True), ("EV-01", True), ("RF-410A", False),
-                          ("PT-S", True), ("PT-D", True)]:
+    for part_id, covered in [("PT-01", True), ("EV-01", True), ("RF-410A", False),
+                             ("PT-S", True), ("PT-D", True)]:
         conn.execute(text("INSERT INTO contract_coverage VALUES ('C7', :p, :c)"),
-                     {"p": part, "c": covered})
-    for p in PARTS:
+                     {"p": part_id, "c": covered})
+    for part in PARTS:
         conn.execute(text("INSERT INTO parts VALUES (:i, :n, :u, :p, :lo, :hi)"),
-                     dict(zip(["i", "n", "u", "p", "lo", "hi"], p)))
-    for alias, part in ALIASES:
-        conn.execute(text("INSERT INTO part_aliases VALUES (:a, :p)"), {"a": alias, "p": part})
+                     dict(zip(["i", "n", "u", "p", "lo", "hi"], part, strict=True)))
+    for alias, part_id in ALIASES:
+        conn.execute(text("INSERT INTO part_aliases VALUES (:a, :p)"), {"a": alias, "p": part_id})
     for serial, model in [("VRF-02", "VRF outdoor unit"), ("VRF-05", "VRF outdoor unit")]:
         conn.execute(text("INSERT INTO equipment VALUES (:s, 'CL-01', 'C7', :m)"),
                      {"s": serial, "m": model})
-    for serial, part in EQUIPMENT_PARTS:
-        conn.execute(text("INSERT INTO equipment_parts VALUES (:s, :p)"), {"s": serial, "p": part})
+    for serial, part_id in EQUIPMENT_PARTS:
+        conn.execute(text("INSERT INTO equipment_parts VALUES (:s, :p)"),
+                     {"s": serial, "p": part_id})
     for wo, serial, status in [("WO-4412", "VRF-02", "open"), ("WO-4301", "VRF-02", "completed"),
                                ("WO-4420", "VRF-05", "open")]:
         conn.execute(text("INSERT INTO work_orders (id, client_id, serial_no, assigned_to, status)"
                           " VALUES (:w, 'CL-01', :s, 'T-17', :st)"),
                      {"w": wo, "s": serial, "st": status})
-    for w in WAREHOUSES:
+    for house in WAREHOUSES:
         conn.execute(text("INSERT INTO warehouses VALUES (:i, :n, :k)"),
-                     dict(zip(["i", "n", "k"], w)))
+                     dict(zip(["i", "n", "k"], house, strict=True)))
     for w, p, on_hand, reserved in INVENTORY:
         conn.execute(text("INSERT INTO inventory VALUES (:w, :p, :o, :r)"),
                      {"w": w, "p": p, "o": on_hand, "r": reserved})

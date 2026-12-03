@@ -14,7 +14,9 @@ from services.core.domain import bus
 from services.core.domain.events import Event
 
 
-def _close_windows(conn: Connection, where: str, params: dict, correlation_id: str, reason: str) -> int:
+def _close_windows(
+    conn: Connection, where: str, params: dict, correlation_id: str, reason: str
+) -> int:
     rows = conn.execute(
         text("SELECT c.id, c.draft_id::text AS draft_id, c.version, d.work_order_id"
              " FROM confirmations c JOIN drafts d ON d.id = c.draft_id"
@@ -25,7 +27,7 @@ def _close_windows(conn: Connection, where: str, params: dict, correlation_id: s
         conn.execute(text("UPDATE confirmations SET closed = true WHERE id = :i"), {"i": r.id})
         bus.publish(conn, Event.CONFIRMATION_WINDOW, work_order_id=r.work_order_id,
                     correlation_id=correlation_id, draft_id=r.draft_id, version=r.version,
-                    state="closed", reason=reason)
+                    data={"state": "closed", "reason": reason})
     return len(rows)
 
 
@@ -33,8 +35,8 @@ def open_session(conn: Connection, user_id: str, session_id: str) -> int:
     """Start a session for the user. Returns the new epoch."""
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:u))"), {"u": user_id})
     conn.execute(
-        text("UPDATE live_sessions SET closed_at = now() WHERE user_id = :u AND closed_at IS NULL"),
-        {"u": user_id})
+        text("UPDATE live_sessions SET closed_at = now()"
+             " WHERE user_id = :u AND closed_at IS NULL"), {"u": user_id})
     _close_windows(conn, "c.actor_id = :u", {"u": user_id}, f"{session_id}:0", "session_replaced")
     epoch = conn.execute(
         text("SELECT coalesce(max(epoch), 0) + 1 FROM live_sessions WHERE user_id = :u"),
@@ -46,9 +48,11 @@ def open_session(conn: Connection, user_id: str, session_id: str) -> int:
 
 
 def close_session(conn: Connection, session_id: str) -> None:
-    conn.execute(text("UPDATE live_sessions SET closed_at = now() WHERE id = :s AND closed_at IS NULL"),
-                 {"s": session_id})
-    _close_windows(conn, "c.session_id = :s", {"s": session_id}, f"{session_id}:0", "session_closed")
+    conn.execute(
+        text("UPDATE live_sessions SET closed_at = now() WHERE id = :s AND closed_at IS NULL"),
+        {"s": session_id})
+    _close_windows(conn, "c.session_id = :s", {"s": session_id}, f"{session_id}:0",
+                   "session_closed")
 
 
 def advance_turn(conn: Connection, session_id: str) -> int:

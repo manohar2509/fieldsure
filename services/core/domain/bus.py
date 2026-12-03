@@ -6,6 +6,7 @@ CHANNEL with one connection per instance and fans events out to browsers.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from sqlalchemy import Connection, text
@@ -24,7 +25,7 @@ def publish(
     correlation_id: str,
     draft_id: str | None = None,
     version: int | None = None,
-    **data: object,
+    data: Mapping[str, object] | None = None,
 ) -> dict:
     payload = {
         "event": event.value,
@@ -33,7 +34,7 @@ def publish(
         "version": version,
         "correlation_id": correlation_id,
         "ts": datetime.now(UTC).isoformat(),
-        **data,
+        **(data or {}),
     }
     body = json.dumps(payload, separators=(",", ":"))
     if len(body.encode()) > MAX_PAYLOAD_BYTES:

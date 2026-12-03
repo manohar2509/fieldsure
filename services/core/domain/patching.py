@@ -26,10 +26,13 @@ def _qty_error(catalog: Catalog, part_id: str, qty: int) -> ToolError | None:
     low, high = catalog.limits[part_id]
     if low <= qty <= high:
         return None
-    return _error(ErrorCode.QTY_OUT_OF_RANGE, f"{part_id} quantity must be between {low} and {high}")
+    return _error(ErrorCode.QTY_OUT_OF_RANGE,
+                  f"{part_id} quantity must be between {low} and {high}")
 
 
-def _add_error(catalog: Catalog, current: Mapping[str, DraftLine], line: DraftLine) -> ToolError | None:
+def _add_error(
+    catalog: Catalog, current: Mapping[str, DraftLine], line: DraftLine
+) -> ToolError | None:
     if line.part_id not in catalog.limits:
         return _error(ErrorCode.UNKNOWN_PART, f"Unknown part {line.part_id}")
     if line.part_id not in catalog.fitted:

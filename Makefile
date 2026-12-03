@@ -9,6 +9,7 @@ test-integrity:
 	python -m pytest -m integrity -q
 lint:
 	ruff check .
+	mypy
 deploy-staging:
 	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=staging
 promote:

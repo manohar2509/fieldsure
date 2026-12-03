@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, text
 
 from services.core.db import seed
 from services.core.db.engine import migrate
+from services.core.domain.fences import InMemoryFences
 
 
 def _server_urls():
@@ -65,3 +66,11 @@ def conn(engine):
             yield c
         finally:
             tx.rollback()
+
+
+@pytest.fixture()
+def fences():
+    """In-memory fences with T-17 on session s1."""
+    f = InMemoryFences()
+    f.open_session("T-17", "s1")
+    return f

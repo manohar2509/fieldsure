@@ -45,7 +45,8 @@ class EventHub:
     async def _run(self) -> None:
         while True:
             try:
-                async with await psycopg.AsyncConnection.connect(self._dsn, autocommit=True) as conn:
+                connection = await psycopg.AsyncConnection.connect(self._dsn, autocommit=True)
+                async with connection as conn:
                     await conn.execute(f"LISTEN {CHANNEL}")
                     self._ready.set()
                     async for note in conn.notifies():
