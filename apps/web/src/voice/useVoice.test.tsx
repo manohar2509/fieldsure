@@ -128,6 +128,24 @@ describe("useVoice reconnect", () => {
     expect(hook.result.current.state.reconnecting).toBe(false);
   });
 
+  it.each(["insecure", "no_mic"] as const)("does not retry when the microphone is %s", (code) => {
+    const { hook, sessions } = setup();
+    act(() => hook.result.current.start("WO-4412"));
+    send({ type: "closed", error: "x", code }, sessions[0]!);
+    act(() => vi.advanceTimersByTime(60000));
+    expect(sessions).toHaveLength(1);
+    expect(hook.result.current.state.errorCode).toBe(code);
+  });
+
+  it("tries again after the microphone was lost, because plugging it back in fixes it", () => {
+    const { hook, sessions } = setup();
+    act(() => hook.result.current.start("WO-4412"));
+    send({ type: "open" }, sessions[0]!);
+    send({ type: "closed", error: "x", code: "mic_lost" }, sessions[0]!);
+    act(() => vi.advanceTimersByTime(RECONNECT_DELAYS_MS[0]));
+    expect(sessions).toHaveLength(2);
+  });
+
   it("waits for the page to be visible before trying again", () => {
     const { hook, sessions } = setup();
     act(() => hook.result.current.start("WO-4412"));

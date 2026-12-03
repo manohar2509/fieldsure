@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AudioEngine, AudioEngineEvents } from "./audioEngine";
+import { micLevel } from "./micLevel";
 import { int16ToBytes } from "./pcm";
 import { encodeMessage, type ClientMessage } from "./protocol";
 import { VoiceSession } from "./voiceSession";
@@ -52,6 +53,7 @@ async function setup() {
     dispatch: (a) => actions.push(a),
   });
   const started = session.start();
+  await vi.waitFor(() => expect(socket.onopen).toBeTruthy());
   socket.onopen?.();
   await started;
   return { session, socket, engine, events, actions };
@@ -67,9 +69,8 @@ describe("VoiceSession", () => {
     expect(actions.at(-1)).toEqual({ type: "closed" });
   });
 
-  it("releases audio that finishes starting after the user stopped", async () => {
+  it("releases audio that finishes starting after the user stopped, and never opens a socket", async () => {
     vi.stubGlobal("WebSocket", FakeSocket);
-    const socket = new FakeSocket();
     let ready!: () => void;
     const engine = {
       start: vi.fn(
@@ -83,22 +84,89 @@ describe("VoiceSession", () => {
       flush: vi.fn(),
       beginPlayback: vi.fn(),
     };
+    const createSocket = vi.fn();
+    const actions: VoiceAction[] = [];
     const session = new VoiceSession({
       token: "t",
       workOrderId: "WO",
-      createSocket: () => socket as unknown as WebSocket,
+      createSocket,
+      createEngine: () => engine,
+      dispatch: (a) => actions.push(a),
+    });
+    const starting = session.start();
+    session.stop();
+    ready();
+    await starting;
+    expect(engine.stop).toHaveBeenCalled();
+    expect(createSocket).not.toHaveBeenCalled();
+    expect(actions.some((a) => a.type === "open")).toBe(false);
+  });
+
+  it("opens the socket only after the microphone is ready, so a slow permission prompt cannot time the hello out", async () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    let ready!: () => void;
+    const engine = {
+      start: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            ready = resolve;
+          }),
+      ),
+      stop: vi.fn(),
+      play: vi.fn(),
+      flush: vi.fn(),
+      beginPlayback: vi.fn(),
+    };
+    const socket = new FakeSocket();
+    const createSocket = vi.fn(() => socket as unknown as WebSocket);
+    const session = new VoiceSession({
+      token: "t",
+      workOrderId: "WO",
+      createSocket,
       createEngine: () => engine,
       dispatch: vi.fn(),
     });
     const starting = session.start();
-    socket.onopen?.();
-    await vi.waitFor(() => expect(engine.start).toHaveBeenCalled());
-    session.stop();
+    await Promise.resolve();
+    expect(createSocket).not.toHaveBeenCalled();
     ready();
+    await vi.waitFor(() => expect(createSocket).toHaveBeenCalled());
+    socket.onopen?.();
     await starting;
-    expect(engine.stop.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(socket.json).toHaveLength(0);
+    expect(socket.json[0]).toMatchObject({ type: "hello" });
   });
+
+  it("sends no audio before hello: the server closes a socket whose first message is not hello", async () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const socket = new FakeSocket();
+    let events!: AudioEngineEvents;
+    const engine = {
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn(),
+      play: vi.fn(),
+      flush: vi.fn(),
+      beginPlayback: vi.fn(),
+    };
+    const session = new VoiceSession({
+      token: "t",
+      workOrderId: "WO",
+      createSocket: () => socket as unknown as WebSocket,
+      createEngine: (e) => {
+        events = e;
+        return engine;
+      },
+      dispatch: vi.fn(),
+    });
+    const starting = session.start();
+    await vi.waitFor(() => expect(socket.onopen).toBeTruthy());
+    events.onFrame(frame);
+    expect(socket.sent).toHaveLength(0);
+    socket.onopen?.();
+    await starting;
+    events.onFrame(frame);
+    expect(socket.sent.map((d) => typeof d)).toEqual(["string", "object"]);
+  });
+
   it("sends the token in the first message, not in a URL, then starts the audio", async () => {
     const { socket, engine, actions } = await setup();
     expect(socket.json[0]).toEqual({
@@ -219,14 +287,55 @@ describe("VoiceSession", () => {
       createEngine: () => engine,
       dispatch: (a) => actions.push(a),
     });
-    const started = session.start();
-    socket.onopen?.();
-    await started;
+    await session.start();
     expect(actions.at(-1)).toMatchObject({
       type: "closed",
       error: expect.stringContaining("Microphone permission"),
       code: "permission",
     });
     expect(engine.stop).toHaveBeenCalled();
+  });
+
+  it("names each microphone problem so the screen can say what to do", async () => {
+    for (const [name, code] of [
+      ["NotFoundError", "no_mic"],
+      ["NotReadableError", "no_mic"],
+      ["SecurityError", "permission"],
+    ] as const) {
+      const actions: VoiceAction[] = [];
+      const session = new VoiceSession({
+        token: "t",
+        workOrderId: "WO-1",
+        createSocket: vi.fn(),
+        createEngine: () => ({
+          start: vi.fn().mockRejectedValue(new DOMException("x", name)),
+          stop: vi.fn(),
+          play: vi.fn(),
+          flush: vi.fn(),
+          beginPlayback: vi.fn(),
+        }),
+        dispatch: (a) => actions.push(a),
+      });
+      await session.start();
+      expect(actions.at(-1)).toMatchObject({ type: "closed", code });
+    }
+  });
+
+  it("stops and says the microphone was lost when its track ends", async () => {
+    const { socket, engine, events, actions } = await setup();
+    events.onMicLost();
+    expect(engine.stop).toHaveBeenCalled();
+    expect(socket.close).toHaveBeenCalled();
+    expect(actions.at(-1)).toMatchObject({ type: "closed", code: "mic_lost" });
+  });
+
+  it("feeds the level meter from captured audio but not while push-to-talk is idle", async () => {
+    const { session, events } = await setup();
+    const loud = Int16Array.from({ length: 320 }, (_, i) => (i % 2 ? 12000 : -12000));
+    events.onFrame(loud);
+    expect(micLevel.get()).toBeGreaterThan(5);
+    session.setMode("ptt");
+    for (let i = 0; i < 40; i++) events.onFrame(loud);
+    expect(micLevel.get()).toBe(0);
   });
 });
