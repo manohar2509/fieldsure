@@ -12,8 +12,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 5 | Money and versions in the canonical hash | Approved 3 Dec 2026, applied in contracts.py |
 | 6 | Tenant scoping | Decided 3 Dec 2026: single tenant, T23 dropped |
 | 7 | Phase is derived | Docs only, done |
-| 8 | Voice socket messages | Proposed by Web, needs Voice and the owner |
-| 9 | Part name and unit on draft lines | Proposed by Web, needs the owner |
+| 8 | Voice socket messages | Approved 3 Dec 2026 (Web wrote the shapes, Voice builds the socket to match) |
+| 9 | Part name and unit on draft lines | Approved 3 Dec 2026, not applied yet (Core owns `results.py`) |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -128,7 +128,7 @@ the demo. T23 is dropped.** The per-user and per-role checks stay: a technician 
 only assigned jobs, only a manager approves, and the tests for those remain. Multi-tenant
 support would need a tenant column on every table and is not planned.
 
-## 8. Voice socket messages (docs/api.md): proposed
+## 8. Voice socket messages (docs/api.md): approved
 
 **What:** `docs/api.md` names four control messages for `WS /v1/voice` but not their shape, and the
 Voice branch (`claude/voice-m1-05f79b`) has no browser message types yet (its `messages.py` holds the
@@ -153,7 +153,7 @@ Audio is binary: PCM, signed 16 bit, little endian, mono, 16 kHz from the browse
 
 **Why:** the web and the gateway have to agree on one wire format, and it should be written once.
 
-## 9. Part name and unit on draft lines: proposed
+## 9. Part name and unit on draft lines: approved
 
 **What:** `DraftView.lines` carry `part_id` and `qty` only. Quantities are integer base units, so
 R410A shows as `3000` with no unit, and screens can only show ids such as `RF-410A`. Add `name` and
