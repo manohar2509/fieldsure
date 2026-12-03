@@ -21,6 +21,7 @@ from services.core.domain.contracts import (
 )
 from services.core.domain.results import ApprovalDecisionRequest
 from services.core.domain.vocab import Role
+from services.core.platform.email import build_invite_login_url
 from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
 
@@ -242,7 +243,7 @@ def invite_admin_user(body: InviteUserRequest, request: Request, user: CurrentUs
         raise HTTPException(status_code=503, detail="Database is not configured")
     try:
         with engine.begin() as write_conn:
-            return auth_wf.invite_user(
+            created = auth_wf.invite_user(
                 write_conn,
                 invited_by=user.id,
                 email=body.email,
@@ -261,6 +262,16 @@ def invite_admin_user(body: InviteUserRequest, request: Request, user: CurrentUs
             )
     except auth_wf.AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+    notifier = getattr(request.app.state, "email_notifier", None)
+    if notifier is not None and created.get("email"):
+        sent = notifier.send_invite(
+            to_email=str(created["email"]),
+            name=str(created["name"]),
+            role=str(created["role"]),
+            login_url=build_invite_login_url(str(created["email"])),
+        )
+        created["invite_email_sent"] = sent
+    return created
 
 
 @router.post("/users/{user_id}")

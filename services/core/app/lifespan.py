@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from services.core.app.events_sse import EventHub
 from services.core.db.engine import make_engine
+from services.core.platform.email import make_email_notifier
 from services.core.platform.gcp.google_auth import GoogleIdTokenVerifier
 
 
@@ -18,6 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     google_client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
     app.state.engine = None
     app.state.hub = None
+    app.state.email_notifier = make_email_notifier()
     app.state.identity_verifier = (
         GoogleIdTokenVerifier(google_client_id) if google_client_id else None
     )
