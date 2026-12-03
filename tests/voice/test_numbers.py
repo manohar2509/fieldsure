@@ -212,3 +212,20 @@ def test_two_quantities_in_one_sentence_need_a_question():
 
 def test_no_number_needs_a_question():
     clarifies("gas chahiye")
+
+
+# ---- real transcripts from the Gemini Live spike (3 Dec 2026) ----------------------------
+
+@pytest.mark.parametrize("transcript,expected", [
+    ("मुझे VRF 05 पर 3 किलो R410A गैस और एक प्रेशर सेंसर बदलना है।", 3000),
+    ("ఈ యూనిట్ కి రెండున్నర కిలోల గ్యాస్ కావాలి.", 2500),
+    ("I need to replace a pressure sensor on this unit and add 2 kilos of R410A gas.", 2000),
+    ("నాకు 2 1/2 కిలోల గ్యాస్ కావాలి", 2500),
+])
+def test_transcripts_from_the_live_model(transcript, expected):
+    assert grams(transcript) == expected
+
+
+def test_inflected_telugu_units_are_weight_units():
+    assert grams("3 కిలోలు") == 3000
+    assert grams("3 కిలోల") == 3000

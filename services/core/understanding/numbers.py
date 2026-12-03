@@ -74,7 +74,7 @@ _SAWA = _words("sawa सवा")  # X plus a quarter
 _SAADHE = _words("saadhe sadhe साढ़े साढे")  # X plus a half, from 3 upward
 _CORRECT = _words("nahi nahin nahee kaadu kaadhu no नहीं नही కాదు")
 
-_KILO = _words("kilo kilos kg kgs kilogram kilograms kilogramme किलो కిలో")
+_KILO = _words("kilo kilos kg kgs kilogram kilograms kilogramme किलो किलोग्राम కిలో కిలోల కిలోలు కిలోగ్రాము")
 _GRAM = _words("gram grams gm gms g ग्राम గ్రాము గ్రాములు")
 _PIECE = _words("piece pieces pc pcs nag nang नग")
 _OKATI = {"okati", "ఒకటి"}  # "one", and also the Telugu word for one piece (spec 10.2)
