@@ -1,14 +1,31 @@
-"""All reads and row locks used by the tools: plain SQL over a SQLAlchemy connection.
+"""All reads and row locks used by the workflows, written with SQLAlchemy Core.
 
 Writers lock in this order: live session, work order, draft, inventory, confirmation (spec 9.3).
 `lock_work_order` and `load_draft(lock=True)` take two of those locks; call them in that order.
 """
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Select, func, select
 
+from services.core.db.tables import (
+    approvals,
+    clients,
+    confirmations,
+    contract_coverage,
+    contracts,
+    drafts,
+    equipment,
+    equipment_parts,
+    inventory,
+    part_aliases,
+    parts,
+    users,
+    warehouses,
+    work_orders,
+)
 from services.core.domain.contracts import DraftBody
 from services.core.domain.results import CoverageLine, PartInfo, StockLine
 from services.core.domain.rules.patching import Catalog
@@ -60,28 +77,31 @@ def can_access(user: User | None, wo: WorkOrder | None) -> bool:
 # ---- users and work orders ---------------------------------------------------
 
 def get_user(conn: Connection, user_id: str) -> User | None:
-    row = conn.execute(text("SELECT id, role FROM users WHERE id = :i"), {"i": user_id}).first()
+    row = conn.execute(select(users.c.id, users.c.role).where(users.c.id == user_id)).first()
     return User(*row) if row else None
 
 
-_WO_COLS = "id, status, client_id, serial_no, assigned_to, tech_cap_paise"
+def _work_order_query(work_order_id: str) -> Select:
+    w = work_orders.c
+    return select(w.id, w.status, w.client_id, w.serial_no, w.assigned_to,
+                  w.tech_cap_paise).where(w.id == work_order_id)
 
 
 def get_work_order(conn: Connection, work_order_id: str) -> WorkOrder | None:
-    row = conn.execute(text(f"SELECT {_WO_COLS} FROM work_orders WHERE id = :w"),
-                       {"w": work_order_id}).first()
+    row = conn.execute(_work_order_query(work_order_id)).first()
     return WorkOrder(*row) if row else None
 
 
 def lock_work_order(conn: Connection, work_order_id: str) -> WorkOrder | None:
-    row = conn.execute(text(f"SELECT {_WO_COLS} FROM work_orders WHERE id = :w FOR UPDATE"),
-                       {"w": work_order_id}).first()
+    row = conn.execute(_work_order_query(work_order_id).with_for_update()).first()
     return WorkOrder(*row) if row else None
 
 
 # ---- drafts and their phase --------------------------------------------------
 
-_DRAFT_COLS = "id, work_order_id, kind, version, status, canonical_hash, body"
+def _draft_query() -> Select:
+    d = drafts.c
+    return select(d.id, d.work_order_id, d.kind, d.version, d.status, d.canonical_hash, d.body)
 
 
 def _draft_from(row) -> DraftRow:
@@ -94,109 +114,113 @@ def _draft_from(row) -> DraftRow:
 
 def current_draft(conn: Connection, work_order_id: str, lock: bool = False) -> DraftRow | None:
     """The newest draft that is not cancelled or superseded."""
-    row = conn.execute(
-        text(f"SELECT {_DRAFT_COLS} FROM drafts WHERE work_order_id = :w"
-             " AND NOT (status = ANY(:closed)) ORDER BY created_at DESC, id DESC LIMIT 1"
-             + (" FOR UPDATE" if lock else "")),
-        {"w": work_order_id, "closed": _CLOSED},
-    ).first()
+    query = (_draft_query()
+             .where(drafts.c.work_order_id == work_order_id, drafts.c.status.not_in(_CLOSED))
+             .order_by(drafts.c.created_at.desc(), drafts.c.id.desc()).limit(1))
+    row = conn.execute(query.with_for_update() if lock else query).first()
     return _draft_from(row) if row else None
 
 
 def load_draft(conn: Connection, draft_id: str, lock: bool = False) -> DraftRow | None:
-    row = conn.execute(
-        text(f"SELECT {_DRAFT_COLS} FROM drafts WHERE id = CAST(:d AS uuid)"
-             + (" FOR UPDATE" if lock else "")),
-        {"d": draft_id},
-    ).first()
+    """None for an id that is not a UUID, so a bad id from the model is a miss, not an error."""
+    try:
+        uuid.UUID(draft_id)
+    except ValueError:
+        return None
+    query = _draft_query().where(drafts.c.id == draft_id)
+    row = conn.execute(query.with_for_update() if lock else query).first()
     return _draft_from(row) if row else None
 
 
 def phase_of(conn: Connection, draft: DraftRow | None) -> Phase:
     if draft is None:
         return Phase.IDLE
-    approvals = [
-        ApprovalState(r.version, r.canonical_hash, r.decision, r.superseded)
-        for r in conn.execute(
-            text("SELECT version, canonical_hash, decision, superseded FROM approvals"
-                 " WHERE draft_id = CAST(:d AS uuid)"), {"d": draft.id})
-    ]
-    confirmations = [
-        ConfirmationState(r.version, r.canonical_hash, r.armed_at, r.accepted_at, r.closed)
-        for r in conn.execute(
-            text("SELECT version, canonical_hash, armed_at, accepted_at, closed FROM confirmations"
-                 " WHERE draft_id = CAST(:d AS uuid)"), {"d": draft.id})
-    ]
-    return derive_phase(draft.state, approvals, confirmations)
+    a, c = approvals.c, confirmations.c
+    approval_rows = conn.execute(
+        select(a.version, a.canonical_hash, a.decision, a.superseded).where(a.draft_id == draft.id))
+    confirmation_rows = conn.execute(
+        select(c.version, c.canonical_hash, c.armed_at, c.accepted_at, c.closed)
+        .where(c.draft_id == draft.id))
+    return derive_phase(
+        draft.state,
+        [ApprovalState(*r) for r in approval_rows],
+        [ConfirmationState(*r) for r in confirmation_rows],
+    )
 
 
 # ---- catalogue, contract and stock -------------------------------------------
 
 def load_parts(conn: Connection) -> dict[str, PartInfo]:
+    p = parts.c
     return {
         r.id: PartInfo(part_id=r.id, name=r.name, unit=r.unit, min_qty=r.min_qty, max_qty=r.max_qty)
-        for r in conn.execute(text("SELECT id, name, unit, min_qty, max_qty FROM parts"))
+        for r in conn.execute(select(p.id, p.name, p.unit, p.min_qty, p.max_qty))
     }
 
 
 def load_aliases(conn: Connection) -> list[tuple[str, str]]:
-    rows = conn.execute(text("SELECT alias, part_id FROM part_aliases"))
+    rows = conn.execute(select(part_aliases.c.alias, part_aliases.c.part_id))
     return [(r.alias, r.part_id) for r in rows]
 
 
 def fitted_parts(conn: Connection, serial_no: str) -> set[str]:
-    return {r[0] for r in conn.execute(
-        text("SELECT part_id FROM equipment_parts WHERE serial_no = :s"), {"s": serial_no})}
+    rows = conn.execute(
+        select(equipment_parts.c.part_id).where(equipment_parts.c.serial_no == serial_no))
+    return {r[0] for r in rows}
 
 
 def load_catalog(conn: Connection, serial_no: str) -> Catalog:
     return Catalog(
         limits={p.part_id: (p.min_qty, p.max_qty) for p in load_parts(conn).values()},
-        warehouses=frozenset(r[0] for r in conn.execute(text("SELECT id FROM warehouses"))),
+        warehouses=frozenset(r[0] for r in conn.execute(select(warehouses.c.id))),
         fitted=frozenset(fitted_parts(conn, serial_no)),
     )
 
 
 def contract_of(conn: Connection, serial_no: str) -> str | None:
-    return conn.execute(text("SELECT contract_id FROM equipment WHERE serial_no = :s"),
-                        {"s": serial_no}).scalar_one()
+    return conn.execute(
+        select(equipment.c.contract_id).where(equipment.c.serial_no == serial_no)).scalar_one()
 
 
 def load_pricing_inputs(conn: Connection, serial_no: str) -> PricingInputs:
     """The contract counts only while it is valid today. An expired one covers nothing."""
+    today = func.current_date()
     contract_id = conn.execute(
-        text("SELECT e.contract_id FROM equipment e JOIN contracts c ON c.id = e.contract_id"
-             " WHERE e.serial_no = :s AND c.valid_from <= current_date"
-             " AND current_date <= c.valid_to"), {"s": serial_no}).scalar()
-    covered = {} if contract_id is None else {r.part_id: r.covered for r in conn.execute(
-        text("SELECT part_id, covered FROM contract_coverage WHERE contract_id = :c"),
-        {"c": contract_id})}
+        select(equipment.c.contract_id)
+        .select_from(equipment.join(contracts, contracts.c.id == equipment.c.contract_id))
+        .where(equipment.c.serial_no == serial_no,
+               contracts.c.valid_from <= today, today <= contracts.c.valid_to)).scalar()
+    covered = {} if contract_id is None else {
+        r.part_id: r.covered for r in conn.execute(
+            select(contract_coverage.c.part_id, contract_coverage.c.covered)
+            .where(contract_coverage.c.contract_id == contract_id))}
     rates = {r.id: r.unit_price_paise for r in conn.execute(
-        text("SELECT id, unit_price_paise FROM parts"))}
+        select(parts.c.id, parts.c.unit_price_paise))}
     return PricingInputs(contract_id=contract_id, covered=covered, rates=rates)
 
 
 def client_summary(conn: Connection, client_id: str) -> tuple[str, int]:
     """Client name and pre-approval cap in paise."""
-    row = conn.execute(text("SELECT name, preapproval_cap_paise FROM clients WHERE id = :c"),
-                       {"c": client_id}).one()
+    row = conn.execute(select(clients.c.name, clients.c.preapproval_cap_paise)
+                       .where(clients.c.id == client_id)).one()
     return row.name, row.preapproval_cap_paise
 
 
 def coverage_lines(conn: Connection, contract_id: str | None) -> list[CoverageLine]:
     if contract_id is None:
         return []
-    return [CoverageLine(part_id=r.part_id, covered=r.covered) for r in conn.execute(
-        text("SELECT part_id, covered FROM contract_coverage WHERE contract_id = :c"
-             " ORDER BY part_id"), {"c": contract_id})]
+    rows = conn.execute(
+        select(contract_coverage.c.part_id, contract_coverage.c.covered)
+        .where(contract_coverage.c.contract_id == contract_id)
+        .order_by(contract_coverage.c.part_id))
+    return [CoverageLine(part_id=r.part_id, covered=r.covered) for r in rows]
 
 
 def stock_lines(conn: Connection) -> list[StockLine]:
-    return [
-        StockLine(warehouse_id=r.warehouse_id, warehouse_kind=r.kind, part_id=r.part_id,
-                  available=r.on_hand - r.reserved)
-        for r in conn.execute(
-            text("SELECT i.warehouse_id, w.kind, i.part_id, i.on_hand, i.reserved"
-                 " FROM inventory i JOIN warehouses w ON w.id = i.warehouse_id"
-                 " ORDER BY i.warehouse_id, i.part_id"))
-    ]
+    i = inventory.c
+    rows = conn.execute(
+        select(i.warehouse_id, warehouses.c.kind, i.part_id, i.on_hand, i.reserved)
+        .select_from(inventory.join(warehouses, warehouses.c.id == i.warehouse_id))
+        .order_by(i.warehouse_id, i.part_id))
+    return [StockLine(warehouse_id=r.warehouse_id, warehouse_kind=r.kind, part_id=r.part_id,
+                      available=r.on_hand - r.reserved) for r in rows]

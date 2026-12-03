@@ -6,9 +6,10 @@ itself (actor, job, session, turn), and the model supplies only the patch.
 """
 from __future__ import annotations
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, insert, update
 
 from services.core.db.repo import audit, bus, store
+from services.core.db.tables import approvals, confirmations, draft_versions, drafts
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftBody,
@@ -39,6 +40,8 @@ def _load_target(
     """Lock and load the draft this call is about, then run the phase gate."""
     draft = (store.load_draft(conn, ctx.draft_id, lock=True) if ctx.draft_id
              else store.current_draft(conn, wo.id, lock=True))
+    if ctx.draft_id and draft is None:
+        return ToolError(code=ErrorCode.ILLEGAL_STATE, message="That draft does not exist")
     if draft is not None and draft.work_order_id != wo.id:
         return ToolError(code=ErrorCode.ILLEGAL_STATE, message="That draft is for another job")
     phase = store.phase_of(conn, draft)
@@ -74,36 +77,35 @@ def _write_version(
     digest: str,
 ) -> tuple[str, int]:
     """Insert the first version or update to the next one, and keep the history row."""
-    as_json = body.model_dump_json()
+    as_json = body.model_dump(mode="json")
     if draft is None:
         draft_id = str(conn.execute(
-            text("INSERT INTO drafts (work_order_id, kind, version, status, canonical_hash, body)"
-                 " VALUES (:w, :k, 1, :s, :h, CAST(:b AS jsonb)) RETURNING id"),
-            {"w": wo.id, "k": DraftKind.AUTHORISE.value, "s": DraftStatus.OPEN.value,
-             "h": digest, "b": as_json}).scalar_one())
+            insert(drafts).values(
+                work_order_id=wo.id, kind=DraftKind.AUTHORISE.value, version=1,
+                status=DraftStatus.OPEN.value, canonical_hash=digest, body=as_json,
+            ).returning(drafts.c.id)).scalar_one())
         version = 1
     else:
         draft_id, version = draft.id, draft.state.version + 1
-        conn.execute(
-            text("UPDATE drafts SET version = :v, status = :s, canonical_hash = :h,"
-                 " body = CAST(:b AS jsonb) WHERE id = CAST(:d AS uuid)"),
-            {"v": version, "s": DraftStatus.OPEN.value, "h": digest, "b": as_json, "d": draft_id})
-    conn.execute(
-        text("INSERT INTO draft_versions (draft_id, version, canonical_hash, body)"
-             " VALUES (CAST(:d AS uuid), :v, :h, CAST(:b AS jsonb))"),
-        {"d": draft_id, "v": version, "h": digest, "b": as_json})
+        conn.execute(update(drafts).where(drafts.c.id == draft_id).values(
+            version=version, status=DraftStatus.OPEN.value, canonical_hash=digest, body=as_json))
+    conn.execute(insert(draft_versions).values(
+        draft_id=draft_id, version=version, canonical_hash=digest, body=as_json))
     return draft_id, version
 
 
 def _supersede(conn: Connection, draft_id: str) -> tuple[int, int]:
     """A material change ends every approval and open confirmation window of the old version."""
-    approvals = conn.execute(
-        text("UPDATE approvals SET superseded = true WHERE draft_id = CAST(:d AS uuid)"
-             " AND NOT superseded RETURNING id"), {"d": draft_id}).all()
-    windows = conn.execute(
-        text("UPDATE confirmations SET closed = true WHERE draft_id = CAST(:d AS uuid)"
-             " AND NOT closed AND accepted_at IS NULL RETURNING id"), {"d": draft_id}).all()
-    return len(approvals), len(windows)
+    approval_rows = conn.execute(
+        update(approvals)
+        .where(approvals.c.draft_id == draft_id, approvals.c.superseded.is_(False))
+        .values(superseded=True).returning(approvals.c.id)).all()
+    window_rows = conn.execute(
+        update(confirmations)
+        .where(confirmations.c.draft_id == draft_id, confirmations.c.closed.is_(False),
+               confirmations.c.accepted_at.is_(None))
+        .values(closed=True).returning(confirmations.c.id)).all()
+    return len(approval_rows), len(window_rows)
 
 
 def _announce(
@@ -160,9 +162,8 @@ def apply_draft_patch(
     if draft is not None and digest == draft.state.canonical_hash:
         # Nothing material changed: no new version, approvals and windows stay valid.
         if body.notes != draft.body.notes:
-            conn.execute(
-                text("UPDATE drafts SET body = CAST(:b AS jsonb) WHERE id = CAST(:d AS uuid)"),
-                {"b": body.model_dump_json(), "d": draft.id})
+            conn.execute(update(drafts).where(drafts.c.id == draft.id)
+                         .values(body=body.model_dump(mode="json")))
         return PatchResult(draft_id=draft.id, version=draft.state.version, canonical_hash=digest,
                            lines=priced, changed=False, phase=phase.value,
                            allowed_tools=allowed_tools(phase))

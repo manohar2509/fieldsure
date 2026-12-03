@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
 
 import psycopg
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, func, select
 
 from services.core.domain.events import Event
 
@@ -43,7 +43,7 @@ def publish(
     body = json.dumps(payload, separators=(",", ":"))
     if len(body.encode()) > MAX_PAYLOAD_BYTES:
         raise ValueError("event payload too large for NOTIFY; send ids, not bodies")
-    conn.execute(text("SELECT pg_notify(:c, :p)"), {"c": CHANNEL, "p": body})
+    conn.execute(select(func.pg_notify(CHANNEL, body)))
     return payload
 
 

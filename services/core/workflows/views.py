@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, select
 
 from services.core.db.repo import store
+from services.core.db.tables import approvals, clients, work_orders
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import ApprovalView, DraftView, JobSummary
 from services.core.domain.state.gate import allowed_tools
@@ -14,14 +15,15 @@ from services.core.domain.vocab import READ_ALL_ROLES
 
 def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     """A technician sees assigned jobs. Managers and ops see every job."""
-    rows = conn.execute(
-        text("SELECT w.id, w.status, w.client_id, c.name AS client_name, w.serial_no,"
-             " w.assigned_to FROM work_orders w JOIN clients c ON c.id = w.client_id"
-             " WHERE (:all OR w.assigned_to = :u) ORDER BY w.id"),
-        {"all": user.role in READ_ALL_ROLES, "u": user.id},
-    ).all()
+    w = work_orders.c
+    query = (select(w.id, w.status, w.client_id, clients.c.name.label("client_name"),
+                    w.serial_no, w.assigned_to)
+             .select_from(work_orders.join(clients, clients.c.id == w.client_id))
+             .order_by(w.id))
+    if user.role not in READ_ALL_ROLES:
+        query = query.where(w.assigned_to == user.id)
     jobs = []
-    for r in rows:
+    for r in conn.execute(query).all():
         draft = store.current_draft(conn, r.id)
         jobs.append(JobSummary(
             work_order_id=r.id, status=r.status, client_id=r.client_id,
@@ -49,19 +51,19 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
     if draft is None or not store.can_access(user, wo):
         return _not_found()
     phase = store.phase_of(conn, draft)
-    approvals = [
+    a = approvals.c
+    approval_views = [
         ApprovalView(version=r.version, canonical_hash=r.canonical_hash, decision=r.decision,
                      superseded=r.superseded, manager_id=r.manager_id,
                      decided_at=r.decided_at.isoformat())
         for r in conn.execute(
-            text("SELECT version, canonical_hash, decision, superseded, manager_id, decided_at"
-                 " FROM approvals WHERE draft_id = CAST(:d AS uuid) ORDER BY decided_at, id"),
-            {"d": draft.id})
+            select(a.version, a.canonical_hash, a.decision, a.superseded, a.manager_id,
+                   a.decided_at).where(a.draft_id == draft.id).order_by(a.decided_at, a.id))
     ]
     return DraftView(
         draft_id=draft.id, work_order_id=draft.work_order_id, kind=draft.kind,
         status=draft.state.status, phase=phase.value, version=draft.state.version,
         canonical_hash=draft.state.canonical_hash, lines=draft.body.lines,
         notes=draft.body.notes, total_paise=sum(ln.amount_paise for ln in draft.body.lines),
-        approvals=approvals, allowed_tools=allowed_tools(phase),
+        approvals=approval_views, allowed_tools=allowed_tools(phase),
     )
