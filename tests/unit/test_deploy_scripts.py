@@ -1,0 +1,147 @@
+"""The deploy scripts in infra/gcp, tested without touching any cloud resource.
+
+gcloud is replaced by a stub that records its arguments, and the shell helpers are cut out of the
+real scripts and run in bash, so these tests exercise the actual code.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+GCP = Path("infra/gcp")
+DEPLOY = (GCP / "deploy.sh").read_text()
+
+
+def bash(script: str, env: dict | None = None, cwd: Path | None = None):
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True, cwd=cwd,
+                          env={**os.environ, **(env or {})}, check=False)
+
+
+@pytest.mark.parametrize("script", sorted(GCP.glob("*.sh")), ids=str)
+def test_every_script_is_valid_bash(script):
+    assert bash(f'bash -n "{script}"').returncode == 0
+
+
+def test_the_outside_probe_does_not_use_the_path_cloud_run_reserves():
+    # Google's front end answers /healthz itself, so a probe there fails even when the app is up.
+    code = [ln for ln in DEPLOY.splitlines() if not ln.lstrip().startswith("#")]
+    assert not [ln for ln in code if "healthz" in ln]
+    assert any("curl" in ln and "/v1/auth/config" in ln for ln in code)
+
+
+# ---- write_env_file -----------------------------------------------------------
+
+def test_env_file_keeps_commas_equals_and_empty_values(tmp_path):
+    helper = re.search(r"write_env_file\(\) \{.*?\n\}\n", DEPLOY, re.S).group(0)
+    out = tmp_path / "env.json"
+    result = bash(f'{helper}\nwrite_env_file "{out}" "A=1" "EMAILS=a@x.com,b@y.com" '
+                  '"BINDINGS={\\"k\\":\\"v,w\\"}" "EMPTY=" "URL=https://h/p?q=1=2"')
+    assert result.returncode == 0, result.stderr
+    values = json.loads(out.read_text())
+    assert values["EMAILS"] == "a@x.com,b@y.com" and values["EMPTY"] == ""
+    assert values["URL"] == "https://h/p?q=1=2"
+    assert json.loads(values["BINDINGS"]) == {"k": "v,w"}
+
+
+# ---- demo login rule ----------------------------------------------------------
+
+DEMO_RULE = re.search(r"# Demo login lets anyone.*?\nfi\n", DEPLOY, re.S).group(0)
+
+
+def demo_login(environment: str, setting: str | None):
+    """Run the real rule block for `environment`, with DEMO_LOGIN_ENABLED set or unset."""
+    prepare = "unset DEMO_LOGIN_ENABLED" if setting is None else f"export DEMO_LOGIN_ENABLED={setting}"
+    return bash(f'set -e\n{prepare}\nset -- {environment} tag\n{DEMO_RULE}\necho "$demo_login"')
+
+
+def test_demo_login_defaults_on_in_staging_and_off_in_prod():
+    assert demo_login("staging", None).stdout.strip() == "true"
+    assert demo_login("prod", None).stdout.strip() == "false"
+
+
+def test_staging_can_turn_demo_login_off():
+    assert demo_login("staging", "false").stdout.strip() == "false"
+
+
+@pytest.mark.parametrize("setting", ["true", "1", "yes"])
+def test_prod_refuses_demo_login(setting):
+    result = demo_login("prod", setting)
+    assert result.returncode == 1
+    assert "must be false in prod" in result.stderr
+
+
+# ---- submit.sh with a stub gcloud ---------------------------------------------
+
+@pytest.fixture()
+def sandbox(tmp_path):
+    """A copy of infra/gcp, a fake gcloud that records its arguments, and an optional .env."""
+    shutil.copytree(GCP, tmp_path / "infra" / "gcp")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "gcloud"
+    stub.write_text(f'#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "{tmp_path}/args.txt"\n')
+    stub.chmod(0o755)
+    return tmp_path
+
+
+def submit(sandbox, *args, env=None):
+    clean = {k: v for k, v in os.environ.items()
+             if k not in ("GOOGLE_OAUTH_CLIENT_ID", "BOOTSTRAP_OPS_EMAILS")}
+    clean["PATH"] = f"{sandbox / 'bin'}:{clean['PATH']}"
+    result = subprocess.run([str(sandbox / "infra/gcp/submit.sh"), *args], capture_output=True,
+                            text=True, env={**clean, **(env or {})}, check=False)
+    recorded = sandbox / "args.txt"
+    return result, recorded.read_text().split("\n") if recorded.exists() else []
+
+
+def test_staging_submit_passes_the_auth_settings_with_a_safe_separator(sandbox):
+    result, args = submit(sandbox, "staging", env={
+        "GOOGLE_OAUTH_CLIENT_ID": "client-1", "BOOTSTRAP_OPS_EMAILS": "a@x.com,b@y.com"})
+    assert result.returncode == 0, result.stderr
+    assert args[:3] == ["builds", "submit", "--project"]
+    assert "infra/gcp/cloudbuild.yaml" in args
+    assert "^|^_GOOGLE_OAUTH_CLIENT_ID=client-1|_BOOTSTRAP_OPS_EMAILS=a@x.com,b@y.com" in args
+
+
+def test_settings_fall_back_to_the_local_env_file(sandbox):
+    (sandbox / ".env").write_text(
+        'JWT_SIGNING_KEY=never-passed\nGOOGLE_OAUTH_CLIENT_ID="from-file"\n'
+        'BOOTSTRAP_OPS_EMAILS=owner@x.com\n')
+    result, args = submit(sandbox, "staging")
+    assert result.returncode == 0, result.stderr
+    assert "^|^_GOOGLE_OAUTH_CLIENT_ID=from-file|_BOOTSTRAP_OPS_EMAILS=owner@x.com" in args
+    assert not any("never-passed" in a for a in args)  # only the two settings are read
+
+
+def test_a_missing_env_file_gives_empty_settings_not_an_error(sandbox):
+    result, args = submit(sandbox, "staging")
+    assert result.returncode == 0, result.stderr
+    assert "^|^_GOOGLE_OAUTH_CLIENT_ID=|_BOOTSTRAP_OPS_EMAILS=" in args
+
+
+def test_prod_needs_a_tag_and_uses_the_promote_config(sandbox):
+    refused, _ = submit(sandbox, "prod")
+    assert refused.returncode != 0
+    result, args = submit(sandbox, "prod", "build-7")
+    assert result.returncode == 0, result.stderr
+    assert "infra/gcp/promote.yaml" in args
+    assert args[-2].endswith("|_TAG=build-7")
+
+
+def test_an_unknown_target_is_refused(sandbox):
+    result, _ = submit(sandbox, "qa")
+    assert result.returncode == 1 and "usage" in result.stderr
+
+
+# ---- the build files pass the settings on --------------------------------------
+
+@pytest.mark.parametrize("name", ["cloudbuild.yaml", "promote.yaml"])
+def test_build_files_carry_the_auth_settings_into_the_deploy_step(name):
+    text = (GCP / name).read_text()
+    for key in ("GOOGLE_OAUTH_CLIENT_ID", "BOOTSTRAP_OPS_EMAILS", "DEMO_LOGIN_ENABLED"):
+        assert f"_{key}:" in text, f"{name} has no _{key} substitution"
+        assert f"- {key}=$_{key}" in text, f"{name} does not pass {key} to deploy.sh"

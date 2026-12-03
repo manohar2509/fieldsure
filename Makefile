@@ -23,9 +23,9 @@ lint:
 	ruff check .
 	mypy
 deploy-staging:  ## tests, builds and deploys to staging; prints the image tag (the build id)
-	gcloud builds submit --config infra/gcp/cloudbuild.yaml
+	infra/gcp/submit.sh staging
 promote:  ## usage: make promote TAG=<build id of a staging deploy>
-	gcloud builds submit --config infra/gcp/promote.yaml --substitutions=_TAG=$(or $(TAG),$(error TAG is required, for example make promote TAG=<build id>))
+	infra/gcp/submit.sh prod $(or $(TAG),$(error TAG is required, for example make promote TAG=<build id>))
 reset-demo: migrate
 	DATABASE_URL=$(DB_URL) python -m services.core.db.seed
 

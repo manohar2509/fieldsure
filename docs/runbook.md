@@ -438,3 +438,25 @@ Live verification completed against Company `CoolServ` (`abbr: CS`) with `ERP_MO
 - `ruff check services/ tests/` and `mypy services/core` (88 files): passed.
 - Python suite (`pytest tests/unit tests/voice tests/erp tests/integrity -q`): `917 passed`.
 - Web: `make web-lint`, `make web-test` (21 files, 107 passed), `make web-build`: passed.
+
+## Staging deploy: health probe and auth settings (4 Dec 2026)
+
+Why the earlier staging build failed: its last step, `deploy-staging`, ended with exit code 22
+(`curl --fail` got an HTTP error). Cloud Run's front end reserves the path `/healthz`, so a request
+from outside never reaches the app and gets Google's own 404 page, even when the service is healthy.
+The services themselves were fine (`/openapi.json` answered 200, `/v1/jobs` answered 401 from the
+app). The app keeps `/healthz` for its own container checks and for compose.
+
+What changed in `infra/gcp`:
+- `deploy.sh` probes `GET /v1/auth/config` after the deploy. It is public and it also shows the new
+  revision serves the auth routes. The worker is private, so Cloud Run's own startup check covers it.
+- Core now gets `GOOGLE_OAUTH_CLIENT_ID`, `BOOTSTRAP_OPS_EMAILS` and `DEMO_LOGIN_ENABLED` through an
+  env file (so a list of emails may contain commas). Demo login defaults to on for staging and is
+  refused for prod.
+- `submit.sh` starts the build and passes the first two as substitutions. It reads them from the
+  environment or, if unset, from the local `.env` (gitignored). `make deploy-staging` and
+  `make promote TAG=<build id>` call it.
+- `tests/unit/test_deploy_scripts.py` checks all of this without touching the cloud: scripts parse,
+  the probe avoids `/healthz`, the env file keeps commas, prod refuses demo login, and `submit.sh`
+  builds the right command against a stub `gcloud`.
+
