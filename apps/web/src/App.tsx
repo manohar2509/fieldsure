@@ -127,7 +127,9 @@ export function App() {
           />
           <Route
             path="/manager"
-            element={user.role === "manager" ? <Manager /> : <Navigate to={home} replace />}
+            element={
+              user.role === "manager" ? <Manager user={user} /> : <Navigate to={home} replace />
+            }
           />
           <Route
             path="/ops"

@@ -198,10 +198,9 @@ const en = {
   mgrNoConnection: "No connection. Do not decide yet.",
   mgrStaleError: "This request changed or was already decided. Look at the current one.",
   mgrFyi: (n: number) => `Customer said no (${n})`,
-  mgrFyiLine: (tech: string, wo: string, a: string, b: string) =>
-    `${tech} cancelled a part on job ${wo}. Value went from ${a} to ${b}.`,
-  mgrFyiNoTech: (wo: string, a: string, b: string) =>
-    `A part was cancelled on job ${wo}. Value went from ${a} to ${b}.`,
+  mgrFyiLine: (wo: string, released: string, left: string) =>
+    `A part was cancelled on job ${wo}. ${released} comes off. ${left} is left.`,
+  mgrFyiNote: "No approval needed.",
   mgrWaitingFor: (m: number) => `${m} min`,
   mgrArrivalTitle: (n: number) => `(${n}) Needs your OK`,
   mgrCapBar: "Limits",
@@ -384,8 +383,9 @@ const hiEn: Copy = {
   mgrNoConnection: "Net nahi hai. Abhi decide mat karo.",
   mgrStaleError: "Yeh request badal gayi ya decide ho chuki. Abhi wali dekho.",
   mgrFyi: (n) => `Customer ne mana kiya (${n})`,
-  mgrFyiLine: (tech, wo, a, b) => `${tech} ne job ${wo} pe part cancel kiya. Value ${a} se ${b}.`,
-  mgrFyiNoTech: (wo, a, b) => `Job ${wo} pe part cancel hua. Value ${a} se ${b}.`,
+  mgrFyiLine: (wo, released, left) =>
+    `Job ${wo} pe part cancel hua. ${released} kam. ${left} bacha.`,
+  mgrFyiNote: "Manzoori ki zaroorat nahi.",
   mgrWaitingFor: (m) => `${m} min se`,
   mgrArrivalTitle: (n) => `(${n}) Manzoori chahiye`,
   mgrCapBar: "Limit",
@@ -566,9 +566,9 @@ const teEn: Copy = {
   mgrNoConnection: "Net ledu. Ippude decide cheyyakandi.",
   mgrStaleError: "Ee request maarindi leda decide ayyindi. Ippudu unna di chudandi.",
   mgrFyi: (n) => `Customer vaddannaru (${n})`,
-  mgrFyiLine: (tech, wo, a, b) =>
-    `${tech} job ${wo} lo part cancel chesaru. Value ${a} nundi ${b}.`,
-  mgrFyiNoTech: (wo, a, b) => `Job ${wo} lo part cancel ayyindi. Value ${a} nundi ${b}.`,
+  mgrFyiLine: (wo, released, left) =>
+    `Job ${wo} lo part cancel ayyindi. ${released} thaggindi. ${left} migilindi.`,
+  mgrFyiNote: "Anumathi avasaram ledu.",
   mgrWaitingFor: (m) => `${m} min nundi`,
   mgrArrivalTitle: (n) => `(${n}) Meeru ok cheppali`,
   mgrCapBar: "Limit",

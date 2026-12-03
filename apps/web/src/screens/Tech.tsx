@@ -298,7 +298,7 @@ function JobScreen({
       {stage === "approved" && (
         <>
           <div className="tech-scroll">
-            <h2 role="status">{copy.managerYes}</h2>
+            <h2 aria-live="polite">{copy.managerYes}</h2>
             <p className="muted">{copy.listenWait}</p>
           </div>
           <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />

@@ -167,3 +167,13 @@ export function useOnline(): boolean {
     () => true,
   );
 }
+
+// Sets the page title while the screen is shown and puts "FieldSure" back after.
+export function useDocumentTitle(title: string): void {
+  useEffect(() => {
+    document.title = title;
+    return () => {
+      document.title = "FieldSure";
+    };
+  }, [title]);
+}

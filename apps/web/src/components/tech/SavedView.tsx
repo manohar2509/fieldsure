@@ -46,7 +46,7 @@ export function SavedView({
         <p className="tick" aria-hidden="true">
           ✓
         </p>
-        <h2 role="status">{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
+        <h2 aria-live="polite">{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
         <ul className="plain-list">
           {draft.lines.map((line) => {
             const from = line.warehouseId ? sourceText(copy, kinds[line.warehouseId]) : "";

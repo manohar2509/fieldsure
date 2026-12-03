@@ -1,15 +1,35 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { CapBar } from "../components/CapBar";
+import { CopyProvider, useCopy } from "../copy";
 import type { ApprovalItem } from "../core/api";
 import { ApiError } from "../core/api";
-import { formatRupees } from "../core/money";
+import type { UserAccount } from "../core/auth";
+import type { Copy } from "../core/copy";
 import { shortHash } from "../core/draftModel";
-import { useReloadTick, useResource } from "../hooks";
+import { formatRupeesShort } from "../core/money";
+import { managerReason } from "../core/reasons";
+import { formatQty } from "../core/units";
+import { useCuePlayer, useDocumentTitle, useReloadTick, useResource, useWakeLock } from "../hooks";
 import { useServices } from "../services";
 
 const identity = (item: ApprovalItem) => `${item.draft_id}:${item.version}:${item.canonical_hash}`;
 
-export function Manager() {
+export function Manager({ user }: { user?: UserAccount } = {}) {
+  return (
+    <CopyProvider language={user?.language ?? "en"}>
+      <ManagerScreen />
+    </CopyProvider>
+  );
+}
+
+function minutesSince(iso: string, now: number): number {
+  const at = Date.parse(iso);
+  return Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / 60000)) : 0;
+}
+
+function ManagerScreen() {
   const services = useServices();
+  const copy = useCopy();
   const { tick, status } = useReloadTick();
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const approvals = useResource(
@@ -18,91 +38,127 @@ export function Manager() {
     tick + refresh,
   );
   const [selected, setSelected] = useState<ApprovalItem | null>(null);
-  const current =
-    selected && approvals.data?.items.find((item) => identity(item) === identity(selected));
-  const item = current ?? selected;
+  const [decidedIds, setDecidedIds] = useState<string[]>([]);
+  const items = approvals.data?.items ?? [];
+  // The oldest waiting request opens by itself and stays open, even after the technician replaces
+  // it, so the card can say so. A request that was decided gives way once another is waiting.
+  if (!selected && items[0]) setSelected(items[0]);
+  const selectedStillPending =
+    !!selected && items.some((candidate) => identity(candidate) === identity(selected));
+  const selectedDecided = !!selected && decidedIds.includes(identity(selected));
+  const item =
+    selected && (selectedStillPending || !selectedDecided || !items[0])
+      ? selected
+      : (items[0] ?? null);
+  const current = item && items.find((candidate) => identity(candidate) === identity(item));
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // A new request makes a sound and a vibration once, shows in the page title, and keeps the
+  // screen awake while this page is open.
+  useWakeLock(true);
+  useDocumentTitle(items.length > 0 ? copy.mgrArrivalTitle(items.length) : copy.appName);
+  const cues = useCuePlayer();
+  const seen = useRef<Set<string> | null>(null);
+  const loaded = approvals.data;
+  useEffect(() => {
+    if (!loaded) return;
+    const ids = loaded.items.map(identity);
+    if (seen.current === null) {
+      seen.current = new Set(ids);
+      return;
+    }
+    const known = seen.current;
+    const fresh = ids.some((id) => !known.has(id));
+    ids.forEach((id) => known.add(id));
+    if (fresh) cues.play("arrival");
+  }, [loaded, cues]);
+
+  const replacement = item
+    ? items.find((other) => other.draft_id === item.draft_id && identity(other) !== identity(item))
+    : undefined;
+  const cancellations = approvals.data?.cancellations ?? [];
 
   return (
-    <main className="two-column">
-      <section>
-        <h2>Manager review</h2>
-        <p className="muted">Approval applies to the exact version and charge shown here.</p>
+    <main className="manager">
+      <section className="manager-queue">
+        <h2 aria-live="polite">{copy.mgrTitle(items.length)}</h2>
+        <p className="muted">{copy.mgrHelp}</p>
         {status !== "open" && (
-          <p role="status">Live updates are reconnecting. Refresh before deciding.</p>
+          <p className="banner banner-stop" role="status">
+            {copy.mgrNoConnection}
+          </p>
         )}
-        <button type="button" onClick={reload}>
-          Refresh requests
-        </button>
         {approvals.error && (
           <p className="error" role="alert">
             {approvals.error}
           </p>
         )}
-        {approvals.data?.items.length === 0 && <p>No approvals waiting.</p>}
-        {(approvals.data?.cancellations?.length ?? 0) > 0 && (
-          <section aria-labelledby="cancellation-fyi-heading">
-            <h3 id="cancellation-fyi-heading">Cancellation updates</h3>
-            <p className="muted">Customer-declined reductions. No approval is needed.</p>
-            {approvals.data?.cancellations?.map((update) => (
+        {items.length === 0 && !approvals.error && <p>{copy.mgrNone}</p>}
+        {items.length > 1 && (
+          <ul className="queue">
+            {items.map((request) => (
+              <li key={identity(request)}>
+                <button
+                  type="button"
+                  className="queue-item secondary"
+                  aria-current={item && identity(item) === identity(request) ? "true" : undefined}
+                  onClick={() => setSelected(request)}
+                >
+                  <strong>
+                    {request.work_order_id} · {request.client_name}
+                  </strong>
+                  <span>
+                    {formatRupeesShort(request.total_paise)} ·{" "}
+                    {copy.mgrWaitingFor(minutesSince(request.requested_at, now))}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {cancellations.length > 0 && (
+          <details className="fold" aria-labelledby="cancellation-fyi-heading">
+            <summary id="cancellation-fyi-heading">{copy.mgrFyi(cancellations.length)}</summary>
+            {cancellations.map((update) => (
               <article className="card" key={update.operation_id}>
-                <h4>
-                  {update.work_order_id} · {update.client_name}
-                </h4>
-                <p>{update.serial_no} · Customer declined unused scope.</p>
-                <dl className="facts">
-                  <dt>Authorisation value released</dt>
-                  <dd>{formatRupees(update.released_paise)}</dd>
-                  <dt>Remaining customer estimate</dt>
-                  <dd>{formatRupees(update.remaining_total_paise)}</dd>
-                  <dt>Compensation receipt</dt>
-                  <dd>
-                    <code>{update.operation_id}</code>
-                  </dd>
-                  <dt>Original authorisation</dt>
-                  <dd>
-                    <code>{update.original_operation_id}</code>
-                  </dd>
-                </dl>
-                <p className="muted">Saved {new Date(update.committed_at).toLocaleString()}</p>
+                <p>
+                  <strong>{update.client_name}</strong> · {update.serial_no}
+                </p>
+                <p>
+                  {copy.mgrFyiLine(
+                    update.work_order_id,
+                    formatRupeesShort(update.released_paise),
+                    formatRupeesShort(update.remaining_total_paise),
+                  )}
+                </p>
+                <p className="muted">
+                  {copy.mgrFyiNote} · <code>{update.operation_id}</code>
+                </p>
               </article>
             ))}
-          </section>
+          </details>
         )}
-        <ul className="job-list">
-          {approvals.data?.items.map((request) => (
-            <li key={identity(request)}>
-              <button
-                type="button"
-                className="job"
-                aria-current={
-                  selected && identity(selected) === identity(request) ? "true" : undefined
-                }
-                onClick={() => setSelected(request)}
-              >
-                <strong>
-                  {request.work_order_id} · {request.client_name}
-                </strong>
-                <span>
-                  Version {request.version} · {formatRupees(request.total_paise)}
-                </span>
-                <span className="muted">
-                  {request.reasons.map((reason) => reason.message).join("; ")}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
       </section>
-      <section>
-        {item ? (
+      <section className="manager-card">
+        {item && (
           <ApprovalCard
             key={identity(item)}
             item={item}
-            active={!!current && !approvals.error && status === "open"}
-            onDecision={reload}
+            copy={copy}
+            pending={!!current}
+            live={!approvals.error && status === "open"}
+            replacement={replacement}
+            onOpenNew={(next) => setSelected(next)}
+            onDecision={() => {
+              setDecidedIds((ids) => [...ids, identity(item)]);
+              setSelected(item);
+              reload();
+            }}
           />
-        ) : (
-          <p className="muted">Select a request to review its parts, stock source and limits.</p>
         )}
       </section>
     </main>
@@ -111,20 +167,30 @@ export function Manager() {
 
 function ApprovalCard({
   item,
-  active,
+  copy,
+  pending,
+  live,
+  replacement,
+  onOpenNew,
   onDecision,
 }: {
   item: ApprovalItem;
-  active: boolean;
-  onDecision: () => void;
+  copy: Copy;
+  pending: boolean;
+  live: boolean;
+  replacement: ApprovalItem | undefined;
+  onOpenNew(item: ApprovalItem): void;
+  onDecision(): void;
 }) {
   const services = useServices();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [decided, setDecided] = useState<string | null>(null);
+  const [decided, setDecided] = useState<"approved" | "rejected" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
-  const disabled = !active || busy || decided !== null || stale;
+  const tech = item.technician_id;
+  const superseded = !pending || stale;
+  const disabled = !live || busy || decided !== null || superseded;
 
   async function decide(decision: "approved" | "rejected") {
     if (!services || disabled) return;
@@ -137,7 +203,7 @@ function ApprovalCard({
         decision,
         note: note.trim() || undefined,
       });
-      setDecided(decision === "approved" ? "Approved" : "Rejected");
+      setDecided(decision);
       onDecision();
     } catch (cause) {
       if (
@@ -145,103 +211,119 @@ function ApprovalCard({
         ["STALE_VERSION", "APPROVAL_MISMATCH", "ILLEGAL_STATE"].includes(cause.code ?? "")
       ) {
         setStale(true);
-        setError(
-          "This request changed or was already decided. Review the current request before deciding.",
-        );
+        setError(copy.mgrStaleError);
         onDecision();
-      } else setError(cause instanceof Error ? cause.message : "Could not save the decision.");
+      } else setError(cause instanceof Error ? cause.message : copy.confirmFailed);
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <section
-      className={`card ${!active || stale ? "superseded" : ""}`}
-      aria-labelledby="approval-heading"
-    >
-      <h3 id="approval-heading">Review {item.work_order_id}</h3>
-      <p>
-        {item.client_name} · {item.serial_no} · technician {item.technician_id}
-      </p>
-      <p className="muted">
-        Version {item.version} · hash <code>{shortHash(item.canonical_hash)}</code>
-      </p>
-      {!active && !decided && (
-        <p role="status">This version is no longer pending. Its controls are disabled.</p>
-      )}
-      {decided && (
-        <p role="status">
-          {decided}. This decision applies to version {item.version}.
-        </p>
-      )}
-      <ul>
-        {item.reasons.map((reason) => (
-          <li key={`${reason.rule}:${reason.code}`}>{reason.message}</li>
-        ))}
-      </ul>
-      <table>
-        <caption>Requested parts</caption>
-        <thead>
-          <tr>
-            <th>Part and source</th>
-            <th>Quantity</th>
-            <th>Coverage</th>
-            <th className="num">Customer charge</th>
-          </tr>
-        </thead>
-        <tbody>
-          {item.lines.map((line) => (
-            <tr key={line.part_id}>
-              <th scope="row">
-                {line.name}
-                <small className="muted part-detail">
-                  {line.part_id} · {line.warehouse_id ?? "Source not chosen"}
-                </small>
-              </th>
-              <td>
-                {line.qty} {line.unit}
-              </td>
-              <td>{line.coverage}</td>
-              <td className="num">{formatRupees(line.amount_paise)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <dl className="facts">
-        <dt>Customer charge</dt>
-        <dd>{formatRupees(item.total_paise)}</dd>
-        <dt>Already authorised this visit</dt>
-        <dd>{formatRupees(item.caps.committed_paise)}</dd>
-        <dt>Technician limit</dt>
-        <dd>{formatRupees(item.caps.tech_cap_paise)}</dd>
-        <dt>Client limit</dt>
-        <dd>{formatRupees(item.caps.client_cap_paise)}</dd>
-      </dl>
-      <div className="stack">
-        <label>
-          Decision note (optional)
-          <input
-            value={note}
-            maxLength={200}
-            disabled={disabled}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </label>
+  // Replaced by a new version or closed: say so, and offer the way to the new one. No decision
+  // button and no "approved" wording is left on this card.
+  if (superseded && !decided) {
+    return (
+      <section className="card manager-changed" aria-labelledby="approval-heading">
+        <h3 id="approval-heading">
+          <span aria-hidden="true">⚠ </span>
+          {replacement ? copy.mgrChanged(tech) : copy.mgrGone}
+        </h3>
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        <div className="row">
-          <button type="button" disabled={disabled} onClick={() => void decide("approved")}>
-            {busy ? "Saving…" : "Approve"}
+        {replacement && (
+          <button type="button" className="primary go" onClick={() => onOpenNew(replacement)}>
+            {copy.mgrSeeNew}
           </button>
-          <button type="button" disabled={disabled} onClick={() => void decide("rejected")}>
-            Reject
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="card" aria-labelledby="approval-heading">
+      <h3 id="approval-heading">{copy.mgrWho(tech)}</h3>
+      <p>
+        {item.client_name} · {item.serial_no} · {item.work_order_id}
+      </p>
+      <h4>{copy.mgrWhy}</h4>
+      <ul>
+        {item.reasons.map((reason) => (
+          <li key={`${reason.rule}:${reason.code}`}>{managerReason(copy, reason, tech)}</li>
+        ))}
+      </ul>
+      <h4>{copy.mgrWhat}</h4>
+      <ul className="plain-list">
+        {item.lines.map((line) => (
+          <li key={line.part_id} className="manager-line">
+            <strong>
+              {formatQty(line.qty, line.unit)} {line.name}
+            </strong>
+            <span>
+              {line.coverage === "covered" ? copy.covered : formatRupeesShort(line.amount_paise)}
+              {line.warehouse_id ? ` · ${line.warehouse_id}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="basket-total">{copy.mgrCustomerTotal(formatRupeesShort(item.total_paise))}</p>
+      <CapBar
+        copy={copy}
+        totalPaise={item.total_paise}
+        techCapPaise={item.caps.tech_cap_paise}
+        clientCapPaise={item.caps.client_cap_paise}
+      />
+      <p className="muted">
+        {copy.mgrTechLimit(tech, formatRupeesShort(item.caps.tech_cap_paise))}
+      </p>
+      <p className="muted">{copy.mgrClientLimit(formatRupeesShort(item.caps.client_cap_paise))}</p>
+      {decided ? (
+        <p role="status" className="banner decided">
+          {decided === "approved" ? copy.mgrDone(tech) : copy.mgrRejected(tech)}
+        </p>
+      ) : (
+        <div className="decision">
+          <label className="note">
+            {copy.mgrNote}
+            <input
+              value={note}
+              maxLength={200}
+              disabled={disabled}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            className="primary go"
+            disabled={disabled}
+            onClick={() => void decide("approved")}
+          >
+            {busy ? copy.mgrSaving : copy.mgrApprove}
+          </button>
+          <button
+            type="button"
+            className="secondary reject"
+            disabled={disabled}
+            onClick={() => void decide("rejected")}
+          >
+            {copy.mgrReject}
           </button>
         </div>
-      </div>
+      )}
+      <p className="muted safety">{copy.mgrSafety}</p>
+      <details className="technical">
+        <summary>{copy.details}</summary>
+        <p className="muted">
+          v{item.version} · <code>{shortHash(item.canonical_hash)}</code>
+        </p>
+      </details>
     </section>
   );
 }
