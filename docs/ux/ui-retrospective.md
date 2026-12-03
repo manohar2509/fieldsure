@@ -143,6 +143,39 @@ Fix: one `DataTable` component. At or above 640 px it is a real table with a sti
 - `src/styles.css` `main.manager` two column at `min-width: 60rem`.
 - `src/components/OpsTeamPanel.tsx` six column table with two row buttons; `src/screens/Ops.tsx` four column trace table.
 
-## After the redesign
+## Before and after
 
-See the final section "Before and after" at the end of this document (filled in after the rebuild and a second walk of all screens).
+Second walk of every screen after the rebuild, same private stack, same four widths. Numbers are measured the same way.
+
+| Measure | Before | After |
+|---|---|---|
+| Base text size, comfortable / compact | 18 px everywhere | 17 px technician, 15 px elsewhere |
+| Control height outside the technician screens | 63 px | 36 px (row actions 28 px) |
+| Technician control height / main action | 63 px / 81 px | 48 px / 72 px |
+| Technician job card | 339x138 and 339x112 | 343x90, status as a chip |
+| Technician header | 104 px, truncated title, 63 px icon buttons | one compact bar, full title, 48 px icon buttons |
+| App header (manager, ops) at 375 | 122 px, two rows | 52 px, one row, user menu |
+| Manager at 375: page height / Approve visible without scrolling | 1517 px / no, two scrolls | 1076 px / yes, sticky bar (Approve 309x52, Reject 309x44, 24 px apart) |
+| Manager at 1280: columns | two equal 613 px columns, left one empty, decision below the fold | 320 px queue and a 736 px card, decision on the first screen |
+| Ops Live at 375: layout width | 406 px (31 px sideways), trace id clipped | 375 px, events as labelled cards |
+| Ops Live with a job open at 375 | 433 px wide, two tables 377 px in a 339 px card | 375 px, stock and draft as stacked cards |
+| Ops Team at 375 | 696 px wide, 659 px table in a 339 px card | 375 px, one card per person with a Disable button |
+| Ops at 1280 | columns 250 px and 1100 px tall, 63 px buttons, five fat fields | timeline and jobs side by side, job detail in two columns, safety checks and demo reset in their own cards, 36 px controls |
+| Team at 1280 | fields spread over 1100 px, table rows 80 px | people table with status chips and row actions, invite form in a 21 rem side card |
+| Tables below 640 px that scroll sideways | 4 | 0 (`DataTable`) |
+| Tests | 243 | 264 |
+
+By screen:
+
+- Sign in: a centred 28 rem card with a header brand mark; demo people in a 2 by 2 grid. 375 to 1440 look the same.
+- Technician first run, home, job, read-back, saved, menu: same one-screen job view and pinned bar, calmer. Chips are small, the total is the biggest text, the CONFIRM and AGLA KAAM buttons stay 72 px. The menu has real switches and language buttons in one row. On 768 and above the phone column sits on a grey surface with a border and shadow, so it reads as a deliberate panel.
+- Manager card: who and how long it has waited on top; reasons as amber rows; lines with amounts on the right; the cap bar has a legend that names both marks; note field; sticky decision bar. A superseded card shows a warning block and a single "see new" button.
+- Ops Live: a filter bar (work order and search) over a table of plain sentences; the trace id shows only on wide screens.
+- Ops Team: table with status chips; assign rows; invite card; toasts for outcomes.
+
+Not done, and why:
+
+- Dark theme: not built. The tokens make it a small change if it is wanted.
+- A visual timeline rail for the Live trace: the table is kept because Ops tests and screen readers rely on its row structure.
+- Mic level meter: left to the mic and voice work. `components/tech/MicLevelSlot.tsx` is the one integration point and renders an empty reserved row today.
+- Structured reject reasons (UX plan M-3) and any other item that needs a frozen interface: untouched.
