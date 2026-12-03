@@ -1,4 +1,5 @@
 .PHONY: db-up db-down db-reset migrate dev test test-integrity lint deploy-staging promote reset-demo
+.PHONY: web-install web-api web-lint web-test web-build
 # Host-side commands reach the compose database on localhost. Override DB_URL for another one.
 DB_URL ?= postgresql+psycopg://fieldsure:fieldsure@localhost:$(or $(FIELDSURE_DB_PORT),5432)/fieldsure
 ADMIN_URL ?= postgresql+psycopg://fieldsure:fieldsure@localhost:$(or $(FIELDSURE_DB_PORT),5432)/postgres
@@ -27,3 +28,14 @@ promote:
 	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=prod
 reset-demo: migrate
 	DATABASE_URL=$(DB_URL) python -m services.core.db.seed
+
+web-install:
+	cd apps/web && npm ci
+web-api:  ## writes the gitignored TypeScript types from Core's OpenAPI (needs the Python deps)
+	cd apps/web && npm run gen:api
+web-lint: web-api
+	cd apps/web && npm run lint && npm run typecheck
+web-test:
+	cd apps/web && npm test
+web-build: web-api
+	cd apps/web && npm run build
