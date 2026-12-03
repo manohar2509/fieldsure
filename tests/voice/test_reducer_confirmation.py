@@ -1,5 +1,5 @@
 """The confirmation window: arms after playback, accepts one fresh "haan confirm", fails closed."""
-from services.core.domain.phase import Phase
+from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from tests.voice.sim import Sim, kinds, of
 

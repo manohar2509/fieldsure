@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from services.core.domain.phase import Phase
+from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from services.core.voice.messages import Action, Event, Mode
 from services.core.voice.reducer import VoiceState, on_event

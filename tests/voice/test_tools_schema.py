@@ -6,7 +6,7 @@ from google.adk.tools import FunctionTool
 from pydantic import ValidationError
 
 from services.core.domain.contracts import TOOL_NAMES
-from services.core.domain.gate import GATE
+from services.core.domain.state.gate import GATE
 from services.core.voice.tools import LineIn, SessionRuntime, make_tools
 
 FORBIDDEN = {

@@ -25,8 +25,8 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from services.core.domain.contracts import ErrorCode
-from services.core.domain.gate import check_gate
-from services.core.domain.phase import Phase
+from services.core.domain.state.gate import check_gate
+from services.core.domain.state.phase import Phase
 from services.core.understanding.phrases import matches_confirmation, readback_matches
 from services.core.voice import messages as m
 from services.core.voice.messages import Action, Event, Mode

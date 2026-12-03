@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.core.domain import sessions
-from services.core.domain.fences import InMemoryFences
-from services.core.domain.sessions import PgFences
+from services.core.db.repo import sessions
+from services.core.db.repo.sessions import PgFences
+from services.core.domain.state.fences import InMemoryFences
 from services.core.voice.tools import (
     LineIn,
     SessionRuntime,

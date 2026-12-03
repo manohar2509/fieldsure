@@ -1,6 +1,6 @@
 """Push to talk, and the reducer's own check of tool calls."""
 from services.core.domain.contracts import ErrorCode
-from services.core.domain.phase import Phase
+from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from services.core.voice.messages import Mode
 from tests.voice.sim import Sim, kinds, of

@@ -1,7 +1,7 @@
 """Renewing the Live connection, disconnects, idle time, mode switch and usage."""
 from dataclasses import replace
 
-from services.core.domain.phase import Phase
+from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from services.core.voice.messages import Mode
 from services.core.voice.reducer import IDLE_TIMEOUT_S, RENEW_AFTER_S

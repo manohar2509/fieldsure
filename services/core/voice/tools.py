@@ -22,7 +22,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
-from services.core.domain import store, tools
+from services.core.db.repo import store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftLine,
@@ -31,9 +31,10 @@ from services.core.domain.contracts import (
     ToolContext,
     ToolError,
 )
-from services.core.domain.fences import Fences, check_fences
-from services.core.domain.gate import allowed_tools, check_gate
-from services.core.domain.phase import Phase
+from services.core.domain.state.fences import Fences, check_fences
+from services.core.domain.state.gate import allowed_tools, check_gate
+from services.core.domain.state.phase import Phase
+from services.core.workflows import tools
 
 
 @dataclass
