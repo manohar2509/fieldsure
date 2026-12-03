@@ -53,13 +53,16 @@ class Tap(BaseModel):
     hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-def resume_summary(context_json: str) -> str:
+def resume_summary(context_json: str, reason: str = "reconnect") -> str:
     """The first turn of a new Live session: the job as Postgres holds it, plus how to resume.
     Chat history is never replayed, so the model learns the state only from this text."""
-    return ("[system] Reconnected. Say one short line that you are back, then continue from "
-            "this state. Do not list the draft again. A read-back that was open is closed: "
-            "never call anything confirmed or approved unless this context says so. "
-            "Authoritative job context: " + context_json)
+    if reason == "connect":
+        opening = "[system] New session. Greet in a few words of Hinglish and ask what to change. "
+    else:
+        opening = ("[system] Reconnected. Say one short line that you are back, then continue "
+                   "from this state. Do not list the draft again. ")
+    return (opening + "A read-back that was open is closed: never call anything confirmed or "
+            "approved unless this context says so. Authoritative job context: " + context_json)
 
 
 class SocketPorts:
@@ -221,7 +224,7 @@ class SocketPorts:
                 context = tools.get_job_context(conn, self.rt.actor_id, self.rt.work_order_id)
                 if isinstance(context, ToolError):
                     raise PermissionError(context.message)
-                return resume_summary(context.model_dump_json())
+                return resume_summary(context.model_dump_json(), reason)
         summary = await asyncio.to_thread(run)
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary

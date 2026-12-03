@@ -438,3 +438,34 @@ Live verification completed against Company `CoolServ` (`abbr: CS`) with `ERP_MO
 - `ruff check services/ tests/` and `mypy services/core` (88 files): passed.
 - Python suite (`pytest tests/unit tests/voice tests/erp tests/integrity -q`): `917 passed`.
 - Web: `make web-lint`, `make web-test` (21 files, 107 passed), `make web-build`: passed.
+
+## Voice UX release 1: speech rules, waiting for the manager, live measurement (4 Dec 2026)
+
+### What changed (Voice)
+- `services/core/voice/prompt.py`: rules for short turns, same language as the technician, no ids or amounts aloud (except the read-back), no echo, one short acknowledgement, say what is happening while waiting and stay silent while the manager decides, two-step "not understood" recovery, a one-time hint when the technician says only "haan" or "ok", and silence after "haan confirm" until the server reports the result. The safety lines are unchanged and are now also tested: no commit tool, never say "approved", "confirmed" or "saved" before a tool reply or `[system]` message, read-back spoken word for word. The prompt grew from about 1,150 to 2,600 characters (about 350 more tokens, a little over the plan's 300; the test caps it at 2,800). `tests/voice/test_prompt.py` checks each rule.
+- `reducer.py`: no idle close while the phase is `AWAITING_APPROVAL`. The idle timer (120 s) is replaced there by `WAITING_LIMIT_S` (30 minutes) counted from the start of the wait and kept across Live renewals, so a technician waiting for a manager keeps the session. Drafting still closes after 120 s. The close reason is `waiting_timeout`.
+- `socket.py`: the first turn of a new Live session (`resume_summary`) is built from Postgres (`get_job_context`) and now says how to continue: greet briefly on a first connect, say one short "I am back" line on a reconnect, never repeat the draft, never call anything confirmed. A browser that reconnects with a new hello already gets a new session and a fresh summary; an old window is never reused.
+- Bug found by the live run and fixed in `reducer.py`: when the read-back turn ended with a tool call, the model stays "busy" for a 3 s grace period. If the browser reported playback done inside that period, the window never armed, and the technician's "haan confirm" then counted as a barge-in. This fails safe, but it made voice confirmation depend on timing. `settle` now re-checks arming when the grace ends (`test_playback_ending_during_the_tool_grace_still_arms_once_the_grace_runs_out`).
+- The confirm phrases are unchanged. A bare "haan" or "ok" is still refused.
+
+### Live measurement of the hero request
+Method: the local Core app on a throwaway Postgres database seeded with the demo data, the real `/v1/voice` route, real ADK and `gemini-3.8-live` (project `vaani-field-copilot-2026`, `asia-south1`, Application Default Credentials). A scripted client played the technician: macOS `say` voices Lekha (Hindi), Geeta (Telugu) and Aman, 16 kHz mono PCM in real time, and played the manager (approve through `/v1/drafts/{id}/approve`). The client acknowledged playback only after the real playing time of the audio. Utterances: request for valve, sensor and 3 kg gas; "valve theek hai, sirf sensor"; "gas 2.5 kilo" (Telugu voice); "haan, depot se lo" when the agent asked about the gas source; then "haan confirm" after the read-back. The correction after approval and the cancellation were not scripted. The probe scripts are not committed. About 28 short runs in all, 3 per row below counted (earlier runs found the probe and arming problems above).
+
+| Run | Agent turns | Agent speech units | Spoken words | Words without the 37 word read-back | Audio (s) | Committed |
+|---|---|---|---|---|---|---|
+| before 1 | 7 | 7 | 87 | 50 | 34 | yes |
+| before 2 | 6 | 6 | 97 | 60 | 36 | yes |
+| before 3 | 6 | 6 | 112 | 75 | 43 | yes |
+| after 1 | 7 | 8 | 86 | 49 | 33 | yes |
+| after 2 | 9 | 10 | 141 | 104 | 49 | yes |
+| after 3 | 5 | 4 | 59 | 22 | 26 | yes |
+
+"Turn" is a stretch of agent speech answering one input (a technician utterance, the manager's decision). "Before" uses the old prompt with the reducer fix, so both sides commit. Means: turns 6.3 before, 7.0 after; words 99 before, 95 after; words without the read-back 62 before, 58 after; words per speech unit outside the read-back 11.8 before, 8.6 after.
+
+Reading: the sentences are shorter and the greeting is in Hinglish ("Aaj kya change karna hai?"), and in the best run the agent spoke 22 words besides the read-back (59 in all against 87 to 112). But with 3 runs per row the variance is larger than the effect on turns and total words. The run with 9 turns is the model asking where to take the gas from, twice, which the plan's T-8 (default the only source) would remove. Turn count will not fall much from the prompt alone.
+
+Surprises:
+- The model sometimes still speaks after "haan confirm" before the server result ("Abhi process ho raha hai"), so that rule is followed most but not always.
+- It spoke the near-confirm hint once after "Haan, confirm." when no read-back had been played, because the model does not know whether a window is armed. A hint event from the reducer would fix that (it needs a message, so a change request, not done).
+- Gemini output transcripts sometimes contain the text `<no speech>{pause}` and, once, a leaked sentence ("This is an automated request for the purpose of translation"). The probe dropped the first; neither is filtered in the product.
+- `get_job_context` carries no technician language, so the first greeting is Hinglish for everyone until the technician speaks.
