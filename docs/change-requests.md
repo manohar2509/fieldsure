@@ -19,6 +19,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 12 | `FORBIDDEN` error code (`contracts.py`) | Approved 3 Dec 2026, applied in Core M2 |
 | 13 | Unique index on outbox (work order, seq) | Approved 3 Dec 2026, applied in Core M2 |
 | 14 | Bind playback completion and failure to the read-back window | Implemented safety correction, 3 Dec 2026; architecture section 18.10 |
+| 15 | Cancellation references/hash, proposal fields, compensation receipt and manager FYI event | Approved explicitly by owner 3 Dec 2026; implementation in progress; see M3-CONTRACT.md |
+| 16 | Quantity-aware ERP reservation release and draft quotation amendment | Approved explicitly by owner 3 Dec 2026; implementation in progress; see M3-CONTRACT.md |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -251,3 +253,24 @@ Safety audit found that an unbound `playback_done` could acknowledge a replaced 
 The server sends `playback {id}` with the confirmation nonce after flushing old playback. The browser echoes `playback_done {id}` or `playback_failed {id, reason: "overflow"}`. `id` is a string for a read-back and `null` for generic speech. A missing id is invalid. Null or an old id never arms an active window. The browser tags worklet events by generation, latches overflow, flushes and ignores tail audio until a new marker. The server closes a failed window without inventing user speech.
 
 The voice tool waits until the current window's marker has been sent before returning read-back text to the model. After repeated failures, the server creates a fresh validated unarmed window for the read-back card. That local recovery window is tap-only, so trailing audio and transcripts cannot arm it. No database schema, approval binding or commit interface changes.
+
+## 15 and 16. M3 cancellation interfaces, proposed 3 December 2026
+
+The owner authorized merging M2 into main and starting M3. Main is now at
+`dcd8912`; that instruction does not silently approve a new frozen interface shape.
+[M3-CONTRACT.md](M3-CONTRACT.md) specifies the concrete additions for review.
+
+Request 15 changes frozen `contracts.py`, `events.py` and `docs/api.md` to bind
+cancellation to exact original reservation references and revisions, expose
+released/revised values, and notify managers without requesting approval for a
+reduction. Preserve old authorisation hashes and receipt parsing.
+
+Request 16 adds `release_quantity` and `amend_quotation` to frozen `erp/base.py`.
+Absolute expected/target state, original document identity and atomic event markers
+make partial compensation/retries safe. Legacy release remains unchanged. See the
+contract for full signatures, native ERPNext strategy and explicit live limits.
+
+The owner explicitly approved requests 15 and 16 after reviewing this proposal on
+3 December 2026. Frozen implementation may now proceed within these shapes. Native
+ERP marker provisioning and cloud deployment remain separate actions; neither is
+performed or authorized by this contract approval.

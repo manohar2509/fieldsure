@@ -1,5 +1,18 @@
 # M2 to M3 handoff, 3 December 2026
 
+## Subsequent execution checkpoint
+
+The owner subsequently requested the merge and M3 start. M2 was merged and pushed
+to main at `dcd8912`; the branch was also published. The 807 Python/101 Web tests,
+lint/type checks and Web build passed again before merge. Remote GitHub CI could
+not be inspected because the CLI is signed out. Cloud Build returned no global or
+`asia-south1` triggers; no cloud deployment was run.
+
+Current work is on `codex/m3-integration`. See [M3-CONTRACT.md](M3-CONTRACT.md) for
+the proposed concrete cancellation boundary and requests 15/16. Frozen interface
+approval and the live M2 gate remain outstanding. The recommendation and original
+checkpoint below are retained as history.
+
 ## Decision and next steps
 
 Recommendation: publish `codex/m2-integration` for backup and review, run GitHub

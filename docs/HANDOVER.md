@@ -1,5 +1,19 @@
 # Handover: read this first
 
+## M3 started, 3 Dec 2026
+
+M2 is merged and pushed to main at `dcd8912`. Local checks were rerun: 807 Python
+tests, 101 Web tests, lint/type checks and Web build passed. GitHub CLI was signed
+out, so remote CI was not verified. Cloud Build trigger lists returned no triggers
+globally or in `asia-south1`; no cloud deployment was performed.
+
+M3 work starts on `codex/m3-integration`. Read
+[the concrete cancellation contract](M3-CONTRACT.md), requests 15/16 and
+[the transition handoff](M2-M3-HANDOFF.md). The owner explicitly approved frozen
+requests 15/16; cancellation implementation and numeric speech fixes are starting in new
+isolated worktrees. M2 live acceptance remains open. Do not mark M3 complete or
+start completion/invoicing based on this checkpoint.
+
 ## Current implementation checkpoint, 3 Dec 2026
 
 Read [the M2 to M3 transition handoff](M2-M3-HANDOFF.md) for the merge

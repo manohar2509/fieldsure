@@ -4,6 +4,11 @@ Each milestone ends with a working deploy on staging and a passing smoke test. A
 
 ## Current checkpoint, 3 December 2026
 
+Update: M2 was merged and pushed to main at `dcd8912`; M3 has started on
+`codex/m3-integration`. [The M3 contract](M3-CONTRACT.md) proposes cancellation
+interfaces for owner review (requests 15/16). Independent policy and speech fixes
+can proceed while frozen changes await approval. Live M2 acceptance is still open.
+
 M1 is merged on remote main. M2 is implemented and verified locally on
 `codex/m2-integration`; staging, spoken Gemini and live ERPNext acceptance remain
 open. See [the M2 to M3 handoff](M2-M3-HANDOFF.md) for the publication/merge
