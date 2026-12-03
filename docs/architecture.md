@@ -428,3 +428,12 @@ An unarmed window expires 120 s after `prepare_confirmation` and an armed one 30
 2. **Read-back language.** The text is English in M2. The model is told to speak it as given, so a Hindi or Telugu technician hears English part names and numbers. Localised templates are possible later and only change the text and `critical`.
 3. **One id per commit.** `receipt_id` equals `operation_id`; there is no short label like `R-4412-1`. A label can be derived from the work order and the commit count if the screens want one.
 4. **Approval notes** are kept in the audit log and sent in `approval.decided`, not in a column. A screen that loads late shows the decision but not the note.
+
+### Worker M2 record keys clarification (3 Dec 2026)
+
+A reservation is one ERP record per reserved line. Its lookup key is
+`{event_id}:reservation:{line_no}`, preserving two distinct reservations when an operation
+contains both a sensor and gas. Quotation and visit use `{event_id}:quotation` and
+`{event_id}:visit`. The operation's outbox event id remains unchanged. An operation with no
+billable lines creates no quotation. Procurement lines (`reserve: false`) are recorded under
+`unsupported_procurement` in `erp_ref`; M2 does not create a purchase request.

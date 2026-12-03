@@ -233,3 +233,57 @@ Microphone: the browser asks for permission on "Start talking" and needs HTTPS o
 Capture is a 16 kHz mono AudioWorklet with echo cancellation, noise suppression and automatic gain
 on. Playback is a 24 kHz worklet with a 1.5 s bound. If the technician speaks while the reply plays,
 the browser empties the playback queue at once and then sends `interrupt`.
+
+## Worker M2 local delivery and ERP setup (3 Dec 2026)
+
+The Worker starts an outbox poller when `DATABASE_URL` is set. It reads only committed outbox
+snapshots for ERP writes, serialises duplicate deliveries on the row lock, and blocks a later
+work-order sequence until every predecessor is `SYNCED`. Permanent adapter rejections become
+`FAILED`; transient errors remain `PENDING` with attempts and last error persisted. Local retries
+back off from 2 to 300 seconds. The cooldown is process-local; restarting retries safely through
+the ERP lookup keys. `OUTBOX_POLLER_ENABLED=false` disables scanning for tests or task-only runs.
+
+For Cloud Tasks delivery, set `TASKS_QUEUE_PATH` to the existing queue's full resource path,
+`WORKER_URL` to its service origin, and `TASKS_INVOKER_EMAIL`. Existing OIDC settings
+`TASKS_OIDC_AUDIENCE` and `TASKS_INVOKER_EMAIL` protect `/tasks/sync`. The poller enqueues pending
+ids; `/tasks/sync` accepts `{"event_id":"OP-...:authorise"}`. Retryable delivery returns 503 with
+`Retry-After`; configure the existing queue's retry policy for exponential backoff. With no queue
+configured, the poller calls the same dispatcher directly. Scanning recovers lost commit
+notifications. Cloud Run needs CPU allocated between requests for this polling mode, as planned.
+
+Real ERP mode requires the existing `ERP_BASE_URL`, `ERP_API_KEY` and `ERP_API_SECRET` environment
+variables for the ERP service account. Gemini and Google calls still use service-account ADC.
+ERP items and warehouses must use FieldSure ids, with grams or whole pieces as their stock UOM.
+Customers and serial numbers must be seeded under the snapshot ids. Create a **unique**
+`fieldsure_event_id` custom field on Stock Reservation Entry, Quotation and Maintenance Visit;
+ERP uniqueness closes an overlapping timeout/retry race as well as lookup-before-create.
+
+ERPNext v15 Stock Reservation Entry requires a Sales Order and its child-row id. It cannot use a
+FieldSure work order or Maintenance Visit as a voucher. Before real authorisation, create the
+matching ERP Sales Order items and set `ERP_RESERVATION_BINDINGS_JSON`, for example:
+
+```json
+{"WO-4412:PT-01:DEPOT-MADHAPUR":{"voucher_no":"SO-001","voucher_detail_no":"so-item-1",
+"company":"CoolServ","stock_uom":"Nos","available_qty":1,"voucher_qty":1}}
+```
+
+Add one binding for each reserved work-order/part/warehouse, including gas with the ERP's gram UOM.
+Values must describe real ERP records and whole quantities. Missing, fractional or insufficient
+binding metadata causes explicit `FAILED` delivery before creating that reservation. ERPNext
+rechecks availability when accepting a submitted reservation. This mapping is deployment
+configuration, not authority supplied by the model. Source: [ERPNext v15 mandatory reservation
+fields](https://github.com/frappe/erpnext/blob/version-15/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py)
+and [allowed voucher type](https://github.com/frappe/erpnext/blob/version-15/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.json).
+
+M2 creates separate reservation lookup keys ending `:reservation:{line_no}`, quotation and visit
+keys ending `:quotation` and `:visit`. Covered-only operations skip the quotation. Procurement lines
+have no reservation or purchase request; their line numbers are recorded as `unsupported_procurement`
+in the outbox ERP references. A quotation may still estimate a billable procurement line.
+
+Validation used real local Postgres and fake ERP/HTTP transports only. Actual ERPNext record
+acceptance, ERP seed bindings, queue settings and staging end-to-end delivery remain deployment
+checks; no cloud resources or live ERP records were changed.
+
+Worker validation at the M2 branch: `make lint` passed; `make test` passed 523 tests; the full
+real-Postgres selection passed 158 tests. Subsequent focused ERP regression tests passed 58 tests,
+including additional unknown-outcome recovery and queue-isolation cases. No live ERP calls.
