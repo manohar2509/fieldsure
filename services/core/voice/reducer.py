@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Literal
 
 from services.core.domain.contracts import ErrorCode
 from services.core.domain.state.gate import check_gate
@@ -177,7 +177,7 @@ class _Run:
         if count >= MAX_READBACK_TRIES:
             self.do(m.ShowTapConfirm(reason))
 
-    def confirm(self, w: Window, source: str) -> None:
+    def confirm(self, w: Window, source: Literal["voice", "tap", "push_to_talk"]) -> None:
         self.do(m.SubmitConfirmation(w.nonce, w.draft_id, w.version, self.s.turn, source))
         self.set(window=None, committing=True, readback_text="")
 

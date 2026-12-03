@@ -109,9 +109,8 @@ async def test_real_published_window_reaches_only_its_gateway(rt, monkeypatch):
 
 
 async def test_m2_wrappers_bind_approval_and_material_correction_to_new_version(rt):
-    from services.core.workflows.approvals import decide
-
     from services.core.domain.results import ApprovalDecisionRequest
+    from services.core.workflows.approvals import decide
 
     tools = {fn.__name__: fn for fn in make_tools(rt)}
     patched = await tools["apply_draft_patch"](0, add=[
@@ -125,12 +124,12 @@ async def test_m2_wrappers_bind_approval_and_material_correction_to_new_version(
     repeated = await tools["request_approval"](version)
     assert repeated["ok"] and repeated["already_requested"]
     refused = await tools["prepare_confirmation"](version)
-    assert refused["code"] == "APPROVAL_REQUIRED"
+    assert refused["code"] == "ILLEGAL_STATE"  # awaiting-manager phase forbids preparation
     with rt.begin() as conn:
         draft = store.current_draft(conn, rt.work_order_id)
         approved = decide(conn, "M-03", draft.id, ApprovalDecisionRequest(
             version=version, hash=patched["canonical_hash"], decision="approved"))
-        assert approved.ok
+        assert approved["ok"]
     prompt = await tools["prepare_confirmation"](version)
     assert prompt["ok"]
     changed = await tools["apply_draft_patch"](version, set_qty={"RF-410A": 2000})
@@ -141,3 +140,11 @@ async def test_m2_wrappers_bind_approval_and_material_correction_to_new_version(
     assert fresh["code"] == "APPROVAL_REQUIRED"  # repeat-repair review survives the lower charge
     with rt.begin() as conn:
         assert conn.execute(select(confirmations.c.closed)).scalar_one()
+
+
+async def test_status_wrapper_can_read_idle_job_and_refuses_foreign_operation(rt):
+    status = {fn.__name__: fn for fn in make_tools(rt)}["get_operation_status"]
+    reply = await status()
+    assert reply["ok"] and reply["phase"] == "IDLE" and reply["receipt"] is None
+    foreign = await status("OP-foreign")
+    assert foreign["code"] == "NOT_ASSIGNED"

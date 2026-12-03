@@ -216,12 +216,9 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
             with rt.begin() as conn:
                 phase, version, draft_id = _phase_and_version(rt, conn)
-                if operation_id is None and draft_id is None:
-                    return _json(ToolError(code=ErrorCode.NOT_ASSIGNED,
-                                           message="No operation for this job"), phase)
                 request = GetOperationStatus(ctx=ctx(draft_id, version),
-                                             operation_id=(operation_id or
-                                                           operation_id_for(str(draft_id))))
+                                             operation_id=(operation_id or (
+                                                 operation_id_for(draft_id) if draft_id else "")))
                 result = tools.get_operation_status(
                     conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
                 return _json(result, phase)
