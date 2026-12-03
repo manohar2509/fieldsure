@@ -32,8 +32,16 @@ export function DraftCard({ draft }: { draft: DraftModel }) {
           <tbody>
             {draft.lines.map((line) => (
               <tr key={line.partId}>
-                <th scope="row">{line.partId}</th>
-                <td className="num">{line.qty}</td>
+                <th scope="row">
+                  {line.name}
+                  <small className="muted part-detail">
+                    {line.partId}
+                    {line.source ? ` · ${line.source}` : ""}
+                  </small>
+                </th>
+                <td className="num">
+                  {line.qty} {line.unit}
+                </td>
                 <td>{line.coverage}</td>
                 <td className="num">{line.amount}</td>
               </tr>

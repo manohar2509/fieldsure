@@ -42,7 +42,7 @@ describe("Ops screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
     expect(await screen.findByText("₹5,000.00")).toBeInTheDocument();
     expect(screen.getByText("₹25,000.00")).toBeInTheDocument();
-    expect(await screen.findByText("RF-410A", { selector: "th" })).toBeInTheDocument();
+    expect(await screen.findAllByText("RF-410A")).toHaveLength(2);
     expect(screen.getByRole("table", { name: "Stock" })).toBeInTheDocument();
   });
 });

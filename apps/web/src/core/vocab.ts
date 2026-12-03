@@ -50,6 +50,7 @@ export const TOOL_NAMES = [
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export const ERROR_CODES = [
+  "FORBIDDEN",
   "STALE_VERSION",
   "STALE_TURN",
   "STALE_SESSION",

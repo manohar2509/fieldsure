@@ -94,13 +94,10 @@ export function VoicePanel({ workOrderId, draft }: Props) {
       )}
       {state.tapReason !== null && draft && (
         <div className="banner">
-          <p>Voice confirmation did not go through. You can confirm this draft by tapping.</p>
-          <button
-            type="button"
-            onClick={() => voice?.tapConfirm(draft.draftId, draft.version, draft.canonicalHash)}
-          >
-            Confirm version {draft.version}
-          </button>
+          <p>
+            Voice confirmation did not go through. Review the server read-back card below before
+            tapping to confirm.
+          </p>
         </div>
       )}
       {state.transcript.length > 0 && (

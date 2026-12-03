@@ -12,7 +12,7 @@ export const PHASE_LABEL: Record<Phase, string> = {
   APPROVED: "Approved, waiting for read-back",
   READING_BACK: "Reading back",
   AWAITING_CONFIRMATION: "Waiting for your confirmation",
-  COMMITTED: "Done",
+  COMMITTED: "Repair authorised",
   CLOSED: "Closed",
 };
 
@@ -27,6 +27,9 @@ export const BLOCKING_PHASES: readonly Phase[] = ["AWAITING_APPROVAL"];
 
 export interface LineRow {
   partId: string;
+  name: string;
+  unit: string;
+  source: string | null;
   qty: number;
   coverage: string;
   billable: boolean;
@@ -63,6 +66,9 @@ export function toDraftModel(view: DraftView): DraftModel {
     blocking: phase !== null && BLOCKING_PHASES.includes(phase),
     lines: view.lines.map((line) => ({
       partId: line.part_id,
+      name: line.name,
+      unit: line.unit,
+      source: line.warehouse_id ?? null,
       qty: line.qty,
       coverage: COVERAGE_LABEL[line.coverage],
       billable: line.billable,

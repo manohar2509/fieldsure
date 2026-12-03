@@ -9,7 +9,7 @@ describe("Tech screen", () => {
     renderWith(fakes(), <Tech />);
     expect(await screen.findByText("RF-410A")).toBeInTheDocument();
     expect(screen.getAllByText("₹9,600.00")).toHaveLength(2);
-    expect(screen.getByText("3000")).toBeInTheDocument();
+    expect(screen.getByText("3000 g")).toBeInTheDocument();
     expect(screen.getByText("Customer pays", { selector: "td" })).toBeInTheDocument();
     expect(screen.getByText(/Version 2/)).toHaveTextContent("hash 01234567");
   });
@@ -82,7 +82,7 @@ describe("Tech screen", () => {
     expect(fake.voice.pttUp).toHaveBeenCalled();
   });
 
-  it("offers a tap confirmation bound to the version and hash when the server asks", async () => {
+  it("asks the technician to review the server card when voice confirmation fails", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
     await screen.findByText("RF-410A");
@@ -94,8 +94,8 @@ describe("Tech screen", () => {
       type: "server",
       message: { type: "show_tap", reason: "readback_failed" },
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Confirm version 2" }));
-    expect(fake.voice.tapConfirm).toHaveBeenCalledWith("D-1", 2, "0123456789abcdef0123");
+    expect(await screen.findByText(/Review the server read-back card below/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Confirm version/ })).not.toBeInTheDocument();
   });
 
   it("stops the voice session when leaving the screen", async () => {

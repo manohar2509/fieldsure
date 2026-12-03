@@ -2,7 +2,14 @@ import { act, render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
-import type { Api, DraftView, JobContext, JobSummary } from "../core/api";
+import type {
+  Api,
+  ApprovalItem,
+  DraftView,
+  JobContext,
+  JobSummary,
+  ReceiptView,
+} from "../core/api";
 import type { CoreEvent, StreamHandlers } from "../core/sse";
 import { ServicesProvider, type Services, type VoiceController } from "../services";
 import type { VoiceAction } from "../voice/voiceState";
@@ -32,6 +39,8 @@ export const draft = (over: Partial<DraftView> = {}): DraftView => ({
   lines: [
     {
       part_id: "RF-410A",
+      name: "R410A refrigerant gas",
+      unit: "g",
       qty: 3000,
       billable: true,
       coverage: "excluded",
@@ -58,11 +67,68 @@ export const context = (): JobContext => ({
   coverage: [{ part_id: "PT-01", covered: true }],
   tech_cap_paise: 500000,
   client_preapproval_cap_paise: 2500000,
-  stock: [{ warehouse_id: "V-17", warehouse_kind: "van", part_id: "RF-410A", available: 5000 }],
+  stock: [
+    {
+      warehouse_id: "V-17",
+      warehouse_kind: "van",
+      part_id: "RF-410A",
+      name: "R410A refrigerant gas",
+      unit: "g",
+      available: 5000,
+    },
+  ],
   draft_id: "D-1",
   draft_version: 2,
   phase: "DRAFTING",
   allowed_tools: [],
+});
+
+export const approval = (over: Partial<ApprovalItem> = {}): ApprovalItem => ({
+  draft_id: "D-1",
+  work_order_id: "WO-4412",
+  version: 2,
+  canonical_hash: "0123456789abcdef0123",
+  technician_id: "T-17",
+  client_name: "Aurora Mall",
+  serial_no: "VRF-02",
+  requested_at: "2026-12-03T10:00:00Z",
+  reasons: [
+    {
+      rule: "R08",
+      severity: "warn",
+      code: "TECH_CAP_EXCEEDED",
+      message: "Customer charge exceeds technician limit",
+    },
+  ],
+  lines: draft().lines.map((line) => ({ ...line, qty: 2000, amount_paise: 640000 })),
+  total_paise: 640000,
+  caps: { tech_cap_paise: 300000, client_cap_paise: 800000, committed_paise: 0 },
+  ...over,
+});
+
+export const receipt = (over: Partial<ReceiptView> = {}): ReceiptView => ({
+  ok: true,
+  work_order_id: "WO-4412",
+  draft_id: "D-1",
+  outcome: "REPAIR_AUTHORISED",
+  committed_at: "2026-12-03T10:05:00Z",
+  receipt: {
+    operation_id: "OP-D-1",
+    kind: "authorise",
+    version: 2,
+    total_paise: 640000,
+    lines: draft().lines.map((line) => ({ ...line, qty: 2000, amount_paise: 640000 })),
+    erp_status: "PENDING",
+  },
+  erp: {
+    status: "PENDING",
+    event_id: "OP-D-1:authorise",
+    attempts: 0,
+    erp_ref: null,
+    last_error: null,
+    synced_at: null,
+  },
+  ...over,
 });
 
 export interface Fakes {
@@ -76,6 +142,23 @@ export interface Fakes {
 
 export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fakes {
   const api = {
+    listApprovals: vi.fn().mockResolvedValue({ ok: true, items: [approval()] }),
+    decideApproval: vi.fn().mockResolvedValue({
+      ok: true,
+      draft_id: "D-1",
+      version: 2,
+      canonical_hash: "0123456789abcdef0123",
+      decision: "approved",
+      phase: "APPROVED",
+      allowed_tools: ["prepare_confirmation"],
+    }),
+    confirm: vi.fn().mockResolvedValue({
+      ok: true,
+      replayed: false,
+      outcome: "REPAIR_AUTHORISED",
+      receipt: receipt().receipt,
+    }),
+    getReceipt: vi.fn().mockResolvedValue(receipt()),
     listJobs: vi.fn().mockResolvedValue(opts.jobs ?? [job()]),
     getJob: vi.fn().mockResolvedValue(context()),
     getDraft: vi.fn().mockResolvedValue(opts.draft ?? draft()),

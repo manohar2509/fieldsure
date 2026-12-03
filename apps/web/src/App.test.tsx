@@ -1,9 +1,43 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { job } from "./test/fakes";
 import { App } from "./App";
 
 describe("App", () => {
+  it("discards the previous identity's job data when the token changes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, options: RequestInit) => {
+        if (url === "/v1/events") return new Promise(() => {});
+        const auth = (options.headers as Record<string, string>).Authorization;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              job({
+                client_name: auth === "Bearer first" ? "First client" : "Second client",
+                draft_id: null,
+              }),
+            ]),
+            { status: 200 },
+          ),
+        );
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/tech"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await userEvent.type(screen.getByLabelText(/Dev token/), "first");
+    await userEvent.click(screen.getByRole("button", { name: "Use token" }));
+    await screen.findAllByText(/First client/);
+    await userEvent.type(screen.getByLabelText(/Dev token/), "second");
+    await userEvent.click(screen.getByRole("button", { name: "Use token" }));
+    await screen.findAllByText(/Second client/);
+    expect(screen.queryByText(/First client/)).not.toBeInTheDocument();
+  });
   it("asks for a dev token before loading anything", () => {
     render(
       <MemoryRouter initialEntries={["/ops"]}>

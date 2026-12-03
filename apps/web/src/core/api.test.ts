@@ -5,6 +5,31 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 describe("createApi", () => {
+  it("posts approval with the displayed hash and version, never identity fields", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(json({ ok: true }));
+    await createApi("tok", fetchFn).decideApproval("D/1", {
+      version: 5,
+      hash: "current",
+      decision: "approved",
+    });
+    expect(fetchFn).toHaveBeenCalledWith("/v1/drafts/D%2F1/approve", {
+      method: "POST",
+      body: JSON.stringify({ version: 5, hash: "current", decision: "approved" }),
+      headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+    });
+  });
+
+  it("preserves expired confirmation refusals rather than reporting success", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(
+        json({ ok: false, code: "CONFIRMATION_EXPIRED", message: "Request a new read-back" }, 409),
+      );
+    await expect(
+      createApi("tok", fetchFn).confirm("D-1", { version: 5, hash: "current" }),
+    ).rejects.toMatchObject({ code: "CONFIRMATION_EXPIRED", status: 409 });
+  });
+
   it("sends the token in the Authorization header, never in the URL", async () => {
     const fetchFn = vi.fn().mockResolvedValue(json([]));
     await createApi("tok", fetchFn).listJobs();

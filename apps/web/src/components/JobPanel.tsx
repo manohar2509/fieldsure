@@ -31,8 +31,13 @@ export function JobPanel({ job }: { job: JobContext }) {
           {job.stock.map((line) => (
             <tr key={`${line.warehouse_id}-${line.part_id}`}>
               <th scope="row">{line.warehouse_id}</th>
-              <td>{line.part_id}</td>
-              <td className="num">{line.available}</td>
+              <td>
+                {line.name}
+                <small className="muted part-detail">{line.part_id}</small>
+              </td>
+              <td className="num">
+                {line.available} {line.unit}
+              </td>
             </tr>
           ))}
         </tbody>

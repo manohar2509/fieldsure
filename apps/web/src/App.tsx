@@ -45,6 +45,7 @@ export function App() {
     <ServicesFromToken token={token}>
       <header className="top">
         <h1>FieldSure</h1>
+        <span className="chip">Synthetic demo data</span>
         <nav aria-label="Screens">
           <NavLink to="/tech">Technician</NavLink>
           <NavLink to="/manager">Manager</NavLink>

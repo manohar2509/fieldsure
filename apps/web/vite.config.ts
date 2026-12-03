@@ -1,10 +1,9 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// In development the browser talks only to the Vite server. `/v1/voice` goes to the fake voice
-// server (the real socket is not on main yet) and the rest of `/v1` goes to fieldsure-core.
+// The browser talks only to Vite. Set VOICE_URL=ws://localhost:8788 to use the explicit fake.
 const core = process.env.CORE_URL ?? "http://localhost:8000";
-const voice = process.env.VOICE_URL ?? "ws://localhost:8788";
+const voice = process.env.VOICE_URL ?? core.replace(/^http/, "ws");
 
 export default defineConfig({
   plugins: [react()],

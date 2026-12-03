@@ -2,6 +2,7 @@ import { useReducer, useRef, useState } from "react";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
 import { JobPanel } from "../components/JobPanel";
+import { ReceiptPanel } from "../components/ReceiptPanel";
 import { toDraftModel } from "../core/draftModel";
 import { shouldReload } from "../core/liveRefresh";
 import { addRow, toTraceRow } from "../core/trace";
@@ -78,6 +79,9 @@ export function Ops() {
         {jobs.data && <JobList jobs={jobs.data} selectedId={chosen} onSelect={setChosen} />}
         {context.data && <JobPanel job={context.data} />}
         {draft.data && <DraftCard draft={toDraftModel(draft.data)} />}
+        {draft.data?.phase === "COMMITTED" && (
+          <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick} />
+        )}
       </section>
     </main>
   );

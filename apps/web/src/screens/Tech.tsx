@@ -1,17 +1,20 @@
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
 import { VoicePanel } from "../components/VoicePanel";
+import { ReadbackCard } from "../components/ReadbackCard";
+import { ReceiptPanel } from "../components/ReceiptPanel";
 import { toDraftModel } from "../core/draftModel";
 import { useDraft, useJobs, useReloadTick } from "../hooks";
 
 export function Tech() {
   const { tick, status } = useReloadTick();
-  const jobs = useJobs(tick);
+  const [refresh, reload] = useReducer((n: number) => n + 1, 0);
+  const jobs = useJobs(tick + refresh);
   const [chosen, setChosen] = useState<string | null>(null);
   const selectedId = chosen ?? jobs.data?.[0]?.work_order_id ?? null;
   const job = jobs.data?.find((j) => j.work_order_id === selectedId) ?? null;
-  const draft = useDraft(job?.draft_id, tick);
+  const draft = useDraft(job?.draft_id, tick + refresh);
   const model = draft.data ? toDraftModel(draft.data) : null;
 
   return (
@@ -31,6 +34,17 @@ export function Tech() {
           </h2>
           <p className="muted">Asset {job.serial_no}</p>
           <VoicePanel key={job.work_order_id} workOrderId={job.work_order_id} draft={model} />
+          {draft.data && (
+            <ReadbackCard
+              key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}
+              draft={draft.data}
+              connected={status === "open" && !draft.error}
+              onConfirmed={reload}
+            />
+          )}
+          {draft.data?.phase === "COMMITTED" && (
+            <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick + refresh} />
+          )}
           {draft.error && (
             <p className="error" role="alert">
               {draft.error}

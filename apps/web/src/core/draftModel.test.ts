@@ -14,6 +14,8 @@ const view = (over: Partial<DraftView> = {}): DraftView => ({
   lines: [
     {
       part_id: "RF-410A",
+      name: "R410A refrigerant gas",
+      unit: "g",
       qty: 3000,
       billable: true,
       coverage: "excluded",
@@ -22,6 +24,8 @@ const view = (over: Partial<DraftView> = {}): DraftView => ({
     },
     {
       part_id: "PT-01",
+      name: "Pressure transducer",
+      unit: "pc",
       qty: 1,
       billable: false,
       coverage: "covered",

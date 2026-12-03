@@ -1,9 +1,24 @@
-import type { components } from "../api/schema.gen";
+import type { components, paths } from "../api/schema.gen";
 
 export type JobSummary = components["schemas"]["JobSummary"];
 export type JobContext = components["schemas"]["JobContext"];
 export type DraftView = components["schemas"]["DraftView"];
 export type DraftLine = components["schemas"]["DraftLine"];
+export type PendingApprovals =
+  paths["/v1/approvals"]["get"]["responses"][200]["content"]["application/json"];
+export type ApprovalItem = PendingApprovals["items"][number];
+export type ApprovalDecision = NonNullable<
+  paths["/v1/drafts/{draft_id}/approve"]["post"]["requestBody"]
+>["content"]["application/json"];
+export type ApprovalReply =
+  paths["/v1/drafts/{draft_id}/approve"]["post"]["responses"][200]["content"]["application/json"];
+export type ConfirmationRequest = NonNullable<
+  paths["/v1/drafts/{draft_id}/confirm"]["post"]["requestBody"]
+>["content"]["application/json"];
+export type CommitReply =
+  paths["/v1/drafts/{draft_id}/confirm"]["post"]["responses"][200]["content"]["application/json"];
+export type ReceiptView =
+  paths["/v1/receipts/{operation_id}"]["get"]["responses"][200]["content"]["application/json"];
 
 // Core's error body (docs/api.md). Routes answer 401 and 403 with FastAPI's `{detail}` instead.
 export class ApiError extends Error {
@@ -20,12 +35,20 @@ export interface Api {
   listJobs(): Promise<JobSummary[]>;
   getJob(workOrderId: string): Promise<JobContext>;
   getDraft(draftId: string): Promise<DraftView>;
+  listApprovals(): Promise<PendingApprovals>;
+  decideApproval(draftId: string, decision: ApprovalDecision): Promise<ApprovalReply>;
+  confirm(draftId: string, request: ConfirmationRequest): Promise<CommitReply>;
+  getReceipt(operationId: string): Promise<ReceiptView>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
-  async function get<T>(path: string): Promise<T> {
+  async function request<T>(path: string, body?: unknown): Promise<T> {
     const response = await fetchFn(`/v1${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
     });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as {
@@ -43,8 +66,12 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
   }
 
   return {
-    listJobs: () => get("/jobs"),
-    getJob: (id) => get(`/jobs/${encodeURIComponent(id)}`),
-    getDraft: (id) => get(`/drafts/${encodeURIComponent(id)}`),
+    listJobs: () => request("/jobs"),
+    getJob: (id) => request(`/jobs/${encodeURIComponent(id)}`),
+    getDraft: (id) => request(`/drafts/${encodeURIComponent(id)}`),
+    listApprovals: () => request("/approvals"),
+    decideApproval: (id, body) => request(`/drafts/${encodeURIComponent(id)}/approve`, body),
+    confirm: (id, body) => request(`/drafts/${encodeURIComponent(id)}/confirm`, body),
+    getReceipt: (id) => request(`/receipts/${encodeURIComponent(id)}`),
   };
 }
