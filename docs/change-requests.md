@@ -10,7 +10,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 3 | Error codes in ErrorCode | Approved 3 Dec 2026, applied in contracts.py |
 | 4 | Rule numbering | Approved 3 Dec 2026, applied (comments in contracts.py, docs) |
 | 5 | Money and versions in the canonical hash | Approved 3 Dec 2026, applied in contracts.py |
-| 6 | Tenant scoping | Open, recommendation below |
+| 6 | Tenant scoping | Decided 3 Dec 2026: single tenant, T23 dropped |
 | 7 | Phase is derived | Docs only, done |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
@@ -118,9 +118,10 @@ rate and amount from `contract_coverage`, `parts` and the contract's dates. Amou
 `qty * rate` in integer paise for billable lines and 0 for covered ones. Hashes stored before
 this change (only the seeded history draft) are not comparable with new ones.
 
-## 6. Tenant scoping (open)
+## 6. Tenant scoping - decided
 
 The spec says every entity is tenant-scoped and T23 tests a cross-tenant mutation. The frozen
-schema has no tenant column. Recommendation: keep one tenant (CoolServ Hyderabad) for the demo,
-drop T23, and keep the per-user and per-role checks that already exist. Needs the owner's
-decision before M2 tests are written.
+schema has no tenant column. **Decision (owner, 3 Dec 2026): one tenant (CoolServ Hyderabad) for
+the demo. T23 is dropped.** The per-user and per-role checks stay: a technician sees and changes
+only assigned jobs, only a manager approves, and the tests for those remain. Multi-tenant
+support would need a tenant column on every table and is not planned.

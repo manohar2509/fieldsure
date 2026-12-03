@@ -22,3 +22,5 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 `POST /tasks/sync`, `POST /tasks/report`, `POST /tasks/reconcile`, `GET /healthz`.
 
 Errors use `{ "ok": false, "code": "<ErrorCode>", "message": "...", "current_version": n }`. When the gate refuses a call, the error also carries `"phase"` and `"allowed_tools"` (what is legal in that phase). Both are optional.
+
+A job or draft that is not yours returns 404 with code `NOT_ASSIGNED`, the same body as one that does not exist, so ids cannot be probed. Read routes need a bearer token; without a database they return 503.
