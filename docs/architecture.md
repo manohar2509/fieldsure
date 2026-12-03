@@ -167,10 +167,20 @@ Instances stay stateless. Cloud Run session affinity is best effort, so a reconn
 
 ## 11. Security and identity
 
-- JWT with roles technician, manager, ops. Demo sign-in uses seeded users and short-lived tokens from a flagged endpoint. Google sign-in is optional later.
+- **Enterprise Invite + Google Sign-In**: no open self-signup. Ops provisions accounts (`name`, `email`, `role`, `phone`, role profile) with `status='invited'`. On first Google Sign-In (`POST /v1/auth/google`), Core verifies the Google ID token (`aud` + `email_verified=true`) via an auth adapter under `services/core/platform/gcp/`, matches normalized `lower(email)`, binds `google_sub` in `auth_identities`, and flips `status` to `'active'`. Unknown or `'disabled'` emails receive `403`.
+- **Bootstrap & Demo**: `BOOTSTRAP_OPS_EMAILS` (e.g. `chundurimanohar2509@gmail.com`) provisions initial `ops` accounts on first Google Sign-In. `POST /v1/auth/demo` is gated behind `DEMO_LOGIN_ENABLED=true` (local/demo only, never enabled in prod).
+- **Schema structure**:
+  - `organizations` (`id`, `name`, `slug`, `allowed_domains`, `status`, `created_at`; seeded with `ORG-DEFAULT` / `CoolServ`).
+  - `users` (core actor table keeping existing FK references: `id`, `org_id`, `email` unique lower, `name`, `phone`, `role`, `status`, `language`, `invited_by`, `created_at`, `last_login_at`).
+  - `auth_identities` (`id`, `user_id`, `provider` `google|demo`, `provider_sub`, `email_verified`, `created_at`; unique on `(provider, provider_sub)`).
+  - `refresh_sessions` (`id`, `user_id`, `token_hash` SHA-256, `expires_at`, `revoked_at`, `created_at`).
+  - `technician_profiles` (`user_id` PK, `van_warehouse_id`, `depot_warehouse_id`, `preferred_language`, `default_tech_cap_paise`, `employee_code`, `territory`).
+  - `manager_profiles` (`user_id` PK, `approval_limit_paise`, `region`, `notify_email`).
+- **Session persistence & JWT**: PyJWT HS256 (signing keys under 32 bytes refused). Browsers keep a 15-minute access JWT in memory (sent in `Authorization` header; web SSE uses `fetch`, not `EventSource`) plus an `HttpOnly; SameSite=Lax` refresh cookie (`POST /v1/auth/refresh`, `POST /v1/auth/logout`). Disabling a user revokes all their `refresh_sessions` rows.
+- **Strict Segregation of Duties**: `technician` only accesses `/tech` and `PATCH /v1/me/preferences` (`preferred_language`/`language`, `phone`); `manager` only accesses `/manager`; `ops` only accesses `/ops` (user management, work-order assignment, stock, reports, demo reset) and never views `/manager` or approves repairs.
+- **Account lifecycle guardrails**: while `invited`, Ops can edit the email or delete the invite; once `active`, email cannot be swapped to preserve `audit_log` history (Ops disables the user and invites a replacement).
 - Service accounts only: `fieldsure-core`, `fieldsure-worker`, `fieldsure-tasks-invoker`. Gemini through Application Default Credentials. No API keys, no secrets in the repo, synthetic data only.
 - The worker accepts only Cloud Tasks OIDC tokens.
-- JWT uses PyJWT. Signing keys under 32 bytes are refused. Browsers send the token in the Authorization header, so the web app reads SSE with `fetch`, not `EventSource`.
 
 ## 12. Scale and limits
 

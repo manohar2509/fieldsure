@@ -21,6 +21,7 @@ Nothing important lives only in a chat or in a tool's memory. A decision is not 
 6. Commit is one Postgres transaction with lock order: live session (shared), work order, draft, policy, inventory (sorted by id), confirmation. A unique operation id makes retries return the same receipt.
 7. ERP writes go only through the outbox (worker), carry `fieldsure_event_id`, and look up before creating.
 8. No secrets in the repo. Service accounts only, no API keys. Synthetic data only.
+9. Enterprise Auth and Segregation of Duties: no open self-signup. Accounts are Ops-invited (`status=invited|active|disabled`) and verified via Google Sign-In (`auth_identities`, token verified server-side behind `services/core/platform/gcp/`), with `BOOTSTRAP_OPS_EMAILS` for initial Ops bootstrap. Roles stay strictly isolated: `ops` never views `/manager` or approves repairs, `manager` never acts as `technician` or accesses `/ops`, and `technician` never accesses `/manager` or `/ops`. Browser sessions use a short-lived in-memory access JWT plus an `HttpOnly` refresh cookie backed by `refresh_sessions`; `DEMO_LOGIN_ENABLED` is never `true` in prod.
 
 ## Ownership (stay in your folders)
 | Area | Owns |

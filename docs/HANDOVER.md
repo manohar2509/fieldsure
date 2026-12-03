@@ -1,5 +1,10 @@
 # Handover: read this first
 
+## Enterprise Auth & Staging Checkpoint, 4 Dec 2026
+
+- **GCP Staging (`vaani-field-copilot-2026`, `asia-south1`)**: Cloud Build `a25fa7fb-9f19-49aa-abb6-80b6f1cb8623` passed lint, unit tests, real-Postgres integrity tests, Docker image builds/pushes, and Cloud SQL migration job `fieldsure-migrate-staging-9r7pc`. Both `fieldsure-core-staging` and `fieldsure-worker-staging` deployed (`Ready=True`, `RoutesReady=True`, Uvicorn listening on `8080`), but `*.run.app` / `*.a.run.app` requests currently return a Google Front End `404` before reaching the containers (investigate Cloud Run routing/networking in GCP console).
+- **Next Build Phase (Enterprise Auth, Roles, Sessions & User Management)**: approved by owner on 4 Dec 2026. See `docs/architecture.md` section 11, `docs/change-requests.md` item 17, and `AGENTS.md` rule 9. Initial Ops bootstrap email: `chundurimanohar2509@gmail.com`.
+
 ## M3 started, 3 Dec 2026
 
 M2 is merged and pushed to main at `dcd8912`. Local checks were rerun: 807 Python

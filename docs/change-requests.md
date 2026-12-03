@@ -21,6 +21,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 14 | Bind playback completion and failure to the read-back window | Implemented safety correction, 3 Dec 2026; architecture section 18.10 |
 | 15 | Cancellation references/hash, proposal fields, compensation receipt and manager FYI event | Approved explicitly by owner 3 Dec 2026; implementation in progress; see M3-CONTRACT.md |
 | 16 | Quantity-aware ERP reservation release and draft quotation amendment | Approved explicitly by owner 3 Dec 2026; implementation in progress; see M3-CONTRACT.md |
+| 17 | Enterprise auth, refresh sessions, role profiles and user management (`schema.sql`, `docs/api.md`) | Approved by owner 4 Dec 2026; ready for migration `0005` |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -274,3 +275,18 @@ The owner explicitly approved requests 15 and 16 after reviewing this proposal o
 3 December 2026. Frozen implementation may now proceed within these shapes. Native
 ERP marker provisioning and cloud deployment remain separate actions; neither is
 performed or authorized by this contract approval.
+
+## 17. Enterprise auth, refresh sessions, role profiles and user management (schema.sql, docs/api.md) - approved
+
+**What:** additive migration (`0005_enterprise_auth.py`) and new auth/profile/admin routes in `docs/api.md`:
+- `organizations` (`id`, `name`, `slug`, `allowed_domains`, `status`, `created_at`), seeded with `ORG-DEFAULT` (`CoolServ`).
+- `users` extended with `org_id`, `email` (unique `lower(email)`), `phone`, `status` (`invited | active | disabled`), `invited_by`, `created_at`, `last_login_at`.
+- `auth_identities` (`id`, `user_id`, `provider` `google|demo`, `provider_sub`, `email_verified`, `created_at`; unique `(provider, provider_sub)`).
+- `refresh_sessions` (`id`, `user_id`, `token_hash` SHA-256, `expires_at`, `revoked_at`, `created_at`).
+- `technician_profiles` (`user_id` PK, `van_warehouse_id`, `depot_warehouse_id`, `preferred_language`, `default_tech_cap_paise`, `employee_code`, `territory`).
+- `manager_profiles` (`user_id` PK, `approval_limit_paise`, `region`, `notify_email`).
+- Routes: `POST /v1/auth/google`, `POST /v1/auth/demo` (flagged `DEMO_LOGIN_ENABLED`), `POST /v1/auth/refresh`, `POST /v1/auth/logout`, `GET /v1/auth/me`, `PATCH /v1/me/preferences`, `GET/POST /v1/admin/users`, `PATCH /v1/admin/users/{id}`, `POST /v1/admin/work-orders/{id}/assign`.
+
+**Why:** FieldSure needs enterprise-grade onboarding (Ops-invited users verified via Google Sign-In, `BOOTSTRAP_OPS_EMAILS` for initial Ops bootstrap), strict 3-way Segregation of Duties (`technician` / `manager` / `ops` isolated), persistent browser sessions without storing long-lived JWTs in `localStorage`, and role-specific operational profiles (`van_warehouse_id`, `preferred_language`, `approval_limit_paise`).
+
+**Approved by owner:** 4 December 2026 (`schema.sql` stays the v1 baseline; changes apply via Alembic migration `0005`).
