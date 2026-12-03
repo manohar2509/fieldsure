@@ -30,9 +30,11 @@ def declarations() -> dict:
     return out
 
 
-def test_only_the_three_built_tools_exist_and_all_are_gated():
+def test_only_the_m2_tools_exist_and_all_are_gated():
     names = {fn.__name__ for fn in make_tools(runtime())}
-    assert names == {"get_job_context", "resolve_part", "apply_draft_patch"}
+    assert names == {"get_job_context", "resolve_part", "apply_draft_patch", "validate_draft",
+                     "choose_option", "request_approval", "prepare_confirmation",
+                     "get_operation_status"}
     assert names <= set(TOOL_NAMES) and names <= set(GATE)
 
 
@@ -50,7 +52,8 @@ def test_no_parameter_lets_the_model_supply_context_or_money():
 
 def test_every_domain_tool_takes_expected_version():
     for name, schema in declarations().items():
-        assert "expected_version" in schema["properties"], name
+        if name != "get_operation_status":
+            assert "expected_version" in schema["properties"], name
 
 
 def test_apply_draft_patch_requires_the_version_and_takes_only_domain_arguments():

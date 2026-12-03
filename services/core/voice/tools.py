@@ -25,11 +25,16 @@ from sqlalchemy import Connection
 from services.core.db.repo import store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
+    ChooseOption,
     DraftLine,
     ErrorCode,
+    GetOperationStatus,
+    PrepareConfirmation,
+    RequestApproval,
     ResolvePart,
     ToolContext,
     ToolError,
+    ValidateDraft,
 )
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
@@ -175,4 +180,52 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
-    return [get_job_context, resolve_part, apply_draft_patch]
+    def execute(request_type: Any, method: str, expected_version: int | None,
+                **kwargs: Any) -> dict[str, Any]:
+        with rt.begin() as conn:
+            phase, _, draft_id = _phase_and_version(rt, conn)
+            request = request_type(ctx=ctx(draft_id, expected_version), **kwargs)
+            result = getattr(tools, method)(
+                conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
+            return _json(result, phase)
+
+    async def validate_draft(expected_version: int) -> dict[str, Any]:
+        """Check coverage, stock, repeat repairs and spending caps for this draft version."""
+        return await asyncio.to_thread(execute, ValidateDraft, "validate_draft", expected_version)
+
+    async def choose_option(expected_version: int, part_id: str,
+                            warehouse_id: str) -> dict[str, Any]:
+        """Choose a stock source offered by validate_draft for one part."""
+        return await asyncio.to_thread(execute, ChooseOption, "choose_option", expected_version,
+                                       part_id=part_id, warehouse_id=warehouse_id)
+
+    async def request_approval(expected_version: int) -> dict[str, Any]:
+        """Ask a manager to review this exact draft version. This never grants approval."""
+        return await asyncio.to_thread(execute, RequestApproval, "request_approval",
+                                       expected_version)
+
+    async def prepare_confirmation(expected_version: int) -> dict[str, Any]:
+        """Get the final server read-back. Speak readback_text exactly, then wait for the user."""
+        return await asyncio.to_thread(execute, PrepareConfirmation, "prepare_confirmation",
+                                       expected_version)
+
+    async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
+        """Read this job's approval, confirmation, receipt and ERP status."""
+        def run() -> dict[str, Any]:
+            from services.core.domain.operations import operation_id_for
+
+            with rt.begin() as conn:
+                phase, _, draft_id = _phase_and_version(rt, conn)
+                if operation_id is None and draft_id is None:
+                    return _json(ToolError(code=ErrorCode.NOT_ASSIGNED,
+                                           message="No operation for this job"), phase)
+                request = GetOperationStatus(ctx=ctx(draft_id, None),
+                                             operation_id=(operation_id or
+                                                           operation_id_for(str(draft_id))))
+                result = tools.get_operation_status(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
+                return _json(result, phase)
+        return await asyncio.to_thread(run)
+
+    return [get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
+            request_approval, prepare_confirmation, get_operation_status]
