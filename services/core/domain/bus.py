@@ -40,11 +40,3 @@ def publish(
         raise ValueError("event payload too large for NOTIFY; send ids, not bodies")
     conn.execute(text("SELECT pg_notify(:c, :p)"), {"c": CHANNEL, "p": body})
     return payload
-
-
-def audit(conn: Connection, correlation_id: str, actor: str, action: str, detail: dict) -> None:
-    conn.execute(
-        text("INSERT INTO audit_log (correlation_id, actor, action, detail)"
-             " VALUES (:c, :a, :x, CAST(:d AS jsonb))"),
-        {"c": correlation_id, "a": actor, "x": action, "d": json.dumps(detail)},
-    )

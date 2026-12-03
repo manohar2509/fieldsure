@@ -9,6 +9,7 @@ from services.core.domain import store
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.gate import allowed_tools
 from services.core.domain.results import ApprovalView, DraftView, JobSummary
+from services.core.domain.vocab import READ_ALL_ROLES
 
 
 def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
@@ -17,7 +18,7 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
         text("SELECT w.id, w.status, w.client_id, c.name AS client_name, w.serial_no,"
              " w.assigned_to FROM work_orders w JOIN clients c ON c.id = w.client_id"
              " WHERE (:all OR w.assigned_to = :u) ORDER BY w.id"),
-        {"all": user.role in ("manager", "ops"), "u": user.id},
+        {"all": user.role in READ_ALL_ROLES, "u": user.id},
     ).all()
     jobs = []
     for r in rows:

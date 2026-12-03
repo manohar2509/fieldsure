@@ -10,6 +10,7 @@ import json
 from sqlalchemy import Connection, text
 
 from services.core.domain.contracts import DraftBody, DraftLine, canonical_hash
+from services.core.domain.vocab import Role
 
 TABLES = [
     "equipment_parts", "live_sessions", "usage_meter", "audit_log", "outbox", "credit_notes", "completions",
@@ -20,10 +21,10 @@ TABLES = [
 ]
 
 USERS = [
-    ("T-17", "Ravi", "technician", "hi-en"),
-    ("T-22", "Suresh", "technician", "te-en"),
-    ("M-03", "Priya", "manager", "en"),
-    ("O-01", "Ops Desk", "ops", "en"),
+    ("T-17", "Ravi", Role.TECHNICIAN, "hi-en"),
+    ("T-22", "Suresh", Role.TECHNICIAN, "te-en"),
+    ("M-03", "Priya", Role.MANAGER, "en"),
+    ("O-01", "Ops Desk", Role.OPS, "en"),
 ]
 
 # id, name, unit, unit_price_paise, min_qty, max_qty

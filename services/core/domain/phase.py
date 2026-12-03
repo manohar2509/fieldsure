@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 
+from services.core.domain.vocab import CLOSED_STATUSES, DraftStatus
+
 
 class Phase(str, Enum):
     IDLE = "IDLE"  # no draft for this work order
@@ -79,15 +81,15 @@ def derive_phase(
 ) -> Phase:
     if draft is None:
         return Phase.IDLE
-    if draft.status == "committed":
+    if draft.status == DraftStatus.COMMITTED:
         return Phase.COMMITTED
-    if draft.status in ("cancelled", "superseded"):
+    if draft.status in CLOSED_STATUSES:
         return Phase.CLOSED
     window = active_confirmation(draft, confirmations)
     if window is not None:
         return Phase.READING_BACK if window.armed_at is None else Phase.AWAITING_CONFIRMATION
     if has_valid_approval(draft, approvals):
         return Phase.APPROVED
-    if draft.status == "awaiting_approval":
+    if draft.status == DraftStatus.AWAITING_APPROVAL:
         return Phase.AWAITING_APPROVAL
     return Phase.DRAFTING

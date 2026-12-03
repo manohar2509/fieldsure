@@ -13,7 +13,8 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, HTTPException, Request
 
-ROLES = ("technician", "manager", "ops")
+from services.core.domain.vocab import Role
+
 ALGORITHM = "HS256"
 
 
@@ -36,7 +37,7 @@ def _key(key: str | None = None) -> str:
 
 
 def issue_token(user_id: str, role: str, ttl_seconds: int = 3600, key: str | None = None) -> str:
-    if role not in ROLES:
+    if role not in set(Role):
         raise ValueError(f"unknown role {role}")
     now = int(time.time())
     claims = {"sub": user_id, "role": role, "iat": now, "exp": now + ttl_seconds}
@@ -48,7 +49,7 @@ def decode_token(token: str, key: str | None = None) -> AuthUser:
     claims = jwt.decode(token, _key(key), algorithms=[ALGORITHM],
                         options={"require": ["exp", "sub"]})
     role = claims.get("role")
-    if role not in ROLES:
+    if role not in set(Role):
         raise jwt.InvalidTokenError("unknown role")
     return AuthUser(id=claims["sub"], role=role)
 
