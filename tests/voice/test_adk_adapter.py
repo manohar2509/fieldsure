@@ -236,3 +236,67 @@ async def test_open_sends_the_summary_as_the_first_turn_and_creates_the_session_
     first = await runner.queue.get()
     assert first.content.parts[0].text.startswith("[system] Reconnected")
     await conn.close()
+
+
+@pytest.mark.asyncio
+async def test_real_adapter_waits_for_database_turn_before_runner_resumes_tool_execution():
+    from services.core.voice.gateway import Gateway
+    from services.core.voice.tools import SessionRuntime
+    from tests.voice.test_gateway import FakePorts
+
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    callback = asyncio.Event()
+    observed = []
+    runtime = SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", begin=lambda: None,
+                             make_fences=lambda conn: None)
+
+    class Ports(FakePorts):
+        async def advance_turn(self, session_id):
+            entered.set()
+            await release.wait()  # simulate a real database update waiting on its lock
+            return await super().advance_turn(session_id)
+
+    class Runner:
+        async def run_live(self, **kwargs):
+            yield ev(voice_activity=types.VoiceActivity(
+                voice_activity_type=types.VoiceActivityType.ACTIVITY_START))
+            # ADK's tool callback executes when its event generator resumes.
+            observed.append(runtime.turn)
+            callback.set()
+            yield ev(content=audio())
+            await asyncio.Event().wait()
+
+    class Adapter:
+        async def open(self, **kwargs):
+            return AdkLiveConnection(Runner(), user_id="T-17", session_id="s1",
+                                     run_config=build_run_config(Mode.LISTENING))
+
+    gateway = Gateway(Adapter(), Ports(), runtime, "T-17")
+    await gateway.start()
+    consumer = asyncio.create_task(gateway.run())
+    try:
+        await asyncio.wait_for(entered.wait(), 1)
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert observed == []  # the provider cannot execute a tool under the old turn
+        release.set()
+        await asyncio.wait_for(callback.wait(), 1)
+        assert observed == [1]
+    finally:
+        release.set()
+        consumer.cancel()
+        import contextlib
+        with contextlib.suppress(asyncio.CancelledError):
+            await consumer
+        await asyncio.wait_for(gateway.stop(), 1)
+
+
+@pytest.mark.asyncio
+async def test_close_cancels_producer_waiting_for_unconsumed_event_ack():
+    runner = FakeRunner([ev(content=audio())], hold=True)
+    conn = AdkLiveConnection(runner, user_id="u", session_id="s",
+                             run_config=build_run_config(Mode.LISTENING))
+    await asyncio.sleep(0)  # producer has queued audio, with no event consumer
+    await asyncio.wait_for(conn.close(), 1)
+    assert conn._task.done()

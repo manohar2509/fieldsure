@@ -173,6 +173,10 @@ class AdkLiveConnection:
                     self._on_model_event()  # ADK runs a tool only after we let go of the event
                 for item in translate(ev, self._clock(), self._turn()):
                     await self._out.put(item)
+                    # Runner resumes function execution when this yielded ADK event is
+                    # released. Wait until the gateway handled each translated event,
+                    # especially its database turn fence, before advancing the runner.
+                    await self._out.join()
         except asyncio.CancelledError:
             reason = "closed"
             raise
@@ -186,7 +190,13 @@ class AdkLiveConnection:
 
     async def events(self) -> AsyncIterator[Event]:
         while (item := await self._out.get()) is not None:
-            yield item
+            try:
+                yield item
+            finally:
+                # Gateway asks for the next item only after reducer actions complete.
+                # Cancellation also acknowledges a yielded item; close() cancels any
+                # producer still waiting without requiring another model response.
+                self._out.task_done()
 
     async def send_audio(self, pcm16_16k: bytes) -> None:
         self._queue.send_realtime(types.Blob(data=pcm16_16k, mime_type="audio/pcm;rate=16000"))
