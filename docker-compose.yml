@@ -1,5 +1,8 @@
 # Local stack. The database is plain Postgres 16; on Google Cloud the same code talks to Cloud SQL
 # and only DATABASE_URL changes. Data lives in the pgdata volume until `make db-reset`.
+# Fixed project name, so every git worktree shares one local database and one port.
+name: fieldsure
+
 services:
   db:
     image: postgres:16
