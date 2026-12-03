@@ -1,6 +1,15 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { DraftView, JobContext, JobSummary } from "./core/api";
+import {
+  createCues,
+  cueForChange,
+  type CueName,
+  type CuePlayer,
+  type CueSnapshot,
+} from "./core/cues";
 import { shouldReload } from "./core/liveRefresh";
+import { getPrefs } from "./core/prefs";
+import { createWakeLock } from "./core/wakeLock";
 import type { CoreEvent } from "./core/sse";
 import { useServices } from "./services";
 
@@ -112,4 +121,33 @@ export function useJobContext(workOrderId: string | null, tick: number) {
     () => (services as NonNullable<typeof services>).api.getJob(workOrderId as string),
     tick,
   );
+}
+
+// One cue player per screen. It reads the sound and vibration switches each time it plays.
+export function useCuePlayer(): CuePlayer {
+  return useMemo(() => createCues(getPrefs), []);
+}
+
+// Plays the cue for each change between snapshots. The first snapshot is never a cue.
+export function useCueOnChange(snapshot: CueSnapshot, player: CuePlayer, speaking: boolean): void {
+  const previous = useRef<CueSnapshot | null>(null);
+  const { phase, confirmationState, lastDecision, voiceOpen, problem } = snapshot;
+  useEffect(() => {
+    const next = { phase, confirmationState, lastDecision, voiceOpen, problem };
+    const cue: CueName | null = cueForChange(previous.current, next);
+    previous.current = next;
+    if (cue) player.play(cue, { speaking });
+    // `speaking` is read at the moment of the change, not a reason to play again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, confirmationState, lastDecision, voiceOpen, problem, player]);
+}
+
+// Holds a screen wake lock while `active`. Does nothing where the browser has none.
+export function useWakeLock(active: boolean): void {
+  useEffect(() => {
+    if (!active) return;
+    const lock = createWakeLock();
+    lock.acquire();
+    return () => lock.release();
+  }, [active]);
 }
