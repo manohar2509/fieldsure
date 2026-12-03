@@ -18,6 +18,7 @@ import asyncio
 import logging
 import os
 import time
+import uuid
 from typing import Any, override
 
 from google.adk.errors import SessionPersistenceError
@@ -29,6 +30,7 @@ from google.adk.sessions.base_session_service import (
     ListSessionsResponse,
 )
 from google.adk.sessions.session import Session
+from google.genai import types
 
 log = logging.getLogger(__name__)
 
@@ -177,6 +179,16 @@ class FailOpenSessionService(BaseSessionService):
         except SessionPersistenceError:
             log.warning("session log flush failed: %s", session_id, exc_info=True)
             self._degraded.add(key)
+
+
+async def record_server_text(svc: BaseSessionService, session: Session, text: str) -> None:
+    """Log a server text turn (for example "[system] approval granted for draft v7").
+
+    Agent Engine refuses an event without an `invocation_id`, so every event we append ourselves
+    gets its own."""
+    await svc.append_event(session, Event(
+        author="user", invocation_id=f"server-{uuid.uuid4().hex}",
+        content=types.Content(role="user", parts=[types.Part(text=text)])))
 
 
 def create_session_store(env: dict[str, str] | None = None) -> BaseSessionService:
