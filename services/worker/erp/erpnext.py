@@ -148,6 +148,12 @@ class ErpNextAdapter(ErpAdapter):
                                          json={**data, "fieldsure_event_id": event_id})
         except httpx.TransportError as err:
             raise ErpUnavailable("ERPNext write did not answer; lookup on retry") from err
+        if response.status_code in (409, 417):
+            # A prior timed-out request may have committed between our lookup and POST.
+            # The ERP unique field rejects our duplicate; return that existing record.
+            existing = self.find_by_event_id(event_id)
+            if existing and existing.doctype == doctype:
+                return existing
         _check_status(response)
         try:
             name = response.json()["data"]["name"]

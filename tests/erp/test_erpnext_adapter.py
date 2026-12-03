@@ -248,3 +248,19 @@ def test_success_without_name_is_unknown_outcome_then_recovered_by_lookup():
         erp.reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
     assert erp.reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1).name == "SRE-1"
     assert len(posts) == 1
+
+
+@pytest.mark.parametrize("status", [409, 417])
+def test_unique_field_conflict_looks_up_concurrent_saved_record(status):
+    posts = []
+
+    def handler(request):
+        if request.method == "GET":
+            rows = [{"name": "SRE-original"}] if posts and request.url.path.endswith("Stock Reservation Entry") else []
+            return httpx.Response(200, json={"data": rows})
+        posts.append(request)
+        return httpx.Response(status)
+
+    ref = writing_adapter(handler).reserve("E", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert ref.name == "SRE-original"
+    assert len(posts) == 1
