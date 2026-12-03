@@ -1,0 +1,177 @@
+"""The tools the model can call, and the callback that guards every call.
+
+Three tools exist so far: get_job_context, resolve_part and apply_draft_patch. M2 adds the rest.
+There is no commit tool. The model supplies only domain arguments plus `expected_version`.
+Everything else comes from server state in `SessionRuntime`: who the technician is, which work
+order, which session and which turn generation. The model never sends money fields, and it
+cannot: the server prices every line (change request 5).
+
+Every reply, success or error, carries `allowed_tools`, so the model does not have to remember
+the process.
+
+Calls into the database run in a worker thread, so a slow query never stalls the audio loop.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Connection
+
+from services.core.domain import store, tools
+from services.core.domain.contracts import (
+    ApplyDraftPatch,
+    DraftLine,
+    ErrorCode,
+    ResolvePart,
+    ToolContext,
+    ToolError,
+)
+from services.core.domain.fences import Fences, check_fences
+from services.core.domain.gate import allowed_tools, check_gate
+from services.core.domain.phase import Phase
+
+
+@dataclass
+class SessionRuntime:
+    """Server-held facts about one voice session. The model never sees or sets these."""
+
+    actor_id: str
+    work_order_id: str
+    serial_no: str
+    session_id: str
+    begin: Callable[[], AbstractContextManager[Connection]]  # engine.begin in production
+    make_fences: Callable[[Connection], Fences]  # PgFences in production, InMemoryFences in tests
+    turn: int = 0  # the fence's turn generation as this process last saw it
+    response_turn: int = 0  # the generation the model's current response started under
+    response_open: bool = False
+
+    def user_spoke(self, turn: int) -> None:
+        """The fence moved. The model's next output starts a new response."""
+        self.turn = turn
+        self.response_open = False
+
+    def model_event(self) -> None:
+        """Called for every model output, before any tool call it carries runs. The first one
+        after the technician spoke fixes the turn this response belongs to. If the technician
+        speaks again meanwhile, the fence moves on and this response's calls come back stale."""
+        if not self.response_open:
+            self.response_turn = self.turn
+            self.response_open = True
+
+
+class LineIn(BaseModel):
+    """A line the model may add. No coverage, rate, amount or billable flag: the server prices."""
+
+    model_config = ConfigDict(extra="forbid")
+    part_id: str = Field(description="Part id from resolve_part")
+    qty: int = Field(description="Integer base units: grams for gas, pieces for parts")
+    warehouse_id: str | None = Field(default=None, description="Stock source, only if named")
+
+
+def _json(result: BaseModel, phase: Phase) -> dict[str, Any]:
+    """A tool reply for the model, always with the phase and the legal next tools."""
+    out = result.model_dump(mode="json")
+    if not out.get("allowed_tools"):
+        out["allowed_tools"] = allowed_tools(phase)
+    if out.get("phase") is None:
+        out["phase"] = phase.value
+    return out
+
+
+def _phase_and_version(
+    rt: SessionRuntime, conn: Connection
+) -> tuple[Phase, int | None, str | None]:
+    draft = store.current_draft(conn, rt.work_order_id)
+    phase = store.phase_of(conn, draft)
+    return phase, (draft.state.version if draft else None), (draft.id if draft else None)
+
+
+def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
+    """The gate. Runs before every tool call and returns a reply instead of running the tool when
+    the call is not legal now. It never edits a call to make it pass (non-negotiable 4)."""
+
+    async def before_tool_callback(
+        tool: Any, args: dict[str, Any], tool_context: Any
+    ) -> dict | None:
+        def check() -> dict[str, Any] | None:
+            with rt.begin() as conn:
+                phase, version, _ = _phase_and_version(rt, conn)
+                refused: ToolError | None = check_gate(tool.name, phase, version)
+                if refused is None:
+                    ctx = ToolContext(session_id=rt.session_id, turn_id=rt.response_turn)
+                    refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
+                if refused is None:
+                    return None
+                if refused.code in (ErrorCode.STALE_SESSION, ErrorCode.STALE_TURN):
+                    refused = refused.model_copy(update={
+                        "allowed_tools": allowed_tools(phase), "phase": phase.value,
+                        "current_version": version})
+                return _json(refused, phase)
+
+        return await asyncio.to_thread(check)
+
+    return before_tool_callback
+
+
+def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
+    """The tool functions for one session. ADK builds each schema from the signature and the
+    docstring, so both stay short: the context is billed again on every turn."""
+
+    def ctx(draft_id: str | None, expected_version: int | None) -> ToolContext:
+        return ToolContext(session_id=rt.session_id, turn_id=rt.response_turn,
+                           draft_id=draft_id, expected_version=expected_version)
+
+    async def get_job_context(expected_version: int | None = None) -> dict[str, Any]:
+        """Read this job: contract coverage, stock, spending caps and the current draft."""
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                result = tools.get_job_context(conn, rt.actor_id, rt.work_order_id)
+                phase, _, _ = _phase_and_version(rt, conn)
+                return _json(result, phase)
+
+        return await asyncio.to_thread(run)
+
+    async def resolve_part(spoken_name: str, expected_version: int | None = None) -> dict[str, Any]:
+        """Turn a spoken part name into a part id. Ask the technician if the answer is ambiguous."""
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id = _phase_and_version(rt, conn)
+                call = ResolvePart(ctx=ctx(draft_id, expected_version), spoken_name=spoken_name)
+                result = tools.resolve_part(conn, call, serial_no=rt.serial_no)
+                return _json(result, phase)
+
+        return await asyncio.to_thread(run)
+
+    async def apply_draft_patch(
+        expected_version: int,
+        add: list[LineIn] | None = None,
+        remove_part_ids: list[str] | None = None,
+        set_qty: dict[str, int] | None = None,
+        notes: str | None = None,
+    ) -> dict[str, Any]:
+        """Change the draft. Pass expected_version from the last reply, or 0 for the first draft."""
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id = _phase_and_version(rt, conn)
+                patch = ApplyDraftPatch(
+                    ctx=ctx(draft_id, expected_version),
+                    add=[DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
+                         for ln in add or []],
+                    remove_part_ids=remove_part_ids or [],
+                    set_qty=set_qty or {},
+                    notes=notes,
+                )
+                result = tools.apply_draft_patch(
+                    conn, rt.actor_id, rt.work_order_id, patch, rt.make_fences(conn))
+                if isinstance(result, ToolError):
+                    return _json(result, phase)
+                return _json(result, Phase(result.phase))
+
+        return await asyncio.to_thread(run)
+
+    return [get_job_context, resolve_part, apply_draft_patch]

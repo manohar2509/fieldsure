@@ -80,6 +80,12 @@ _PIECE = _words("piece pieces pc pcs nag nang नग")
 _OKATI = {"okati", "ఒకటి"}  # "one", and also the Telugu word for one piece (spec 10.2)
 
 
+# Public names for the vocabulary, used by phrases.py.
+NUMBER_WORDS = _NUM
+KILO_WORDS = _KILO
+GRAM_WORDS = _GRAM
+
+
 class _K(Enum):
     NUM = 1
     HUNDRED = 2
@@ -103,12 +109,14 @@ class _Tok:
     unit_scale: int = 1  # grams per spoken unit: 1000 for kilo, 1 for gram
 
 
-_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
-_TELUGU_DIGITS = str.maketrans("౦౧౨౩౪౫౬౭౮౯", "0123456789")
+DIGIT_TABLES = (
+    str.maketrans("०१२३४५६७८९", "0123456789"),  # Devanagari
+    str.maketrans("౦౧౨౩౪౫౬౭౮౯", "0123456789"),  # Telugu
+)
 
 
 def _tokens(phrase: str) -> list[str]:
-    s = phrase.lower().translate(_DEVANAGARI_DIGITS).translate(_TELUGU_DIGITS)
+    s = phrase.lower().translate(DIGIT_TABLES[0]).translate(DIGIT_TABLES[1])
     s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)  # 2,500 -> 2500
     s = re.sub(r"(?<=\d)(?=[^\W\d_])", " ", s)  # 3kg -> 3 kg
     s = re.sub(r"[,;:!?।]", " , ", s)  # a comma is a correction boundary candidate

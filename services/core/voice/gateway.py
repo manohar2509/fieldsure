@@ -1,0 +1,183 @@
+"""The thin executor around the reducer.
+
+It owns one voice session: it opens the Live connection, feeds every event (model, browser,
+domain, timer) through `on_event` one at a time, and performs the actions that come back. It
+holds no rules. If it needs an `if` about confirmation or turns, that `if` belongs in the reducer.
+
+The browser and the database are reached only through `Ports`, so the gateway runs in tests
+with a fake Live source and fake ports. The WebSocket route and the Postgres ports are glue
+for the app layer.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from typing import Protocol
+
+from services.core.voice import messages as m
+from services.core.voice.live import LiveConnection, LiveModelAdapter
+from services.core.voice.messages import Event, Mode
+from services.core.voice.reducer import VoiceState, on_event
+from services.core.voice.tools import SessionRuntime
+
+log = logging.getLogger(__name__)
+TICK_S = 1.0
+
+
+class Ports(Protocol):
+    """Everything the gateway does outside the Live connection."""
+
+    async def play(self, data: bytes) -> None: ...
+    async def flush_playback(self) -> None: ...
+    async def show_tap(self, reason: str) -> None: ...
+    async def advance_turn(self, session_id: str) -> int:
+        """`domain.sessions.advance_turn`. Returns the new turn generation."""
+        ...
+    async def arm_window(self, action: m.ArmWindow) -> None: ...
+    async def close_window(self, action: m.CloseWindow) -> None: ...
+    async def submit_confirmation(self, action: m.SubmitConfirmation) -> None:
+        """Write the confirmation and commit. Reports back with a `commit.done` or
+        `commit.rejected` DomainSignal through `Gateway.feed`."""
+        ...
+    async def new_live_session(self, reason: str, mode: Mode) -> tuple[str, str | None]:
+        """Open a new session in Postgres (new epoch, open windows closed). Returns the session
+        id and the server summary to send as the first turn (None for no summary)."""
+        ...
+    async def session_ended(self, reason: str) -> None: ...
+
+
+@dataclass
+class Gateway:
+    adapter: LiveModelAdapter
+    ports: Ports
+    runtime: SessionRuntime
+    user_id: str
+    clock: Callable[[], float] = time.monotonic
+    mode: Mode = Mode.LISTENING
+    state: VoiceState = field(init=False)
+    actions_seen: list[m.Action] = field(default_factory=list)  # for tests and the trace screen
+
+    def __post_init__(self) -> None:
+        self.state = VoiceState.start(self.clock(), self.mode)
+        self._inbox: asyncio.Queue[Event | None] = asyncio.Queue()
+        self._conn: LiveConnection | None = None
+        self._pump: asyncio.Task[None] | None = None
+        self._ticker: asyncio.Task[None] | None = None
+        self._done = asyncio.Event()
+
+    # ---- inputs from outside the model ------------------------------------------------
+
+    def feed(self, event: Event) -> None:
+        """Browser messages and domain signals come in here. Stamps the time if missing."""
+        if getattr(event, "at", 1.0) == 0.0:
+            event = replace(event, at=self.clock())
+        self._inbox.put_nowait(event)
+
+    # ---- life cycle -------------------------------------------------------------------
+
+    async def start(self, first_turn: str | None = None) -> None:
+        self._conn = await self.adapter.open(
+            user_id=self.user_id, session_id=self.runtime.session_id, mode=self.mode,
+            first_turn=first_turn)
+        self._pump = asyncio.create_task(self._pump_model(self._conn))
+        if self._ticker is None:
+            self._ticker = asyncio.create_task(self._tick())
+
+    async def run(self) -> None:
+        """Process events until the session ends."""
+        while not self._done.is_set():
+            event = await self._inbox.get()
+            if event is None:
+                break
+            self.state, actions = on_event(self.state, event)
+            for action in actions:
+                self.actions_seen.append(action)
+                await self._execute(action)
+            if self.state.closed:
+                break
+        await self.stop()
+
+    async def stop(self) -> None:
+        self._done.set()
+        for task in (self._pump, self._ticker):
+            if task is not None:
+                task.cancel()
+        for task in (self._pump, self._ticker):
+            if task is not None:
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+        if self._conn is not None:
+            await self._conn.close()
+            self._conn = None
+
+    async def _pump_model(self, conn: LiveConnection) -> None:
+        async for event in conn.events():
+            self._inbox.put_nowait(event)
+
+    async def _tick(self) -> None:
+        while True:
+            await asyncio.sleep(TICK_S)
+            self._inbox.put_nowait(m.Tick(at=self.clock()))
+
+    # ---- actions ------------------------------------------------------------------------
+
+    async def _execute(self, action: m.Action) -> None:
+        conn = self._conn
+        match action:
+            case m.SendAudio(data) if conn:
+                await conn.send_audio(data)
+            case m.PlayAudio(data):
+                await self.ports.play(data)
+            case m.FlushPlayback():
+                await self.ports.flush_playback()
+            case m.SendActivityStart() if conn:
+                await conn.activity_start()
+            case m.SendActivityEnd() if conn:
+                await conn.activity_end()
+            case m.AdvanceTurn(turn):
+                real = await self.ports.advance_turn(self.runtime.session_id)
+                self.runtime.user_spoke(real)
+                if real != turn:
+                    log.warning("turn counters differ: reducer %s, database %s", turn, real)
+            case m.InjectText(text) if conn:
+                await conn.send_text(text)
+            case m.ArmWindow():
+                await self.ports.arm_window(action)
+            case m.CloseWindow():
+                await self.ports.close_window(action)
+            case m.SubmitConfirmation():
+                # Runs on its own so a slow commit never blocks audio or barge-in.
+                asyncio.create_task(self.ports.submit_confirmation(action))
+            case m.ShowTapConfirm(reason):
+                await self.ports.show_tap(reason)
+            case m.RejectToolCall(call_id, code):
+                log.info("tool call %s rejected by the reducer: %s", call_id, code)
+            case m.RenewLive(reason, mode):
+                await self._renew(reason, mode)
+            case m.CloseSession(reason):
+                await self.ports.session_ended(reason)
+            case m.Log(message):
+                log.info(message)
+            case _:
+                pass
+
+    async def _renew(self, reason: str, mode: Mode) -> None:
+        """Close this Live session and open the next one, starting with a server summary."""
+        old = self._conn
+        old_pump = self._pump
+        self._conn = None
+        if old_pump is not None:
+            old_pump.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await old_pump
+        if old is not None:
+            await old.close()
+        session_id, summary = await self.ports.new_live_session(reason, mode)
+        self.runtime.session_id = session_id
+        self.mode = mode
+        await self.start(first_turn=summary)
+        self.feed(m.LiveReconnected(mode=mode, at=self.clock()))

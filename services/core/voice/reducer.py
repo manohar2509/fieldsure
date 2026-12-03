@@ -1,0 +1,534 @@
+"""The session reducer: `on_event(state, event) -> (state, actions)`.
+
+One pure function holds every voice-session rule that depends on the order of events: barge-in,
+the confirmation window, server text turns, and when the Live connection may be renewed. A thin
+executor (gateway) performs the actions. No clock, no database, no ADK, no network.
+
+Rules, with the spec line each comes from:
+- The earliest sign of new speech (voice activity start, a push-to-talk press, an interrupt from
+  the browser, or the model's `interrupted`) advances the turn generation once per burst of
+  speech, before anything the technician says is parsed (spec 9.4).
+- During READING_BACK any new speech closes the window. During AWAITING_CONFIRMATION the first
+  complete utterance that started after the window armed is the confirmation. A second one, a
+  correction, or anything else closes it (spec 9.2, 9.4).
+- The window arms only when the browser reports the end of playback and the spoken read-back
+  contains every critical field. A failed read-back gets one retry, then the tap button (9.2).
+- Server text turns are injected only when the model is idle, nobody is speaking and no window
+  is open. The same event is never injected twice.
+- The Live connection is renewed only when it is safe: never while reading back, waiting for a
+  confirmation, committing, or while the model or the technician is speaking.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from services.core.domain.contracts import ErrorCode
+from services.core.domain.gate import check_gate
+from services.core.domain.phase import Phase
+from services.core.understanding.phrases import matches_confirmation, readback_matches
+from services.core.voice import messages as m
+from services.core.voice.messages import Action, Event, Mode
+
+CONFIRM_WINDOW_S = 30.0  # how long an armed window waits for "haan confirm"
+CONTINUATION_GRACE_S = 3.0  # after a tool turn, how long to wait for the model to carry on
+RENEW_AFTER_S = 480.0  # ask for a renewal at the next safe moment after 8 minutes
+RENEW_HARD_S = 525.0  # the provider closes at about 9 minutes, so fail closed before that
+GO_AWAY_MARGIN_S = 5.0
+IDLE_TIMEOUT_S = 120.0
+SPEECH_OPEN_MAX_S = 10.0  # a lost "activity end" must not block injections for ever
+MAX_READBACK_TRIES = 2
+_WINDOW_PHASES = frozenset({Phase.READING_BACK, Phase.AWAITING_CONFIRMATION})
+
+
+@dataclass(frozen=True)
+class Window:
+    nonce: str
+    draft_id: str
+    version: int
+    critical: tuple[str, ...]
+    armed: bool = False
+    deadline: float = 0.0
+    eligible_bursts: int = 0  # utterances that started after the window armed
+    spoke: bool = False  # the model has produced audio since the window opened
+
+
+@dataclass(frozen=True)
+class Burst:
+    started_at: float
+    eligible: bool  # started after the window armed, so it may be the confirmation
+
+
+@dataclass(frozen=True)
+class VoiceState:
+    mode: Mode = Mode.LISTENING
+    phase: Phase = Phase.IDLE
+    version: int | None = None
+    approved: bool = False
+    turn: int = 0
+    connected: bool = True
+    connected_at: float = 0.0
+    last_activity: float = 0.0
+    closed: bool = False
+    # the model and the speaker
+    model_busy: bool = False
+    tool_calls: frozenset[str] = frozenset()
+    tool_since_complete: bool = False
+    idle_deadline: float | None = None
+    playing: bool = False
+    drop_audio: bool = False
+    # the technician
+    ptt_active: bool = False
+    speech_open: bool = False
+    speech_since: float = 0.0
+    bursts: tuple[Burst, ...] = ()
+    # the confirmation window
+    window: Window | None = None
+    turn_text: str = ""
+    readback_text: str = ""
+    failed_key: tuple[str, int] | None = None
+    failed_readbacks: int = 0
+    committing: bool = False
+    # server text turns
+    pending: tuple[m.InjectText, ...] = ()
+    injected: frozenset[str] = frozenset()
+    # renewing the Live connection
+    renew_reason: str | None = None
+    renew_deadline: float | None = None
+    pending_mode: Mode | None = None
+    # token counts, for the cost meter
+    tokens: dict[str, int] = field(default_factory=dict)
+
+    @classmethod
+    def start(cls, now: float, mode: Mode = Mode.LISTENING) -> VoiceState:
+        """A new session at time `now`, so the idle and renewal timers count from here."""
+        return cls(mode=mode, connected_at=now, last_activity=now)
+
+
+def on_event(state: VoiceState, event: Event) -> tuple[VoiceState, tuple[Action, ...]]:
+    """Apply one event. Returns the next state and the actions for the executor, in order."""
+    if state.closed:
+        return state, ()
+    run = _Run(state)
+    _HANDLERS[type(event)](run, event)
+    run.settle(event.at)
+    return run.s, tuple(run.acts)
+
+
+class _Run:
+    """Collects the next state and the actions for one event."""
+
+    def __init__(self, state: VoiceState) -> None:
+        self.s = state
+        self.acts: list[Action] = []
+
+    def set(self, **changes) -> None:
+        self.s = replace(self.s, **changes)
+
+    def do(self, action: Action) -> None:
+        self.acts.append(action)
+
+    # ---- helpers ----------------------------------------------------------------------
+
+    def phase_after_window(self) -> Phase:
+        return Phase.APPROVED if self.s.approved else Phase.DRAFTING
+
+    def close_window(self, reason: str, tell_executor: bool = True) -> None:
+        w = self.s.window
+        if w is None:
+            return
+        if tell_executor:
+            self.do(m.CloseWindow(w.nonce, reason))
+        self.set(window=None, phase=self.phase_after_window(), readback_text="")
+
+    def speech_started(self, at: float) -> None:
+        """New speech from the technician. Runs once per burst, and it is always the first step."""
+        s = self.s
+        if s.speech_open:
+            return
+        turn = s.turn + 1
+        self.set(speech_open=True, speech_since=at, turn=turn, last_activity=at)
+        self.do(m.AdvanceTurn(turn))
+        if s.model_busy or s.playing:
+            self.do(m.FlushPlayback())
+            self.set(drop_audio=True, playing=False, turn_text="")
+        w = self.s.window
+        eligible = False
+        if w is not None and not w.armed:
+            self.fail_readback(w, "barge_in")
+        elif w is not None and w.armed:
+            eligible = True
+            w = replace(w, eligible_bursts=w.eligible_bursts + 1)
+            self.set(window=w)
+            if w.eligible_bursts > 1:
+                self.close_window("competing_utterance")
+        self.set(bursts=(*self.s.bursts, Burst(at, eligible))[-8:])
+
+    def fail_readback(self, w: Window, reason: str) -> None:
+        """The read-back did not go through. One retry (the model reads it again), then tap."""
+        key = (w.draft_id, w.version)
+        count = (self.s.failed_readbacks if self.s.failed_key == key else 0) + 1
+        self.set(failed_key=key, failed_readbacks=count)
+        self.close_window(reason)
+        if count >= MAX_READBACK_TRIES:
+            self.do(m.ShowTapConfirm(reason))
+
+    def confirm(self, w: Window, source: str) -> None:
+        self.do(m.SubmitConfirmation(w.nonce, w.draft_id, w.version, self.s.turn, source))
+        self.set(window=None, committing=True, readback_text="")
+
+    def queue_injection(self, text: str, key: str) -> None:
+        s = self.s
+        if key in s.injected or any(p.key == key for p in s.pending):
+            return
+        self.set(pending=(*s.pending, m.InjectText(text, key)))
+
+    # ---- after every event -------------------------------------------------------------
+
+    def settle(self, at: float) -> None:
+        s = self.s
+        if s.idle_deadline is not None and at >= s.idle_deadline:
+            self.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
+        s = self.s
+        if s.window is not None and s.window.armed and at >= s.window.deadline:
+            self.close_window("expired")
+        if s.speech_open and not s.ptt_active and at - s.speech_since > SPEECH_OPEN_MAX_S:
+            self.set(speech_open=False)
+        self._flush_injection()
+        self._renewal(at)
+        self._idle_timeout(at)
+
+    def _model_quiet(self) -> bool:
+        s = self.s
+        return not (s.model_busy or s.tool_calls or s.speech_open or s.ptt_active or s.committing)
+
+    def _flush_injection(self) -> None:
+        s = self.s
+        if not (s.pending and s.connected and s.window is None and self._model_quiet()):
+            return
+        if s.phase in _WINDOW_PHASES:
+            return
+        first, rest = s.pending[0], s.pending[1:]
+        self.do(first)
+        self.set(pending=rest, injected=s.injected | {first.key}, model_busy=True)
+
+    def _renewal(self, at: float) -> None:
+        s = self.s
+        if s.renew_reason is None and s.connected and at - s.connected_at >= RENEW_AFTER_S:
+            self.set(renew_reason="age", renew_deadline=s.connected_at + RENEW_HARD_S)
+            s = self.s
+        if s.renew_reason is None:
+            return
+        if s.renew_reason == "disconnect":
+            if s.committing:
+                return  # let the commit finish first. The receipt is durable.
+            self._renew()
+            return
+        safe = (
+            s.connected and self._model_quiet() and s.window is None
+            and s.phase not in _WINDOW_PHASES
+        )
+        if safe:
+            self._renew()
+        elif s.renew_deadline is not None and at >= s.renew_deadline and not s.committing:
+            if s.window is not None:
+                self.close_window("connection_ending")
+                self.do(m.ShowTapConfirm("connection_ending"))
+            self._renew()
+
+    def _renew(self) -> None:
+        s = self.s
+        mode = s.pending_mode or s.mode
+        self.do(m.RenewLive(s.renew_reason or "renew", mode))
+        self.set(renew_reason=None, renew_deadline=None, connected=False, model_busy=False,
+                 playing=False, speech_open=False, ptt_active=False)
+
+    def _idle_timeout(self, at: float) -> None:
+        s = self.s
+        if (
+            s.connected and s.window is None and not s.committing
+            and at - s.last_activity >= IDLE_TIMEOUT_S
+        ):
+            self.do(m.CloseSession("idle_timeout"))
+            self.set(closed=True)
+
+
+# ---- handlers: events from the Live model ------------------------------------------------
+
+def _on_audio(r: _Run, e: m.ModelAudio) -> None:
+    s = r.s
+    if not s.connected:
+        return
+    r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
+    if s.drop_audio:
+        return  # audio of a reply that was cut by the technician, still in flight
+    r.set(playing=True)
+    if s.window is not None and not s.window.armed and not s.window.spoke:
+        r.set(window=replace(s.window, spoke=True))
+    r.do(m.PlayAudio(e.data))
+
+
+def _on_output_transcript(r: _Run, e: m.OutputTranscript) -> None:
+    s = r.s
+    text = e.text if e.finished and e.text else s.turn_text + e.text
+    r.set(turn_text=text, idle_deadline=None)
+    if s.window is not None and not s.window.armed:
+        r.set(readback_text=text)
+
+
+def _on_input_transcript(r: _Run, e: m.InputTranscript) -> None:
+    if not e.finished:
+        return  # partial transcripts are never used (spec 9.2)
+    s = r.s
+    burst = s.bursts[0] if s.bursts else None
+    r.set(bursts=s.bursts[1:])
+    w = s.window
+    if w is None or not w.armed:
+        return
+    if burst is None or not burst.eligible:
+        r.do(m.Log("late transcript of an earlier utterance ignored"))
+        return
+    if matches_confirmation(e.text):
+        r.confirm(w, "voice")
+    else:
+        r.close_window("not_a_confirmation")
+
+
+def _on_voice_activity(r: _Run, e: m.VoiceActivity) -> None:
+    if r.s.mode is Mode.PTT:
+        return  # push to talk: our own press and release mark the speech
+    if e.start:
+        r.speech_started(e.at)
+    else:
+        r.set(speech_open=False, drop_audio=False)
+
+
+def _on_interrupted(r: _Run, e: m.Interrupted) -> None:
+    r.speech_started(e.at)  # no-op when voice activity already started this burst
+    r.set(model_busy=False, playing=False, drop_audio=False, turn_text="", idle_deadline=None)
+
+
+def _on_turn_complete(r: _Run, e: m.TurnComplete) -> None:
+    s = r.s
+    r.set(turn_text="", drop_audio=False)
+    if e.status == "idle":
+        r.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
+    elif e.status == "in_progress":
+        r.set(model_busy=True, idle_deadline=None)
+    elif s.tool_since_complete or s.tool_calls:
+        # A turn that ended with a tool result. The model usually carries on, so wait a little.
+        r.set(model_busy=True, tool_since_complete=False, idle_deadline=e.at + CONTINUATION_GRACE_S)
+    else:
+        r.set(model_busy=False, idle_deadline=None)
+    if e.status != "in_progress":
+        _maybe_arm(r, e.at)  # playback may have ended before the turn did
+
+
+def _on_tool_requested(r: _Run, e: m.ToolCallRequested) -> None:
+    s = r.s
+    r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
+    if e.turn != s.turn:
+        r.do(m.RejectToolCall(e.call_id, ErrorCode.STALE_TURN.value))
+        return
+    refused = check_gate(e.name, s.phase, s.version)
+    if refused is not None:
+        r.do(m.RejectToolCall(e.call_id, refused.code.value, tuple(refused.allowed_tools)))
+        return
+    r.set(tool_calls=s.tool_calls | {e.call_id})
+
+
+def _on_tool_finished(r: _Run, e: m.ToolCallFinished) -> None:
+    r.set(tool_calls=r.s.tool_calls - {e.call_id}, tool_since_complete=True)
+
+
+def _on_go_away(r: _Run, e: m.GoAway) -> None:
+    deadline = e.at + max(e.time_left_s - GO_AWAY_MARGIN_S, 0.0)
+    if r.s.renew_reason != "disconnect":
+        r.set(renew_reason="go_away", renew_deadline=deadline)
+
+
+_USAGE_FIELDS = ("prompt_audio", "prompt_text", "output_audio", "output_text", "thoughts")
+
+
+def _on_usage(r: _Run, e: m.Usage) -> None:
+    tokens = dict(r.s.tokens)
+    for name in _USAGE_FIELDS:
+        tokens[name] = tokens.get(name, 0) + getattr(e, name)
+    r.set(tokens=tokens)
+
+
+def _on_disconnected(r: _Run, e: m.LiveDisconnected) -> None:
+    s = r.s
+    r.set(connected=False, model_busy=False, tool_calls=frozenset(), tool_since_complete=False,
+          idle_deadline=None, playing=False, drop_audio=False, speech_open=False,
+          ptt_active=False, bursts=(), turn_text="", renew_reason="disconnect",
+          renew_deadline=None)
+    # A commit that is already running finishes under its own locks. Closing the window now
+    # would only race it, so leave the window to the commit.
+    if s.window is not None and not s.committing:
+        r.close_window("reconnect")
+
+
+def _on_reconnected(r: _Run, e: m.LiveReconnected) -> None:
+    r.set(connected=True, connected_at=e.at, last_activity=e.at, mode=e.mode, pending_mode=None,
+          renew_reason=None, renew_deadline=None, model_busy=False, tool_calls=frozenset(),
+          bursts=())
+
+
+# ---- handlers: events from the browser --------------------------------------------------
+
+def _on_mic(r: _Run, e: m.MicAudio) -> None:
+    s = r.s
+    if s.connected and (s.mode is Mode.LISTENING or s.ptt_active):
+        r.do(m.SendAudio(e.data))
+
+
+def _on_ptt_start(r: _Run, e: m.PttStart) -> None:
+    s = r.s
+    if s.mode is not Mode.PTT:
+        r.do(m.Log("ptt_start ignored: the session is always-listening"))
+        return
+    if s.ptt_active or not s.connected:
+        return
+    r.speech_started(e.at)
+    r.set(ptt_active=True, last_activity=e.at)
+    r.do(m.SendActivityStart())
+
+
+def _on_ptt_stop(r: _Run, e: m.PttStop) -> None:
+    if r.s.ptt_active:
+        r.set(ptt_active=False, speech_open=False, drop_audio=False)
+        r.do(m.SendActivityEnd())
+
+
+def _on_playback_done(r: _Run, e: m.PlaybackDone) -> None:
+    r.set(playing=False)
+    _maybe_arm(r, e.at)
+
+
+def _maybe_arm(r: _Run, at: float) -> None:
+    """Arm the window once the read-back has been spoken and has finished playing."""
+    s = r.s
+    w = s.window
+    if w is None or w.armed or not w.spoke or s.model_busy or s.playing:
+        return  # nothing spoken yet, or the model is still talking: wait for the next signal
+    if readback_matches(s.readback_text, w.critical):
+        r.set(window=replace(w, armed=True, deadline=at + CONFIRM_WINDOW_S),
+              phase=Phase.AWAITING_CONFIRMATION)
+        r.do(m.ArmWindow(w.nonce, w.draft_id, w.version, at + CONFIRM_WINDOW_S))
+        return
+    r.fail_readback(w, "readback_mismatch")
+    if r.s.failed_readbacks < MAX_READBACK_TRIES:
+        r.queue_injection(
+            "[system] The read-back did not match the draft. Call prepare_confirmation again "
+            "and read the text exactly as returned.",
+            f"readback-retry:{w.draft_id}:{w.version}:{r.s.failed_readbacks}",
+        )
+
+
+def _on_tap(r: _Run, e: m.TapConfirm) -> None:
+    w = r.s.window
+    if w is None:
+        r.do(m.Log("tap without an open window ignored"))
+        return
+    r.confirm(w, "tap")
+
+
+def _on_browser_interrupt(r: _Run, e: m.BrowserInterrupt) -> None:
+    r.speech_started(e.at)
+
+
+def _on_mode_switch(r: _Run, e: m.ModeSwitchRequested) -> None:
+    if e.mode is not r.s.mode and r.s.renew_reason != "disconnect":
+        r.set(pending_mode=e.mode, renew_reason="switch_mode", renew_deadline=None)
+
+
+# ---- handlers: domain events and timers -------------------------------------------------
+
+def _on_phase(r: _Run, e: m.PhaseObserved) -> None:
+    try:
+        r.set(phase=Phase(e.phase))
+    except ValueError:
+        r.do(m.Log(f"unknown phase {e.phase!r} ignored"))
+
+
+def _on_domain(r: _Run, e: m.DomainSignal) -> None:
+    s = r.s
+    r.set(last_activity=e.at)
+    if e.version is not None:
+        r.set(version=e.version)
+    key = f"{e.kind}:{e.draft_id}:{e.version}"
+    if e.kind == "draft.patched":
+        r.set(phase=Phase.DRAFTING, approved=False, window=None, readback_text="")
+    elif e.kind == "approval.requested":
+        r.set(phase=Phase.AWAITING_APPROVAL, approved=False)
+    elif e.kind == "approval.superseded":
+        r.set(approved=False, phase=Phase.DRAFTING if s.phase is Phase.APPROVED else s.phase)
+    elif e.kind == "approval.decided":
+        decision = e.data.get("decision")
+        if decision == "approved":
+            r.set(phase=Phase.APPROVED, approved=True)
+            r.queue_injection(f"[system] approval granted for draft v{e.version}",
+                              f"{key}:approved")
+        else:
+            r.set(phase=Phase.DRAFTING, approved=False)
+            reason = e.data.get("reason", "unspecified")
+            r.queue_injection(f"[system] manager rejected v{e.version}: {reason}",
+                              f"{key}:rejected")
+    elif e.kind == "confirmation.window":
+        _on_window_signal(r, e)
+    elif e.kind == "commit.done":
+        r.set(committing=False, window=None, phase=Phase.COMMITTED, readback_text="",
+              failed_key=None, failed_readbacks=0)
+        receipt = e.data.get("receipt_id", e.draft_id)
+        r.queue_injection(
+            f"[system] committed receipt {receipt}; outcome {e.data.get('outcome', 'UNKNOWN')}; "
+            f"sync {e.data.get('sync', 'PENDING')}", f"commit.done:{receipt}")
+    elif e.kind == "commit.rejected":
+        r.set(committing=False, window=None, phase=r.phase_after_window(), readback_text="")
+        code = e.data.get("code", "UNKNOWN")
+        r.queue_injection(f"[system] request rejected: {code}", f"{key}:rejected:{code}")
+    elif e.kind == "erp.sync" and e.data.get("state") == "failed":
+        r.queue_injection(f"[system] sync failed for draft v{e.version}", f"{key}:sync-failed")
+
+
+def _on_window_signal(r: _Run, e: m.DomainSignal) -> None:
+    state = e.data.get("state")
+    if state == "opened" and e.draft_id is not None and e.version is not None:
+        r.set(window=Window(nonce=str(e.data["nonce"]), draft_id=e.draft_id, version=e.version,
+                            critical=tuple(e.data.get("critical", ()))),
+              phase=Phase.READING_BACK, readback_text=r.s.turn_text)
+    elif state == "closed":
+        # Postgres already closed it, so there is nothing to tell the executor.
+        r.close_window(str(e.data.get("reason", "closed")), tell_executor=False)
+
+
+def _on_tick(r: _Run, e: m.Tick) -> None:
+    return None
+
+
+_HANDLERS: dict[type, Callable[[_Run, Any], None]] = {
+    m.ModelAudio: _on_audio,
+    m.OutputTranscript: _on_output_transcript,
+    m.InputTranscript: _on_input_transcript,
+    m.VoiceActivity: _on_voice_activity,
+    m.Interrupted: _on_interrupted,
+    m.TurnComplete: _on_turn_complete,
+    m.ToolCallRequested: _on_tool_requested,
+    m.ToolCallFinished: _on_tool_finished,
+    m.GoAway: _on_go_away,
+    m.Usage: _on_usage,
+    m.LiveDisconnected: _on_disconnected,
+    m.LiveReconnected: _on_reconnected,
+    m.MicAudio: _on_mic,
+    m.PttStart: _on_ptt_start,
+    m.PttStop: _on_ptt_stop,
+    m.PlaybackDone: _on_playback_done,
+    m.TapConfirm: _on_tap,
+    m.BrowserInterrupt: _on_browser_interrupt,
+    m.ModeSwitchRequested: _on_mode_switch,
+    m.PhaseObserved: _on_phase,
+    m.DomainSignal: _on_domain,
+    m.Tick: _on_tick,
+}
