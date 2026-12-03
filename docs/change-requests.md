@@ -12,6 +12,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 5 | Money and versions in the canonical hash | Approved 3 Dec 2026, applied in contracts.py |
 | 6 | Tenant scoping | Decided 3 Dec 2026: single tenant, T23 dropped |
 | 7 | Phase is derived | Docs only, done |
+| 8 | Voice socket messages | Proposed by Web, needs Voice and the owner |
+| 9 | Part name and unit on draft lines | Proposed by Web, needs the owner |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -125,3 +127,38 @@ schema has no tenant column. **Decision (owner, 3 Dec 2026): one tenant (CoolSer
 the demo. T23 is dropped.** The per-user and per-role checks stay: a technician sees and changes
 only assigned jobs, only a manager approves, and the tests for those remain. Multi-tenant
 support would need a tenant column on every table and is not planned.
+
+## 8. Voice socket messages (docs/api.md): proposed
+
+**What:** `docs/api.md` names four control messages for `WS /v1/voice` but not their shape, and the
+Voice branch (`claude/voice-m1-05f79b`) has no browser message types yet (its `messages.py` holds the
+reducer's internal events). Web built against the shapes below, in `apps/web/src/voice/protocol.ts`,
+and the fake server in `apps/web/dev/` speaks them. Voice should confirm or change them.
+
+Audio is binary: PCM, signed 16 bit, little endian, mono, 16 kHz from the browser (20 ms frames) and
+24 kHz from the server. Everything else is JSON text with a `type`.
+
+| From | Message | Meaning |
+|---|---|---|
+| browser | `hello {token, work_order_id, mode}` | first message; the browser cannot set an Authorization header on a WebSocket, and the token must not be in the URL |
+| browser | `ptt_start`, `ptt_stop`, `interrupt` | as in api.md; `interrupt` means the client already flushed playback |
+| browser | `playback_done` | queued audio finished playing (0.25 s of silence after audio) |
+| browser | `tap_confirm {draft_id, version, hash}` | bound to version and hash like the REST confirm |
+| browser | `set_mode {mode}` | `listening` or `ptt` |
+| server | `mode {mode}` | the mode now in force |
+| server | `flush` | drop queued audio now (the reducer's `FlushPlayback`) |
+| server | `show_tap {reason}` | show the tap button (the reducer's `ShowTapConfirm`) |
+| server | `transcript {role, text, finished}` | caption lines for the screen |
+| server | `error {code, message}` | `code` is an `ErrorCode` |
+
+**Why:** the web and the gateway have to agree on one wire format, and it should be written once.
+
+## 9. Part name and unit on draft lines: proposed
+
+**What:** `DraftView.lines` carry `part_id` and `qty` only. Quantities are integer base units, so
+R410A shows as `3000` with no unit, and screens can only show ids such as `RF-410A`. Add `name` and
+`unit` (`g` or `pc`) to the view of each line (a view model field, not part of the hash). The same
+applies to the `stock` lines of `JobContext`.
+
+**Why:** a technician needs to see "R410A refrigerant gas, 3000 g", not "RF-410A 3000". Until then the
+web shows the id and the raw number.

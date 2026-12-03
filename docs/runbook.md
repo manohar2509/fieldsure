@@ -48,3 +48,52 @@ Cloud SQL (not created yet; about $8 to $10 a month while it runs, so ask first)
 - Run the migrations as a one-off job or through the Cloud SQL Auth Proxy with
   `make migrate DB_URL=...`. Do not rely on the app container for production migrations.
 
+
+## Web app (`apps/web`)
+
+React, Vite and TypeScript (strict). Screens: `/tech` (jobs, live draft, microphone), `/manager`
+(jobs and drafts, read only until M2) and `/ops` (event timeline, job and draft panel).
+
+API types are generated from Core's OpenAPI and are not committed. Event names, draft phases, tool
+names and error codes are typed constants in `src/core/vocab.ts`; a test reads the Python files and
+fails if they differ.
+
+| Command | What it does |
+|---|---|
+| `make web-install` | `npm ci` in `apps/web` |
+| `make web-api` | Write `src/api/schema.gen.ts` from Core's OpenAPI (needs the Python dependencies) |
+| `make web-lint` | ESLint, Prettier check and `tsc` (runs `web-api` first) |
+| `make web-test` | Vitest |
+| `make web-build` | Type-check and build to `apps/web/dist` (runs `web-api` first) |
+
+Run it against the real Core (read routes and event stream) with the fake voice server:
+
+```bash
+make db-up migrate reset-demo
+export DATABASE_URL=postgresql+psycopg://fieldsure:fieldsure@localhost:5432/fieldsure
+export JWT_SIGNING_KEY=dev-only-change-me-dev-only-change-me   # from .env.example
+uvicorn services.core.app.main:app --port 8000
+cd apps/web && npm run dev:voice      # fake WS /v1/voice on port 8788
+cd apps/web && npm run dev            # http://localhost:5173
+```
+
+Vite proxies `/v1/voice` to the fake voice server and the rest of `/v1` to Core (`CORE_URL`,
+`VOICE_URL` override the targets). When the real socket exists, point `VOICE_URL` at Core and stop
+the fake server.
+
+Sign-in: Core has no login endpoint yet, so the header has a dev token field. The token is kept in
+memory only; a reload asks again. Make one with the signing key from `.env.example`:
+
+```bash
+python -c "from services.core.app.auth import issue_token; print(issue_token('T-17', 'technician'))"
+```
+
+Use `T-17` (technician), `M-03` (manager) or `O-01` (ops). The demo login will come from Core later.
+
+The event stream is read with `fetch` and an `Authorization` header (never `EventSource`, never a
+token in a URL). On a `resync` event or a dropped connection the screens reload their state.
+
+Microphone: the browser asks for permission on "Start talking" and needs HTTPS or `localhost`.
+Capture is a 16 kHz mono AudioWorklet with echo cancellation, noise suppression and automatic gain
+on. Playback is a 24 kHz worklet with a 1.5 s bound. If the technician speaks while the reply plays,
+the browser empties the playback queue at once and then sends `interrupt`.
