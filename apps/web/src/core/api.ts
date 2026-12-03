@@ -1,4 +1,5 @@
 import type { components, paths } from "../api/schema.gen";
+import type { AdminUsersResponse, InviteUserPayload, UpdateUserPayload, UserAccount } from "./auth";
 
 export type JobSummary = components["schemas"]["JobSummary"];
 export type JobContext = components["schemas"]["JobContext"];
@@ -59,6 +60,14 @@ export interface Api {
   getReport?(workOrderId: string): Promise<ServiceReport>;
   resetDemo?(): Promise<{ ok: true; reset: boolean }>;
   runStress?(name: string): Promise<StressResult>;
+  updatePreferences?(body: { language?: string; phone?: string | null }): Promise<UserAccount>;
+  listUsers?(params?: { role?: string; status?: string }): Promise<AdminUsersResponse>;
+  inviteUser?(body: InviteUserPayload): Promise<UserAccount>;
+  updateUser?(userId: string, body: UpdateUserPayload): Promise<UserAccount>;
+  assignWorkOrder?(
+    workOrderId: string,
+    technicianId: string,
+  ): Promise<{ id: string; assigned_to: string }>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -96,5 +105,19 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     getReport: (wo) => request(`/reports/${encodeURIComponent(wo)}`),
     resetDemo: () => request("/admin/reset", {}),
     runStress: (name) => request(`/admin/stress/${encodeURIComponent(name)}`, {}),
+    updatePreferences: (body) => request("/me/preferences", body),
+    listUsers: (params) => {
+      const qs = new URLSearchParams();
+      if (params?.role) qs.set("role", params.role);
+      if (params?.status) qs.set("status", params.status);
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return request(`/admin/users${suffix}`);
+    },
+    inviteUser: (body) => request("/admin/users", body),
+    updateUser: (userId, body) => request(`/admin/users/${encodeURIComponent(userId)}`, body),
+    assignWorkOrder: (workOrderId, technicianId) =>
+      request(`/admin/work-orders/${encodeURIComponent(workOrderId)}/assign`, {
+        technician_id: technicianId,
+      }),
   };
 }

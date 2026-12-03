@@ -2,6 +2,7 @@ import { useReducer, useRef, useState } from "react";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
 import { JobPanel } from "../components/JobPanel";
+import { OpsTeamPanel } from "../components/OpsTeamPanel";
 import { ReceiptPanel } from "../components/ReceiptPanel";
 import type { ServiceReport, StressResult } from "../core/api";
 import { toDraftModel } from "../core/draftModel";
@@ -164,6 +165,7 @@ export function Ops() {
             )}
           </section>
         )}
+        {api && <OpsTeamPanel api={api} jobs={jobs.data ?? []} onAssigned={bump} />}
       </section>
     </main>
   );

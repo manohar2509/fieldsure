@@ -5,10 +5,19 @@ import { VoicePanel } from "../components/VoicePanel";
 import { ReadbackCard } from "../components/ReadbackCard";
 import { ReceiptPanel } from "../components/ReceiptPanel";
 import { ReservationCard } from "../components/ReservationCard";
+import type { UserAccount } from "../core/auth";
 import { toDraftModel } from "../core/draftModel";
 import { useDraft, useJobContext, useJobs, useReloadTick } from "../hooks";
+import { useServices } from "../services";
 
-export function Tech() {
+export function Tech({
+  user,
+  onUserUpdated,
+}: {
+  user?: UserAccount;
+  onUserUpdated?(user: UserAccount): void;
+} = {}) {
+  const api = useServices()?.api;
   const { tick, status } = useReloadTick();
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const jobs = useJobs(tick + refresh);
@@ -26,7 +35,28 @@ export function Tech() {
 
   return (
     <main className="tech">
-      <h2>My jobs</h2>
+      <div className="tech-header">
+        <h2>My jobs</h2>
+        {user && api?.updatePreferences && (
+          <label className="lang-picker">
+            Voice language{" "}
+            <select
+              aria-label="Voice language"
+              value={user.language}
+              onChange={(e) => {
+                const language = e.target.value;
+                void api.updatePreferences?.({ language }).then((updated) => {
+                  onUserUpdated?.(updated);
+                });
+              }}
+            >
+              <option value="hi-en">Hinglish (hi-en)</option>
+              <option value="te-en">Telugu-English (te-en)</option>
+              <option value="en">English (en)</option>
+            </select>
+          </label>
+        )}
+      </div>
       {status === "closed" && <p className="error">Live updates are off. Trying to reconnect.</p>}
       {jobs.error && (
         <p className="error" role="alert">

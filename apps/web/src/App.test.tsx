@@ -5,64 +5,142 @@ import { describe, expect, it, vi } from "vitest";
 import { job } from "./test/fakes";
 import { App } from "./App";
 
+const techUser = {
+  id: "T-17",
+  org_id: "ORG-DEFAULT",
+  email: "ravi@coolserv.demo",
+  name: "Ravi",
+  phone: null,
+  role: "technician" as const,
+  status: "active" as const,
+  language: "hi-en",
+  van_warehouse_id: "V-17",
+  depot_warehouse_id: "DEPOT-MADHAPUR",
+  default_tech_cap_paise: 300000,
+  employee_code: "EMP-17",
+  territory: "Madhapur",
+  approval_limit_paise: null,
+  region: null,
+  notify_email: null,
+};
+
+const opsUser = {
+  ...techUser,
+  id: "O-01",
+  email: "ops@coolserv.demo",
+  name: "Ops Desk",
+  role: "ops" as const,
+  language: "en",
+  van_warehouse_id: null,
+};
+
 describe("App", () => {
-  it("discards the previous identity's job data when the token changes", async () => {
+  it("shows login screen when no refresh session exists and supports demo sign-in", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string, options: RequestInit) => {
-        if (url === "/v1/events") return new Promise(() => {});
-        const auth = (options.headers as Record<string, string>).Authorization;
-        return Promise.resolve(
-          new Response(
-            JSON.stringify([
-              job({
-                client_name: auth === "Bearer first" ? "First client" : "Second client",
-                draft_id: null,
+      vi.fn((url: string) => {
+        if (url === "/v1/auth/config") {
+          return Promise.resolve(
+            new Response(JSON.stringify({ google_client_id: null, demo_login_enabled: true }), {
+              status: 200,
+            }),
+          );
+        }
+        if (url === "/v1/auth/refresh") {
+          return Promise.resolve(
+            new Response(JSON.stringify({ detail: "No cookie" }), { status: 401 }),
+          );
+        }
+        if (url === "/v1/auth/demo") {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                access_token: "tok-tech",
+                token_type: "bearer",
+                expires_in: 900,
+                user: techUser,
               }),
-            ]),
-            { status: 200 },
-          ),
-        );
+              { status: 200 },
+            ),
+          );
+        }
+        if (url === "/v1/events") return new Promise(() => {});
+        if (url === "/v1/jobs") {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify([job({ client_name: "Sunrise Hospital", draft_id: null })]),
+              {
+                status: 200,
+              },
+            ),
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
       }),
     );
+
     render(
-      <MemoryRouter initialEntries={["/tech"]}>
+      <MemoryRouter initialEntries={["/manager"]}>
         <App />
       </MemoryRouter>,
     );
-    await userEvent.type(screen.getByLabelText(/Dev token/), "first");
-    await userEvent.click(screen.getByRole("button", { name: "Use token" }));
-    await screen.findAllByText(/First client/);
-    await userEvent.type(screen.getByLabelText(/Dev token/), "second");
-    await userEvent.click(screen.getByRole("button", { name: "Use token" }));
-    await screen.findAllByText(/Second client/);
-    expect(screen.queryByText(/First client/)).not.toBeInTheDocument();
-  });
-  it("asks for a dev token before loading anything", () => {
-    render(
-      <MemoryRouter initialEntries={["/ops"]}>
-        <App />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText(/Paste a dev token above/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Dev token/)).toHaveAttribute("type", "password");
+
+    await screen.findByText(/Sign in to FieldSure/);
+    await userEvent.click(screen.getByRole("button", { name: /Ravi \(T-17/ }));
+    await screen.findAllByText(/Sunrise Hospital/);
+
+    // Role-locked nav: technician only sees Technician link, never Manager or Ops
+    const nav = screen.getByRole("navigation", { name: "Screens" });
+    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/tech"]);
+    expect(screen.getByText(/Ravi · technician/)).toBeInTheDocument();
   });
 
-  it("links the three screens and sends the root to the technician screen", () => {
+  it("restores ops session on reload and isolates ops from manager screen", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url === "/v1/auth/config") {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ google_client_id: "client-123", demo_login_enabled: false }),
+              { status: 200 },
+            ),
+          );
+        }
+        if (url === "/v1/auth/refresh") {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                access_token: "tok-ops",
+                token_type: "bearer",
+                expires_in: 900,
+                user: opsUser,
+              }),
+              { status: 200 },
+            ),
+          );
+        }
+        if (url === "/v1/events") return new Promise(() => {});
+        if (url === "/v1/jobs") return Promise.resolve(new Response("[]", { status: 200 }));
+        if (url === "/v1/admin/users") {
+          return Promise.resolve(
+            new Response(JSON.stringify({ users: [techUser, opsUser], warehouses: [] }), {
+              status: 200,
+            }),
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+      }),
+    );
+
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/manager"]}>
         <App />
       </MemoryRouter>,
     );
+
+    await screen.findByText(/Team & onboarding/);
     const nav = screen.getByRole("navigation", { name: "Screens" });
-    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
-      "/tech",
-      "/manager",
-      "/ops",
-    ]);
-    expect(screen.getByRole("link", { name: "Technician" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ops"]);
   });
 });

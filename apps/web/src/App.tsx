@@ -1,85 +1,123 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
+import { LoginView } from "./components/LoginView";
+import {
+  fetchAuthConfig,
+  logoutSession,
+  refreshSession,
+  roleHomePath,
+  type AuthConfig,
+  type AuthSession,
+  type UserAccount,
+} from "./core/auth";
 import { Manager } from "./screens/Manager";
 import { Ops } from "./screens/Ops";
 import { Tech } from "./screens/Tech";
-import { ServicesFromToken, useServices } from "./services";
+import { ServicesFromToken } from "./services";
 
-// Core has no login endpoint yet, so a developer pastes a token here. It stays in memory: a
-// reload asks for it again. The demo login will come from Core.
-function DevToken({ onToken }: { onToken(token: string): void }) {
-  const [draft, setDraft] = useState("");
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    onToken(draft.trim());
-  }
-  return (
-    <form className="token" onSubmit={submit}>
-      <label>
-        Dev token (kept in memory only)
-        <input
-          type="password"
-          autoComplete="off"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-      </label>
-      <button type="submit">Use token</button>
-    </form>
-  );
-}
-
-function NeedsToken({ children }: { children: ReactNode }) {
-  return useServices() ? (
-    children
-  ) : (
-    <main>
-      <p>Paste a dev token above to load jobs.</p>
-    </main>
-  );
-}
+const ROLE_NAV: Record<UserAccount["role"], { to: string; label: string }> = {
+  technician: { to: "/tech", label: "Technician" },
+  manager: { to: "/manager", label: "Manager" },
+  ops: { to: "/ops", label: "Ops" },
+};
 
 export function App() {
-  const [token, setToken] = useState("");
+  const [searchParams] = useSearchParams();
+  const [config, setConfig] = useState<AuthConfig>({
+    google_client_id: null,
+    demo_login_enabled: false,
+  });
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [booting, setBooting] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchAuthConfig(), refreshSession().catch(() => null)]).then(([cfg, restored]) => {
+      if (!active) return;
+      setConfig(cfg);
+      setSession(restored);
+      setBooting(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSignOut() {
+    await logoutSession().catch(() => undefined);
+    setSession(null);
+  }
+
+  function handleUserUpdated(user: UserAccount) {
+    setSession((prev) => (prev ? { ...prev, user } : prev));
+  }
+
+  const user = session?.user ?? null;
+  const navItem = user ? ROLE_NAV[user.role] : null;
+  const home = user ? roleHomePath(user.role) : "/login";
+
   return (
-    <ServicesFromToken token={token}>
+    <ServicesFromToken token={session?.access_token ?? ""}>
       <header className="top">
         <h1>FieldSure</h1>
-        <span className="chip">Synthetic demo data</span>
-        <nav aria-label="Screens">
-          <NavLink to="/tech">Technician</NavLink>
-          <NavLink to="/manager">Manager</NavLink>
-          <NavLink to="/ops">Ops</NavLink>
-        </nav>
-        <DevToken onToken={setToken} />
+        {user && navItem && (
+          <>
+            <nav aria-label="Screens">
+              <NavLink to={navItem.to}>{navItem.label}</NavLink>
+            </nav>
+            <div className="user-bar">
+              <span className="chip">
+                {user.name} · {user.role}
+              </span>
+              <button type="button" onClick={() => void handleSignOut()}>
+                Sign out
+              </button>
+            </div>
+          </>
+        )}
       </header>
-      <Routes>
-        <Route
-          path="/tech"
-          element={
-            <NeedsToken>
-              <Tech />
-            </NeedsToken>
-          }
-        />
-        <Route
-          path="/manager"
-          element={
-            <NeedsToken>
-              <Manager />
-            </NeedsToken>
-          }
-        />
-        <Route
-          path="/ops"
-          element={
-            <NeedsToken>
-              <Ops />
-            </NeedsToken>
-          }
-        />
-        <Route path="*" element={<Navigate to="/tech" replace />} />
-      </Routes>
+
+      {booting ? (
+        <main>
+          <p className="muted">Restoring session...</p>
+        </main>
+      ) : !user ? (
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              <LoginView
+                config={config}
+                invitedEmail={searchParams.get("email")}
+                onSignedIn={setSession}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      ) : (
+        <Routes>
+          <Route
+            path="/tech"
+            element={
+              user.role === "technician" ? (
+                <Tech user={user} onUserUpdated={handleUserUpdated} />
+              ) : (
+                <Navigate to={home} replace />
+              )
+            }
+          />
+          <Route
+            path="/manager"
+            element={user.role === "manager" ? <Manager /> : <Navigate to={home} replace />}
+          />
+          <Route
+            path="/ops"
+            element={user.role === "ops" ? <Ops /> : <Navigate to={home} replace />}
+          />
+          <Route path="*" element={<Navigate to={home} replace />} />
+        </Routes>
+      )}
     </ServicesFromToken>
   );
 }
