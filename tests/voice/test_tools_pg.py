@@ -1,0 +1,186 @@
+"""The tool wrappers and the guard callback on a real Postgres (fences, phases, pricing)."""
+from __future__ import annotations
+
+from contextlib import nullcontext
+from types import SimpleNamespace
+
+import pytest
+
+from services.core.domain import sessions
+from services.core.domain.fences import InMemoryFences
+from services.core.domain.sessions import PgFences
+from services.core.voice.tools import (
+    LineIn,
+    SessionRuntime,
+    make_before_tool_callback,
+    make_tools,
+)
+
+pytestmark = pytest.mark.integrity
+
+
+@pytest.fixture()
+def rt(conn):
+    sessions.open_session(conn, "T-17", "s1")
+    return SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", begin=lambda: nullcontext(conn),
+                          make_fences=PgFences)
+
+
+@pytest.fixture()
+def tools(rt):
+    return {fn.__name__: fn for fn in make_tools(rt)}
+
+
+def tool(name: str) -> SimpleNamespace:
+    return SimpleNamespace(name=name)
+
+
+async def first_draft(tools) -> dict:
+    return await tools["apply_draft_patch"](
+        expected_version=0,
+        add=[LineIn(part_id="RF-410A", qty=3000), LineIn(part_id="PT-01", qty=1)])
+
+
+# ---- the guard callback ------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_a_tool_that_is_not_legal_in_this_phase_is_answered_without_running(rt):
+    reply = await make_before_tool_callback(rt)(tool("request_approval"), {}, None)
+    assert reply["code"] == "ILLEGAL_STATE" and reply["phase"] == "IDLE"
+    assert "apply_draft_patch" in reply["allowed_tools"]
+    assert "request_approval" not in reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_a_legal_tool_passes_the_guard(rt):
+    assert await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None) is None
+    assert await make_before_tool_callback(rt)(tool("get_job_context"), {}, None) is None
+
+
+@pytest.mark.asyncio
+async def test_there_is_no_commit_tool_for_the_guard_to_allow(rt):
+    for name in ("commit", "commit_draft", "approve"):
+        reply = await make_before_tool_callback(rt)(tool(name), {}, None)
+        assert reply["code"] == "ILLEGAL_STATE", name
+
+
+@pytest.mark.asyncio
+async def test_a_call_from_a_replaced_session_is_stale(conn, rt):
+    sessions.open_session(conn, "T-17", "s2")  # the technician reconnected
+    reply = await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None)
+    assert reply["code"] == "STALE_SESSION" and reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_a_call_from_before_the_technician_spoke_again_is_stale(conn, rt):
+    sessions.advance_turn(conn, "s1")  # the fence moves on
+    reply = await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None)
+    assert reply["code"] == "STALE_TURN" and reply["allowed_tools"]
+    rt.user_spoke(1)
+    rt.model_event()  # a new response under the new turn is fine
+    assert await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None) is None
+
+
+@pytest.mark.asyncio
+async def test_the_guard_and_the_domain_agree_on_the_phase_after_a_patch(rt, tools):
+    await first_draft(tools)
+    reply = await make_before_tool_callback(rt)(tool("get_operation_status"), {}, None)
+    assert reply is None  # legal in any phase
+    reply = await make_before_tool_callback(rt)(tool("propose_cancellation"), {}, None)
+    assert reply["phase"] == "DRAFTING" and reply["code"] == "ILLEGAL_STATE"
+
+
+# ---- the tools ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_get_job_context_uses_the_server_side_actor_and_work_order(tools):
+    reply = await tools["get_job_context"]()
+    assert reply["ok"] and reply["work_order_id"] == "WO-4412" and reply["serial_no"] == "VRF-02"
+    assert reply["allowed_tools"] and "apply_draft_patch" in reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_another_technicians_job_is_not_assigned(conn):
+    rt = SessionRuntime("T-22", "WO-4412", "VRF-02", "s9", begin=lambda: nullcontext(conn),
+                        make_fences=PgFences)
+    reply = await {fn.__name__: fn for fn in make_tools(rt)}["get_job_context"]()
+    assert reply["ok"] is False and reply["code"] == "NOT_ASSIGNED"
+    assert reply["allowed_tools"]  # even a refusal says what is legal
+
+
+@pytest.mark.asyncio
+async def test_resolve_part_uses_the_serial_number_of_the_job(tools):
+    reply = await tools["resolve_part"]("pressure sensor")
+    assert reply["status"] == "resolved" and reply["candidates"][0]["part_id"] == "PT-01"
+    assert reply["phase"] == "IDLE" and reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_resolve_part_on_equipment_with_two_sensors_is_a_question(conn):
+    rt = SessionRuntime("T-17", "WO-4420", "VRF-05", "s1", begin=lambda: nullcontext(conn),
+                        make_fences=PgFences)
+    sessions.open_session(conn, "T-17", "s1")
+    reply = await {fn.__name__: fn for fn in make_tools(rt)}["resolve_part"]("pressure sensor")
+    assert reply["status"] == "ambiguous"
+    assert {c["part_id"] for c in reply["candidates"]} == {"PT-S", "PT-D"}
+
+
+@pytest.mark.asyncio
+async def test_the_first_patch_creates_a_priced_draft(tools):
+    reply = await first_draft(tools)
+    assert reply["ok"] and reply["version"] == 1 and reply["changed"]
+    gas = next(ln for ln in reply["lines"] if ln["part_id"] == "RF-410A")
+    assert gas["coverage"] in {"covered", "excluded", "unknown"}  # set by the server
+    assert isinstance(gas["amount_paise"], int) and isinstance(gas["rate_paise"], int)
+    assert reply["phase"] == "DRAFTING" and "apply_draft_patch" in reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_a_second_patch_with_the_right_version_works_and_the_wrong_one_is_stale(tools):
+    v1 = await first_draft(tools)
+    v2 = await tools["apply_draft_patch"](expected_version=v1["version"],
+                                          set_qty={"RF-410A": 2500})
+    assert v2["ok"] and v2["version"] == 2
+    stale = await tools["apply_draft_patch"](expected_version=1, set_qty={"RF-410A": 2000})
+    assert stale["ok"] is False and stale["code"] == "STALE_VERSION"
+    assert stale["current_version"] == 2 and stale["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_a_patch_with_no_draft_but_a_version_is_stale(tools):
+    reply = await tools["apply_draft_patch"](
+        expected_version=5, add=[LineIn(part_id="PT-01", qty=1)])
+    assert reply["code"] == "STALE_VERSION"
+
+
+@pytest.mark.asyncio
+async def test_a_rejection_from_the_domain_carries_the_legal_tools(tools):
+    reply = await tools["apply_draft_patch"](
+        expected_version=0, add=[LineIn(part_id="RF-410A", qty=99999)])
+    assert reply["code"] == "QTY_OUT_OF_RANGE" and reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_the_domain_checks_the_fence_again_at_the_mutation(conn, rt, tools):
+    """The callback passed, then the technician spoke: the mutation itself still refuses."""
+    sessions.advance_turn(conn, "s1")
+    reply = await tools["apply_draft_patch"](expected_version=0,
+                                             add=[LineIn(part_id="PT-01", qty=1)])
+    assert reply["code"] == "STALE_TURN"
+
+
+@pytest.mark.asyncio
+async def test_in_memory_fences_work_in_the_same_wrappers(conn):
+    fences = InMemoryFences()
+    fences.open_session("T-17", "s1")
+    rt = SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", begin=lambda: nullcontext(conn),
+                        make_fences=lambda c: fences)
+    reply = await {fn.__name__: fn for fn in make_tools(rt)}["apply_draft_patch"](
+        expected_version=0, add=[LineIn(part_id="PT-01", qty=1)])
+    assert reply["ok"]
+    fences.advance_turn("s1")
+    rt.user_spoke(1)
+    stale = await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None)
+    assert stale["code"] == "STALE_TURN"  # the old response's call
+    rt.model_event()  # a new response starts under the new turn
+    assert await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None) is None

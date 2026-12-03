@@ -1,0 +1,71 @@
+"""What the model is shown: three tools, no commit tool, no way to send context or money."""
+import inspect
+
+import pytest
+from google.adk.tools import FunctionTool
+from pydantic import ValidationError
+
+from services.core.domain.contracts import TOOL_NAMES
+from services.core.domain.gate import GATE
+from services.core.voice.tools import LineIn, SessionRuntime, make_tools
+
+FORBIDDEN = {
+    "actor", "actor_id", "user_id", "work_order_id", "wo", "serial_no", "session_id", "turn_id",
+    "turn", "draft_id", "billable", "coverage", "rate_paise", "amount_paise", "price", "total",
+    "approved", "approval", "confirm", "commit",
+}
+
+
+def runtime() -> SessionRuntime:
+    return SessionRuntime("T-17", "WO-4412", "VRF-02", "s1",
+                          begin=lambda: None,  # type: ignore[arg-type,return-value]
+                          make_fences=lambda c: None)  # type: ignore[arg-type,return-value]
+
+
+def declarations() -> dict:
+    out = {}
+    for fn in make_tools(runtime()):
+        decl = FunctionTool(fn)._get_declaration()
+        out[fn.__name__] = decl.parameters_json_schema
+    return out
+
+
+def test_only_the_three_built_tools_exist_and_all_are_gated():
+    names = {fn.__name__ for fn in make_tools(runtime())}
+    assert names == {"get_job_context", "resolve_part", "apply_draft_patch"}
+    assert names <= set(TOOL_NAMES) and names <= set(GATE)
+
+
+def test_there_is_no_commit_tool_anywhere():
+    assert not [n for n in TOOL_NAMES if "commit" in n]
+    assert not [fn.__name__ for fn in make_tools(runtime()) if "commit" in fn.__name__]
+
+
+def test_no_parameter_lets_the_model_supply_context_or_money():
+    for name, schema in declarations().items():
+        assert not (set(schema.get("properties", {})) & FORBIDDEN), name
+        for sub in schema.get("$defs", {}).values():
+            assert not (set(sub.get("properties", {})) & FORBIDDEN), name
+
+
+def test_every_domain_tool_takes_expected_version():
+    for name, schema in declarations().items():
+        assert "expected_version" in schema["properties"], name
+
+
+def test_apply_draft_patch_requires_the_version_and_takes_only_domain_arguments():
+    schema = declarations()["apply_draft_patch"]
+    assert schema["required"] == ["expected_version"]
+    assert set(schema["properties"]) == {
+        "expected_version", "add", "remove_part_ids", "set_qty", "notes"}
+
+
+def test_the_signature_matches_what_the_model_sees():
+    for fn in make_tools(runtime()):
+        assert not (set(inspect.signature(fn).parameters) & FORBIDDEN)
+
+
+@pytest.mark.parametrize("extra", ["billable", "rate_paise", "amount_paise", "coverage"])
+def test_a_line_with_a_money_field_is_refused(extra):
+    with pytest.raises(ValidationError):
+        LineIn.model_validate({"part_id": "PT-01", "qty": 1, extra: 1})
