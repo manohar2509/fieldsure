@@ -482,3 +482,8 @@ Surprises:
 - It spoke the near-confirm hint once after "Haan, confirm." when no read-back had been played, because the model does not know whether a window is armed. A hint event from the reducer would fix that (it needs a message, so a change request, not done).
 - Gemini output transcripts sometimes contain the text `<no speech>{pause}` and, once, a leaked sentence ("This is an automated request for the purpose of translation"). The probe dropped the first; neither is filtered in the product.
 - `get_job_context` carries no technician language, so the first greeting is Hinglish for everyone until the technician speaks.
+
+## Web design system and responsive checks
+
+The tokens, density modes and shared components are described in `docs/ux/design-system.md`. To check a screen by eye, run Core and Vite as in the Web section, open the pane at 375x812, 768x1024, 1280x800 and 1440x900, and look for: sideways scrolling (`document.documentElement.scrollWidth` equal to the window width), controls taller than 48 px outside the technician screens, and any table that is still a table below 640 px. `docs/ux/ui-retrospective.md` has the measurements before and after the redesign.
+

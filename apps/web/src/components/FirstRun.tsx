@@ -54,7 +54,7 @@ export function FirstRun({
                 <button
                   key={lang}
                   type="button"
-                  className="primary secondary"
+                  className="primary"
                   lang={OWN_SCRIPT[lang].lang}
                   onClick={() => {
                     onLanguage(lang);
@@ -118,7 +118,7 @@ export function FirstRun({
             <button type="button" className="primary go" onClick={() => void allow()}>
               {copy.tryAgain}
             </button>
-            <button type="button" className="secondary" onClick={onDone}>
+            <button type="button" onClick={onDone}>
               {copy.skip}
             </button>
           </>
@@ -139,7 +139,7 @@ export function FirstRun({
               </button>
             )}
             {practice < 2 && (
-              <button type="button" className="secondary" onClick={onDone}>
+              <button type="button" onClick={onDone}>
                 {copy.skip}
               </button>
             )}

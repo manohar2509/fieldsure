@@ -1,7 +1,7 @@
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import { ReservationCard } from "../ReservationCard";
-import { Sheet } from "./Sheet";
+import { Sheet } from "../ui/Sheet";
 
 // The receipt number, when it was saved, and what is still reserved. Not needed to do the job, so
 // it sits behind one tap.

@@ -4,6 +4,8 @@ import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { Basket } from "../components/tech/Basket";
+import { MicLevelSlot } from "../components/tech/MicLevelSlot";
+import { Icon } from "../components/ui/Icon";
 import { SavedView } from "../components/tech/SavedView";
 import { TechHeader } from "../components/tech/TechHeader";
 import { WaitingView } from "../components/tech/WaitingView";
@@ -109,7 +111,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
 
   if (!welcomed && user) {
     return (
-      <main className="tech">
+      <main className="tech density-comfortable">
         <FirstRun
           name={user.name}
           copy={copy}
@@ -124,7 +126,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   }
 
   return (
-    <main className="tech">
+    <main className="tech density-comfortable">
       {job ? (
         <JobScreen
           key={job.work_order_id}
@@ -338,8 +340,9 @@ function JobScreen({
                   className={`mic-ring ${voice.state.connection === "open" ? "on" : ""}`}
                   aria-hidden="true"
                 >
-                  <span>🎤</span>
+                  <Icon name="mic" size={36} />
                 </div>
+                <MicLevelSlot listening={voice.state.connection === "open"} />
                 <h2>{copy.ready}</h2>
                 <p className="example">{copy.example}</p>
                 <p className="muted">{copy.nothingYet}</p>

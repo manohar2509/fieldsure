@@ -1,12 +1,30 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Api, JobSummary } from "../core/api";
 import type { UserAccount, UserRole, WarehouseSummary } from "../core/auth";
-import { Sheet } from "./tech/Sheet";
+import { formatRupeesShort } from "../core/money";
+import { Chip, type Tone } from "./ui/Chip";
+import { DataTable, type Column } from "./ui/DataTable";
+import { EmptyState } from "./ui/EmptyState";
+import { Sheet } from "./ui/Sheet";
+import { ToastRegion, useToasts } from "./ui/Toasts";
 
 const ROLE_WORD: Record<UserRole, string> = {
   technician: "Technician",
   manager: "Manager",
   ops: "Ops",
+};
+
+const LANGUAGE_WORD: Record<string, string> = {
+  "hi-en": "Hinglish",
+  "te-en": "Telugu and English",
+  en: "English",
+};
+
+const STATUS_TONE: Record<string, Tone> = { active: "ok", invited: "info", disabled: "stop" };
+const STATUS_WORD: Record<string, string> = {
+  active: "Active",
+  invited: "Invited",
+  disabled: "Disabled",
 };
 
 export function inviteLink(email: string): string {
@@ -24,8 +42,7 @@ export function OpsTeamPanel({
 }) {
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseSummary[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { toasts, push, dismiss } = useToasts();
   const [invited, setInvited] = useState<{ name: string; email: string; role: UserRole } | null>(
     null,
   );
@@ -54,18 +71,16 @@ export function OpsTeamPanel({
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load team");
+        push(err instanceof Error ? err.message : "Failed to load team", true);
       });
     return () => {
       active = false;
     };
-  }, [api, reloadKey]);
+  }, [api, reloadKey, push]);
 
   async function handleInvite(event: FormEvent) {
     event.preventDefault();
     if (!api.inviteUser) return;
-    setError(null);
-    setNotice(null);
     setInvited(null);
     try {
       const limitPaise =
@@ -86,48 +101,44 @@ export function OpsTeamPanel({
       setInvited({ name: created.name, email: email.trim(), role: created.role });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not invite this person. Try again.");
+      push(err instanceof Error ? err.message : "Could not invite this person. Try again.", true);
     }
   }
 
   async function toggleStatus(u: UserAccount) {
     if (!api.updateUser) return;
-    setError(null);
-    setNotice(null);
     const nextStatus = u.status === "disabled" ? "active" : "disabled";
     try {
       await api.updateUser(u.id, { status: nextStatus });
-      setNotice(
+      push(
         nextStatus === "disabled"
           ? `${u.name} can no longer sign in.`
           : `${u.name} can sign in again.`,
       );
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change this person. Try again.");
+      push(err instanceof Error ? err.message : "Could not change this person. Try again.", true);
     }
   }
 
   async function handleAssign(workOrderId: string, techId: string) {
     if (!api.assignWorkOrder || !techId) return;
-    setError(null);
-    setNotice(null);
     try {
       const res = await api.assignWorkOrder(workOrderId, techId);
       const tech = users.find((u) => u.id === res.assigned_to);
-      setNotice(`${res.id} is now with ${tech ? tech.name : res.assigned_to}.`);
+      push(`${res.id} is now with ${tech ? tech.name : res.assigned_to}.`);
       onAssigned();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not assign this job. Try again.");
+      push(err instanceof Error ? err.message : "Could not assign this job. Try again.", true);
     }
   }
 
   async function copyInvite(email: string) {
     try {
       await navigator.clipboard?.writeText(inviteLink(email));
-      setNotice(`Invite link for ${email} copied.`);
+      push(`Invite link for ${email} copied.`);
     } catch {
-      setNotice(`Could not copy. The link is ${inviteLink(email)}`);
+      push(`Could not copy. The link is ${inviteLink(email)}`);
     }
   }
 
@@ -137,175 +148,199 @@ export function OpsTeamPanel({
   const activeTechs = users.filter((u) => u.role === "technician" && u.status !== "disabled");
   const openJobs = jobs.filter((j) => j.status === "open");
 
-  return (
-    <section className="card" aria-labelledby="team-heading">
-      <h2 id="team-heading">Team</h2>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="muted" role="status">
-          {notice}
-        </p>
-      )}
-
-      <form className="invite-form" onSubmit={(e) => void handleInvite(e)}>
-        <h3>Invite a person</h3>
-        <div className="field-grid">
-          <label>
-            Full name
-            <input value={name} onChange={(e) => setName(e.target.value)} required />
-          </label>
-          <label>
-            Google email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </label>
-          <label>
-            Role
-            <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-              <option value="technician">Technician</option>
-              <option value="manager">Manager</option>
-              <option value="ops">Ops</option>
-            </select>
-          </label>
-          <label>
-            Language
-            <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-              <option value="hi-en">Hinglish</option>
-              <option value="te-en">Telugu and English</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-          {role === "technician" && (
-            <label>
-              Van
-              <select value={vanId} onChange={(e) => setVanId(e.target.value)}>
-                <option value="">No van yet</option>
-                {vans.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+  const columns: Column<UserAccount>[] = [
+    {
+      key: "name",
+      header: "Name",
+      title: true,
+      cell: (u) => (
+        <span className="person">
+          <strong>{u.name}</strong>
+          {u.email && <span className="email">{u.email}</span>}
+        </span>
+      ),
+    },
+    { key: "role", header: "Role", cell: (u) => ROLE_WORD[u.role] },
+    {
+      key: "status",
+      header: "Status",
+      cell: (u) => (
+        <Chip tone={STATUS_TONE[u.status] ?? "neutral"}>{STATUS_WORD[u.status] ?? u.status}</Chip>
+      ),
+    },
+    {
+      key: "details",
+      header: "Details",
+      cell: (u) =>
+        u.role === "technician"
+          ? `${LANGUAGE_WORD[u.language] ?? u.language}${u.van_warehouse_id ? ` · ${u.van_warehouse_id}` : ""}`
+          : u.role === "manager" && u.approval_limit_paise != null
+            ? `Limit ${formatRupeesShort(u.approval_limit_paise)}`
+            : "-",
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      actions: true,
+      cell: (u) => (
+        <>
+          {u.status === "invited" && u.email && (
+            <button type="button" className="sm" onClick={() => void copyInvite(u.email ?? "")}>
+              Copy invite
+            </button>
           )}
-          {role === "manager" && (
-            <label>
-              Approval limit (rupees)
-              <input
-                type="number"
-                min="0"
-                value={approvalLimitRupees}
-                onChange={(e) => setApprovalLimitRupees(e.target.value)}
-              />
-            </label>
-          )}
-        </div>
-        <button type="submit">Send invite</button>
-      </form>
-
-      {invited && (
-        <div className="panel" role="status">
-          <h3>Invite saved</h3>
-          <p>
-            {invited.name} can now sign in as {ROLE_WORD[invited.role]} with the Google account{" "}
-            {invited.email}. Send them this link:
-          </p>
-          <p>
-            <code>{inviteLink(invited.email)}</code>
-          </p>
-          <button type="button" onClick={() => void copyInvite(invited.email)}>
-            Copy link
+          <button
+            type="button"
+            className={u.status === "disabled" ? "sm" : "sm reject"}
+            onClick={() => (u.status === "disabled" ? void toggleStatus(u) : setConfirmDisable(u))}
+          >
+            {u.status === "disabled" ? "Reactivate" : "Disable"}
           </button>
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <section aria-labelledby="team-heading">
+      <div className="team-layout">
+        <div className="stack-lg">
+          <section className="card">
+            <div className="section-title">
+              <h2 id="team-heading">Team</h2>
+              <span className="muted tnum">{users.length} people</span>
+            </div>
+            {users.length === 0 ? (
+              <EmptyState icon="users" title="No people yet">
+                Invite the first person with the form.
+              </EmptyState>
+            ) : (
+              <DataTable caption="People" columns={columns} rows={users} rowKey={(u) => u.id} />
+            )}
+          </section>
+          {openJobs.length > 0 && activeTechs.length > 0 && (
+            <section className="card" aria-labelledby="assign-heading">
+              <h3 id="assign-heading">Jobs waiting for a technician</h3>
+              <ul className="assign-list">
+                {openJobs.map((j) => (
+                  <li key={j.work_order_id} className="assign-row">
+                    <span>
+                      {j.work_order_id} · {j.client_name}
+                    </span>
+                    <select
+                      aria-label={`Technician for ${j.work_order_id}`}
+                      value={assignTech[j.work_order_id] ?? ""}
+                      onChange={(e) =>
+                        setAssignTech((old) => ({ ...old, [j.work_order_id]: e.target.value }))
+                      }
+                    >
+                      <option value="">Choose technician</option>
+                      {activeTechs.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="brand"
+                      disabled={!assignTech[j.work_order_id]}
+                      aria-label={`Assign ${j.work_order_id}`}
+                      onClick={() =>
+                        void handleAssign(j.work_order_id, assignTech[j.work_order_id] ?? "")
+                      }
+                    >
+                      Assign
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-      )}
 
-      {openJobs.length > 0 && activeTechs.length > 0 && (
-        <section aria-labelledby="assign-heading">
-          <h3 id="assign-heading">Jobs waiting for a technician</h3>
-          <ul className="assign-list">
-            {openJobs.map((j) => (
-              <li key={j.work_order_id}>
-                <span>
-                  {j.work_order_id} · {j.client_name}
-                </span>
-                <select
-                  aria-label={`Technician for ${j.work_order_id}`}
-                  value={assignTech[j.work_order_id] ?? ""}
-                  onChange={(e) =>
-                    setAssignTech((old) => ({ ...old, [j.work_order_id]: e.target.value }))
-                  }
-                >
-                  <option value="">Choose technician</option>
-                  {activeTechs.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
+        <div className="stack-lg invite-card">
+          <form className="card stack" onSubmit={(e) => void handleInvite(e)}>
+            <h3>Invite a person</h3>
+            <div className="field-grid">
+              <label className="field">
+                Full name
+                <input value={name} onChange={(e) => setName(e.target.value)} required />
+              </label>
+              <label className="field">
+                Google email
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="field">
+                Role
+                <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+                  <option value="technician">Technician</option>
+                  <option value="manager">Manager</option>
+                  <option value="ops">Ops</option>
                 </select>
-                <button
-                  type="button"
-                  disabled={!assignTech[j.work_order_id]}
-                  aria-label={`Assign ${j.work_order_id}`}
-                  onClick={() =>
-                    void handleAssign(j.work_order_id, assignTech[j.work_order_id] ?? "")
-                  }
-                >
-                  Assign
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+              </label>
+              <label className="field">
+                Language
+                <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                  <option value="hi-en">Hinglish</option>
+                  <option value="te-en">Telugu and English</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              {role === "technician" && (
+                <label className="field">
+                  Van
+                  <select value={vanId} onChange={(e) => setVanId(e.target.value)}>
+                    <option value="">No van yet</option>
+                    {vans.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {role === "manager" && (
+                <label className="field">
+                  Approval limit (rupees)
+                  <input
+                    type="number"
+                    min="0"
+                    value={approvalLimitRupees}
+                    onChange={(e) => setApprovalLimitRupees(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+            <button type="submit" className="brand">
+              Send invite
+            </button>
+          </form>
 
-      <table className="users-table">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Email</th>
-            <th scope="col">Role</th>
-            <th scope="col">Status</th>
-            <th scope="col">Details</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <td>{u.name}</td>
-              <td>{u.email ?? "-"}</td>
-              <td>{ROLE_WORD[u.role]}</td>
-              <td>{u.status}</td>
-              <td>
-                {u.role === "technician"
-                  ? `${u.language}${u.van_warehouse_id ? ` · ${u.van_warehouse_id}` : ""}`
-                  : u.role === "manager" && u.approval_limit_paise != null
-                    ? `Limit Rs ${Math.round(u.approval_limit_paise / 100)}`
-                    : "-"}
-              </td>
-              <td>
-                {u.status === "invited" && u.email && (
-                  <button type="button" onClick={() => void copyInvite(u.email ?? "")}>
-                    Copy invite
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() =>
-                    u.status === "disabled" ? void toggleStatus(u) : setConfirmDisable(u)
-                  }
-                >
-                  {u.status === "disabled" ? "Reactivate" : "Disable"}
+          {invited && (
+            <div className="panel" role="status">
+              <h3>Invite saved</h3>
+              <p>
+                {invited.name} can now sign in as {ROLE_WORD[invited.role]} with the Google account{" "}
+                {invited.email}. Send them this link:
+              </p>
+              <p>
+                <code>{inviteLink(invited.email)}</code>
+              </p>
+              <div className="actions">
+                <button type="button" onClick={() => void copyInvite(invited.email)}>
+                  Copy link
                 </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {confirmDisable && (
         <Sheet
@@ -327,6 +362,7 @@ export function OpsTeamPanel({
           </button>
         </Sheet>
       )}
+      <ToastRegion toasts={toasts} onDismiss={dismiss} />
     </section>
   );
 }

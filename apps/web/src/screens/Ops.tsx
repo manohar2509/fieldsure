@@ -1,10 +1,14 @@
-import { useReducer, useRef, useState } from "react";
+import { useMemo, useReducer, useRef, useState } from "react";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
 import { JobPanel } from "../components/JobPanel";
 import { OpsTeamPanel } from "../components/OpsTeamPanel";
-import { Sheet } from "../components/tech/Sheet";
+import { Sheet } from "../components/ui/Sheet";
 import { ReceiptPanel } from "../components/ReceiptPanel";
+import { DataTable, type Column } from "../components/ui/DataTable";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
+import { useToasts, ToastRegion } from "../components/ui/Toasts";
 import type { ServiceReport, StressResult } from "../core/api";
 import { toDraftModel } from "../core/draftModel";
 import { shouldReload } from "../core/liveRefresh";
@@ -71,23 +75,80 @@ export function Ops() {
   const context = useJobContext(job?.work_order_id ?? null, tick);
   const draft = useDraft(job?.draft_id, tick);
 
+  const [workOrderFilter, setWorkOrderFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const orders = useMemo(
+    () => [...new Set(rows.map((row) => row.workOrderId).filter(Boolean))].sort(),
+    [rows],
+  );
+  const shown = rows.filter(
+    (row) =>
+      (!workOrderFilter || row.workOrderId === workOrderFilter) &&
+      (!search || row.sentence.toLowerCase().includes(search.trim().toLowerCase())),
+  );
+  const traceColumns: Column<ReturnType<typeof toTraceRow>>[] = [
+    {
+      key: "time",
+      header: "Time",
+      cell: (row) => <span className="trace-time">{row.time}</span>,
+    },
+    {
+      key: "what",
+      header: "What happened",
+      title: true,
+      cell: (row) => row.sentence,
+      hint: (row) => row.name,
+    },
+    {
+      key: "wo",
+      header: "Work order",
+      cell: (row) => row.workOrderId || "-",
+    },
+    {
+      key: "trace",
+      header: "Trace id",
+      hideNarrow: true,
+      cell: (row) => <code className="trace-id">{row.correlationId}</code>,
+    },
+  ];
+  const { toasts, push, dismiss } = useToasts();
+
   return (
     <main className="ops">
-      <div role="tablist" aria-label="Ops sections" className="tabs">
-        {(["live", "team"] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`ops-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`ops-panel-${id}`}
-            className={tab === id ? "tab selected" : "tab secondary"}
-            onClick={() => setTab(id)}
-          >
-            {id === "live" ? "Live" : "Team"}
-          </button>
-        ))}
+      <div className="page-head">
+        <div>
+          <h1>Operations</h1>
+          <p className="sub" role="status">
+            <span className="live-status">
+              <span
+                className={`dot ${status === "open" ? "on" : status === "closed" ? "off" : ""}`}
+                aria-hidden="true"
+              />
+              Live updates:{" "}
+              {status === "open"
+                ? "connected"
+                : status === "connecting"
+                  ? "connecting"
+                  : "disconnected"}
+            </span>
+          </p>
+        </div>
+        <div role="tablist" aria-label="Ops sections" className="tabs">
+          {(["live", "team"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`ops-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`ops-panel-${id}`}
+              className={tab === id ? "tab selected" : "tab"}
+              onClick={() => setTab(id)}
+            >
+              {id === "live" ? "Live" : "Team"}
+            </button>
+          ))}
+        </div>
       </div>
       {tab === "team" && (
         <div role="tabpanel" id="ops-panel-team" aria-labelledby="ops-tab-team">
@@ -99,62 +160,79 @@ export function Ops() {
         id="ops-panel-live"
         aria-labelledby="ops-tab-live"
         hidden={tab !== "live"}
-        className="two-column"
+        className="stack-lg"
       >
-        <section aria-labelledby="timeline-heading">
-          <h2 id="timeline-heading">What is happening</h2>
-          <p className="muted" role="status">
-            Live updates:{" "}
-            {status === "open"
-              ? "connected"
-              : status === "connecting"
-                ? "connecting"
-                : "disconnected"}
-          </p>
-          {rows.length === 0 ? (
-            <p className="muted">Nothing has happened yet.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">What happened</th>
-                  <th scope="col">Work order</th>
-                  <th scope="col">Trace id</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>{row.time}</td>
-                    <th scope="row" title={row.name}>
-                      {row.sentence}
-                    </th>
-                    <td>{row.workOrderId}</td>
-                    <td>
-                      <code>{row.correlationId}</code>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-        <section aria-labelledby="state-heading">
-          <h2 id="state-heading">Job and draft</h2>
-          {jobs.error && (
-            <p className="error" role="alert">
-              {jobs.error}
-            </p>
-          )}
-          {jobs.data && <JobList jobs={jobs.data} selectedId={chosen} onSelect={setChosen} />}
-          {context.data && <JobPanel job={context.data} />}
-          {draft.data && <DraftCard draft={toDraftModel(draft.data)} />}
-          {draft.data?.phase === "COMMITTED" && (
-            <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick} />
-          )}
-          {job && api?.getReport && (
-            <div className="panel">
+        <div className="ops-grid">
+          <section className="card" aria-labelledby="timeline-heading">
+            <div className="section-title">
+              <h2 id="timeline-heading">What is happening</h2>
+              {rows.length > 0 && (
+                <span className="muted tnum">
+                  {shown.length} of {rows.length}
+                </span>
+              )}
+            </div>
+            {rows.length > 0 && (
+              <div className="filter-bar">
+                <select
+                  aria-label="Work order"
+                  value={workOrderFilter}
+                  onChange={(event) => setWorkOrderFilter(event.target.value)}
+                >
+                  <option value="">All work orders</option>
+                  {orders.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="search"
+                  aria-label="Search events"
+                  placeholder="Search events"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
+            )}
+            {rows.length === 0 ? (
+              <EmptyState icon="pulse" title="Nothing has happened yet.">
+                Events appear here as technicians and managers work.
+              </EmptyState>
+            ) : shown.length === 0 ? (
+              <p className="muted">No events match this filter.</p>
+            ) : (
+              <DataTable
+                caption="Events"
+                columns={traceColumns}
+                rows={shown}
+                rowKey={(row) => String(row.id)}
+              />
+            )}
+          </section>
+          <section className="card" aria-labelledby="state-heading">
+            <h2 id="state-heading">Job and draft</h2>
+            {jobs.error && (
+              <p className="error" role="alert">
+                {jobs.error}
+              </p>
+            )}
+            {!jobs.data && !jobs.error && <Skeleton lines={3} />}
+            {jobs.data && <JobList jobs={jobs.data} selectedId={chosen} onSelect={setChosen} />}
+          </section>
+        </div>
+        {(context.data || draft.data) && (
+          <div className="ops-detail">
+            {context.data && <JobPanel job={context.data} />}
+            {draft.data && <DraftCard draft={toDraftModel(draft.data)} />}
+            {draft.data?.phase === "COMMITTED" && (
+              <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick} />
+            )}
+          </div>
+        )}
+        {job && api?.getReport && (
+          <div className="panel">
+            <div className="row">
               <button
                 type="button"
                 onClick={() => {
@@ -172,51 +250,65 @@ export function Ops() {
                 </p>
               )}
             </div>
-          )}
-          {(api?.runStress || api?.resetDemo) && (
-            <section aria-labelledby="stress-heading" className="panel">
-              <h3 id="stress-heading">Safety checks</h3>
-              <p className="muted">
-                Each button tries to break a rule. A pass means the system said no.
-              </p>
-              {api?.runStress &&
-                STRESS_CASES.map((item) => (
-                  <div key={item.id} className="stress-item">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStressError(null);
-                        void api
-                          .runStress?.(item.id)
-                          .then((res) => setStressResult(res))
-                          .catch((err) => setStressError(String(err)));
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                    <span className="muted">{item.tries}</span>
-                  </div>
-                ))}
-              {stressResult && (
-                <p className="muted" role="status">
-                  {stressSentence(stressResult)}
+          </div>
+        )}
+        {(api?.runStress || api?.resetDemo) && (
+          <div className="ops-detail">
+            {api?.runStress && (
+              <section aria-labelledby="stress-heading" className="card">
+                <h3 id="stress-heading">Safety checks</h3>
+                <p className="muted">
+                  Each button tries to break a rule. A pass means the system said no.
                 </p>
-              )}
-              {stressError && (
-                <p className="error" role="alert">
-                  {stressError}
+                <ul className="check-list">
+                  {STRESS_CASES.map((item) => (
+                    <li key={item.id} className="stress-item">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStressError(null);
+                          void api
+                            .runStress?.(item.id)
+                            .then((res) => setStressResult(res))
+                            .catch((err) => setStressError(String(err)));
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                      <span className="tries muted">{item.tries}</span>
+                    </li>
+                  ))}
+                </ul>
+                {stressResult && (
+                  <p
+                    className={`banner ${stressResult.blocked ? "banner-ok" : "banner-stop"}`}
+                    role="status"
+                  >
+                    {stressSentence(stressResult)}
+                  </p>
+                )}
+                {stressError && (
+                  <p className="error" role="alert">
+                    {stressError}
+                  </p>
+                )}
+              </section>
+            )}
+            {api?.resetDemo && (
+              <section className="card danger-zone" aria-labelledby="reset-heading">
+                <h3 id="reset-heading">Demo data</h3>
+                <p className="muted">
+                  Put every job, order and approval back to the starting demo.
                 </p>
-              )}
-              {api?.resetDemo && (
                 <div className="actions">
-                  <button type="button" className="secondary" onClick={() => setConfirmReset(true)}>
+                  <button type="button" className="stop" onClick={() => setConfirmReset(true)}>
                     Reset demo data
                   </button>
                 </div>
-              )}
-            </section>
-          )}
-        </section>
+              </section>
+            )}
+          </div>
+        )}
       </div>
       {confirmReset && (
         <Sheet
@@ -235,7 +327,10 @@ export function Ops() {
               setStressError(null);
               void api
                 ?.resetDemo?.()
-                .then(() => bump())
+                .then(() => {
+                  bump();
+                  push("Demo data was reset.");
+                })
                 .catch((err) => setStressError(String(err)));
             }}
           >
@@ -243,6 +338,7 @@ export function Ops() {
           </button>
         </Sheet>
       )}
+      <ToastRegion toasts={toasts} onDismiss={dismiss} />
     </main>
   );
 }

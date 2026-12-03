@@ -109,8 +109,10 @@ export function LoginView({
   return (
     <main className="login-panel">
       <section className="card">
-        <h2>{copy.signIn}</h2>
-        <p className="muted">{copy.signInHelp}</p>
+        <div className="stack">
+          <h1>{copy.signIn}</h1>
+          <p className="muted">{copy.signInHelp}</p>
+        </div>
         {invitedEmail && (
           <p className="invited">
             <strong>{copy.signInAs(invitedEmail)}</strong>
@@ -130,7 +132,7 @@ export function LoginView({
           <details className="demo-login-list" open={!config.google_client_id}>
             <summary>{copy.demoFold}</summary>
             <p className="muted">{copy.demoHelp}</p>
-            <div className="action-row">
+            <div className="demo-people">
               {DEMO_USERS.map((u) => (
                 <button
                   key={u.id}

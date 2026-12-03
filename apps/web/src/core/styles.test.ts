@@ -1,8 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8");
+const dir = resolve(import.meta.dirname, "../styles");
+const file = (name: string) => readFileSync(resolve(dir, name), "utf8");
+const css = readdirSync(dir)
+  .filter((name) => name.endsWith(".css") && name !== "index.css")
+  .map(file)
+  .join("\n");
 const html = readFileSync(resolve(import.meta.dirname, "../../index.html"), "utf8");
 
 const rule = (selector: string): string => {
@@ -11,21 +16,35 @@ const rule = (selector: string): string => {
 };
 
 describe("touch targets and layout rules in the stylesheet", () => {
-  it("makes buttons at least 56 px and the main action at least 72 px", () => {
-    expect(rule("button,\nselect")).toContain("min-height: 3.5rem");
-    expect(rule("button.primary")).toContain("min-height: 4.5rem");
-    expect(css).toMatch(/:root \{[^}]*font-size: 18px/);
+  it("makes the technician's main action at least 72 px and its controls at least 48 px", () => {
+    expect(rule(".density-comfortable")).toContain("--primary-h: 4.5rem");
+    expect(rule(".density-comfortable")).toContain("--control-h: 3rem");
+    expect(rule("button.primary")).toContain("min-height: var(--primary-h)");
+    expect(rule("button")).toContain("min-height: var(--control-h)");
+  });
+
+  it("keeps manager and ops compact: controls under 40 px, the main action at least 44 px", () => {
+    const root = rule(":root");
+    expect(root).toContain("--control-h: 2.25rem");
+    expect(root).toContain("--primary-h: 2.75rem");
   });
 
   it("keeps neighbouring controls at least 12 px apart", () => {
-    expect(rule(".row,\n.actions,\n.action-row")).toContain("gap: 0.75rem");
-    expect(rule(".action-bar")).toContain("gap: 0.75rem");
+    expect(rule(".row,\n.actions")).toContain("gap: var(--s-3)");
+    expect(rule(".action-bar")).toContain("gap: var(--s-3)");
   });
 
   it("lets the manager card shrink inside a phone width instead of overflowing", () => {
     expect(rule("main.manager > *")).toContain("min-width: 0");
     expect(rule("main.manager")).toContain("minmax(0, 1fr)");
     expect(rule(".manager-card .card")).toContain("overflow-wrap: anywhere");
+  });
+
+  it("lets grid children of the ops pages shrink so a wide cell cannot widen the page", () => {
+    expect(rule(".ops-grid > *")).toContain("min-width: 0");
+    expect(rule(".ops-detail > *")).toContain("min-width: 0");
+    expect(rule(".team-layout > *")).toContain("min-width: 0");
+    expect(rule(".card")).toContain("min-width: 0");
   });
 
   it("pins the technician action bar clear of the home indicator and scrolls inside the middle", () => {
@@ -35,7 +54,12 @@ describe("touch targets and layout rules in the stylesheet", () => {
   });
 
   it("separates Reject from Approve by at least 24 px", () => {
-    expect(rule(".decision")).toContain("gap: 1.5rem");
+    expect(rule(".decision")).toContain("gap: var(--s-6)");
+    expect(file("tokens.css")).toContain("--s-6: 1.5rem");
+  });
+
+  it("never scrolls a table sideways", () => {
+    expect(css).not.toMatch(/overflow-x:\s*(auto|scroll)/);
   });
 
   it("sets the viewport, theme colour and a language on the page", () => {
@@ -46,5 +70,13 @@ describe("touch targets and layout rules in the stylesheet", () => {
 
   it("respects reduced motion", () => {
     expect(css).toContain("prefers-reduced-motion: reduce");
+  });
+
+  it("uses tabular numerals for money and quantities and has Devanagari and Telugu fallbacks", () => {
+    expect(rule(".num,\n.money,\n.tnum")).toContain("tabular-nums");
+    const tokens = file("tokens.css");
+    expect(tokens).toContain("Noto Sans Devanagari");
+    expect(tokens).toContain("Noto Sans Telugu");
+    expect(tokens).toContain("Nirmala UI");
   });
 });
