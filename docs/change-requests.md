@@ -18,6 +18,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 11 | REST additions for approval, confirmation and receipts (`docs/api.md`) | Approved 3 Dec 2026, applied in Core M2 |
 | 12 | `FORBIDDEN` error code (`contracts.py`) | Approved 3 Dec 2026, applied in Core M2 |
 | 13 | Unique index on outbox (work order, seq) | Approved 3 Dec 2026, applied in Core M2 |
+| 14 | Bind playback completion and failure to the read-back window | Implemented safety correction, 3 Dec 2026; architecture section 18.10 |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -243,9 +244,9 @@ Request 10 view fields are applied. Localized server read-back and the view-only
 confirmation card fields are documented in architecture.md sections 18.4 and 18.9.
 No frozen schema baseline or ERP adapter method was changed.
 
-## 14. Bind playback completion to the read-back window - approved for implementation
+## 14. Bind playback completion to the read-back window - implemented safety correction
 
-Safety audit found that an unbound `playback_done` could acknowledge a replaced read-back, and silently dropping buffered audio could hide critical fields while the full transcript still passed. The owner requested the best implementation; the integrating owner approved this narrow safety hardening and notified the user during implementation.
+Safety audit found that an unbound `playback_done` could acknowledge a replaced read-back, and silently dropping buffered audio could hide critical fields while the full transcript still passed. This correction implements the existing verified-playback safety requirement under the owner's instruction to proceed with the best implementation. The user was notified of the protocol change during implementation.
 
 The server sends `playback {id}` with the confirmation nonce after flushing old playback. The browser echoes `playback_done {id}` or `playback_failed {id, reason: "overflow"}`. `id` is a string for a read-back and `null` for generic speech. A missing id is invalid. Null or an old id never arms an active window. The browser tags worklet events by generation, latches overflow, flushes and ignores tail audio until a new marker. The server closes a failed window without inventing user speech.
 

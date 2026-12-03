@@ -1,5 +1,24 @@
 # Handover: read this first
 
+## Current implementation checkpoint, 3 Dec 2026
+
+The historical M0 sections below are retained for context. M1 is merged on main at
+`3bdd169`; Core, Voice, Worker and Web M2 are integrated locally on
+`codex/m2-integration`. Main and the existing Claude worktrees were not changed.
+M2 includes deterministic rules, revision-bound manager approval, localized
+read-back, bound playback acknowledgments, voice/tap confirmation, atomic commit,
+receipts, ordered outbox delivery, ERP adapters and the three connected screens.
+The runbook's final integration section records the combined checks and limits.
+
+This is a local implementation checkpoint, not a passed staging milestone. No new
+cloud resource or live ERP record was created. Live Gemini/ERPNext acceptance,
+Telugu wording review, real speaker/noise measurements and the submission deadline
+still need verification. Worker background delivery is an explicit deployment
+option; real ERP reservations require the documented Sales Order bindings.
+Cancellation is M3; completion, credit notes and reports remain later milestones.
+Change request 8 (live stock refresh) remains open. Do not treat the earlier
+"only stubs" statements or the old starter tasks below as the current code state.
+
 ## Where things stand
 Hackathon: Build with Google Gemini (Hack2Skill, YourStory, Google), Track 2, Voice-Driven Agentic Workflow. Team Vaani, one developer (Chunduri Manohar, Hyderabad, IST). Idea round passed; shortlisted on 2 Dec 2026. The weekend build deadline is not confirmed yet (check the hackathon page).
 

@@ -4,7 +4,7 @@ A voice agent for commercial HVAC repair jobs, built on Gemini Live. A technicia
 
 Team Vaani. Build with Google Gemini, Track 2 (Voice-Driven Agentic Workflow).
 
-Status: M0 foundations (frozen interfaces and skeleton). See `docs/design.md` for the plan and `docs/spec-v4.2.md` for the safety model.
+Status: M1 merged; M2 safe authorisation implemented and verified locally on `codex/m2-integration`. Live Gemini, ERPNext and staging acceptance remain to be rehearsed. See `docs/architecture.md` section 18 for the contract, `docs/runbook.md` for verification and setup, and `docs/spec-v4.2.md` for the safety model.
 
 ## Run locally
 ```

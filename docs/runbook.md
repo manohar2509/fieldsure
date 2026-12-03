@@ -345,3 +345,56 @@ Voice audit follow-up: the real ADK adapter now waits for an acknowledgment of e
 Playback safety follow-up (change request 14): read-back playback now has a nonce-bound marker and matching completion/failure messages. The tool waits for marker delivery before returning read-back text. Old/unbound completion cannot arm a replacement, overflow closes the read-back without inventing speech, and repeated failure creates a fresh tap-only card. Tests cover the actual Core event-to-browser marker barrier and a successful REST tap confirm on that recovery window. Final local combined Python suite: **719 passed**; lint and mypy passed (90 source files). Root Web implements the corresponding generation and overflow handling.
 
 The Live model factory now honors `GEMINI_LIVE_MODEL` (legacy `FIELDSURE_VOICE_MODEL` also works), explicitly configures Vertex, and uses service-account ADC. API-key environment variables are refused. Project/location and Agent Engine session storage accept `GOOGLE_CLOUD_PROJECT`/`GOOGLE_CLOUD_LOCATION` or deployment aliases `GCP_PROJECT`/`GCP_REGION`. No live Gemini call was made to validate deployment credentials.
+
+## Final M2 local integration checkpoint, 3 Dec 2026
+
+The combined branch is `codex/m2-integration`, based on `origin/main` at `3bdd169`.
+The separate Core, Voice and Worker worktrees were merged into this branch; Web and
+cross-layer verification were completed here. Main, the existing Claude worktrees,
+cloud resources and live ERP records were not changed.
+
+Final checks on Python 3.12 and local Docker PostgreSQL 16:
+
+| Check | Result |
+|---|---|
+| Ruff and mypy | Passed, 97 Python source files checked by mypy |
+| Complete Python selection (`pytest -m 'not erp'`) | 807 passed, including 200 real-Postgres integrity tests |
+| Web lint, formatting and strict TypeScript | Passed |
+| Web tests | 101 passed across 20 files |
+| Web production build | Passed |
+| Modified deployment/IAM shell syntax | Passed; scripts not executed |
+
+A browser rehearsal against an isolated temporary database exercised manager
+approval, the exact server read-back card, tap confirmation, the saved receipt and
+its transition from pending to synced through `FakeErpAdapter`. The fake created
+2 reservation records, 1 quotation and 1 maintenance visit. The preview database
+and servers were removed afterward; the normal local development database was not
+reset. This is synthetic evidence, not live ERP acceptance or a real voice run.
+
+The Web app now uses the real Core voice endpoint by default. To use the explicit
+fake, set `VOICE_URL=ws://localhost:8788` and run `npm run dev:voice`. Read-back
+completion and overflow messages carry playback identities through the worklet;
+old completion events and truncated playback cannot arm a window. Audio is ready
+before hello is sent, and closing or cancelling startup releases the microphone.
+Changing the signed-in token discards cached screens and the previous voice session.
+The selected job stays visible after authorisation so its receipt is not replaced
+by another open job.
+
+Still required before marking the M2 staging gate passed:
+
+- Run the browser against real Gemini using ADC, including marker timing,
+  interruptions, reconnects, voice confirmation, push-to-talk and tap recovery.
+- Review the romanised Telugu read-back with the owner; no language-quality claim
+  is made from unit tests.
+- Seed/configure real ERPNext customer, item, warehouse, Sales Order item bindings
+  and unique `fieldsure_event_id` fields, then prove the actual record API paths.
+- Explicitly configure background delivery and apply the documented IAM changes
+  when deploying. Background modes incur idle CPU/memory charges; no deployment
+  was performed here.
+- Resolve change request 8 before claiming live stock refresh. Noise measurements,
+  cancellation (M3), completion/credit notes/reports and later evidence milestones
+  remain outside this M2 implementation checkpoint.
+
+The Python run emits upstream FastAPI/httpx deprecation and ADK experimental-store
+warnings. They did not fail validation. No Gemini or ERPNext network call is part
+of the automated tests recorded above.
