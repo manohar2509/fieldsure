@@ -278,9 +278,163 @@ def _evaluated_cancellation(conn, wo, draft, snap):
     return body, result, snap
 
 
+def _evaluated_completion(conn, wo, draft, snap):
+    from services.core.workflows.completion import compute_discrepancy
+
+    snap = snap or snapshot(conn, wo)
+    phase = store.phase_of(conn, draft)
+    if wo.status not in (WorkOrderStatus.AUTHORISED, WorkOrderStatus.COMPLETION_REVIEW):
+        return draft.body, ValidateReply(
+            ok=False,
+            version=draft.state.version,
+            canonical_hash=draft.state.canonical_hash,
+            findings=[
+                Finding(
+                    rule=RuleId.R10,
+                    severity="block",
+                    code=ErrorCode.ILLEGAL_STATE,
+                    message="This job is not open for completion",
+                )
+            ],
+            total_paise=sum(ln.amount_paise for ln in draft.body.lines),
+            needs_manager=False,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft.kind),
+        ), snap
+
+    reservations = store.load_reservations(conn, wo.id)
+    expected_by_key = {(r.part_id, r.warehouse_id): r.remaining_qty for r in reservations}
+    findings: list[Finding] = []
+    for ln in draft.body.lines:
+        wh = ln.warehouse_id or ""
+        if snap.sources.get(wh) == "procurement":
+            continue
+        extra = max(0, ln.qty - expected_by_key.get((ln.part_id, wh), 0))
+        if extra > 0 and snap.stock.get((wh, ln.part_id), 0) < extra:
+            findings.append(
+                Finding(
+                    rule=RuleId.R07,
+                    severity="block",
+                    code=ErrorCode.INSUFFICIENT_STOCK,
+                    message=f"Insufficient unreserved stock for extra {ln.part_id} at {wh}",
+                )
+            )
+    discrepancy = compute_discrepancy(reservations, draft.body.lines)
+    total = sum(ln.amount_paise for ln in draft.body.lines)
+    if total > snap.client_cap_paise:
+        findings.append(
+            Finding(
+                rule=RuleId.R09,
+                severity="block",
+                code=ErrorCode.CLIENT_CAP_EXCEEDED,
+                message="Completion total exceeds client pre-approval cap",
+            )
+        )
+    if discrepancy is not None:
+        findings.append(
+            Finding(
+                rule=RuleId.R10,
+                severity="warn",
+                code=ErrorCode.APPROVAL_REQUIRED,
+                message="Completion quantities differ from authorised reservation",
+            )
+        )
+    return draft.body, ValidateReply(
+        ok=not any(f.severity == "block" for f in findings),
+        version=draft.state.version,
+        canonical_hash=canonical_hash(draft.body),
+        findings=findings,
+        total_paise=total,
+        needs_manager=any(f.severity == "warn" for f in findings),
+        phase=phase.value,
+        allowed_tools=allowed_tools(phase, draft.kind),
+    ), snap
+
+
+def _evaluated_credit_note(conn, wo, draft, snap):
+    import json
+
+    snap = snap or snapshot(conn, wo)
+    phase = store.phase_of(conn, draft)
+    findings: list[Finding] = []
+    meta = json.loads(draft.body.notes or "{}") if draft.body.notes.startswith("{") else {}
+    amount = int(meta.get("amount_paise", 0))
+    invoiced = conn.execute(
+        select(
+            func.coalesce(func.sum(operation_lines.c.qty * operation_lines.c.unit_price_paise), 0)
+        )
+        .select_from(
+            operation_lines.join(
+                operations, operations.c.id == operation_lines.c.operation_id
+            ).join(store.drafts, store.drafts.c.id == operations.c.draft_id)
+        )
+        .where(
+            store.drafts.c.work_order_id == wo.id,
+            operations.c.kind == DraftKind.COMPLETE.value,
+            operation_lines.c.billable.is_(True),
+        )
+    ).scalar_one()
+    credited = conn.execute(
+        select(
+            func.coalesce(func.sum(operation_lines.c.qty * operation_lines.c.unit_price_paise), 0)
+        )
+        .select_from(
+            operation_lines.join(
+                operations, operations.c.id == operation_lines.c.operation_id
+            ).join(store.drafts, store.drafts.c.id == operations.c.draft_id)
+        )
+        .where(
+            store.drafts.c.work_order_id == wo.id,
+            operations.c.kind == DraftKind.CREDIT_NOTE.value,
+        )
+    ).scalar_one()
+    remaining_creditable = max(0, int(invoiced) - int(credited))
+    if wo.status != WorkOrderStatus.COMPLETED:
+        findings.append(
+            Finding(
+                rule=RuleId.R10,
+                severity="block",
+                code=ErrorCode.ILLEGAL_STATE,
+                message="Credit note requires a completed work order",
+            )
+        )
+    elif amount <= 0 or amount > remaining_creditable:
+        findings.append(
+            Finding(
+                rule=RuleId.R09,
+                severity="block",
+                code=ErrorCode.QTY_OUT_OF_RANGE,
+                message="Credit note amount exceeds remaining invoiced balance",
+            )
+        )
+    else:
+        findings.append(
+            Finding(
+                rule=RuleId.R10,
+                severity="warn",
+                code=ErrorCode.APPROVAL_REQUIRED,
+                message="Credit note requires manager approval",
+            )
+        )
+    return draft.body, ValidateReply(
+        ok=not any(f.severity == "block" for f in findings),
+        version=draft.state.version,
+        canonical_hash=canonical_hash(draft.body),
+        findings=findings,
+        total_paise=amount,
+        needs_manager=any(f.severity == "warn" for f in findings),
+        phase=phase.value,
+        allowed_tools=allowed_tools(phase, draft.kind),
+    ), snap
+
+
 def evaluated(conn, wo, draft, snap=None):
     if draft.kind == DraftKind.CANCEL:
         return _evaluated_cancellation(conn, wo, draft, snap)
+    if draft.kind == DraftKind.COMPLETE:
+        return _evaluated_completion(conn, wo, draft, snap)
+    if draft.kind == DraftKind.CREDIT_NOTE:
+        return _evaluated_credit_note(conn, wo, draft, snap)
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
     body = DraftBody(
         **{

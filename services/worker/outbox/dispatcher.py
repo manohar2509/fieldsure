@@ -16,7 +16,13 @@ from services.core.db.tables import outbox
 from services.core.domain.events import Event
 from services.core.domain.vocab import OutboxStatus
 from services.worker.erp.base import ErpAdapter, ErpError, ErpRef, ErpRejected
-from services.worker.outbox.payload import CancelSnapshot, Snapshot, parse_snapshot
+from services.worker.outbox.payload import (
+    CancelSnapshot,
+    CompleteSnapshot,
+    CreditNoteSnapshot,
+    Snapshot,
+    parse_snapshot,
+)
 
 
 @dataclass(frozen=True)
@@ -58,6 +64,10 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
                 raise ErpRejected("outbox identity differs from its snapshot")
             if isinstance(snapshot, CancelSnapshot):
                 refs = cancel(conn, erp, snapshot)
+            elif isinstance(snapshot, CompleteSnapshot):
+                refs = complete(erp, snapshot)
+            elif isinstance(snapshot, CreditNoteSnapshot):
+                refs = credit_note(conn, erp, snapshot)
             else:
                 refs = authorise(erp, snapshot)
         except (ErpError, ValidationError) as err:
@@ -198,3 +208,58 @@ def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
         erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id, visit_data)
     )
     return refs
+
+
+def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:
+    refs: dict = {"unsupported_procurement": []}
+    physical = [
+        line.model_dump()
+        for line in snapshot.lines
+        if line.reserve
+    ]
+    for line in snapshot.lines:
+        if not line.reserve:
+            refs["unsupported_procurement"].append(line.line_no)
+    if physical:
+        refs["stock_entry"] = vars(
+            erp.issue_stock(f"{snapshot.event_id}:issue", snapshot.work_order.id, physical)
+        )
+    billable = [
+        {**line.model_dump(), "client_id": snapshot.work_order.client_id}
+        for line in snapshot.lines
+        if line.billable
+    ]
+    if billable:
+        refs["invoice"] = vars(
+            erp.create_invoice(f"{snapshot.event_id}:invoice", snapshot.work_order.id, billable)
+        )
+    return refs
+
+
+def credit_note(conn: Connection, erp: ErpAdapter, snapshot: CreditNoteSnapshot) -> dict:
+    comp_row = (
+        conn.execute(
+            select(outbox).where(
+                outbox.c.event_id == snapshot.completion_event_id,
+                outbox.c.work_order_id == snapshot.work_order.id,
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if comp_row is None or comp_row["status"] != OutboxStatus.SYNCED or not comp_row["erp_ref"]:
+        raise ErpRejected("completion outbox row is not synced")
+    comp_refs = json.loads(comp_row["erp_ref"])
+    inv = comp_refs.get("invoice")
+    if not inv:
+        raise ErpRejected("completion has no ERP invoice to credit")
+    return {
+        "credit_note": vars(
+            erp.create_credit_note(
+                f"{snapshot.event_id}:credit_note",
+                ErpRef(**inv),
+                snapshot.amount_paise,
+                snapshot.reason,
+            )
+        )
+    }

@@ -49,6 +49,9 @@ class OutboxStatus(StrEnum):
 class WorkOrderStatus(StrEnum):
     OPEN = "open"
     AUTHORISED = "authorised"
+    COMPLETION_REVIEW = "completion_review"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
 
 
 class ApprovalDecision(StrEnum):

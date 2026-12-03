@@ -243,18 +243,67 @@ class ErpNextAdapter(ErpAdapter):
         })
 
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
-        raise NotImplementedError(WRITES_LATER)
+        if not lines:
+            raise ErpRejected("stock issue needs at least one line")
+        items = [
+            {
+                "item_code": line["part_id"],
+                "s_warehouse": line["warehouse_id"],
+                "qty": line["qty"],
+            }
+            for line in lines
+        ]
+        return self._create(
+            event_id,
+            "Stock Entry",
+            {"stock_entry_type": "Material Issue", "docstatus": 1, "items": items},
+        )
 
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
-        raise NotImplementedError(WRITES_LATER)
+        if not lines:
+            raise ErpRejected("invoice needs at least one billable line")
+        items = [
+            {
+                "item_code": line["part_id"],
+                "qty": line["qty"],
+                "rate": _currency(line["rate_paise"]),
+                "amount": _currency(line["amount_paise"]),
+            }
+            for line in lines
+        ]
+        return self._create(
+            event_id,
+            "Sales Invoice",
+            {"customer": lines[0]["client_id"], "currency": "INR", "docstatus": 1, "items": items},
+        )
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:
-        raise NotImplementedError(WRITES_LATER)
+        if invoice.doctype != "Sales Invoice":
+            raise ErpRejected("credit note requires a Sales Invoice reference")
+        if type(amount_paise) is not int or amount_paise <= 0:
+            raise ErpRejected("credit note amount must be positive integer paise")
+        return self._create(
+            event_id,
+            "Sales Invoice",
+            {
+                "is_return": 1,
+                "return_against": invoice.name,
+                "docstatus": 1,
+                "grand_total": f"-{_currency(amount_paise)}",
+                "remarks": reason,
+            },
+        )
 
     def find_by_event_id(self, event_id: str) -> ErpRef | None:
         matches: list[ErpRef] = []
-        for doctype in ("Stock Reservation Entry", "Quotation", "Maintenance Visit"):
+        for doctype in (
+            "Stock Reservation Entry",
+            "Quotation",
+            "Maintenance Visit",
+            "Stock Entry",
+            "Sales Invoice",
+        ):
             rows = self._get(f"/api/resource/{quote(doctype, safe='')}", {
                 "fields": json.dumps(["name"]),
                 "filters": json.dumps([["fieldsure_event_id", "=", event_id]]),

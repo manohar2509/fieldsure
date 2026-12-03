@@ -158,7 +158,61 @@ class CancelSnapshot(BaseModel):
         return self
 
 
-def parse_snapshot(payload: dict) -> Snapshot | CancelSnapshot:
+class CompleteSnapshot(BaseModel):
+    model_config = ConfigDict(extra="allow", strict=True)
+    schema_version: Literal[1] = Field(alias="schema")
+    event_id: str
+    operation_id: str
+    receipt_id: str
+    authorised_operation_id: str
+    kind: Literal["complete"]
+    seq: StrictInt = Field(gt=0)
+    committed_at: str
+    work_order: WorkOrder
+    lines: list[SnapshotLine] = Field(min_length=1)
+    total_paise: StrictInt = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_total(self):
+        datetime.fromisoformat(self.committed_at)
+        if sum(line.amount_paise for line in self.lines) != self.total_paise:
+            raise ValueError("completion snapshot total differs from line amounts")
+        if len({line.line_no for line in self.lines}) != len(self.lines):
+            raise ValueError("duplicate line number")
+        return self
+
+
+class CreditNoteSnapshot(BaseModel):
+    model_config = ConfigDict(extra="allow", strict=True)
+    schema_version: Literal[1] = Field(alias="schema")
+    event_id: str
+    operation_id: str
+    receipt_id: str
+    completion_operation_id: str
+    completion_event_id: str
+    kind: Literal["credit_note"]
+    seq: StrictInt = Field(gt=0)
+    committed_at: str
+    work_order: WorkOrder
+    amount_paise: StrictInt = Field(gt=0)
+    reason: str = Field(min_length=1)
+    total_paise: StrictInt = Field(gt=0)
+
+    @model_validator(mode="after")
+    def check_total(self):
+        datetime.fromisoformat(self.committed_at)
+        if self.amount_paise != self.total_paise:
+            raise ValueError("credit note amount differs from total")
+        return self
+
+
+def parse_snapshot(
+    payload: dict,
+) -> Snapshot | CancelSnapshot | CompleteSnapshot | CreditNoteSnapshot:
     if payload.get("kind") == "cancel" or payload.get("schema") == 2:
         return CancelSnapshot.model_validate(payload)
+    if payload.get("kind") == "complete":
+        return CompleteSnapshot.model_validate(payload)
+    if payload.get("kind") == "credit_note":
+        return CreditNoteSnapshot.model_validate(payload)
     return Snapshot.model_validate(payload)

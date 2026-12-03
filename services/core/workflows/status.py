@@ -47,7 +47,11 @@ def receipt_view(conn, actor_id, operation_id):
         return not_assigned()
     receipt = Receipt.model_validate(row["receipt"])
     receipt.erp_status = sync["status"]
-    outcome = "LINES_CANCELLED" if row["kind"] == DraftKind.CANCEL else "REPAIR_AUTHORISED"
+    outcome = {
+        DraftKind.CANCEL: "LINES_CANCELLED",
+        DraftKind.COMPLETE: "REPAIR_COMPLETED",
+        DraftKind.CREDIT_NOTE: "CREDIT_NOTE_ISSUED",
+    }.get(row["kind"], "REPAIR_AUTHORISED")
     return ReceiptView(
         work_order_id=wo.id,
         draft_id=draft.id,

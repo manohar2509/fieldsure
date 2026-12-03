@@ -36,6 +36,10 @@ def build(
 ) -> tuple[str, list[str]]:
     if body.kind == "cancel" and body.cancellation is not None:
         return _build_cancellation(body, parts, warehouses, aliases, language)
+    if body.kind == "complete":
+        return _build_completion(body, parts, warehouses, aliases, language)
+    if body.kind == "credit_note":
+        return _build_credit_note(body, language)
     templates = {
         "en": (
             "Final: authorise repair",
@@ -163,3 +167,91 @@ def _build_cancellation(
     remaining_text = f"{remaining_label} ₹{money(remaining)}" if remaining else no_remaining
     text = ". ".join([opening, *lines, released_text, remaining_text, ending])
     return text, list(dict.fromkeys(critical))
+
+
+def _build_completion(
+    body: DraftBody,
+    parts: dict[str, PartInfo],
+    warehouses: dict[str, str],
+    aliases: list[tuple[str, str]],
+    language: str | None,
+) -> tuple[str, list[str]]:
+    templates = {
+        "en": (
+            "Final: complete repair",
+            "complete",
+            "Final invoice total",
+            "No customer charge",
+            'Say "haan confirm" to complete the job.',
+        ),
+        "hi-en": (
+            "Final: repair complete karna hai",
+            "complete",
+            "Final bill",
+            "Customer ka charge nahi hai",
+            'Job complete karne ke liye "haan confirm" boliye.',
+        ),
+        "te-en": (
+            "Final: repair poorthi cheyali",
+            "complete",
+            "Final bill",
+            "Customer charge ledu",
+            'Job poorthi cheyadaniki "avunu confirm" cheppandi.',
+        ),
+    }
+    opening, operation, charge, free, ending = templates.get(language or "", templates["en"])
+    critical = [operation]
+    lines = []
+    alias_parts: dict[str, set[str]] = {}
+    for alias, part_id in aliases:
+        alias_parts.setdefault(alias.lower(), set()).add(part_id)
+    for line in body.lines:
+        part = parts[line.part_id]
+        qty = quantity(line.qty, part.unit)
+        lines.append(
+            f"Used {qty} {part.name}, {'covered' if not line.billable else 'charged'}, "
+            f"from {warehouses[line.warehouse_id or '']}"
+        )
+        names = [
+            part.name.lower(),
+            *sorted(alias for alias, ids in alias_parts.items() if ids == {part.part_id}),
+        ]
+        critical.extend(
+            [
+                "|".join(dict.fromkeys(names)),
+                f"{qty}|{line.qty} g" if part.unit == "g" and line.qty >= 1000 else qty,
+            ]
+        )
+    total = sum(line.amount_paise for line in body.lines)
+    if total:
+        critical.append(money(total, grouped=False))
+    text = ". ".join([opening, *lines, f"{charge} ₹{money(total)}" if total else free, ending])
+    return text, list(dict.fromkeys(critical))
+
+
+def _build_credit_note(body: DraftBody, language: str | None) -> tuple[str, list[str]]:
+    import json
+
+    meta = json.loads(body.notes or "{}") if body.notes.startswith("{") else {}
+    amount = int(meta.get("amount_paise", 0))
+    reason = str(meta.get("reason", body.notes or "adjustment"))
+    templates = {
+        "en": (
+            f"Final: credit note of ₹{money(amount)} for {reason}",
+            "credit note",
+            'Say "haan confirm" to issue credit note.',
+        ),
+        "hi-en": (
+            f"Final: ₹{money(amount)} ka credit note, wajah {reason}",
+            "credit note",
+            'Credit note ke liye "haan confirm" boliye.',
+        ),
+        "te-en": (
+            f"Final: ₹{money(amount)} credit note, kaaranam {reason}",
+            "credit note",
+            'Credit note kosam "avunu confirm" cheppandi.',
+        ),
+    }
+    opening, operation, ending = templates.get(language or "", templates["en"])
+    critical = [operation, money(amount, grouped=False)]
+    return f"{opening}. {ending}", critical

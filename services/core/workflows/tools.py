@@ -2,6 +2,7 @@
 
 from services.core.workflows.approvals import request_approval
 from services.core.workflows.cancellation import propose_cancellation
+from services.core.workflows.completion import propose_completion, propose_credit_note
 from services.core.workflows.confirmation import prepare_confirmation
 from services.core.workflows.drafts import apply_draft_patch
 from services.core.workflows.jobs import get_job_context
@@ -19,6 +20,8 @@ __all__ = [
     "request_approval",
     "prepare_confirmation",
     "propose_cancellation",
+    "propose_completion",
+    "propose_credit_note",
     "get_operation_status",
 ]
 
@@ -60,4 +63,6 @@ choose_option = _with_phase(choose_option)
 request_approval = _with_phase(request_approval)
 prepare_confirmation = _with_phase(prepare_confirmation)
 propose_cancellation = _with_phase(propose_cancellation)
+propose_completion = _with_phase(propose_completion)
+propose_credit_note = _with_phase(propose_credit_note)
 get_operation_status = _with_phase(get_operation_status)

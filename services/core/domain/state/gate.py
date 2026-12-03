@@ -61,10 +61,38 @@ _CANCEL_GATE: dict[str, frozenset[Phase]] = {
     ),
 }
 
+_COMPLETE_GATE: dict[str, frozenset[Phase]] = {
+    "get_job_context": ALL,
+    "get_operation_status": ALL,
+    "resolve_part": _EDITING | {Phase.COMMITTED},
+    "propose_completion": _EDITING | {Phase.COMMITTED},
+    "propose_credit_note": frozenset({Phase.COMMITTED}),
+    "validate_draft": frozenset({Phase.DRAFTING}),
+    "request_approval": frozenset({Phase.DRAFTING, Phase.AWAITING_APPROVAL}),
+    "prepare_confirmation": frozenset(
+        {Phase.DRAFTING, Phase.APPROVED, Phase.READING_BACK, Phase.AWAITING_CONFIRMATION}
+    ),
+}
+
+_CREDIT_NOTE_GATE: dict[str, frozenset[Phase]] = {
+    "get_job_context": ALL,
+    "get_operation_status": ALL,
+    "propose_credit_note": _EDITING | {Phase.COMMITTED},
+    "validate_draft": frozenset({Phase.DRAFTING}),
+    "request_approval": frozenset({Phase.DRAFTING, Phase.AWAITING_APPROVAL}),
+    "prepare_confirmation": frozenset(
+        {Phase.APPROVED, Phase.READING_BACK, Phase.AWAITING_CONFIRMATION}
+    ),
+}
+
 
 def _phases_for(tool: str, draft_kind: str | None = None) -> frozenset[Phase]:
     if draft_kind == DraftKind.CANCEL:
         return _CANCEL_GATE.get(tool, frozenset())
+    if draft_kind == DraftKind.COMPLETE:
+        return _COMPLETE_GATE.get(tool, frozenset())
+    if draft_kind == DraftKind.CREDIT_NOTE:
+        return _CREDIT_NOTE_GATE.get(tool, frozenset())
     return GATE.get(tool, frozenset())
 
 

@@ -159,13 +159,18 @@ class FakeErpAdapter(ErpAdapter):
         return self._create(event_id, "Maintenance Visit")
 
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
         return self._create(event_id, "Stock Entry")
 
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
         return self._create(event_id, "Sales Invoice")
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:
+        self.payloads.setdefault(
+            event_id, {"invoice": vars(invoice), "amount_paise": amount_paise, "reason": reason}
+        )
         return self._create(event_id, "Sales Invoice")
 
     def find_by_event_id(self, event_id: str) -> ErpRef | None:

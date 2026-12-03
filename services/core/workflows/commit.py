@@ -14,7 +14,9 @@ from services.core.db.tables import (
 from services.core.db.tables import (
     cancellation_allocations,
     cancellation_fyis,
+    completions,
     confirmations,
+    credit_notes,
     drafts,
     inventory,
     live_sessions,
@@ -106,12 +108,20 @@ def _commit(conn, actor_id, request: ConfirmRequest):
                 refuse(ErrorCode.OPERATION_CONFLICT, "This operation has a different confirmation")
         if request.version != prior["version"]:
             refuse(ErrorCode.STALE_VERSION, "This operation has a different version")
-        outcome = "LINES_CANCELLED" if prior["kind"] == DraftKind.CANCEL else "REPAIR_AUTHORISED"
+        outcome = {
+            DraftKind.CANCEL: "LINES_CANCELLED",
+            DraftKind.COMPLETE: "REPAIR_COMPLETED",
+            DraftKind.CREDIT_NOTE: "CREDIT_NOTE_ISSUED",
+        }.get(prior["kind"], "REPAIR_AUTHORISED")
         return CommitReply(
             replayed=True, outcome=outcome, receipt=Receipt.model_validate(prior["receipt"])
         )
     if draft.kind == DraftKind.CANCEL:
         return _commit_cancellation(conn, actor_id, request, session, wo, draft, operation_id)
+    if draft.kind == DraftKind.COMPLETE:
+        return _commit_completion(conn, actor_id, request, session, wo, draft, operation_id)
+    if draft.kind == DraftKind.CREDIT_NOTE:
+        return _commit_credit_note(conn, actor_id, request, session, wo, draft, operation_id)
     if wo.status != WorkOrderStatus.OPEN or draft.kind != DraftKind.AUTHORISE:
         refuse(ErrorCode.ILLEGAL_STATE, "This job is not open for authorisation")
     if draft.state.version != request.version:
@@ -688,6 +698,339 @@ def _commit_cancellation(
         },
     )
     return CommitReply(replayed=False, outcome="LINES_CANCELLED", receipt=receipt)
+
+
+def _commit_completion(
+    conn, actor_id, request: ConfirmRequest, session, wo, draft, operation_id: str
+):
+    from services.core.workflows.completion import compute_discrepancy
+
+    if wo.status not in (WorkOrderStatus.AUTHORISED, WorkOrderStatus.COMPLETION_REVIEW):
+        refuse(ErrorCode.ILLEGAL_STATE, "This job is not open for completion")
+    if draft.state.version != request.version:
+        raise Refused(
+            ToolError(
+                code=ErrorCode.STALE_VERSION,
+                current_version=draft.state.version,
+                message="The draft changed",
+            )
+        )
+    reservations = store.load_reservations(conn, wo.id, lock=True)
+    if not reservations:
+        refuse(ErrorCode.ILLEGAL_STATE, "No active reservation found for completion")
+    snap = validation.snapshot(conn, wo, lock=True)
+    body, result, snap = validation.evaluated(conn, wo, draft, snap)
+    error = validation.blocker(result)
+    if error:
+        if error.code == ErrorCode.INSUFFICIENT_STOCK:
+            error.code = ErrorCode.STOCK_CONFLICT
+        raise Refused(error)
+    digest = request.hash if request.channel == "tap" else draft.state.canonical_hash
+    if digest != draft.state.canonical_hash or result.canonical_hash != digest:
+        refuse(ErrorCode.APPROVAL_MISMATCH, "The confirmed completion or draft changed")
+    error = approvals.require_approval(conn, draft, result)
+    if error:
+        raise Refused(error)
+    now = datetime.now(UTC)
+    window = _lock_and_verify_window(conn, actor_id, request, session, draft, digest, now)
+
+    reserved_by_key = {(r.warehouse_id, r.part_id): r for r in reservations}
+    actual_by_key = {(ln.warehouse_id or "", ln.part_id): ln for ln in body.lines}
+    for key in sorted(set(reserved_by_key) | set(actual_by_key)):
+        wh_id, part_id = key
+        res_line = reserved_by_key.get(key)
+        act_line = actual_by_key.get(key)
+        rem_qty = res_line.remaining_qty if res_line else 0
+        act_qty = act_line.qty if act_line else 0
+        if snap.sources.get(wh_id) != "procurement":
+            release_reserved = rem_qty if (res_line and res_line.reserve) else 0
+            extra = max(0, act_qty - release_reserved)
+            updated = conn.execute(
+                update(inventory)
+                .where(
+                    inventory.c.warehouse_id == wh_id,
+                    inventory.c.part_id == part_id,
+                    inventory.c.on_hand >= act_qty,
+                    inventory.c.reserved >= release_reserved,
+                    inventory.c.on_hand - inventory.c.reserved >= extra,
+                )
+                .values(
+                    on_hand=inventory.c.on_hand - act_qty,
+                    reserved=inventory.c.reserved - release_reserved,
+                )
+                .returning(inventory.c.part_id)
+            ).first()
+            if updated is None:
+                refuse(ErrorCode.STOCK_CONFLICT, "Stock changed before completion issue")
+        if res_line is not None:
+            conn.execute(
+                update(reservation_lines)
+                .where(reservation_lines.c.reservation_id == res_line.reservation_id)
+                .values(
+                    remaining_qty=0,
+                    issued_qty=min(res_line.original_qty, res_line.issued_qty + act_qty),
+                )
+            )
+
+    discrepancy = compute_discrepancy(reservations, body.lines)
+    receipt = Receipt(
+        operation_id=operation_id,
+        kind=draft.kind,
+        version=request.version,
+        total_paise=result.total_paise,
+        lines=body.lines,
+        original_operation_id=reservations[0].original_operation_id,
+    )
+    conn.execute(
+        insert(operations).values(
+            id=operation_id,
+            draft_id=draft.id,
+            version=request.version,
+            kind=draft.kind,
+            receipt=receipt.model_dump(mode="json"),
+            committed_at=now,
+        )
+    )
+    for number, line in enumerate(body.lines, 1):
+        conn.execute(
+            insert(operation_lines).values(
+                operation_id=operation_id,
+                line_no=number,
+                part_id=line.part_id,
+                warehouse_id=line.warehouse_id,
+                qty=line.qty,
+                unit_price_paise=line.rate_paise,
+                billable=line.billable,
+            )
+        )
+    conn.execute(
+        insert(completions).values(
+            operation_id=operation_id,
+            authorised_operation_id=reservations[0].original_operation_id,
+            discrepancy=discrepancy,
+            created_at=now,
+        )
+    )
+    seq = conn.execute(
+        select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
+    ).scalar_one()
+    event_id = f"{operation_id}:{draft.kind}"
+    units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    payload = {
+        "schema": 1,
+        "event_id": event_id,
+        "operation_id": operation_id,
+        "receipt_id": operation_id,
+        "authorised_operation_id": reservations[0].original_operation_id,
+        "kind": draft.kind,
+        "outcome": "REPAIR_COMPLETED",
+        "seq": seq,
+        "committed_at": now.isoformat(),
+        "work_order": {
+            "id": wo.id,
+            "client_id": wo.client_id,
+            "serial_no": wo.serial_no,
+            "contract_id": body.contract_id,
+            "assigned_to": wo.assigned_to,
+        },
+        "draft": {"id": draft.id, "version": request.version, "canonical_hash": digest},
+        "lines": [
+            {
+                "line_no": number,
+                "unit": units[line.part_id],
+                **line.model_dump(),
+                "source_kind": snap.sources[line.warehouse_id],
+                "reserve": snap.sources[line.warehouse_id] != "procurement",
+            }
+            for number, line in enumerate(body.lines, 1)
+        ],
+        "discrepancy": discrepancy,
+        "total_paise": result.total_paise,
+        "confirmation": {"channel": request.channel, "accepted_at": now.isoformat()},
+        "notes": body.notes,
+    }
+    conn.execute(
+        insert(outbox).values(
+            event_id=event_id,
+            work_order_id=wo.id,
+            seq=seq,
+            kind=draft.kind,
+            payload=payload,
+            status=OutboxStatus.PENDING,
+        )
+    )
+    conn.execute(update(drafts).where(drafts.c.id == draft.id).values(status=DraftStatus.COMMITTED))
+    conn.execute(
+        update(work_orders)
+        .where(work_orders.c.id == wo.id)
+        .values(status=WorkOrderStatus.COMPLETED, version=work_orders.c.version + 1)
+    )
+    audit.record(
+        conn, draft.id, actor_id, "commit.done", {"operation_id": operation_id, "hash": digest}
+    )
+    confirmation.emit(
+        conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
+    )
+    bus.publish(
+        conn,
+        Event.COMMIT_DONE,
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        version=request.version,
+        correlation_id=draft.id,
+        data={
+            "receipt_id": operation_id,
+            "outcome": "REPAIR_COMPLETED",
+            "sync": OutboxStatus.PENDING,
+            "total_paise": result.total_paise,
+        },
+    )
+    return CommitReply(replayed=False, outcome="REPAIR_COMPLETED", receipt=receipt)
+
+
+def _commit_credit_note(
+    conn, actor_id, request: ConfirmRequest, session, wo, draft, operation_id: str
+):
+    import json
+
+    if wo.status != WorkOrderStatus.COMPLETED:
+        refuse(ErrorCode.ILLEGAL_STATE, "Credit note requires a completed work order")
+    if draft.state.version != request.version:
+        raise Refused(
+            ToolError(
+                code=ErrorCode.STALE_VERSION,
+                current_version=draft.state.version,
+                message="The draft changed",
+            )
+        )
+    snap = validation.snapshot(conn, wo, lock=True)
+    body, result, snap = validation.evaluated(conn, wo, draft, snap)
+    error = validation.blocker(result)
+    if error:
+        raise Refused(error)
+    digest = request.hash if request.channel == "tap" else draft.state.canonical_hash
+    if digest != draft.state.canonical_hash or result.canonical_hash != digest:
+        refuse(ErrorCode.APPROVAL_MISMATCH, "The confirmed credit note or draft changed")
+    error = approvals.require_approval(conn, draft, result)
+    if error:
+        raise Refused(error)
+    now = datetime.now(UTC)
+    window = _lock_and_verify_window(conn, actor_id, request, session, draft, digest, now)
+
+    meta = json.loads(body.notes or "{}") if body.notes.startswith("{") else {}
+    reason = str(meta.get("reason", "adjustment"))
+    amount = result.total_paise
+
+    comp_op_id = conn.execute(
+        select(operations.c.id)
+        .select_from(operations.join(drafts, drafts.c.id == operations.c.draft_id))
+        .where(drafts.c.work_order_id == wo.id, operations.c.kind == DraftKind.COMPLETE.value)
+        .limit(1)
+    ).scalar_one()
+
+    receipt = Receipt(
+        operation_id=operation_id,
+        kind=draft.kind,
+        version=request.version,
+        total_paise=amount,
+        lines=body.lines,
+        original_operation_id=comp_op_id,
+    )
+    conn.execute(
+        insert(operations).values(
+            id=operation_id,
+            draft_id=draft.id,
+            version=request.version,
+            kind=draft.kind,
+            receipt=receipt.model_dump(mode="json"),
+            committed_at=now,
+        )
+    )
+    for number, line in enumerate(body.lines, 1):
+        conn.execute(
+            insert(operation_lines).values(
+                operation_id=operation_id,
+                line_no=number,
+                part_id=line.part_id,
+                warehouse_id=line.warehouse_id,
+                qty=line.qty,
+                unit_price_paise=line.rate_paise,
+                billable=line.billable,
+            )
+        )
+    conn.execute(
+        insert(credit_notes).values(
+            operation_id=operation_id,
+            amount_paise=amount,
+            reason=reason,
+            created_at=now,
+        )
+    )
+    seq = conn.execute(
+        select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
+    ).scalar_one()
+    event_id = f"{operation_id}:{draft.kind}"
+    payload = {
+        "schema": 1,
+        "event_id": event_id,
+        "operation_id": operation_id,
+        "receipt_id": operation_id,
+        "completion_operation_id": comp_op_id,
+        "completion_event_id": f"{comp_op_id}:{DraftKind.COMPLETE.value}",
+        "kind": draft.kind,
+        "outcome": "CREDIT_NOTE_ISSUED",
+        "seq": seq,
+        "committed_at": now.isoformat(),
+        "work_order": {
+            "id": wo.id,
+            "client_id": wo.client_id,
+            "serial_no": wo.serial_no,
+            "contract_id": body.contract_id,
+            "assigned_to": wo.assigned_to,
+        },
+        "draft": {"id": draft.id, "version": request.version, "canonical_hash": digest},
+        "amount_paise": amount,
+        "reason": reason,
+        "total_paise": amount,
+        "confirmation": {"channel": request.channel, "accepted_at": now.isoformat()},
+    }
+    conn.execute(
+        insert(outbox).values(
+            event_id=event_id,
+            work_order_id=wo.id,
+            seq=seq,
+            kind=draft.kind,
+            payload=payload,
+            status=OutboxStatus.PENDING,
+        )
+    )
+    conn.execute(update(drafts).where(drafts.c.id == draft.id).values(status=DraftStatus.COMMITTED))
+    conn.execute(
+        update(work_orders)
+        .where(work_orders.c.id == wo.id)
+        .values(version=work_orders.c.version + 1)
+    )
+    audit.record(
+        conn, draft.id, actor_id, "commit.done", {"operation_id": operation_id, "hash": digest}
+    )
+    confirmation.emit(
+        conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
+    )
+    bus.publish(
+        conn,
+        Event.COMMIT_DONE,
+        work_order_id=wo.id,
+        draft_id=draft.id,
+        version=request.version,
+        correlation_id=draft.id,
+        data={
+            "receipt_id": operation_id,
+            "outcome": "CREDIT_NOTE_ISSUED",
+            "sync": OutboxStatus.PENDING,
+            "total_paise": amount,
+        },
+    )
+    return CommitReply(replayed=False, outcome="CREDIT_NOTE_ISSUED", receipt=receipt)
 
 
 def confirm_and_commit(begin, actor_id: str, request: ConfirmRequest, fences=None):

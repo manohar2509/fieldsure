@@ -2,14 +2,22 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from services.core.db.repo import bus
+from services.core.domain.events import Event
+from services.core.domain.vocab import OutboxStatus
 from services.worker.deps import require_cloud_tasks
-from services.worker.outbox.dispatcher import deliver
+from services.worker.outbox.dispatcher import deliver, pending_events
+from services.worker.reports.service_report import build_service_report
 
 router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(require_cloud_tasks)])
 
 
 class SyncBody(BaseModel):
     event_id: str = Field(min_length=1, max_length=256)
+
+
+class ReportBody(BaseModel):
+    work_order_id: str = Field(min_length=1, max_length=64)
 
 
 @router.post("/sync")
@@ -28,10 +36,46 @@ def sync(request: Request, body: SyncBody | None = None):
 
 
 @router.post("/report")
-def report():
-    raise HTTPException(status_code=501, detail="report not implemented yet")
+def report(request: Request, body: ReportBody | None = None):
+    if request.app.state.engine is None:
+        raise HTTPException(status_code=503, detail="Worker database is not configured")
+    if body is None:
+        raise HTTPException(status_code=422, detail="work_order_id is required")
+    with request.app.state.engine.begin() as conn:
+        built = build_service_report(conn, body.work_order_id)
+        if built is None:
+            raise HTTPException(status_code=404, detail="work order not found")
+        bus.publish(
+            conn,
+            Event.REPORT_READY,
+            work_order_id=body.work_order_id,
+            correlation_id=body.work_order_id,
+            data={"work_order_id": body.work_order_id, "net_paise": built["net_paise"]},
+        )
+    return {"ok": True, "report": built}
 
 
 @router.post("/reconcile")
-def reconcile():
-    raise HTTPException(status_code=501, detail="reconcile not implemented yet")
+def reconcile(request: Request):
+    if request.app.state.engine is None:
+        raise HTTPException(status_code=503, detail="Worker database is not configured")
+    with request.app.state.engine.begin() as conn:
+        event_ids = pending_events(conn, limit=100)
+    synced = 0
+    pending = 0
+    failed = 0
+    for event_id in event_ids:
+        res = deliver(request.app.state.engine, request.app.state.erp, event_id)
+        if res.state == OutboxStatus.SYNCED:
+            synced += 1
+        elif res.state == OutboxStatus.FAILED:
+            failed += 1
+        else:
+            pending += 1
+    return {
+        "ok": True,
+        "checked": len(event_ids),
+        "synced": synced,
+        "pending": pending,
+        "failed": failed,
+    }
