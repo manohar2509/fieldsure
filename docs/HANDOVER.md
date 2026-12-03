@@ -39,7 +39,7 @@ Create GCP project and link credits, budget alerts at $25, $50, $75; enable APIs
 Live API tool calling and event injection (fallback: `await_event` tool). Model availability in asia-south1. ERPNext trial API limits. Telugu-English quality. 0 dB noise performance. One reviewer for four agents. Credit budget.
 
 ## How to run the agents
-Run at most three at once, each on its own branch or worktree. Merge order: core, voice, worker, web. Always start a session with: "Read CLAUDE.md, docs/HANDOVER.md, docs/design.md, docs/spec-v4.2.md and docs/milestones.md fully, then do only the task below."
+Run at most three at once, each on its own branch or worktree. Merge order: core, voice, worker, web. Always start a session with: "Read AGENTS.md, docs/HANDOVER.md, docs/architecture.md, docs/design.md, docs/spec-v4.2.md and docs/milestones.md fully, then do only the task below." Claude Code reads `CLAUDE.md`, which imports `AGENTS.md`; Codex reads `AGENTS.md` directly. Nested `AGENTS.md` files (web, voice, worker) hold the rules for that folder.
 
 Starter tasks for M1 (see `milestones.md`):
 - Core: "Implement Alembic migrations and seed data from schema.sql, the draft state machine, get_job_context, resolve_part and apply_draft_patch, and the event bus with SSE. Only touch services/core/domain, services/core/db, tests/integrity. Every rule or behaviour gets positive and negative tests."
