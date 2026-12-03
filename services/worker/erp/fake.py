@@ -24,21 +24,26 @@ class FakeErpAdapter(ErpAdapter):
         self.stock = list(demo_stock() if stock is None else stock)
         self.records: dict[str, ErpRef] = {}
         self.cancelled: set[ErpRef] = set()
+        self.payloads: dict[str, dict] = {}
 
     def get_stock(self, part_ids: list[str]) -> list[StockLevel]:
         return [level for level in self.stock if level.part_id in part_ids]
 
     def reserve(self, event_id: str, work_order_id: str, part_id: str, warehouse_id: str,
                 qty: int) -> ErpRef:
+        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "part_id": part_id,
+                                            "warehouse_id": warehouse_id, "qty": qty})
         return self._create(event_id, "Stock Reservation Entry")
 
     def release(self, event_id: str, reservation: ErpRef) -> None:
         self.cancelled.add(reservation)
 
     def create_quotation(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+        self.payloads.setdefault(event_id, {"lines": lines})
         return self._create(event_id, "Quotation")
 
     def upsert_visit(self, event_id: str, work_order_id: str, data: dict) -> ErpRef:
+        self.payloads.setdefault(event_id, data)
         return self._create(event_id, "Maintenance Visit")
 
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:

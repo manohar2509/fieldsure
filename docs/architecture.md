@@ -424,11 +424,19 @@ An unarmed window expires 120 s after `prepare_confirmation` and an armed one 30
 
 ### 18.8 Open questions for the owner
 
-1. **Procurement source, approved.** It has no inventory rows, so a line commits with `reserve: false`. The frozen ERP adapter has no purchase-request method. Worker explicitly skips procurement lines for ERP reservations and quotations and records the limitation. A future adapter extension is needed to fulfill procurement.
+1. **Procurement source, approved.** It has no inventory rows, so a line commits with `reserve: false`. The frozen ERP adapter has no purchase-request method. Worker creates no stock reservation or purchase request for procurement lines and records the limitation. Billable procurement lines remain quoted so the ERP quotation total matches the authorised estimate; no fulfillment is claimed. A future adapter extension is needed to fulfill procurement.
 2. **Read-back language, approved.** Localized server templates for `en`, `hi-en`, `te-en` follow users.language. Critical operation phrases are derived from the same template. Telugu wording is awaiting owner review.
 3. **One id per commit.** `receipt_id` equals `operation_id`; there is no short label like `R-4412-1`. A label can be derived from the work order and the commit count if the screens want one.
 4. **Approval notes** are kept in the audit log and sent in `approval.decided`, not in a column. A screen that loads late shows the decision but not the note.
 
+### Worker M2 record keys clarification (3 Dec 2026)
+
+A reservation is one ERP record per reserved line. Its lookup key is
+`{event_id}:reservation:{line_no}`, preserving two distinct reservations when an operation
+contains both a sensor and gas. Quotation and visit use `{event_id}:quotation` and
+`{event_id}:visit`. The operation's outbox event id remains unchanged. An operation with no
+billable lines creates no quotation. Procurement lines (`reserve: false`) are recorded under
+`unsupported_procurement` in `erp_ref`; M2 does not create a purchase request.
 
 ### 18.9 Implemented view and gateway details (3 Dec 2026)
 

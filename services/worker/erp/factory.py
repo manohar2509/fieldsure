@@ -1,6 +1,7 @@
 """Pick the ERP adapter from the environment: ERP_MODE is `fake` (default) or `erpnext`."""
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Mapping
 
@@ -19,5 +20,12 @@ def make_adapter(env: Mapping[str, str] | None = None) -> ErpAdapter:
                    if not env.get(name)]
         if missing:
             raise RuntimeError(f"ERP_MODE=erpnext needs {', '.join(missing)}")
-        return ErpNextAdapter(env["ERP_BASE_URL"], env["ERP_API_KEY"], env["ERP_API_SECRET"])
+        try:
+            bindings = json.loads(env.get("ERP_RESERVATION_BINDINGS_JSON", "{}"))
+        except ValueError as err:
+            raise RuntimeError("ERP_RESERVATION_BINDINGS_JSON must be a JSON object") from err
+        if not isinstance(bindings, dict):
+            raise RuntimeError("ERP_RESERVATION_BINDINGS_JSON must be a JSON object")
+        return ErpNextAdapter(env["ERP_BASE_URL"], env["ERP_API_KEY"], env["ERP_API_SECRET"],
+                              reservation_bindings=bindings)
     raise RuntimeError(f"ERP_MODE must be fake or erpnext, not {mode!r}")

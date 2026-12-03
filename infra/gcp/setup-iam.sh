@@ -27,10 +27,12 @@ for sa in "$SA_CORE" "$SA_WORKER"; do
   grant "$sa" roles/cloudsql.client
   grant "$sa" roles/aiplatform.user
 done
-grant "$SA_CORE" roles/cloudtasks.enqueuer
-# Core creates tasks that Cloud Tasks signs as the invoker, so core may act as the invoker.
-gcloud iam service-accounts add-iam-policy-binding "$SA_INVOKER" --project "$PROJECT" \
-  --member "serviceAccount:$SA_CORE" --role roles/iam.serviceAccountUser --quiet >/dev/null
+# Core and the Worker recovery poller can enqueue tasks signed as the task invoker.
+for sa in "$SA_CORE" "$SA_WORKER"; do
+  grant "$sa" roles/cloudtasks.enqueuer
+  gcloud iam service-accounts add-iam-policy-binding "$SA_INVOKER" --project "$PROJECT" \
+    --member "serviceAccount:$sa" --role roles/iam.serviceAccountUser --quiet >/dev/null
+done
 
 # Cloud Build: push images, deploy Cloud Run services and jobs, act as the runtime accounts.
 grant "$SA_BUILD" roles/run.admin

@@ -105,9 +105,162 @@ def test_a_fractional_quantity_is_rejected_not_rounded():
         adapter(lambda request: httpx.Response(200, json={"data": [row]})).get_stock(["RF-410A"])
 
 
-def test_writes_are_not_built_yet():
-    erp = adapter(lambda request: httpx.Response(200, json=BIN))
-    with pytest.raises(NotImplementedError):
-        erp.reserve("E1", "WO-4412", "RF-410A", "V-17", 1)
-    with pytest.raises(NotImplementedError):
-        erp.find_by_event_id("E1")
+
+BINDING = {"WO-4412:PT-01:DEPOT-MADHAPUR": {
+    "voucher_no": "SO-001", "voucher_detail_no": "so-item-1", "company": "CoolServ",
+    "stock_uom": "Nos", "available_qty": 2, "voucher_qty": 2}}
+
+
+def writing_adapter(handler, bindings=None):
+    return ErpNextAdapter("https://erp.test", "key", "secret",
+                          transport=httpx.MockTransport(handler), sleep=lambda _: None,
+                          reservation_bindings=BINDING if bindings is None else bindings)
+
+
+def test_reservation_supplies_real_sales_order_binding_and_is_submitted():
+    writes = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        writes.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": {"name": "SRE-1"}})
+
+    ref = writing_adapter(handler).reserve("E1:reservation:1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert ref.name == "SRE-1"
+    assert writes == [{**BINDING["WO-4412:PT-01:DEPOT-MADHAPUR"],
+                       "item_code": "PT-01", "warehouse": "DEPOT-MADHAPUR", "reserved_qty": 1,
+                       "voucher_type": "Sales Order", "reservation_based_on": "Qty", "docstatus": 1,
+                       "fieldsure_event_id": "E1:reservation:1"}]
+
+
+@pytest.mark.parametrize("bindings", [{}, {"WO-4412:PT-01:DEPOT-MADHAPUR": {"available_qty": 1.5}}])
+def test_missing_or_malformed_binding_refuses_before_network(bindings):
+    def handler(request):
+        raise AssertionError("must not write invented voucher data")
+
+    with pytest.raises(ErpRejected, match="binding missing or invalid"):
+        writing_adapter(handler, bindings).reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+
+
+def test_timeout_after_erp_saved_is_recovered_by_lookup_without_second_post():
+    records = {}
+    posts = []
+
+    def handler(request):
+        doctype = request.url.path.rsplit("/", 1)[1]
+        if request.method == "GET":
+            event_id = json.loads(request.url.params["filters"])[0][2]
+            value = records.get((doctype, event_id))
+            return httpx.Response(200, json={"data": [{"name": value}] if value else []})
+        body = json.loads(request.content)
+        records[(doctype, body["fieldsure_event_id"])] = "SRE-1"
+        posts.append(body)
+        raise httpx.ReadTimeout("saved but lost response", request=request)
+
+    erp = writing_adapter(handler)
+    with pytest.raises(ErpUnavailable):
+        erp.reserve("E1:reservation:1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert erp.reserve("E1:reservation:1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1).name == "SRE-1"
+    assert len(posts) == 1
+
+
+def test_quotation_money_is_decimal_text_without_float_rounding():
+    writes = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        writes.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": {"name": "Q-1"}})
+
+    erp = writing_adapter(handler)
+    erp.create_quotation("E:quotation", "WO-4412", [{"part_id": "RF-410A", "qty": 2000,
+                         "rate_paise": 320, "amount_paise": 640000, "client_id": "CL-01"}])
+    assert writes[0]["items"] == [{"item_code": "RF-410A", "qty": 2000,
+                                   "rate": "3.20", "amount": "6400.00"}]
+    assert writes[0]["party_name"] == "CL-01"
+
+
+@pytest.mark.parametrize("status,exception", [(417, ErpRejected), (503, ErpUnavailable)])
+def test_write_refusal_is_classified_without_inline_retry(status, exception):
+    posts = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        posts.append(request)
+        return httpx.Response(status)
+
+    with pytest.raises(exception):
+        writing_adapter(handler).reserve("E", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert len(posts) == 1
+
+
+def test_duplicate_lookup_records_are_refused():
+    def handler(request):
+        return httpx.Response(200, json={"data": [{"name": "A"}, {"name": "B"}]})
+
+    with pytest.raises(ErpRejected, match="duplicate"):
+        writing_adapter(handler).find_by_event_id("E")
+
+
+def test_visit_uses_snapshot_customer_date_serial_and_operation():
+    writes = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        writes.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": {"name": "VISIT-1"}})
+
+    writing_adapter(handler).upsert_visit("E:visit", "WO-4412", {
+        "work_order": {"client_id": "CL-01", "serial_no": "VRF-02"},
+        "committed_at": "2026-12-03T10:15:00+00:00", "operation_id": "OP-1",
+        "lines": [{"part_id": "PT-01"}],
+    })
+    assert writes[0]["customer"] == "CL-01"
+    assert writes[0]["mntc_date"] == "2026-12-03"
+    assert writes[0]["purposes"][0]["serial_no"] == "VRF-02"
+    assert writes[0]["fieldsure_event_id"] == "E:visit"
+
+
+def test_malformed_lookup_name_is_rejected():
+    with pytest.raises(ErpRejected, match="no record name"):
+        writing_adapter(lambda _: httpx.Response(200, json={"data": [{}]})).find_by_event_id("E")
+
+
+def test_success_without_name_is_unknown_outcome_then_recovered_by_lookup():
+    saved = False
+    posts = []
+
+    def handler(request):
+        nonlocal saved
+        if request.method == "GET":
+            rows = [{"name": "SRE-1"}] if saved and request.url.path.endswith("Stock Reservation Entry") else []
+            return httpx.Response(200, json={"data": rows})
+        posts.append(request)
+        saved = True
+        return httpx.Response(200, json={"data": {}})
+
+    erp = writing_adapter(handler)
+    with pytest.raises(ErpUnavailable, match="outcome is unknown"):
+        erp.reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert erp.reserve("E1", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1).name == "SRE-1"
+    assert len(posts) == 1
+
+
+@pytest.mark.parametrize("status", [409, 417])
+def test_unique_field_conflict_looks_up_concurrent_saved_record(status):
+    posts = []
+
+    def handler(request):
+        if request.method == "GET":
+            rows = [{"name": "SRE-original"}] if posts and request.url.path.endswith("Stock Reservation Entry") else []
+            return httpx.Response(200, json={"data": rows})
+        posts.append(request)
+        return httpx.Response(status)
+
+    ref = writing_adapter(handler).reserve("E", "WO-4412", "PT-01", "DEPOT-MADHAPUR", 1)
+    assert ref.name == "SRE-original"
+    assert len(posts) == 1

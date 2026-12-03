@@ -27,3 +27,9 @@ def test_erpnext_mode_needs_its_settings(missing):
 def test_an_unknown_mode_is_refused():
     with pytest.raises(RuntimeError, match="ERP_MODE"):
         make_adapter({"ERP_MODE": "sap"})
+
+
+@pytest.mark.parametrize("value", ["not json", "[]", "null"])
+def test_reservation_bindings_must_be_json_object(value):
+    with pytest.raises(RuntimeError, match="ERP_RESERVATION_BINDINGS_JSON"):
+        make_adapter({**REAL, "ERP_RESERVATION_BINDINGS_JSON": value})
