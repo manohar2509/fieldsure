@@ -37,6 +37,7 @@ async function setup() {
     stop: vi.fn(),
     play: vi.fn(),
     flush: vi.fn(),
+    beginPlayback: vi.fn(),
   };
   let events!: AudioEngineEvents;
   const actions: VoiceAction[] = [];
@@ -59,6 +60,45 @@ async function setup() {
 const frame = Int16Array.from([1, 2, 3]);
 
 describe("VoiceSession", () => {
+  it("releases the microphone when the server closes the socket", async () => {
+    const { socket, engine, actions } = await setup();
+    socket.onclose?.();
+    expect(engine.stop).toHaveBeenCalled();
+    expect(actions.at(-1)).toEqual({ type: "closed" });
+  });
+
+  it("releases audio that finishes starting after the user stopped", async () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const socket = new FakeSocket();
+    let ready!: () => void;
+    const engine = {
+      start: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            ready = resolve;
+          }),
+      ),
+      stop: vi.fn(),
+      play: vi.fn(),
+      flush: vi.fn(),
+      beginPlayback: vi.fn(),
+    };
+    const session = new VoiceSession({
+      token: "t",
+      workOrderId: "WO",
+      createSocket: () => socket as unknown as WebSocket,
+      createEngine: () => engine,
+      dispatch: vi.fn(),
+    });
+    const starting = session.start();
+    socket.onopen?.();
+    await vi.waitFor(() => expect(engine.start).toHaveBeenCalled());
+    session.stop();
+    ready();
+    await starting;
+    expect(engine.stop.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(socket.json).toHaveLength(0);
+  });
   it("sends the token in the first message, not in a URL, then starts the audio", async () => {
     const { socket, engine, actions } = await setup();
     expect(socket.json[0]).toEqual({
@@ -118,7 +158,36 @@ describe("VoiceSession", () => {
     const { socket, events } = await setup();
     events.onPlaybackStart();
     events.onPlaybackDone();
-    expect(socket.json.at(-1)).toEqual({ type: "playback_done" });
+    expect(socket.json.at(-1)).toEqual({ type: "playback_done", id: null });
+  });
+
+  it("binds completion to the worklet generation and ignores delayed older completion", async () => {
+    const { socket, engine, events } = await setup();
+    socket.receive(encodeMessage({ type: "playback", id: "old-window" }));
+    socket.receive(encodeMessage({ type: "playback", id: "new-window" }));
+    expect(engine.beginPlayback).toHaveBeenLastCalledWith("new-window");
+    events.onPlaybackDone("old-window");
+    expect(socket.json.filter((message) => message.type === "playback_done")).toHaveLength(0);
+    events.onPlaybackDone("new-window");
+    expect(socket.json.at(-1)).toEqual({ type: "playback_done", id: "new-window" });
+  });
+
+  it("fails closed on overflow and ignores remaining audio and completion until a fresh marker", async () => {
+    const { socket, engine, events } = await setup();
+    socket.receive(encodeMessage({ type: "playback", id: "window" }));
+    events.onPlaybackOverflow("window");
+    expect(socket.json.at(-1)).toEqual({
+      type: "playback_failed",
+      id: "window",
+      reason: "overflow",
+    });
+    socket.receive(int16ToBytes(frame));
+    expect(engine.play).not.toHaveBeenCalled();
+    events.onPlaybackDone("window");
+    expect(socket.json.filter((message) => message.type === "playback_done")).toHaveLength(0);
+    socket.receive(encodeMessage({ type: "playback", id: "retry" }));
+    socket.receive(int16ToBytes(frame));
+    expect(engine.play).toHaveBeenCalledOnce();
   });
 
   it("sends the tap confirmation bound to version and hash", async () => {
@@ -141,6 +210,7 @@ describe("VoiceSession", () => {
       stop: vi.fn(),
       play: vi.fn(),
       flush: vi.fn(),
+      beginPlayback: vi.fn(),
     };
     const session = new VoiceSession({
       token: "t",

@@ -2,6 +2,21 @@ import { describe, expect, it } from "vitest";
 import { encodeMessage, parseClientMessage, parseServerMessage } from "./protocol";
 
 describe("voice protocol", () => {
+  it("requires a binding for playback completion and a valid read-back marker", () => {
+    expect(parseServerMessage('{"type":"playback","id":"nonce"}')).toEqual({
+      type: "playback",
+      id: "nonce",
+    });
+    expect(parseServerMessage('{"type":"playback"}')).toBeNull();
+    expect(parseClientMessage('{"type":"playback_done"}')).toBeNull();
+    expect(parseClientMessage('{"type":"playback_done","id":null}')).toEqual({
+      type: "playback_done",
+      id: null,
+    });
+    expect(
+      parseClientMessage('{"type":"playback_failed","id":"nonce","reason":"overflow"}'),
+    ).toEqual({ type: "playback_failed", id: "nonce", reason: "overflow" });
+  });
   it("round-trips a server message", () => {
     const text = encodeMessage({ type: "show_tap", reason: "readback_failed" });
     expect(parseServerMessage(text)).toEqual({ type: "show_tap", reason: "readback_failed" });

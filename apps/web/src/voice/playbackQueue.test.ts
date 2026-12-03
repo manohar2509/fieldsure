@@ -17,12 +17,23 @@ describe("PlaybackQueue", () => {
     expect(pull(queue, 4)).toEqual([5, 0, 0, 0]);
   });
 
-  it("drops the oldest audio when it goes over its bound", () => {
+  it("aborts on overflow and cannot report a partial read-back as complete", () => {
     const queue = new PlaybackQueue(4, 4);
     queue.push(samples(1, 2, 3));
-    queue.push(samples(4, 5, 6));
-    expect(queue.length).toBe(3);
-    expect(pull(queue, 3)).toEqual([4, 5, 6]);
+    expect(queue.push(samples(4, 5, 6))).toBe(false);
+    expect(queue.length).toBe(0);
+    expect(pull(queue, 4)).toEqual([0, 0, 0, 0]);
+    expect(queue.takeDone()).toBe(false);
+    expect(queue.push(samples(7))).toBe(false);
+    queue.flush();
+    expect(queue.push(samples(8))).toBe(true);
+    expect(pull(queue, 1)).toEqual([8]);
+  });
+
+  it("rejects even a single oversized chunk", () => {
+    const queue = new PlaybackQueue(2, 2);
+    expect(queue.push(samples(1, 2, 3))).toBe(false);
+    expect(queue.length).toBe(0);
   });
 
   it("empties at once on flush", () => {

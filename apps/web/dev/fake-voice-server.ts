@@ -1,4 +1,4 @@
-// A stand-in for WS /v1/voice, which is not on main yet. It speaks the typed protocol in
+// An explicit stand-in for WS /v1/voice. It speaks the typed protocol in
 // src/voice/protocol.ts so /tech can be built and checked without Gemini:
 //   - it answers `hello` with the mode,
 //   - after about a second of microphone audio (or a push-to-talk release) it "hears" a phrase
@@ -91,6 +91,7 @@ server.on("connection", (socket: WebSocket) => {
         say({ type: "mode", mode });
         break;
       case "interrupt":
+      case "playback_failed":
       case "ptt_start":
         heard = 0;
         if (stopSpeaking()) say({ type: "flush" });

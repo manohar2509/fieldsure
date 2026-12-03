@@ -1,7 +1,5 @@
-// The playback buffer. It is bounded: when the server sends audio faster than it plays, the
-// oldest audio is dropped, so the delay can never grow without limit. `flush` empties it at
-// once, which is what barge-in needs. It runs inside the playback worklet, so a flush takes
-// effect on the very next audio block.
+// A bounded playback buffer. Overflow aborts playback: discarded read-back audio must never
+// be reported as successfully played. Only an explicit flush starts another attempt.
 
 export class PlaybackQueue {
   private chunks: Float32Array[] = [];
@@ -9,6 +7,7 @@ export class PlaybackQueue {
   private offset = 0; // samples already played from chunks[0]
   private silent = 0; // samples of silence since the queue last had audio
   private playedSinceDone = false;
+  private failed = false;
 
   constructor(
     private readonly maxSamples: number,
@@ -19,14 +18,16 @@ export class PlaybackQueue {
     return this.queued;
   }
 
-  push(samples: Float32Array): void {
+  push(samples: Float32Array): boolean {
+    if (this.failed) return false;
+    if (this.queued + samples.length > this.maxSamples) {
+      this.flush();
+      this.failed = true;
+      return false;
+    }
     this.chunks.push(samples);
     this.queued += samples.length;
-    while (this.queued > this.maxSamples && this.chunks.length > 1) {
-      const dropped = this.chunks.shift() as Float32Array;
-      this.queued -= dropped.length - this.offset;
-      this.offset = 0;
-    }
+    return true;
   }
 
   flush(): void {
@@ -35,6 +36,7 @@ export class PlaybackQueue {
     this.offset = 0;
     this.silent = 0;
     this.playedSinceDone = false;
+    this.failed = false;
   }
 
   // Fills `out` with queued audio and pads the rest with silence.

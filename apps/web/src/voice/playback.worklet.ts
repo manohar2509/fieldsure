@@ -2,8 +2,14 @@
 
 import { PlaybackQueue } from "./playbackQueue";
 
-export type PlaybackCommand = { type: "push"; samples: Float32Array } | { type: "flush" };
-export type PlaybackEvent = { type: "playing" } | { type: "done" };
+export type PlaybackCommand =
+  | { type: "push"; samples: Float32Array }
+  | { type: "flush" }
+  | { type: "begin"; id: string | null };
+export type PlaybackEvent =
+  | { type: "playing" }
+  | { type: "done"; id: string | null }
+  | { type: "overflow"; id: string | null };
 
 const MAX_BUFFER_SECONDS = 1.5;
 const DONE_AFTER_SECONDS = 0.25;
@@ -14,14 +20,23 @@ class PlaybackProcessor extends AudioWorkletProcessor {
     sampleRate * DONE_AFTER_SECONDS,
   );
   private playing = false;
+  private id: string | null = null;
+  private failed = false;
 
   constructor() {
     super();
     this.port.onmessage = (event: MessageEvent<PlaybackCommand>) => {
-      if (event.data.type === "push") this.queue.push(event.data.samples);
-      else {
+      if (event.data.type === "push") {
+        if (!this.queue.push(event.data.samples) && !this.failed) {
+          this.failed = true;
+          this.playing = false;
+          this.port.postMessage({ type: "overflow", id: this.id } satisfies PlaybackEvent);
+        }
+      } else {
         this.queue.flush();
         this.playing = false;
+        this.failed = false;
+        this.id = event.data.type === "begin" ? event.data.id : null;
       }
     };
   }
@@ -37,7 +52,7 @@ class PlaybackProcessor extends AudioWorkletProcessor {
     }
     if (this.queue.takeDone()) {
       this.playing = false;
-      this.port.postMessage({ type: "done" } satisfies PlaybackEvent);
+      this.port.postMessage({ type: "done", id: this.id } satisfies PlaybackEvent);
     }
     return true;
   }

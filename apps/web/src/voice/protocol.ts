@@ -13,24 +13,27 @@ export type ClientMessage =
   | { type: "ptt_start" }
   | { type: "ptt_stop" }
   | { type: "interrupt" }
-  | { type: "playback_done" }
+  | { type: "playback_done"; id: string | null }
+  | { type: "playback_failed"; id: string | null; reason: "overflow" }
   | { type: "tap_confirm"; draft_id: string; version: number; hash: string }
   | { type: "set_mode"; mode: VoiceMode };
 
 export type ServerMessage =
+  | { type: "playback"; id: string }
   | { type: "mode"; mode: VoiceMode }
   | { type: "flush" }
   | { type: "show_tap"; reason: string }
   | { type: "transcript"; role: "user" | "model"; text: string; finished: boolean }
   | { type: "error"; code: string; message: string };
 
-const SERVER_TYPES = ["mode", "flush", "show_tap", "transcript", "error"];
+const SERVER_TYPES = ["mode", "flush", "playback", "show_tap", "transcript", "error"];
 const CLIENT_TYPES = [
   "hello",
   "ptt_start",
   "ptt_stop",
   "interrupt",
   "playback_done",
+  "playback_failed",
   "tap_confirm",
   "set_mode",
 ];
@@ -48,8 +51,25 @@ function parseTyped(text: string, types: string[]): { type: string } | null {
   return null;
 }
 
-export const parseServerMessage = (text: string) =>
-  parseTyped(text, SERVER_TYPES) as ServerMessage | null;
-export const parseClientMessage = (text: string) =>
-  parseTyped(text, CLIENT_TYPES) as ClientMessage | null;
+export function parseServerMessage(text: string): ServerMessage | null {
+  const parsed = parseTyped(text, SERVER_TYPES) as ServerMessage | null;
+  if (
+    parsed?.type === "playback" &&
+    (typeof parsed.id !== "string" || !parsed.id || parsed.id.length > 128)
+  )
+    return null;
+  return parsed;
+}
+export function parseClientMessage(text: string): ClientMessage | null {
+  const parsed = parseTyped(text, CLIENT_TYPES) as ClientMessage | null;
+  if (parsed?.type === "playback_done" || parsed?.type === "playback_failed") {
+    if (
+      parsed.id !== null &&
+      (typeof parsed.id !== "string" || !parsed.id || parsed.id.length > 128)
+    )
+      return null;
+    if (parsed.type === "playback_failed" && parsed.reason !== "overflow") return null;
+  }
+  return parsed;
+}
 export const encodeMessage = (message: ClientMessage | ServerMessage) => JSON.stringify(message);

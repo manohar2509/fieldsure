@@ -13,7 +13,8 @@ export interface AudioEngineEvents {
   onFrame(samples: Int16Array): void;
   onVoice(change: "start" | "end"): void;
   onPlaybackStart(): void;
-  onPlaybackDone(): void;
+  onPlaybackDone(id?: string | null): void;
+  onPlaybackOverflow(id?: string | null): void;
 }
 
 export interface AudioEngine {
@@ -21,6 +22,7 @@ export interface AudioEngine {
   stop(): void;
   play(samples: Int16Array): void;
   flush(): void;
+  beginPlayback(id: string | null): void;
 }
 
 export const MIC_CONSTRAINTS: MediaTrackConstraints = {
@@ -36,6 +38,7 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
   let playbackContext: AudioContext | null = null;
   let playbackNode: AudioWorkletNode | null = null;
   let micNode: MediaStreamAudioSourceNode | null = null;
+  let playbackId: string | null = null;
 
   return {
     async start() {
@@ -54,9 +57,11 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
       playbackContext = new AudioContext({ sampleRate: PLAYBACK_RATE });
       await playbackContext.audioWorklet.addModule(playbackUrl);
       playbackNode = new AudioWorkletNode(playbackContext, "playback");
+      playbackNode.port.postMessage({ type: "begin", id: playbackId });
       playbackNode.port.onmessage = (event: MessageEvent<PlaybackEvent>) => {
         if (event.data.type === "playing") events.onPlaybackStart();
-        else events.onPlaybackDone();
+        else if (event.data.type === "overflow") events.onPlaybackOverflow(event.data.id);
+        else events.onPlaybackDone(event.data.id);
       };
       playbackNode.connect(playbackContext.destination);
     },
@@ -75,6 +80,10 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
 
     flush() {
       playbackNode?.port.postMessage({ type: "flush" });
+    },
+    beginPlayback(id) {
+      playbackId = id;
+      playbackNode?.port.postMessage({ type: "begin", id });
     },
   };
 }

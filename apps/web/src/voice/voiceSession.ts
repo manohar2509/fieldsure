@@ -22,6 +22,8 @@ export class VoiceSession {
   private mode: VoiceMode = "listening";
   private pttHeld = false;
   private speaking = false;
+  private playbackId: string | null = null;
+  private playbackFailed = false;
 
   constructor(private readonly options: VoiceSessionOptions) {}
 
@@ -32,22 +34,32 @@ export class VoiceSession {
     socket.binaryType = "arraybuffer";
     this.socket = socket;
     socket.onmessage = (event) => this.onSocketMessage(event);
-    socket.onclose = () => dispatch({ type: "closed" });
-    this.engine = this.options.createEngine(this.engineEvents());
+    socket.onclose = () => {
+      this.stop();
+      dispatch({ type: "closed" });
+    };
+    const engine = this.options.createEngine(this.engineEvents());
+    this.engine = engine;
     try {
       await new Promise<void>((resolve, reject) => {
         socket.onopen = () => resolve();
         socket.onerror = () => reject(new Error("Could not reach the voice service."));
       });
+      // Prepare playback before the server can speak: dropping startup audio would invalidate
+      // the read-back even if the model transcript contained every critical field.
+      await engine.start();
+      if (this.socket !== socket || socket.readyState !== WebSocket.OPEN)
+        throw new Error("Voice connection closed while the microphone was starting. Start again.");
       this.send({
         type: "hello",
         token: this.options.token,
         work_order_id: this.options.workOrderId,
         mode: this.mode,
       });
-      await this.engine.start();
       dispatch({ type: "open" });
     } catch (error) {
+      // Permission can finish after Stop/unmount; the earlier stop cleared this.engine.
+      engine.stop();
       this.stop();
       dispatch({ type: "closed", error: describe(error) });
     }
@@ -63,6 +75,8 @@ export class VoiceSession {
     }
     this.speaking = false;
     this.pttHeld = false;
+    this.playbackId = null;
+    this.playbackFailed = false;
   }
 
   pttDown(): void {
@@ -113,17 +127,34 @@ export class VoiceSession {
         this.speaking = true;
         this.options.dispatch({ type: "playback_started" });
       },
-      onPlaybackDone: () => {
+      onPlaybackDone: (id = null) => {
+        if (this.playbackFailed || id !== this.playbackId) return;
         this.speaking = false;
         this.options.dispatch({ type: "playback_done" });
-        this.send({ type: "playback_done" });
+        this.send({ type: "playback_done", id });
+      },
+      onPlaybackOverflow: (id = null) => {
+        if (id !== this.playbackId || this.playbackFailed) return;
+        this.playbackFailed = true;
+        this.speaking = false;
+        this.engine?.flush();
+        this.send({ type: "playback_failed", id, reason: "overflow" });
+        this.options.dispatch({
+          type: "server",
+          message: {
+            type: "error",
+            code: "CONFIRMATION_REQUIRED",
+            message:
+              "Audio playback was interrupted. Request a fresh read-back or use the review card.",
+          },
+        });
       },
     };
   }
 
   private onSocketMessage(event: MessageEvent): void {
     if (event.data instanceof ArrayBuffer) {
-      this.engine?.play(bytesToInt16(event.data));
+      if (!this.playbackFailed) this.engine?.play(bytesToInt16(event.data));
       return;
     }
     const message = typeof event.data === "string" ? parseServerMessage(event.data) : null;
@@ -131,6 +162,13 @@ export class VoiceSession {
     if (message.type === "flush") {
       this.engine?.flush();
       this.speaking = false;
+      this.playbackId = null;
+      this.playbackFailed = false;
+    } else if (message.type === "playback") {
+      this.playbackId = message.id;
+      this.playbackFailed = false;
+      this.speaking = false;
+      this.engine?.beginPlayback(message.id);
     } else if (message.type === "mode") {
       this.mode = message.mode;
     }

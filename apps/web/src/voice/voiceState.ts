@@ -76,6 +76,14 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
     case "server": {
       const message = action.message;
       switch (message.type) {
+        case "playback":
+          return {
+            ...state,
+            tapReason: null,
+            modelSpeaking: false,
+            interrupted: false,
+            error: null,
+          };
         case "mode":
           return { ...state, mode: message.mode, pttHeld: false };
         case "flush":
