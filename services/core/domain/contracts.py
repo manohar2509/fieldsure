@@ -32,6 +32,15 @@ class ErrorCode(str, Enum):
     CONFIRMATION_REQUIRED = "CONFIRMATION_REQUIRED"
     CONFIRMATION_EXPIRED = "CONFIRMATION_EXPIRED"
     DUPLICATE_OPERATION = "DUPLICATE_OPERATION"
+    # Added 3 Dec 2026 (change request 3). Each comes from the spec or the gate.
+    ILLEGAL_STATE = "ILLEGAL_STATE"          # tool not allowed in the current phase
+    DUPLICATE_LINE = "DUPLICATE_LINE"        # add for a part already on the draft
+    UNKNOWN_LINE = "UNKNOWN_LINE"            # remove or change a part not on the draft
+    UNKNOWN_WAREHOUSE = "UNKNOWN_WAREHOUSE"  # stock source does not exist
+    CLARIFY = "CLARIFY"                      # raw phrase and quantity disagree (spec 7)
+    STOCK_CONFLICT = "STOCK_CONFLICT"        # lost the last-unit race (spec 9.4, T09)
+    OPERATION_CONFLICT = "OPERATION_CONFLICT"  # same operation id, different payload (T20)
+    OVER_RELEASE = "OVER_RELEASE"            # cancellation would release more than reserved (T21)
 
 
 class RuleId(str, Enum):
@@ -39,11 +48,11 @@ class RuleId(str, Enum):
     R02 = "R02"  # part resolution
     R03 = "R03"  # quantity bounds
     R04 = "R04"  # contract coverage
-    R05 = "R05"  # repeat repair within 90 days
-    R06 = "R06"  # stock availability
-    R07 = "R07"  # stock sources
+    R05 = "R05"  # coverage missing or conflicting: escalate, never assume
+    R06 = "R06"  # repeat repair: same asset and part inside the review window
+    R07 = "R07"  # stock availability (on hand minus reserved) and source options
     R08 = "R08"  # technician cap, cumulative per visit
-    R09 = "R09"  # client pre-approval cap
+    R09 = "R09"  # client pre-approval cap, cumulative per visit
     R10 = "R10"  # approval and confirmation match
     R11 = "R11"  # idempotency
 
@@ -52,25 +61,42 @@ class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=False)
 
 
+RULES_VERSION = "v1"  # bump when rule logic changes, so old approvals stop matching
+
+
 class DraftLine(Model):
     part_id: str
     qty: Qty = Field(gt=0)
     warehouse_id: str | None = None  # source chosen by the technician
+    # The fields below are set by the server when the draft is priced (change request 5).
+    # Whatever the model sends for them is overwritten, so the model never decides money.
     billable: bool = True
+    coverage: Literal["covered", "excluded", "unknown"] = "unknown"
+    rate_paise: Paise = Field(default=0, ge=0)
+    amount_paise: Paise = Field(default=0, ge=0)  # customer charge for this line
 
 
 class DraftBody(Model):
     work_order_id: str
     kind: Literal["authorise", "complete", "cancel", "credit_note"] = "authorise"
     lines: list[DraftLine] = Field(default_factory=list)
+    contract_id: str | None = None  # the contract that priced the lines, if one applied
+    rules_version: str = RULES_VERSION
     notes: str = ""  # non-material: excluded from the canonical hash
 
 
 def canonical_hash(body: DraftBody) -> str:
-    """SHA-256 of the canonical JSON of the material fields."""
+    """SHA-256 of the canonical JSON of the material fields.
+
+    Material means anything an approval or a confirmation must be bound to: the parts, the
+    quantities, the stock source, who pays, the rate and amount of every line, the contract
+    and the rules version. A changed rate or contract therefore changes the hash.
+    """
     material = {
         "work_order_id": body.work_order_id,
         "kind": body.kind,
+        "contract_id": body.contract_id,
+        "rules_version": body.rules_version,
         "lines": sorted(
             (
                 {
@@ -78,6 +104,9 @@ def canonical_hash(body: DraftBody) -> str:
                     "qty": ln.qty,
                     "warehouse_id": ln.warehouse_id,
                     "billable": ln.billable,
+                    "coverage": ln.coverage,
+                    "rate_paise": ln.rate_paise,
+                    "amount_paise": ln.amount_paise,
                 }
                 for ln in body.lines
             ),
@@ -110,6 +139,8 @@ class ToolError(Model):
     code: ErrorCode
     message: str
     current_version: int | None = None
+    phase: str | None = None  # set by the gate: the draft phase that refused the call
+    allowed_tools: list[str] = Field(default_factory=list)  # what is legal in that phase
 
 
 class GetJobContext(Model):

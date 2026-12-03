@@ -1,7 +1,6 @@
-"""Result models for tools whose output is not defined in the frozen contracts.py.
+"""Result models for tools whose output is not defined in contracts.py.
 
-These are additive. `DomainRejection` carries codes that the frozen ErrorCode enum does not
-have yet (see docs/change-requests.md). Everything here is plain data: no database, no ADK.
+Rejections are `ToolError` from contracts.py. Everything here is plain data: no database, no ADK.
 """
 from __future__ import annotations
 
@@ -10,17 +9,6 @@ from typing import Literal
 from pydantic import Field
 
 from services.core.domain.contracts import DraftLine, Model, Paise, Qty
-
-
-class DomainRejection(Model):
-    """A call that is not legal right now. The model reads it and recovers."""
-
-    ok: Literal[False] = False
-    code: Literal["ILLEGAL_STATE", "DUPLICATE_LINE", "UNKNOWN_LINE", "UNKNOWN_WAREHOUSE"]
-    message: str
-    phase: str | None = None
-    allowed_tools: list[str] = Field(default_factory=list)
-    current_version: int | None = None
 
 
 class PartInfo(Model):

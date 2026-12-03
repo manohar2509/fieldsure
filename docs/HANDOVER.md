@@ -16,7 +16,7 @@ CLAUDE.md rules, `design.md` (condensed), `spec-v4.2.md` (DIGEST only), `milesto
 1. The full spec and full design live in Claude Docs. Export both as Markdown (Export menu) and overwrite `docs/spec-v4.2.md` and `docs/design.md`:
    - FieldSure v4.2 Final Implementation Spec: https://claude.ai/artifact/Wehs8vnQwk9c9h2uhArHQu
    - FieldSure Full Build, System Design and Plan: https://claude.ai/artifact/QX2mTBdzS2QePLmeQgwz1e
-   Until then, treat the digest as incomplete. Rule numbers R01 to R11 in `contracts.py` follow the order in the digest; check them against the full spec.
+   Until then, treat the digest as incomplete. Rule numbers R01 to R11 in `contracts.py` now follow spec section 8 (checked 3 Dec 2026).
 2. Implementation. Only stubs exist. No rules, no commit, no voice, no web screens, no ERP code.
 3. Not verified: `tests/integrity/test_schema.py` (needs Docker; run `make test-integrity`).
 

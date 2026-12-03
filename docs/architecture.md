@@ -91,6 +91,10 @@ Initial gate table (Core owns it, the tests define the final version):
 
 Phases: IDLE, DRAFTING, AWAITING_APPROVAL, APPROVED, READING_BACK, AWAITING_CONFIRMATION, COMMITTED, CLOSED. The phase is derived from the draft, its approvals and its confirmations (`domain/phase.py`), not stored. Validation is a recompute, so it has no phase of its own. Commit holds the row locks, so there is no stored COMMITTING phase. There is no commit tool. The built version of this table is `domain/gate.py`.
 
+## 5a. Money and the hash
+
+The server prices every draft line when it is patched: coverage (covered, excluded or unknown), who pays, rate and amount, all from the database. Anything the model sends for those fields is overwritten. A part the contract does not list counts as unknown and is charged until a rule escalates it. An expired contract covers nothing. The canonical hash covers the parts, quantities, source, coverage, rate and amount of every line, the contract id and the rules version. A rate or contract change after approval therefore changes the hash, and the approval stops matching (spec test T19). Amounts are integer paise.
+
 ## 6. Confirmation flow
 
 1. `prepare_confirmation` checks approvals and creates an unarmed window bound to (draft, version, hash, actor, session epoch, turn generation, nonce). The server writes the read-back text.

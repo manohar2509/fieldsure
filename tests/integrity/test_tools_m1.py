@@ -18,7 +18,6 @@ from services.core.domain.contracts import (
     canonical_hash,
 )
 from services.core.domain.fences import InMemoryFences
-from services.core.domain.results import DomainRejection
 
 pytestmark = pytest.mark.integrity
 WO = "WO-4412"
@@ -114,10 +113,10 @@ def test_resolve_unknown_and_empty(conn):
 
 def test_first_patch_creates_version_1_with_the_canonical_hash(conn, fences):
     r = first_draft(conn, fences)
-    body = DraftBody(work_order_id=WO, lines=[DraftLine(part_id="RF-410A", qty=3000),
-                                              DraftLine(part_id="EV-01", qty=1),
-                                              DraftLine(part_id="PT-01", qty=1)])
-    assert r.version == 1 and r.changed and r.canonical_hash == canonical_hash(body)
+    row = one(conn, "SELECT canonical_hash, body FROM drafts WHERE id = CAST(:d AS uuid)",
+              d=r.draft_id)
+    assert r.version == 1 and r.changed
+    assert r.canonical_hash == row[0] == canonical_hash(DraftBody.model_validate(row[1]))
     assert one(conn, "SELECT count(*) FROM draft_versions WHERE draft_id = CAST(:d AS uuid)",
                d=r.draft_id)[0] == 1
     assert one(conn, "SELECT count(*) FROM audit_log WHERE action = 'draft.patched'")[0] == 1
@@ -216,14 +215,14 @@ def test_set_qty_out_of_range_is_rejected(conn, fences):
 def test_duplicate_unknown_line_and_unknown_source(conn, fences):
     v1 = first_draft(conn, fences)
     kw = {"draft_id": v1.draft_id, "version": 1}
-    assert patch(conn, fences, add=[DraftLine(part_id="PT-01", qty=1)], **kw).code == "DUPLICATE_LINE"
-    assert patch(conn, fences, remove_part_ids=["PT-D"], **kw).code == "UNKNOWN_LINE"
-    assert patch(conn, fences, set_qty={"PT-D": 1}, **kw).code == "UNKNOWN_LINE"
+    assert patch(conn, fences, add=[DraftLine(part_id="PT-01", qty=1)], **kw).code is ErrorCode.DUPLICATE_LINE
+    assert patch(conn, fences, remove_part_ids=["PT-D"], **kw).code is ErrorCode.UNKNOWN_LINE
+    assert patch(conn, fences, set_qty={"PT-D": 1}, **kw).code is ErrorCode.UNKNOWN_LINE
     r = patch(conn, fences, remove_part_ids=["PT-01"], **kw)
     assert r.ok
     bad = patch(conn, fences, draft_id=v1.draft_id, version=2,
                 add=[DraftLine(part_id="PT-01", qty=1, warehouse_id="NOWHERE")])
-    assert isinstance(bad, DomainRejection) and bad.code == "UNKNOWN_WAREHOUSE"
+    assert isinstance(bad, ToolError) and bad.code is ErrorCode.UNKNOWN_WAREHOUSE
 
 
 def test_only_the_assigned_technician_can_patch(conn, fences):
@@ -242,14 +241,15 @@ def test_committed_draft_cannot_be_patched(conn, fences):
     conn.execute(text("UPDATE drafts SET status = 'committed' WHERE id = CAST(:d AS uuid)"),
                  {"d": v1.draft_id})
     r = patch(conn, fences, draft_id=v1.draft_id, version=1, set_qty={"RF-410A": 2000})
-    assert isinstance(r, DomainRejection) and r.code == "ILLEGAL_STATE" and r.phase == "COMMITTED"
+    assert isinstance(r, ToolError) and r.code is ErrorCode.ILLEGAL_STATE
+    assert r.phase == "COMMITTED" and "apply_draft_patch" not in r.allowed_tools
 
 
 def test_draft_of_another_job_is_refused(conn, fences):
     v1 = first_draft(conn, fences)
     r = patch(conn, fences, wo="WO-4420", draft_id=v1.draft_id, version=1,
               set_qty={"RF-410A": 2000})
-    assert isinstance(r, DomainRejection) and r.code == "ILLEGAL_STATE"
+    assert isinstance(r, ToolError) and r.code is ErrorCode.ILLEGAL_STATE
 
 
 # ---- events -----------------------------------------------------------------
@@ -300,3 +300,86 @@ def test_two_sessions_creating_a_draft_at_once_make_exactly_one(engine):
     assert len(ok) == 1 and len(stale) == 1 and stale[0].code is ErrorCode.STALE_VERSION
     with engine.connect() as c:
         assert one(c, "SELECT count(*) FROM drafts WHERE work_order_id = 'WO-4412'")[0] == 1
+
+
+# ---- server pricing: the model never decides money ---------------------------
+
+def lines_by_part(result):
+    return {ln.part_id: ln for ln in result.lines}
+
+
+def test_server_sets_coverage_rate_and_amount(conn, fences):
+    ln = lines_by_part(first_draft(conn, fences))
+    gas, sensor, valve = ln["RF-410A"], ln["PT-01"], ln["EV-01"]
+    assert (gas.coverage, gas.billable, gas.rate_paise, gas.amount_paise) == \
+        ("excluded", True, 320, 3000 * 320)
+    assert (sensor.coverage, sensor.billable, sensor.rate_paise, sensor.amount_paise) == \
+        ("covered", False, 420000, 0)
+    assert (valve.coverage, valve.billable, valve.amount_paise) == ("covered", False, 0)
+
+
+def test_money_fields_sent_by_the_model_are_overwritten(conn, fences):
+    r = patch(conn, fences, add=[
+        DraftLine(part_id="RF-410A", qty=3000, billable=False, coverage="covered",
+                  rate_paise=1, amount_paise=1),
+        DraftLine(part_id="PT-01", qty=1, billable=True, coverage="excluded",
+                  rate_paise=999999, amount_paise=999999),
+    ])
+    gas, sensor = lines_by_part(r)["RF-410A"], lines_by_part(r)["PT-01"]
+    assert (gas.billable, gas.coverage, gas.rate_paise, gas.amount_paise) == \
+        (True, "excluded", 320, 960000)
+    assert (sensor.billable, sensor.coverage, sensor.amount_paise) == (False, "covered", 0)
+
+
+def test_body_records_the_contract_that_priced_it(conn, fences):
+    r = first_draft(conn, fences)
+    body = one(conn, "SELECT body FROM drafts WHERE id = CAST(:d AS uuid)", d=r.draft_id)[0]
+    assert body["contract_id"] == "C7" and body["rules_version"] == "v1"
+
+
+def approve(conn, draft):
+    conn.execute(text("INSERT INTO approvals (draft_id, version, canonical_hash, manager_id,"
+                      " decision) VALUES (CAST(:d AS uuid), :v, :h, 'M-03', 'approved')"),
+                 {"d": draft.draft_id, "v": draft.version, "h": draft.canonical_hash})
+
+
+def test_rate_change_after_approval_breaks_the_approval(conn, fences):
+    v1 = first_draft(conn, fences)
+    approve(conn, v1)
+    conn.execute(text("UPDATE parts SET unit_price_paise = 400 WHERE id = 'RF-410A'"))
+    r = patch(conn, fences, draft_id=v1.draft_id, version=1, notes="same lines, new rate")
+    assert r.changed and r.version == 2 and r.superseded_approvals == 1
+    assert lines_by_part(r)["RF-410A"].amount_paise == 3000 * 400
+    assert r.canonical_hash != v1.canonical_hash
+
+
+def test_contract_change_after_approval_breaks_the_approval(conn, fences):
+    v1 = first_draft(conn, fences)
+    approve(conn, v1)
+    conn.execute(text("UPDATE contract_coverage SET covered = true WHERE part_id = 'RF-410A'"))
+    r = patch(conn, fences, draft_id=v1.draft_id, version=1)
+    assert r.changed and r.superseded_approvals == 1
+    gas = lines_by_part(r)["RF-410A"]
+    assert (gas.coverage, gas.billable, gas.amount_paise) == ("covered", False, 0)
+
+
+def test_unchanged_prices_keep_the_approval(conn, fences):
+    v1 = first_draft(conn, fences)
+    approve(conn, v1)
+    r = patch(conn, fences, draft_id=v1.draft_id, version=1)
+    assert not r.changed and r.phase == "APPROVED"
+
+
+def test_part_missing_from_the_contract_is_unknown_not_covered(conn, fences):
+    conn.execute(text("DELETE FROM contract_coverage WHERE part_id = 'EV-01'"))
+    valve = lines_by_part(first_draft(conn, fences))["EV-01"]
+    assert (valve.coverage, valve.billable) == ("unknown", True)
+    assert valve.amount_paise == valve.rate_paise  # charged until a rule escalates it
+
+
+def test_expired_contract_covers_nothing(conn, fences):
+    conn.execute(text("UPDATE contracts SET valid_to = '2026-01-02' WHERE id = 'C7'"))
+    r = first_draft(conn, fences)
+    assert {ln.coverage for ln in r.lines} == {"unknown"}
+    body = one(conn, "SELECT body FROM drafts WHERE id = CAST(:d AS uuid)", d=r.draft_id)[0]
+    assert body["contract_id"] is None

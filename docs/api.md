@@ -21,4 +21,4 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 ## fieldsure-worker (Cloud Tasks and Scheduler only, OIDC)
 `POST /tasks/sync`, `POST /tasks/report`, `POST /tasks/reconcile`, `GET /healthz`.
 
-Errors use `{ "ok": false, "code": "<ErrorCode>", "message": "...", "current_version": n }`.
+Errors use `{ "ok": false, "code": "<ErrorCode>", "message": "...", "current_version": n }`. When the gate refuses a call, the error also carries `"phase"` and `"allowed_tools"` (what is legal in that phase). Both are optional.

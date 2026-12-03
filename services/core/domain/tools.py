@@ -25,7 +25,6 @@ from services.core.domain.gate import allowed_tools, check_gate
 from services.core.domain.phase import Phase
 from services.core.domain.results import (
     CoverageLine,
-    DomainRejection,
     JobContext,
     PartInfo,
     PatchResult,
@@ -168,37 +167,69 @@ def _apply(conn: Connection, lines: list[DraftLine], patch: ApplyDraftPatch, ser
                              message=f"{part_id} quantity must be between {lo} and {hi}")
         return None
 
+    def reject(code: ErrorCode, message: str) -> tuple[None, ToolError]:
+        return None, ToolError(code=code, message=message)
+
     for part_id in patch.remove_part_ids:
         if part_id not in by_part:
-            return None, DomainRejection(code="UNKNOWN_LINE",
-                                         message=f"{part_id} is not on the draft")
+            return reject(ErrorCode.UNKNOWN_LINE, f"{part_id} is not on the draft")
         out = [ln for ln in out if ln.part_id != part_id]
         by_part.pop(part_id)
     for part_id, qty in patch.set_qty.items():
         if part_id not in by_part:
-            return None, DomainRejection(code="UNKNOWN_LINE",
-                                         message=f"{part_id} is not on the draft")
+            return reject(ErrorCode.UNKNOWN_LINE, f"{part_id} is not on the draft")
         if (err := bad_qty(part_id, qty)) is not None:
             return None, err
         by_part[part_id].qty = qty
     for line in patch.add:
         if line.part_id not in limits:
-            return None, ToolError(code=ErrorCode.UNKNOWN_PART, message=f"Unknown part {line.part_id}")
+            return reject(ErrorCode.UNKNOWN_PART, f"Unknown part {line.part_id}")
         if line.part_id not in fitted:
-            return None, ToolError(code=ErrorCode.UNKNOWN_PART,
-                                   message=f"{line.part_id} is not fitted to this equipment")
+            return reject(ErrorCode.UNKNOWN_PART, f"{line.part_id} is not fitted to this equipment")
         if line.part_id in by_part:
-            return None, DomainRejection(code="DUPLICATE_LINE",
-                                         message=f"{line.part_id} is already on the draft")
+            return reject(ErrorCode.DUPLICATE_LINE, f"{line.part_id} is already on the draft")
         if (err := bad_qty(line.part_id, line.qty)) is not None:
             return None, err
         if line.warehouse_id is not None and line.warehouse_id not in warehouses:
-            return None, DomainRejection(code="UNKNOWN_WAREHOUSE",
-                                         message=f"Unknown source {line.warehouse_id}")
+            return reject(ErrorCode.UNKNOWN_WAREHOUSE, f"Unknown source {line.warehouse_id}")
         new = line.model_copy()
         out.append(new)
         by_part[new.part_id] = new
     return out, None
+
+
+def price_lines(
+    conn: Connection, serial_no: str, lines: list[DraftLine]
+) -> tuple[list[DraftLine], str | None]:
+    """Set coverage, billable, rate and amount on every line from the database.
+
+    Whatever the model sent for those fields is overwritten, so the model never decides money
+    (non-negotiable 1). A part the contract does not list has coverage "unknown": it is charged
+    until a rule escalates it, never assumed covered. An expired contract covers nothing.
+    Returns the priced lines and the contract id that priced them.
+    """
+    contract_id = conn.execute(
+        text("SELECT e.contract_id FROM equipment e JOIN contracts c ON c.id = e.contract_id"
+             " WHERE e.serial_no = :s AND c.valid_from <= current_date"
+             " AND current_date <= c.valid_to"), {"s": serial_no}).scalar()
+    covered = {} if contract_id is None else dict(conn.execute(
+        text("SELECT part_id, covered FROM contract_coverage WHERE contract_id = :c"),
+        {"c": contract_id}).all())
+    rates = dict(conn.execute(text("SELECT id, unit_price_paise FROM parts")).all())
+    priced = []
+    for ln in lines:
+        if ln.part_id not in covered:
+            coverage = "unknown"
+        else:
+            coverage = "covered" if covered[ln.part_id] else "excluded"
+        billable = coverage != "covered"
+        priced.append(ln.model_copy(update={
+            "coverage": coverage,
+            "billable": billable,
+            "rate_paise": rates[ln.part_id],
+            "amount_paise": ln.qty * rates[ln.part_id] if billable else 0,
+        }))
+    return priced, contract_id
 
 
 def apply_draft_patch(
@@ -207,7 +238,7 @@ def apply_draft_patch(
     work_order_id: str,
     patch: ApplyDraftPatch,
     fences: Fences,
-) -> PatchResult | ToolError | DomainRejection:
+) -> PatchResult | ToolError:
     ctx = patch.ctx
     if (stale := check_fences(fences, actor_id, ctx)) is not None:
         return stale
@@ -220,7 +251,7 @@ def apply_draft_patch(
     draft = (store.load_draft(conn, ctx.draft_id, lock=True) if ctx.draft_id
              else store.current_draft(conn, wo.id, lock=True))
     if draft is not None and draft.work_order_id != wo.id:
-        return DomainRejection(code="ILLEGAL_STATE", message="That draft is for another job")
+        return ToolError(code=ErrorCode.ILLEGAL_STATE, message="That draft is for another job")
     phase = store.phase_of(conn, draft)
     version = draft.state.version if draft else None
 
@@ -237,16 +268,18 @@ def apply_draft_patch(
             return ToolError(code=ErrorCode.STALE_VERSION, current_version=version,
                              message="The draft changed. Read it again before patching")
         if draft.kind != "authorise":
-            return DomainRejection(code="ILLEGAL_STATE", phase=phase.value,
-                                   message="Only a repair authorisation draft can be patched here")
+            return ToolError(code=ErrorCode.ILLEGAL_STATE, phase=phase.value,
+                             message="Only a repair authorisation draft can be patched here")
 
     old_lines = draft.body.lines if draft else []
     new_lines, problem = _apply(conn, old_lines, patch, wo.serial_no)
     if problem is not None:
         return problem
     assert new_lines is not None
+    new_lines, contract_id = price_lines(conn, wo.serial_no, new_lines)
     notes = patch.notes if patch.notes is not None else (draft.body.notes if draft else "")
-    body = DraftBody(work_order_id=wo.id, kind="authorise", lines=new_lines, notes=notes)
+    body = DraftBody(work_order_id=wo.id, kind="authorise", lines=new_lines,
+                     contract_id=contract_id, notes=notes)
     new_hash = canonical_hash(body)
     corr = _correlation(ctx)
 

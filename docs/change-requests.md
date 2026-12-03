@@ -7,9 +7,11 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 |---|---|---|
 | 1 | Live session and fence storage | Approved 3 Dec 2026, applied in migration 0002 |
 | 2 | Parts per asset and multi-part aliases | Approved 3 Dec 2026, applied in migration 0002 |
-| 3 | Error codes in ErrorCode | Open |
-| 4 | Rule numbering | Open |
-| 5 | Phase is derived | Docs only, done |
+| 3 | Error codes in ErrorCode | Approved 3 Dec 2026, applied in contracts.py |
+| 4 | Rule numbering | Approved 3 Dec 2026, applied (comments in contracts.py, docs) |
+| 5 | Money and versions in the canonical hash | Approved 3 Dec 2026, applied in contracts.py |
+| 6 | Tenant scoping | Open, recommendation below |
+| 7 | Phase is derived | Docs only, done |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -55,7 +57,7 @@ model) and only counts parts fitted to that equipment. "Pressure sensor" is one 
 and a question between PT-S and PT-D on VRF-05. `apply_draft_patch` rejects a part that is not
 fitted to the job's equipment with UNKNOWN_PART.
 
-## 3. Error codes for rejections that are not in ErrorCode (contracts.py)
+## 3. Error codes for rejections that are not in ErrorCode (contracts.py) - applied
 
 **What:** add `ILLEGAL_STATE`, `DUPLICATE_LINE`, `UNKNOWN_LINE` and `UNKNOWN_WAREHOUSE` to
 `ErrorCode`, and let `ToolError` carry an optional list of allowed tools.
@@ -67,7 +69,7 @@ the voice layer one error type to handle.
 
 **Needed by:** M1 voice wiring (nice to have).
 
-## 4. Rule numbering (contracts.py)
+## 4. Rule numbering (contracts.py) - applied
 
 **What:** check `RuleId` against the full spec. `contracts.py` labels R05 as repeat repair, R06 as
 stock, R07 as stock sources. Spec section 8 lists R05 as coverage missing or conflicting, R06 as
@@ -78,9 +80,47 @@ the trace screen will print these ids, so they should match one source.
 
 **Needed by:** M2 (rules).
 
-## 5. Draft phase is derived, not stored (docs only)
+## 7. Draft phase is derived, not stored (docs only)
 
 `drafts.status` has six coarse values. The finer phase used by the gate (approved, reading back,
 waiting for confirmation) is computed from the draft, its approvals and its confirmations in
 `domain/phase.py`. No schema change is needed. `docs/architecture.md` section 5 listed a VALIDATED
 phase; validation is a recompute with no stored state, so the gate table uses DRAFTING for it.
+
+## 3 applied
+
+Eight codes were added to `ErrorCode`: ILLEGAL_STATE, DUPLICATE_LINE, UNKNOWN_LINE,
+UNKNOWN_WAREHOUSE (built in M1), and CLARIFY, STOCK_CONFLICT, OPERATION_CONFLICT, OVER_RELEASE
+(from the spec, used in M2 and M3). `ToolError` gained optional `phase` and `allowed_tools`.
+`DomainRejection` is gone: every rejection is a `ToolError`. `docs/api.md` has the new fields.
+
+## 4 applied
+
+`RuleId` values did not change, only their comments. R05 is coverage missing or conflicting,
+R06 repeat repair inside the review window, R07 stock availability and source options, as in
+spec section 8. `docs/design.md` and `docs/HANDOVER.md` now say the same. The review window is a
+constant (90 days) until the schema has a column for it.
+
+## 5. Money and versions in the canonical hash (contracts.py) - applied
+
+**What:** `DraftLine` gets server-filled `coverage`, `rate_paise` and `amount_paise` next to
+`billable`. `DraftBody` gets `contract_id` and `rules_version`. `canonical_hash` covers all of
+them.
+
+**Why:** spec section 9.1 says the hash covers each line's rate and amount and the contract,
+rate and rule versions. The M0 hash covered only part, quantity, source and the billable flag.
+A rate change after the manager approved would have left the hash unchanged, so the approval
+would silently cover a different amount (T19 could not pass). The frozen model also let the
+model send `billable`, which is the model deciding who pays.
+
+**Applied as:** `apply_draft_patch` calls `price_lines`, which overwrites coverage, billable,
+rate and amount from `contract_coverage`, `parts` and the contract's dates. Amounts are
+`qty * rate` in integer paise for billable lines and 0 for covered ones. Hashes stored before
+this change (only the seeded history draft) are not comparable with new ones.
+
+## 6. Tenant scoping (open)
+
+The spec says every entity is tenant-scoped and T23 tests a cross-tenant mutation. The frozen
+schema has no tenant column. Recommendation: keep one tenant (CoolServ Hyderabad) for the demo,
+drop T23, and keep the per-user and per-role checks that already exist. Needs the owner's
+decision before M2 tests are written.

@@ -5,9 +5,8 @@ contracts.TOOL_NAMES without a gate entry fails the completeness test.
 """
 from __future__ import annotations
 
-from services.core.domain.contracts import TOOL_NAMES
+from services.core.domain.contracts import TOOL_NAMES, ErrorCode, ToolError
 from services.core.domain.phase import Phase
-from services.core.domain.results import DomainRejection
 
 ALL = frozenset(Phase)
 _EDITING = frozenset({
@@ -37,12 +36,12 @@ def allowed_tools(phase: Phase) -> list[str]:
     return [t for t in TOOL_NAMES if phase in GATE.get(t, frozenset())]
 
 
-def check_gate(tool: str, phase: Phase, current_version: int | None = None) -> DomainRejection | None:
+def check_gate(tool: str, phase: Phase, current_version: int | None = None) -> ToolError | None:
     """Return None when the tool may run now, else a rejection the model can read."""
     if phase in GATE.get(tool, frozenset()):
         return None
-    return DomainRejection(
-        code="ILLEGAL_STATE",
+    return ToolError(
+        code=ErrorCode.ILLEGAL_STATE,
         message=f"{tool} is not allowed while the draft is {phase.value}",
         phase=phase.value,
         allowed_tools=allowed_tools(phase),
