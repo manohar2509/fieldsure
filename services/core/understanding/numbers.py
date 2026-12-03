@@ -304,12 +304,78 @@ def _read_segment(words: list[str]) -> tuple[Fraction | None, _Tok | None, Clari
     return number, unit, None
 
 
+def canonical_integer_tokens(words: list[str]) -> list[str]:
+    """Collapse only grammatical integer runs; part identifiers remain whole tokens.
+
+    Reuse the quantity parser's integer evaluator. Repeated scales such as `six
+    hundred four hundred` are ambiguous and stay uncollapsed, never a guessed amount.
+    Punctuation supplied as separate tokens is a boundary between numbers.
+    """
+    out: list[str] = []
+    i = 0
+    kinds = {_K.NUM, _K.HUNDRED, _K.THOUSAND}
+    while i < len(words):
+        if _classify(words[i]).kind not in kinds:
+            out.append(words[i])
+            i += 1
+            continue
+        end = i
+        while end < len(words) and _classify(words[end]).kind in kinds:
+            end += 1
+        run = [_classify(word) for word in words[i:end]]
+        thousand = [j for j, tok in enumerate(run) if tok.kind == _K.THOUSAND]
+        groups = [run] if not thousand else [run[:thousand[0]], run[thousand[0] + 1:]]
+        valid = (len(thousand) <= 1
+                 and not (len(run) > 1 and all(word.isdigit() for word in words[i:end]))
+                 and all(sum(tok.kind == _K.HUNDRED for tok in group) <= 1 for group in groups))
+        value = _whole(run) if valid else None
+        if len(run) == 1 and words[i][0].isdigit():
+            out.append(words[i])  # preserve standalone SKU digits, including leading zeros
+        elif value is not None and value.denominator == 1:
+            out.append(str(int(value)))
+        else:
+            out.extend(words[i:end])
+        i = end
+    return out
+
+
+def _trailing_rejection(toks: list[str]) -> Quantity | Clarify:
+    """Accept `Y with unit, X kaadu/nahi` only with an explicit distinct rejected value.
+
+    A comma marks the direction; without it a trailing negation remains ambiguous.
+    The rejected side contains numbers/units only, never another part or instruction.
+    """
+    if toks.count(",") != 1 or sum(_classify(t).kind == _K.CORRECT for t in toks) != 1:
+        return Clarify("a trailing rejection needs one clear quantity and a rejected alternative")
+    split = toks.index(",")
+    accepted, rejected = toks[:split], toks[split + 1:-1]
+    if not rejected or any(_classify(t).kind not in _NUMBER_KINDS | {_K.UNIT}
+                           for t in rejected):
+        return Clarify("the rejected alternative is not a clear quantity")
+    value = parse_quantity(" ".join(accepted))
+    if isinstance(value, Clarify):
+        return value
+    _, accepted_unit, _ = _read_segment(accepted)
+    number, rejected_unit, problem = _read_segment(rejected)
+    if problem or number is None or number <= 0 or accepted_unit is None:
+        return Clarify("the rejected alternative is not a clear quantity")
+    if rejected_unit is not None and rejected_unit.unit != accepted_unit.unit:
+        return Clarify("the rejected alternative uses a different unit")
+    scale = rejected_unit.unit_scale if rejected_unit else accepted_unit.unit_scale
+    if number * scale == value.qty:
+        return Clarify("the same quantity was both requested and rejected")
+    return value
+
+
 def parse_quantity(phrase: str) -> Quantity | Clarify:
     """Read one quantity from a spoken phrase. `Clarify` when it is not certain.
 
     "X nahi, Y" replaces X with Y. The unit may come from either half.
     """
-    segments = _segments(_tokens(phrase))
+    toks = _tokens(phrase)
+    if toks and _classify(toks[-1]).kind == _K.CORRECT:
+        return _trailing_rejection(toks)
+    segments = _segments(toks)
     if not any(segments):
         return Clarify("nothing to read")
     if len(segments) > 1 and not segments[-1]:

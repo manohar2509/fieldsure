@@ -229,3 +229,27 @@ def test_transcripts_from_the_live_model(transcript, expected):
 def test_inflected_telugu_units_are_weight_units():
     assert grams("3 కిలోలు") == 3000
     assert grams("3 కిలోల") == 3000
+
+
+@pytest.mark.parametrize("phrase,expected", [
+    ("Gas rendunnara kilo, three kaadu", 2500),
+    ("రెండున్నర కిలో, మూడు కాదు", 2500),
+    ("do kilo, teen nahi", 2000),
+    ("2500 grams, 3 kilo kaadu", 2500),
+])
+def test_explicit_trailing_rejection_preserves_affirmative_quantity(phrase, expected):
+    assert grams(phrase) == expected
+
+
+@pytest.mark.parametrize("phrase", [
+    "rendunnara kilo three kaadu",  # no boundary: direction is uncertain
+    "rendunnara kilo, rendunnara kaadu",  # same quantity affirmed and rejected
+    "rendunnara kilo, 2500 grams kaadu",
+    "rendunnara kilo, three pieces kaadu",  # unrelated units
+    "rendunnara kilo, three sensors kaadu",  # not an explicit quantity alternative
+    "rendunnara kilo, kaadu",
+    "rendunnara kilo, three, two kaadu",  # multiple alternatives
+    "two kilo and one piece sensor, three kaadu",  # ambiguous affirmative side
+])
+def test_uncertain_trailing_rejections_still_clarify(phrase):
+    clarifies(phrase)

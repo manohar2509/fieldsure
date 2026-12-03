@@ -15,6 +15,7 @@ from services.core.understanding.numbers import (
     GRAM_WORDS,
     KILO_WORDS,
     NUMBER_WORDS,
+    canonical_integer_tokens,
 )
 
 CONFIRM_PHRASES = (
@@ -36,10 +37,10 @@ def canonical_text(text: str) -> str:
     s = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", s)
     # Punctuation and symbols become spaces. Combining marks in Hindi and Telugu stay.
     s = "".join(
-        " " if unicodedata.category(c)[0] in "PS" and c not in "./'-" else c for c in s
+        " | " if unicodedata.category(c)[0] in "PS" and c not in "./'-" else c for c in s
     )
     out = []
-    for tok in s.split():
+    for tok in canonical_integer_tokens(s.split()):
         if tok in NUMBER_WORDS:
             out.append(str(NUMBER_WORDS[tok]))
         elif tok in KILO_WORDS:
@@ -50,7 +51,7 @@ def canonical_text(text: str) -> str:
             out.append(tok.strip("-'"))
     # Currency words vary in mixed language transcripts; the amount remains critical.
     return " ".join(t for t in out if t not in {"rupee", "rupees", "rupaye", "rupay",
-                                               "rupey", "rs", "रुपये", "రూపాయలు", ""})
+                                               "rupey", "rs", "रुपये", "రూపాయలు", "|", ""})
 
 
 def _has_tokens(haystack: list[str], needle: list[str]) -> bool:

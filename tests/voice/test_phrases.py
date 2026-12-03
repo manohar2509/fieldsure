@@ -57,3 +57,27 @@ def test_a_field_must_match_whole_words():
 
 def test_nothing_to_check_never_matches():
     assert not readback_matches("anything at all", [])
+
+
+@pytest.mark.parametrize("spoken", [
+    "chhe hazaar chaar sau rupaye", "six thousand four hundred rupees",
+    "छह हजार चार सौ रुपये", "aaru veyyi naalugu nooru రూపాయలు",
+    "6 thousand 4 hundred rupees", "₹6,400",
+])
+def test_spoken_integer_amounts_use_the_same_number_parser(spoken):
+    assert readback_matches(spoken, ["6400"])
+    assert not readback_matches(spoken, ["6500"])
+
+
+def test_currency_normalisation_preserves_part_identifiers_and_separate_quantities():
+    assert canonical_text("R410A, PT-01, VRF-05, six thousand four hundred rupees") == (
+        "r410a pt-01 vrf-05 6400")
+    assert readback_matches("R410A 2 kilos. one PT-01. 6400 rupees", ["r410a", "2 kg", "1", "6400"])
+    assert not readback_matches("R410A 2 kg, 6 4 0 0 rupees", ["6400"])
+    assert not readback_matches("six hundred, four hundred rupees", ["6400"])
+    assert not readback_matches("six hundred four hundred rupees", ["6400"])
+
+
+def test_adjacent_sku_digit_tokens_are_never_combined_into_a_number():
+    assert canonical_text("PT 20 5 R410A VRF 05") == "pt 20 5 r410a vrf 05"
+    assert not readback_matches("PT 20 5", ["25"])
