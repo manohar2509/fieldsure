@@ -5,6 +5,19 @@ import { draft, fakes, job, renderWith } from "../test/fakes";
 import { Tech } from "./Tech";
 
 describe("Tech screen", () => {
+  it("keeps the authorised job selected when another open job remains", async () => {
+    const fake = fakes({ jobs: [job(), job({ work_order_id: "WO-4420", draft_id: null })] });
+    renderWith(fake, <Tech />);
+    await screen.findByText("RF-410A");
+    fake.api.listJobs.mockResolvedValue([
+      job({ status: "authorised", phase: "COMMITTED" }),
+      job({ work_order_id: "WO-4420", draft_id: null }),
+    ]);
+    fake.api.getDraft.mockResolvedValue(draft({ phase: "COMMITTED", status: "committed" }));
+    fake.emit({ event: "commit.done", work_order_id: "WO-4412" });
+    expect(await screen.findByText(/The repair is not complete yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /WO-4412/ })).toHaveAttribute("aria-current", "true");
+  });
   it("shows the job and its live draft with money in rupees, version and short hash", async () => {
     renderWith(fakes(), <Tech />);
     expect(await screen.findByText("RF-410A")).toBeInTheDocument();

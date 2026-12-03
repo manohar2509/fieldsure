@@ -37,7 +37,7 @@ export function ReceiptPanel({ operationId, tick }: { operationId: string; tick:
           <h4>ERP sync</h4>
           <p role="status">
             {view.erp.status === "SYNCED"
-              ? "Synced to ERPNext."
+              ? "ERP sync complete."
               : view.erp.status === "FAILED"
                 ? "ERP sync failed. The authorisation is saved; ERP records need attention."
                 : "Authorisation saved. ERP sync is pending."}

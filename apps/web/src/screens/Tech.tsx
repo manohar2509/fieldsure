@@ -12,7 +12,12 @@ export function Tech() {
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const jobs = useJobs(tick + refresh);
   const [chosen, setChosen] = useState<string | null>(null);
-  const selectedId = chosen ?? jobs.data?.[0]?.work_order_id ?? null;
+  const firstJob = jobs.data?.find((job) => job.status === "open") ?? jobs.data?.[0];
+  // Choose an open job once. Keep it selected after authorisation so its receipt stays visible.
+  if (chosen === null && firstJob) {
+    setChosen(firstJob.work_order_id);
+  }
+  const selectedId = chosen ?? firstJob?.work_order_id ?? null;
   const job = jobs.data?.find((j) => j.work_order_id === selectedId) ?? null;
   const draft = useDraft(job?.draft_id, tick + refresh);
   const model = draft.data ? toDraftModel(draft.data) : null;
