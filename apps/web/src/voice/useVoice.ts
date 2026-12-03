@@ -1,13 +1,22 @@
 // The voice session of one screen: its state, the controls, and the reconnect rule. If the socket
 // drops while the person did not press Stop, a new session is tried for the same job after 1, 2,
 // 4, 8, 16 and 30 seconds, only while the page is visible. After the last try it gives up and the
-// screen offers one button. A refused microphone is never retried. Each try is a brand new session
+// screen offers one button. A microphone that is refused, missing or hidden by an insecure page is never retried. Each try is a brand new session
 // on the server, so an old confirmation window is never reused.
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { getPrefs } from "../core/prefs";
 import { useServices, type VoiceController } from "../services";
-import { initialVoiceState, voiceReducer, type VoiceAction, type VoiceState } from "./voiceState";
+import {
+  initialVoiceState,
+  voiceReducer,
+  type ErrorKind,
+  type VoiceAction,
+  type VoiceState,
+} from "./voiceState";
+
+// Trying again cannot fix these: the person has to change something first.
+const NO_RETRY: ErrorKind[] = ["permission", "insecure", "no_mic"];
 
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000] as const;
 
@@ -74,7 +83,12 @@ export function useVoice(): VoiceHandle {
         attempt.current = 0;
         if (getPrefs().noisyPlace) next.setMode("ptt");
       }
-      if (action.type === "closed" && wanted.current && action.code !== "permission") schedule();
+      if (
+        action.type === "closed" &&
+        wanted.current &&
+        !(action.code && NO_RETRY.includes(action.code))
+      )
+        schedule();
     });
     controller.current = next;
     void next.start();

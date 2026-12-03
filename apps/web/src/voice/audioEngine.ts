@@ -4,6 +4,7 @@
 
 import type { CaptureMessage } from "./capture.worklet";
 import captureUrl from "./capture.worklet.ts?worker&url";
+import { micError, micKindOf } from "./micError";
 import { int16ToFloat } from "./pcm";
 import type { PlaybackEvent } from "./playback.worklet";
 import playbackUrl from "./playback.worklet.ts?worker&url";
@@ -12,6 +13,8 @@ import { CAPTURE_RATE, PLAYBACK_RATE } from "./protocol";
 export interface AudioEngineEvents {
   onFrame(samples: Int16Array): void;
   onVoice(change: "start" | "end"): void;
+  // The microphone track ended while the session was running (unplugged, taken by a call).
+  onMicLost(): void;
   onPlaybackStart(): void;
   onPlaybackDone(id?: string | null): void;
   onPlaybackOverflow(id?: string | null): void;
@@ -39,12 +42,43 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
   let playbackNode: AudioWorkletNode | null = null;
   let micNode: MediaStreamAudioSourceNode | null = null;
   let playbackId: string | null = null;
+  let stopped = false;
 
+  // A phone call or a locked screen can suspend a context. Try to resume it whenever the
+  // context changes state or the page comes back to the front.
+  const wake = () => {
+    if (document.visibilityState === "hidden") return;
+    for (const context of [captureContext, playbackContext]) {
+      if (context && !stopped && context.state !== "running" && context.state !== "closed")
+        void context.resume().catch(() => undefined);
+    }
+  };
+  const keepRunning = (context: AudioContext) =>
+    context.addEventListener("statechange", () => {
+      if (document.visibilityState !== "hidden") wake();
+    });
   return {
     async start() {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS });
-
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw micError(window.isSecureContext === false ? "insecure" : "no_mic");
+      }
+      // Both contexts are created and resumed before the first await, so the tap that started
+      // the session still counts as a user gesture (Safari keeps a late context silent).
+      document.addEventListener("visibilitychange", wake);
       captureContext = new AudioContext({ sampleRate: CAPTURE_RATE });
+      playbackContext = new AudioContext({ sampleRate: PLAYBACK_RATE });
+      const contexts = [captureContext, playbackContext];
+      contexts.forEach(keepRunning);
+      await Promise.all(contexts.map((context) => context.resume()));
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS });
+      } catch (error) {
+        const kind = micKindOf(error);
+        throw kind ? micError(kind) : error;
+      }
+      stream.getAudioTracks()[0]?.addEventListener("ended", () => events.onMicLost());
+
       await captureContext.audioWorklet.addModule(captureUrl);
       const capture = new AudioWorkletNode(captureContext, "capture");
       capture.port.onmessage = (event: MessageEvent<CaptureMessage>) => {
@@ -54,7 +88,6 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
       micNode = captureContext.createMediaStreamSource(stream);
       micNode.connect(capture);
 
-      playbackContext = new AudioContext({ sampleRate: PLAYBACK_RATE });
       await playbackContext.audioWorklet.addModule(playbackUrl);
       playbackNode = new AudioWorkletNode(playbackContext, "playback");
       playbackNode.port.postMessage({ type: "begin", id: playbackId });
@@ -67,6 +100,8 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
     },
 
     stop() {
+      stopped = true;
+      document.removeEventListener("visibilitychange", wake);
       stream?.getTracks().forEach((track) => track.stop());
       void captureContext?.close();
       void playbackContext?.close();

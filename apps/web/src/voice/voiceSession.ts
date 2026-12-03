@@ -4,6 +4,8 @@
 // reply, playback is flushed here first and the server is told after, so the reply stops at once.
 
 import type { AudioEngine, AudioEngineEvents } from "./audioEngine";
+import { micKindOf, micMessage } from "./micError";
+import { frameLevel, micLevel } from "./micLevel";
 import { bytesToInt16, int16ToBytes } from "./pcm";
 import { encodeMessage, parseServerMessage, type ClientMessage, type VoiceMode } from "./protocol";
 import type { VoiceAction } from "./voiceState";
@@ -24,44 +26,57 @@ export class VoiceSession {
   private speaking = false;
   private playbackId: string | null = null;
   private playbackFailed = false;
+  private helloSent = false;
 
   constructor(private readonly options: VoiceSessionOptions) {}
 
+  // The order matters. The microphone and both audio contexts are made ready first, inside the
+  // tap that started the session; only then is the socket opened, so the server's 10 second wait
+  // for `hello` never runs while the phone is still asking for permission. Audio is sent only
+  // after `hello`, because the server closes a socket whose first message is not `hello`.
   async start(): Promise<void> {
     const { dispatch } = this.options;
     dispatch({ type: "connecting" });
-    const socket = this.options.createSocket();
-    socket.binaryType = "arraybuffer";
-    this.socket = socket;
-    socket.onmessage = (event) => this.onSocketMessage(event);
-    socket.onclose = () => {
-      this.stop();
-      dispatch({ type: "closed" });
-    };
     const engine = this.options.createEngine(this.engineEvents());
     this.engine = engine;
     try {
+      await engine.start();
+      if (this.engine !== engine) {
+        // Stop or unmount came while permission was pending.
+        engine.stop();
+        return;
+      }
+      const socket = this.options.createSocket();
+      socket.binaryType = "arraybuffer";
+      this.socket = socket;
+      socket.onmessage = (event) => this.onSocketMessage(event);
+      socket.onclose = () => {
+        this.stop();
+        dispatch({ type: "closed" });
+      };
       await new Promise<void>((resolve, reject) => {
         socket.onopen = () => resolve();
         socket.onerror = () => reject(new Error("Could not reach the voice service."));
       });
-      // Prepare playback before the server can speak: dropping startup audio would invalidate
-      // the read-back even if the model transcript contained every critical field.
-      await engine.start();
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN)
-        throw new Error("Voice connection closed while the microphone was starting. Start again.");
+        throw new Error("Voice connection closed while starting. Start again.");
       this.send({
         type: "hello",
         token: this.options.token,
         work_order_id: this.options.workOrderId,
         mode: this.mode,
       });
+      this.helloSent = true;
       dispatch({ type: "open" });
     } catch (error) {
-      // Permission can finish after Stop/unmount; the earlier stop cleared this.engine.
       engine.stop();
       this.stop();
-      dispatch({ type: "closed", error: describe(error), code: errorKind(error) });
+      const kind = micKindOf(error);
+      dispatch({
+        type: "closed",
+        error: kind ? micMessage(kind) : describe(error),
+        code: kind ?? "network",
+      });
     }
   }
 
@@ -77,6 +92,8 @@ export class VoiceSession {
     this.pttHeld = false;
     this.playbackId = null;
     this.playbackFailed = false;
+    this.helloSent = false;
+    micLevel.reset();
   }
 
   pttDown(): void {
@@ -110,10 +127,19 @@ export class VoiceSession {
   private engineEvents(): AudioEngineEvents {
     return {
       onFrame: (samples) => {
-        const open = this.socket?.readyState === WebSocket.OPEN;
-        if (open && (this.mode === "listening" || this.pttHeld)) {
-          this.socket?.send(int16ToBytes(samples));
+        const sending = this.mode === "listening" || this.pttHeld;
+        micLevel.push(sending ? frameLevel(samples) : 0);
+        if (this.helloSent && sending && this.socket?.readyState === WebSocket.OPEN) {
+          this.socket.send(int16ToBytes(samples));
         }
+      },
+      onMicLost: () => {
+        this.stop();
+        this.options.dispatch({
+          type: "closed",
+          error: micMessage("mic_lost"),
+          code: "mic_lost",
+        });
       },
       onVoice: (change) => {
         if (change === "start" && this.mode === "listening" && this.speaking) {
@@ -180,15 +206,6 @@ export class VoiceSession {
   }
 }
 
-function errorKind(error: unknown): "permission" | "network" {
-  return error instanceof DOMException && error.name === "NotAllowedError"
-    ? "permission"
-    : "network";
-}
-
 function describe(error: unknown): string {
-  if (error instanceof DOMException && error.name === "NotAllowedError") {
-    return "Microphone permission was refused. Allow it in the browser and try again.";
-  }
   return error instanceof Error ? error.message : "The voice session could not start.";
 }

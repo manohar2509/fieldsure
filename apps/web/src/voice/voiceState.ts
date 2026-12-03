@@ -1,5 +1,6 @@
 // What the /tech screen shows about the voice session. A plain reducer, so every case is a test.
 
+import type { MicKind } from "./micError";
 import type { ServerMessage, VoiceMode } from "./protocol";
 
 export interface TranscriptLine {
@@ -24,7 +25,7 @@ export interface VoiceState {
   gaveUp: boolean;
 }
 
-export type ErrorKind = "permission" | "network" | "server";
+export type ErrorKind = MicKind | "network" | "server";
 
 export const initialVoiceState: VoiceState = {
   connection: "idle",
@@ -132,11 +133,16 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
 }
 
 // Which line of the catalogue describes the microphone right now.
-export function micKey(
-  state: VoiceState,
-): "off" | "connecting" | "listening" | "speaking" | "interrupted" | "ptt" | "pttHeld" {
+export type MicKey =
+  "off" | "blocked" | "connecting" | "listening" | "speaking" | "interrupted" | "ptt" | "pttHeld";
+
+export const MIC_PROBLEMS: ErrorKind[] = ["permission", "insecure", "no_mic", "mic_lost"];
+
+export function micKey(state: VoiceState): MicKey {
   if (state.connection === "connecting") return "connecting";
-  if (state.connection !== "open") return "off";
+  if (state.connection !== "open") {
+    return state.errorCode !== null && MIC_PROBLEMS.includes(state.errorCode) ? "blocked" : "off";
+  }
   if (state.interrupted) return "interrupted";
   if (state.modelSpeaking) return "speaking";
   if (state.mode === "ptt") return state.pttHeld ? "pttHeld" : "ptt";

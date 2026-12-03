@@ -18,6 +18,13 @@ describe("voiceReducer", () => {
     expect(micKey(open)).toBe("listening");
   });
 
+  it("calls a closed session blocked only when the microphone is the problem", () => {
+    for (const code of ["permission", "insecure", "no_mic", "mic_lost"] as const) {
+      expect(micKey(run([{ type: "closed", error: "x", code }], open))).toBe("blocked");
+    }
+    expect(micKey(run([{ type: "closed", error: "x", code: "network" }], open))).toBe("off");
+  });
+
   it("shows Speaking while the reply plays and Interrupted after a flush", () => {
     const speaking = run([{ type: "playback_started" }], open);
     expect(micKey(speaking)).toBe("speaking");

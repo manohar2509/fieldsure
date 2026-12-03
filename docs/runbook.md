@@ -487,3 +487,84 @@ Surprises:
 
 The tokens, density modes and shared components are described in `docs/ux/design-system.md`. To check a screen by eye, run Core and Vite as in the Web section, open the pane at 375x812, 768x1024, 1280x800 and 1440x900, and look for: sideways scrolling (`document.documentElement.scrollWidth` equal to the window width), controls taller than 48 px outside the technician screens, and any table that is still a table below 640 px. `docs/ux/ui-retrospective.md` has the measurements before and after the redesign.
 
+## Testing voice locally and on a phone (4 Dec 2026)
+
+### What was found when the owner could not talk to the technician screen
+
+The real path (browser microphone, AudioWorklet, `/v1/voice`, ADK, `gemini-3.8-live`, playback, read-back, tap confirm) was run in a real Chromium with a recorded WAV as the microphone, in the dev server and in the production build. On `localhost` it worked before any change: hello, 16 kHz frames, the agent greeting in audio, the clip transcribed, an audio reply, a read-back, a committed tap. So the beep was the fake server (`dev/fake-voice-server.ts` answers any second of audio with a 440 Hz tone) plus the Release 1 cues, and the real causes were elsewhere:
+
+| Suspect | Real? | What happens |
+|---|---|---|
+| Secure context | Yes, the phone case | Opened as `http://192.168.x.x:5173`, the browser has no `navigator.mediaDevices`. `start()` threw a TypeError that was shown as a network error and retried six times (1 to 30 s), with only "Reconnecting" on screen. Now: one clear line and a stop. |
+| Hello timeout | Yes, latent | The socket was opened before the microphone permission; the server closes after 10 s without `hello`, so a slow permission prompt killed the session. Now the microphone is ready first and the socket opens after. |
+| Audio before hello | Yes, latent | Capture started before `hello` was sent. The first frame won the race by about 6 ms on a fast laptop; on a slow phone a binary frame first makes the server close with 1008. Now frames wait for `hello`. |
+| AudioContext start | Yes, on Safari | Contexts were created after a network wait and the permission prompt, outside the tap, so Safari keeps them suspended and the technician hears nothing. Now both contexts are created and resumed inside the tap, and resumed again if the phone suspends them. |
+| Mic ends or mutes | Yes | A track that ended (headset unplugged, a call) left a dead "Listening" screen. Now the session stops and says so. |
+| Errors shown | Yes | Every failure except "refused" said "Voice is not working". Now four named problems (blocked, insecure page, no microphone or in use, microphone stopped) each say the one step to take, in English, Hinglish and Telugu-English. |
+| Worklet URL | No | Both worklets load under Vite and from `dist/assets` (`vite preview`), served as JavaScript. |
+| Sample rate and frame size | No | The contexts run at 16 000 and 24 000 Hz and frames are 640 bytes (20 ms). Chromium reported the device at 48 kHz and the resampler produced the right audio (the model transcribed Hindi correctly). |
+| Echo cancellation, noise suppression, auto gain | No problem seen | All three were accepted by the fake device. Their effect with a real compressor nearby is untested. |
+| Push-to-talk against listening | No | Listening is the default; push-to-talk only when "noisy place" is on, and frames are not sent while the button is up. |
+| Release 1 cues | Not a cause | The listening cue plays only after the session is open (so capture runs), is a 70 ms tone at gain 0.12 on its own context, and is skipped while the agent speaks. It can still be taken for a "beep", so the level bar now shows whether the phone hears the person. |
+
+The model sometimes claims "Manager ko bhej diya" after `request_approval` without the draft leaving `open` (seen with the gas request in the demo data, where `choose_option` for the procurement source follows). That is a Voice and Core behaviour question, not the microphone; the end-to-end below uses a request that needs no approval.
+
+### What was added
+
+`MicLevel` on the technician screen: eight bars driven by the captured frames (about -55 to -15 dB), `role="meter"` with a label, and a line for "Hearing you" or "Waiting for the manager". The header line still names listening, speaking, interrupted, hold to talk and "Microphone blocked". The bar only reads frames: it never sends or plays anything. In push-to-talk it reads zero while the button is up.
+
+### Fake microphone with a real browser (no hardware, no repository files)
+
+Install Playwright and Chromium in a folder outside the repository:
+
+```bash
+mkdir -p /tmp/fs-pw && cd /tmp/fs-pw && npm init -y && npm i playwright && npx playwright install chromium
+```
+
+Make the audio. Chromium loops the file unless the path ends in `%noloop`, so give the agent time: about 9 s of silence first (the greeting), then the clip, then silence. `say` voices: Lekha (Hindi), Geeta (Telugu, use Telugu script), Aman (English).
+
+```bash
+say -v Lekha -o hi.aiff "ek valve badalna hai"
+ffmpeg -y -f lavfi -i anullsrc=r=16000:cl=mono -t 9 lead.wav
+ffmpeg -y -f lavfi -i anullsrc=r=16000:cl=mono -t 60 tail.wav
+ffmpeg -y -i hi.aiff -ar 16000 -ac 1 -c:a pcm_s16le v.wav
+ffmpeg -y -i lead.wav -i v.wav -i tail.wav -filter_complex "concat=n=3:v=0:a=1" -ar 16000 -ac 1 -c:a pcm_s16le clip.wav
+```
+
+The agent answers with a question ("Expansion valve? Kitne?"), so a full run needs a second clip after about 8 s of silence ("haan expansion valve, ek piece"), then Core says the read-back.
+
+Run Core on its own database and the app against it (do not set `VOICE_URL`, or the fake server is used). Pick free ports; these are examples:
+
+```bash
+make db-up
+docker compose exec -T db psql -U fieldsure -d postgres -c 'create database mic_path'
+export DATABASE_URL=postgresql+psycopg://fieldsure:fieldsure@localhost:5432/mic_path
+python -m services.core.db.engine && python -m services.core.db.seed
+DEMO_LOGIN_ENABLED=true JWT_SIGNING_KEY=<at least 32 characters> uvicorn services.core.app.main:app --port 8031
+cd apps/web && CORE_URL=http://localhost:8031 npx vite --port 5190 --strictPort
+```
+
+Launch the browser with the file as the microphone and start the job as Ravi (demo login `Ravi`, set `localStorage["fieldsure.firstRun.T-17"] = "1"` to skip first-run, open the first job, press the start button):
+
+```js
+const browser = await chromium.launch({ args: [
+  "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+  "--use-file-for-fake-audio-capture=/abs/path/clip.wav%noloop" ] });
+const context = await browser.newContext({ permissions: ["microphone"] });
+```
+
+Read progress from the page (`[role=meter]` has `aria-valuenow` and `aria-valuetext`; the transcript lines are on screen). To see sockets and audio contexts, wrap `WebSocket`, `AudioContext` and `getUserMedia` in `page.addInitScript`. The manager can be played through `POST /v1/drafts/{id}/approve` with the manager's token. A tap confirm is the green button once the read-back plays. Re-seed (`python -m services.core.db.seed`) between runs; each run costs a few cents of Gemini. When finished, stop the processes and `drop database mic_path`.
+
+Result after the fixes (Chromium, the file microphone, real Gemini): Hindi, "ek valve badalna hai" then "haan expansion valve, ek piece": hello at 0 s, greeting audio at about 2.3 s, first clip transcribed at about 11 s with the reply 0.4 s later, second clip at about 21.5 s, the read-back started at about 25 s, a tap confirm at about 29 s, "Ho gaya!" shown. Telugu in Telugu script: heard, answered in audio, read-back played, committed. Telugu typed in Roman letters through Geeta was transcribed wrongly once ("R410A refrigerant gas"): the synthetic voice, not the path.
+
+### On a phone
+
+`getUserMedia` works only on HTTPS or `localhost`. A phone that opens `http://<laptop-ip>:5173` cannot use the microphone at all (the screen now says so). Options:
+
+- The deployed staging page (HTTPS) once `make deploy-staging` has run (owner only).
+- A local HTTPS tunnel to the Vite port, for example `cloudflared tunnel --url http://localhost:5190` or `ngrok http 5190`. Vite then needs the tunnel host allowed: add it to `server.allowedHosts` in a local, uncommitted change, or start with `npx vite --host`. The `/v1/voice` socket goes through the same host, so the page uses `wss://` automatically.
+- Android Chrome over USB: `chrome://inspect`, port forwarding `5190`, then open `http://localhost:5190` on the phone (localhost counts as secure).
+
+### What the built-in browser pane can and cannot test
+
+It can load the app, show the technician screen, the level bar, the error lines (the insecure case needs a LAN address) and run the unit tests' view of the page. It cannot supply a microphone file, and a real microphone prompt needs the user. Use the Playwright method above for audio, and a real phone for echo (speaker into microphone), the plant-room noise and Safari's autoplay rules.
