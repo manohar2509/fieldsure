@@ -2,8 +2,17 @@
 
 ## Enterprise Auth & Staging Checkpoint, 4 Dec 2026
 
+- **Completed on `codex/m3-integration`**:
+  - **Enterprise Auth, Role Isolation & User Onboarding** (`9087c62`, `2f9616a`, `f96ef6d`, `b492056`):
+    - Migration `0005_enterprise_auth.py`: `organizations` (`ORG-DEFAULT` / `CoolServ`), extended `users` (`org_id`, unique `lower(email)`, `phone`, `status`, `invited_by`, `created_at`, `last_login_at`), `auth_identities`, `refresh_sessions`, `technician_profiles`, `manager_profiles`.
+    - Google ID token verification (`services/core/platform/gcp/google_auth.py`), portable SMTP invite notifier (`services/core/platform/email.py`, fail-open), rotating `HttpOnly` refresh cookies + 15-min in-memory access JWT, `POST /v1/auth/demo` (`DEMO_LOGIN_ENABLED=true` only), `POST /v1/me/preferences`, and Ops-only `/v1/admin/users*` + `/v1/admin/work-orders/{id}/assign`.
+    - Web UI (`/login`, role-locked `/tech`, `/manager`, `/ops`, Tech voice language selector, Ops Team & Onboarding panel).
+  - **Google OAuth & Local Stack**: created `FieldSure Web` OAuth Client ID (`323103140527-7s5achplherhpgbf4hpjtpftv3lved3t.apps.googleusercontent.com`), configured `BOOTSTRAP_OPS_EMAILS=chundurimanohar2509@gmail.com` and Gmail SMTP (`smtp.gmail.com:587`) in local gitignored `.env`, migrated & seeded local Postgres.
 - **GCP Staging (`vaani-field-copilot-2026`, `asia-south1`)**: Cloud Build `a25fa7fb-9f19-49aa-abb6-80b6f1cb8623` passed lint, unit tests, real-Postgres integrity tests, Docker image builds/pushes, and Cloud SQL migration job `fieldsure-migrate-staging-9r7pc`. Both `fieldsure-core-staging` and `fieldsure-worker-staging` deployed (`Ready=True`, `RoutesReady=True`, Uvicorn listening on `8080`), but `*.run.app` / `*.a.run.app` requests currently return a Google Front End `404` before reaching the containers (investigate Cloud Run routing/networking in GCP console).
-- **Next Build Phase (Enterprise Auth, Roles, Sessions & User Management)**: approved by owner on 4 Dec 2026. See `docs/architecture.md` section 11, `docs/change-requests.md` item 17, and `AGENTS.md` rule 9. Initial Ops bootstrap email: `chundurimanohar2509@gmail.com`.
+- **Remaining before next deploy**:
+  1. Resolve the GFE `404` on `fieldsure-core-staging` in GCP Cloud Run console.
+  2. Wire `GOOGLE_OAUTH_CLIENT_ID`, `BOOTSTRAP_OPS_EMAILS`, and staging-only `DEMO_LOGIN_ENABLED=true` into `infra/gcp/deploy.sh`, then re-run Cloud Build staging deploy so staging has migration `0005` and the new auth UI/API.
+  3. Optionally click **Publish App** in Google Cloud Console -> Google Auth Platform -> Audience so judges can also test Google Sign-In with arbitrary Gmail accounts once invited in `/ops`.
 
 ## M3 started, 3 Dec 2026
 

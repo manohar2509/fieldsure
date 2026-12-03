@@ -416,3 +416,25 @@ Live verification completed against Company `CoolServ` (`abbr: CS`) with `ERP_MO
 ### Local Full-Stack Rehearsal (`Core :8000` + `Worker :8001` + `Web :5173`)
 - Verified `ADC_OK` (GCP Application Default Credentials), Postgres 16 migrated & seeded, Core (`:8000`), Worker (`:8001`, `ERP_MODE=erpnext`), and Web (`:5173`) running together.
 - Verified in browser: `/ops` (`Event stream: connected`, jobs `WO-4301`/`WO-4412`/`WO-4420`, `Stale approval` stress check -> `blocked (APPROVAL_REQUIRED)`) and `/tech` (`WO-4412` + `Start talking` microphone UI).
+
+## Enterprise Auth, Role Isolation & Local Startup (4 Dec 2026)
+
+### Local `.env` keys (gitignored, never commit secrets)
+- `DATABASE_URL`, `JWT_SIGNING_KEY` (>= 32 bytes)
+- `GOOGLE_OAUTH_CLIENT_ID=323103140527-7s5achplherhpgbf4hpjtpftv3lved3t.apps.googleusercontent.com`
+- `BOOTSTRAP_OPS_EMAILS=chundurimanohar2509@gmail.com`
+- `DEMO_LOGIN_ENABLED=true` (local/staging only; never `true` in prod)
+- Optional invite emails: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD` (Google App Password), `SMTP_FROM`, `APP_PUBLIC_URL=http://localhost:5173`
+
+### Starting the full local stack
+1. `make db-up` (starts Postgres 16)
+2. `set -a && source .env && set +a && .venv/bin/python -m services.core.db.engine && .venv/bin/python -m services.core.db.seed`
+3. Core: `set -a && source .env && set +a && .venv/bin/uvicorn services.core.app.main:app --port 8000`
+4. Worker: `set -a && source .env && set +a && .venv/bin/uvicorn services.worker.main:app --port 8001`
+5. Web: `cd apps/web && npm run dev -- --port 5173`
+
+### Verified checks (4 Dec 2026, after commit `b492056`)
+- Live smoke: Core `/healthz`, Worker `/healthz`, Web `http://localhost:5173`, `/v1/auth/config`, `/v1/auth/demo` (`O-01`, `T-17`), `/v1/auth/refresh`, `/v1/admin/users`, role isolation (`T-17` gets `403` on `/v1/admin/users`), and `smtp.gmail.com:587` `STARTTLS` login all succeeded.
+- `ruff check services/ tests/` and `mypy services/core` (88 files): passed.
+- Python suite (`pytest tests/unit tests/voice tests/erp tests/integrity -q`): `917 passed`.
+- Web: `make web-lint`, `make web-test` (21 files, 107 passed), `make web-build`: passed.
