@@ -21,9 +21,9 @@ test-integrity: db-up  ## each test module gets its own throwaway database on th
 lint:
 	ruff check .
 	mypy
-deploy-staging:
-	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=staging
-promote:
-	gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_ENV=prod
+deploy-staging:  ## tests, builds and deploys to staging; prints the image tag (the build id)
+	gcloud builds submit --config infra/gcp/cloudbuild.yaml
+promote:  ## usage: make promote TAG=<build id of a staging deploy>
+	gcloud builds submit --config infra/gcp/promote.yaml --substitutions=_TAG=$(or $(TAG),$(error TAG is required, for example make promote TAG=<build id>))
 reset-demo: migrate
 	DATABASE_URL=$(DB_URL) python -m services.core.db.seed

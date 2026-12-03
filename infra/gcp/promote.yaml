@@ -1,0 +1,22 @@
+# Put images that already run on staging into prod. Run with `make promote TAG=<build id>`.
+# The tag is printed at the end of the staging deploy. Nothing is built or tested here.
+serviceAccount: projects/$PROJECT_ID/serviceAccounts/fieldsure-build@$PROJECT_ID.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 900s
+substitutions:
+  _REGION: asia-south1
+  _TAG: ""
+  _ERP_MODE: fake
+  _ERP_BASE_URL: ""
+
+steps:
+  - id: deploy-prod
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:567.0.0
+    entrypoint: bash
+    env:
+      - GCP_PROJECT=$PROJECT_ID
+      - GCP_REGION=$_REGION
+      - ERP_MODE=$_ERP_MODE
+      - ERP_BASE_URL=$_ERP_BASE_URL
+    args: [infra/gcp/deploy.sh, prod, "${_TAG}"]

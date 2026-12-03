@@ -1,12 +1,87 @@
-# Placeholder pipeline (M0). Worker and platform agent completes it in M1.
+# CI and deploy to staging: lint, unit tests, integrity tests on Postgres, build and push both
+# images, then deploy. Run with `make deploy-staging`. Images are tagged with the build id.
+# Promoting the same images to prod is infra/gcp/promote.yaml (`make promote TAG=<build id>`).
+# Runs as fieldsure-build, which infra/gcp/setup-iam.sh creates and gives only what is needed.
+serviceAccount: projects/$PROJECT_ID/serviceAccounts/fieldsure-build@$PROJECT_ID.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s
 substitutions:
-  _ENV: staging
   _REGION: asia-south1
+  _REGISTRY: asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images
+  _ERP_MODE: fake
+  _ERP_BASE_URL: ""
+
 steps:
-  - name: gcr.io/cloud-builders/docker
-    args: [build, -f, services/core/Dockerfile, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/core:$SHORT_SHA", .]
-  - name: gcr.io/cloud-builders/docker
-    args: [build, -f, services/worker/Dockerfile, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/worker:$SHORT_SHA", .]
-images:
-  - "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/core:$SHORT_SHA"
-  - "${_REGION}-docker.pkg.dev/$PROJECT_ID/fieldsure-images/worker:$SHORT_SHA"
+  # A throwaway Postgres for the integrity tests. The steps share the `cloudbuild` network, so the
+  # tests reach it as host `pg`. The check goes over TCP because the image's first start only
+  # listens on its socket.
+  - id: postgres
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    waitFor: ["-"]
+    args:
+      - -c
+      - |
+        docker run -d --name pg --network cloudbuild -e POSTGRES_USER=fieldsure \
+          -e POSTGRES_PASSWORD=fieldsure postgres:16
+        until docker exec pg pg_isready -h 127.0.0.1 -U fieldsure; do sleep 1; done
+
+  - id: install
+    name: python:3.12-slim
+    entrypoint: bash
+    waitFor: ["-"]
+    args: [-c, 'python -m venv /workspace/.venv && /workspace/.venv/bin/pip install --quiet -e ".[dev]"']
+
+  - id: lint
+    name: python:3.12-slim
+    entrypoint: bash
+    waitFor: [install]
+    args: [-c, "/workspace/.venv/bin/ruff check . && /workspace/.venv/bin/mypy"]
+
+  - id: unit-tests
+    name: python:3.12-slim
+    entrypoint: bash
+    waitFor: [install]
+    args: [-c, '/workspace/.venv/bin/python -m pytest -m "not integrity and not erp" -q']
+
+  - id: integrity-tests
+    name: python:3.12-slim
+    entrypoint: bash
+    waitFor: [install, postgres]
+    env:
+      - FIELDSURE_TEST_PG_ADMIN_URL=postgresql+psycopg://fieldsure:fieldsure@pg:5432/postgres
+    args: [-c, "/workspace/.venv/bin/python -m pytest -m integrity -q"]
+
+  - id: build-core
+    name: gcr.io/cloud-builders/docker
+    waitFor: [lint, unit-tests, integrity-tests]
+    args: [build, -f, services/core/Dockerfile, -t, "${_REGISTRY}/core:${BUILD_ID}", .]
+
+  - id: build-worker
+    name: gcr.io/cloud-builders/docker
+    waitFor: [lint, unit-tests, integrity-tests]
+    args: [build, -f, services/worker/Dockerfile, -t, "${_REGISTRY}/worker:${BUILD_ID}", .]
+
+  # Pushed here rather than in an `images:` list, because that list is pushed after the last step
+  # and the deploy step needs the images already in the registry.
+  - id: push-core
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-core]
+    args: [push, "${_REGISTRY}/core:${BUILD_ID}"]
+
+  - id: push-worker
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-worker]
+    args: [push, "${_REGISTRY}/worker:${BUILD_ID}"]
+
+  - id: deploy-staging
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:567.0.0
+    entrypoint: bash
+    waitFor: [push-core, push-worker]
+    env:
+      - GCP_PROJECT=$PROJECT_ID
+      - GCP_REGION=$_REGION
+      - ERP_MODE=$_ERP_MODE
+      - ERP_BASE_URL=$_ERP_BASE_URL
+    args: [infra/gcp/deploy.sh, staging, "${BUILD_ID}"]
