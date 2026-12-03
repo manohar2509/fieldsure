@@ -22,3 +22,84 @@ What this means:
 - Service accounts: `fieldsure-core`, `fieldsure-worker`, `fieldsure-tasks-invoker`. The invoker gets `run.invoker` on the worker service once it exists.
 - Artifact Registry `fieldsure-images` and Cloud Tasks queue `fieldsure-outbox`, both in asia-south1.
 - Not created yet: Cloud SQL, Cloud Run services, secrets.
+
+## Voice spike (3 Dec 2026)
+
+Setup: Python 3.12.15 (installed with Homebrew, the laptop only had 3.13), `google-adk` 2.15.1, `google-genai` 2.34.0, Vertex AI through Application Default Credentials, project `vaani-field-copilot-2026`, `asia-south1`, model `gemini-3.8-live`. No API keys. Test audio from macOS `say` (Lekha, Geeta, Aman), converted to 16 kHz mono PCM, sent in 100 ms chunks in real time with 2 s of silence at the end. Laptop in Hyderabad, so these are laptop-to-Mumbai numbers, not Cloud Run numbers. Every run opened a new Live session. The probe scripts are not in the repo; the code that came out of them is in `services/core/voice`.
+
+**Result in one line:** everything on the list works on 3.12 with one exception that changes a design rule: ADK handles the provider's `go_away` itself, so our code never sees it (item d).
+
+### Re-run on 3.12
+
+| Check | Result |
+|---|---|
+| Connect and first reply | A new session answered a "say ready" prompt in 2.2 to 3.2 s (9 runs, typically 2.9 s). This includes the websocket handshake. |
+| Hindi, Telugu, English in | All three transcribed. Hindi: "मुझे VRF 05 पर 3 किलो R410A गैस और एक प्रेशर सेंसर बदलना है।" Telugu: "ఈ యూనిట్ కి రెండున్నర కిలోల గ్యాస్ కావాలి." English: "...add 2 kilos of R410A gas." |
+| Number words | Digits are common ("3 किलो", "2 kilos") but not guaranteed: Telugu came back as the word "రెండున్నర" in this run and as "2 1/2" in an earlier one. Telugu also gives inflected units ("కిలోల"). The normaliser handles both; these transcripts are test cases. |
+| Tool call from speech | `resolve_part` then `apply_draft_patch` ran in the loop. The reply spoke only what the tool returned (sensor covered, gas excluded). |
+| Stale call | `before_tool_callback` returned `STALE_VERSION` instead of running the tool. The model retried with `current_version` 9 within 0.5 s and the second call ran. |
+| Server text turn | "[system] approval granted for draft v7" sent while the model was idle: it called `get_status`, then spoke. First audio 0.82 s after the text was sent. |
+| Server text turn while the model is speaking | Sent about 1 s into a reply: the provider sent `interrupted` and the reply was cut. So inject only when the model's turn is complete (the reducer does this). |
+| Barge-in | See (c). |
+| Push to talk | With `AutomaticActivityDetection(disabled=True)` and `send_activity_start` / `send_activity_end` it worked. The tool call came 0.37 s after `activity_end`, against about 1.3 s after the end of speech in always-listening mode. |
+| Time from end of speech to reply (always listening) | Voice detection ends the utterance about 1.0 to 1.2 s after the last speech sample. First audio of the reply came 1.7 to 2.2 s after the end of speech, with one tool call in between. |
+
+### (a) Forced disconnect, then a fresh `run_live` with a server summary
+
+Cancelled the reader mid-session (drops the websocket without a clean close), then opened a new `run_live` on a new ADK session with "[system] Reconnected. Work order WO-1, draft v8 holds R410A 3000 g..." as the first turn.
+- The model said it was back and that the draft had R410A. First audio 2.97 s after the new `run_live` started (this included one stale `get_status` retry, because the prompt still said v7). The whole turn took 6.2 s.
+- It did not know a code word told to the old session ("I do not know"). That is what we want: history is not replayed, Postgres is the authority.
+- Resuming with the saved resumption handle also works: a new `run_live` with `SessionResumptionConfig(handle=...)` answered "MANGO". The handle must be the last one received, taken at least a second after the last turn. We do not rely on this. It is a possible shortcut later.
+- Pass.
+
+### (b) Switching between always-listening and push to talk
+
+The mode is fixed when the Live session opens.
+- A push-to-talk session ignores continuous audio that has no activity signals: no reply within 15 s.
+- An always-listening session ignores manual activity signals: it answered when its own voice detection ended the utterance (6.85 s), before our `activity_end` was sent.
+- So a mode switch needs a new Live session (a new epoch). The reducer treats `ModeSwitchRequested` like a renewal: it waits for a safe moment and opens the new session in the new mode. Pass (the assumption was right).
+
+### (c) `voice_activity` against `interrupted`
+
+Started a correction 1.5 s into a long spoken reply (2 runs).
+- `voice_activity` ACTIVITY_START and `interrupted` arrived in the same instant: 0.37 s and 0.42 s after the first speech sample was sent. `voice_activity` carries `audio_offset` (0.36 s in both runs).
+- `voice_activity` also arrives when the model is silent, for example for the confirmation utterance. `interrupted` does not. So `voice_activity` (with `explicit_vad_signal=True` in `RunConfig`) is the earliest boundary in every state and `interrupted` is the backup. The reducer advances the turn generation once per burst, on whichever comes first.
+- In push to talk the provider also echoes a `voice_activity` start (offset 0) about 0.04 s after our own `activity_start`. The reducer ignores `voice_activity` in push to talk and uses the button press instead.
+- ACTIVITY_END arrives at the same moment as the final input transcript, and the transcript comes first or at the same time. Only finished transcripts were seen (no partials). Pass.
+
+### (d) `go_away`, resumption and the 10 minute cap
+
+Held one `run_live` open for 849 s, asking for a code word every 2 minutes.
+- The provider sent `go_away` with `time_left` 30 s after 542.6 s (9 min 2.6 s).
+- ADK reconnected 54 ms later with the resumption handle (`Attempting to reconnect (Attempt 1)` in its log). Nothing reached our event loop: no `go_away` event, no gap, no error. The code word was still remembered in the three questions after the reconnect.
+- ADK stops at `go_away` inside its own loop and does not yield the event, so our code cannot see it, and cannot delay the reconnect to a safe moment. The only fingerprint is that `last_consumed_client_message_index` in the resumption updates changes from null to a number after a reconnect.
+- `live_session_resumption_update` arrives after every turn, with `resumable` true and a new handle.
+- What the reducer does instead: it keeps a timer. After 8 minutes it asks for a renewal at the next safe moment (never during read-back, waiting for a confirmation, a commit, or while someone is speaking). At 8 min 45 s it closes an open window, shows the tap button and renews. The reducer also handles a `GoAway` event, in case a future ADK version or the google-genai fallback yields one.
+- What can still go wrong: if a confirmation window is open when the provider's own `go_away` arrives (about 9 min), ADK reconnects at once and the read-back audio in flight is lost. The window then never arms (the playback or the critical fields do not match), so it fails closed to a retry or the tap. No wrong commit is possible. A 30 s window opened after 8 min 30 s can hit this.
+- This is a gap against `docs/architecture.md` section 4 ("renew only at safe moments"). It is closed for the common case by the timer and fails closed otherwise. The fallback if the owner wants it fully closed: drive `google-genai` directly behind the same `LiveModelAdapter`, which yields `go_away`. That means writing our own tool loop and reconnect code, about a day. I did not do it.
+
+### (e) `usage_metadata` for the cost meter
+
+Each response carries its own usage (not a running total). Fields seen: `prompt_token_count`, `prompt_tokens_details` (by `AUDIO` and `TEXT`), `candidates_token_count`, `candidates_tokens_details` (`AUDIO` and `TEXT`), `thoughts_token_count`, `total_token_count`. No cached-token fields appeared.
+- The whole context is billed again on every response: in the 14 minute run the prompt grew from 220 to 539 tokens (audio part 0 to 207) while each reply stayed near 28 tokens. So a session's cost is the sum over responses, not the last value.
+- About 25 audio tokens per second of input.
+- `thoughts_token_count` is billed output and is separate from `candidates_token_count`.
+- The reducer sums these by kind in `state.tokens`. Prices for `gemini-3.8-live` are not in this repo, so the cost meter should multiply the counts by rates from configuration, not from code.
+
+### Other findings
+
+- ADK needs the session to exist before `run_live` connects (it reads it first), so creating the session cannot run at the same time as the websocket handshake. Instead `create_session` returns at once and the remote Agent Engine session is created in the background (`DeferredCreateSessionService`). Measured today: wrapped `create_session` 0.0 s, raw 0.37 s (it took about 1.6 s in the earlier probe).
+- `VertexAiSessionService` needs the `gcp` extra, so `pyproject.toml` pins `google-adk[gcp]==2.15.1`. Without it the import fails with a message about `google-cloud-agentplatform`.
+- Agent Engine check with the real instance (`6461513177090752512`, test sessions deleted afterwards): a full voice run stored 17 events, the same count as in memory; a server text event with its own `invocation_id` was stored; `flush_session` took 1.8 s; no write failed. Custom session ids are accepted.
+- `BufferedSessionService` is marked experimental in ADK 2.15.1 and prints a feature warning. It raises on the next append after a failed write, so the fail-open wrapper is needed (tested with a fake store that fails).
+- `turn_complete` comes right after a tool call, before the model speaks, and `interaction_status` stayed empty on this model. Sometimes the model did not speak after a tool call at all. The reducer therefore treats a turn that ended on a tool result as "probably more to come" and waits 3 s before it calls the model idle.
+- The tool schema with a pydantic argument (`list[LineIn]`, which produces `$defs`) was accepted by the Live API.
+- Behaviour varies between runs: the same request once produced a patch and once a question about the stock source.
+
+## Voice build notes for the other agents
+
+- `services/core/voice/gateway.py` is the executor. It needs an app layer to supply `Ports` (browser socket, `domain.sessions` calls, the commit) and the WebSocket route. That is not built here. The `Ports` docstrings say what each call must do.
+- Core must emit `confirmation.window` with `data.state="opened"` and `data.nonce`, `data.critical` (the strings the spoken read-back must contain, for example `["r410a", "3 kg|3000 g", "pressure transducer"]`; `|` means any of) when `prepare_confirmation` creates the window. The reducer arms the window only if the spoken read-back contains every one of them.
+- `commit.done` should carry `receipt_id`, `outcome` and `sync` in `data`; `approval.decided` carries `decision` ("approved" or "rejected") and `reason`; `commit.rejected` carries `code`. These feed the `[system]` texts.
+- A new session (renewal, mode switch, reconnect) must call `domain.sessions.open_session`, which closes the old windows, and build the first-turn summary from Postgres. The reducer never invents state.
+- The voice layer never sees a commit tool. `SubmitConfirmation` is an action for the app layer, which writes the confirmation and runs the commit under the lock order in CLAUDE.md.
