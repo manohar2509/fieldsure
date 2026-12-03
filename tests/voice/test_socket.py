@@ -1,0 +1,127 @@
+"""Browser wire protocol with fake Live; authentication and assignment stay server side."""
+from contextlib import contextmanager, nullcontext
+from types import SimpleNamespace
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from services.core.app.auth import issue_token
+from services.core.db.repo.store import User, WorkOrder
+from services.core.voice import messages as m
+from services.core.voice.socket import router
+from tests.voice.fake_live import FakeLive
+
+KEY = "test-key-" * 8
+
+
+@pytest.fixture()
+def app(monkeypatch):
+    monkeypatch.setenv("JWT_SIGNING_KEY", KEY)
+    app = FastAPI()
+    app.include_router(router)
+    app.state.engine = SimpleNamespace(begin=lambda: nullcontext(None))
+
+    class Hub:
+        @contextmanager
+        def subscribe(self):
+            import asyncio
+            yield asyncio.Queue()
+    app.state.hub = Hub()
+    live = FakeLive([[m.OutputTranscript("Ready", True), m.ModelAudio(b"\0\0")]])
+    app.state.voice_adapter_factory = lambda runtime: live
+    monkeypatch.setattr("services.core.voice.socket.store.get_user",
+                        lambda conn, actor: User(actor, "technician"))
+    monkeypatch.setattr("services.core.voice.socket.store.get_work_order", lambda conn, job:
+                        WorkOrder(job, "open", "CL-01", "VRF-02", "T-17", 650000))
+    monkeypatch.setattr("services.core.voice.socket.sessions.open_session", lambda *args: 1)
+    monkeypatch.setattr("services.core.voice.socket.sessions.close_session", lambda *args: None)
+    monkeypatch.setattr("services.core.voice.socket.tools.get_job_context", lambda *args:
+                        SimpleNamespace(model_dump_json=lambda: '{"work_order_id":"WO-4412"}'))
+    return app
+
+
+def hello(actor="T-17", role="technician"):
+    return {"type": "hello", "token": issue_token(actor, role, key=KEY),
+            "work_order_id": "WO-4412", "mode": "listening"}
+
+
+def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        assert ws.receive_json() == {"type": "mode", "mode": "listening"}
+        assert ws.receive_json() == {"type": "transcript", "role": "model",
+                                     "text": "Ready", "finished": True}
+        assert ws.receive_bytes() == b"\0\0"
+        ws.send_json({"type": "hello", "token": "again"})
+        assert ws.receive_json()["type"] == "error"
+        ws.send_json({"type": "set_mode", "mode": "invalid"})
+        assert ws.receive_json()["type"] == "error"
+        ws.send_bytes(b"odd")
+        assert ws.receive_json()["type"] == "error"
+
+
+@pytest.mark.parametrize("message", [hello(role="manager"), hello(actor="T-22"),
+                                     {**hello(), "token": "bad"},
+                                     {**hello(), "turn_id": 99}, {"type": "ptt_start"}])
+def test_invalid_authentication_or_foreign_job_is_closed_before_model_opens(app, message):
+    called = []
+    app.state.voice_adapter_factory = lambda runtime: called.append(runtime)
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(message)
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 1008
+    assert not called
+
+
+def test_token_in_url_is_rejected(app):
+    with TestClient(app) as client, client.websocket_connect("/v1/voice?token=secret") as ws:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 1008
+
+
+def test_binary_first_frame_and_oversized_hello_are_policy_violations(app):
+    with TestClient(app) as client:
+        for payload in (b"\0\0", " " * 8193):
+            with client.websocket_connect("/v1/voice") as ws:
+                if isinstance(payload, bytes):
+                    ws.send_bytes(payload)
+                else:
+                    ws.send_text(payload)
+                with pytest.raises(WebSocketDisconnect) as exc:
+                    ws.receive_json()
+                assert exc.value.code == 1008
+
+
+@pytest.mark.asyncio
+async def test_domain_notifications_filter_jobs_and_confirmation_session():
+    import asyncio
+    import contextlib
+    from datetime import UTC, datetime, timedelta
+
+    from services.core.voice.socket import feed_domain
+
+    queue = asyncio.Queue()
+    events = []
+    runtime = SimpleNamespace(session_id="current", work_order_id="WO-4412")
+    gateway = SimpleNamespace(feed=events.append)
+    task = asyncio.create_task(feed_domain(queue, gateway, runtime))
+    queue.put_nowait({"event": "approval.decided", "work_order_id": "other"})
+    queue.put_nowait({"event": "confirmation.window", "state": "opened",
+                      "work_order_id": "WO-4412", "correlation_id": "old:0"})
+    queue.put_nowait({"event": "confirmation.window", "state": "opened",
+                      "work_order_id": "WO-4412", "correlation_id": "current:0",
+                      "expires_at": (datetime.now(UTC) + timedelta(seconds=120)).isoformat()})
+    queue.put_nowait({"event": "approval.decided", "work_order_id": "WO-4412",
+                      "decision": "approved"})
+    for _ in range(5):
+        await asyncio.sleep(0)
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+    assert len(events) == 2
+    assert 119 < events[0].data["ttl_s"] <= 120
+    assert events[1].kind == "approval.decided"

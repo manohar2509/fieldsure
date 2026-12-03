@@ -1,0 +1,340 @@
+"""Authenticated browser transport and database ports for the voice gateway.
+
+Only the first JSON hello carries a JWT. Browser control messages cannot supply actors,
+turns, approvals or model tool arguments. All database work runs outside the audio loop.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import os
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+import jwt
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from services.core.app.auth import decode_token
+from services.core.db.repo import sessions, store
+from services.core.domain.contracts import ErrorCode, ToolError
+from services.core.domain.vocab import Role
+from services.core.voice import messages as m
+from services.core.voice.gateway import Gateway
+from services.core.voice.messages import Mode
+from services.core.voice.tools import SessionRuntime, make_before_tool_callback, make_tools
+from services.core.workflows import tools
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+APP_NAME = "fieldsure"
+HELLO_TIMEOUT_S = 10
+MAX_CONTROL_BYTES = 8192
+MAX_AUDIO_BYTES = 32000  # at most one second per frame
+
+
+class Hello(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    type: Literal["hello"]
+    token: str = Field(min_length=1, max_length=4096)
+    work_order_id: str = Field(min_length=1, max_length=100)
+    mode: Literal["listening", "ptt"]
+
+
+class Tap(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    type: Literal["tap_confirm"]
+    draft_id: str = Field(min_length=1, max_length=100)
+    version: int = Field(ge=1)
+    hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class SocketPorts:
+    def __init__(self, socket: WebSocket, runtime: SessionRuntime) -> None:
+        self.socket = socket
+        self.rt = runtime
+        self.gateway: Gateway | None = None
+        self._send_lock = asyncio.Lock()
+
+    async def send(self, message: dict[str, Any]) -> None:
+        async with self._send_lock:
+            await self.socket.send_json(message)
+
+    async def transcript(self, role: str, text: str, finished: bool) -> None:
+        await self.send({"type": "transcript", "role": role, "text": text, "finished": finished})
+
+    async def play(self, data: bytes) -> None:
+        async with self._send_lock:
+            await self.socket.send_bytes(data)
+
+    async def flush_playback(self) -> None:
+        await self.send({"type": "flush"})
+
+    async def show_tap(self, reason: str) -> None:
+        await self.send({"type": "show_tap", "reason": reason})
+
+    async def advance_turn(self, session_id: str) -> int:
+        def run() -> int:
+            with self.rt.begin() as conn:
+                return sessions.advance_turn(conn, session_id)
+        return await asyncio.to_thread(run)
+
+    async def arm_window(self, action: m.ArmWindow) -> None:
+        from services.core.workflows import confirmation
+
+        def run():
+            with self.rt.begin() as conn:
+                fences = self.rt.make_fences(conn)
+                if fences.active_session(self.rt.actor_id) != self.rt.session_id:
+                    return ToolError(code=ErrorCode.STALE_SESSION, message="Session was replaced")
+                return confirmation.arm_window(conn, self.rt.actor_id, action.nonce,
+                                               self.rt.turn, self.rt.make_fences(conn))
+        result = await asyncio.to_thread(run)
+        if isinstance(result, ToolError):
+            # The reducer tentatively armed, but the database is the authority.
+            await self.close_window(m.CloseWindow(action.nonce, "readback_mismatch"))
+            if self.gateway:
+                self.gateway.feed(m.DomainSignal("confirmation.window", data={
+                    "state": "closed", "nonce": action.nonce, "reason": "readback_mismatch"}))
+            await self.error(result)
+
+    async def close_window(self, action: m.CloseWindow) -> None:
+        from services.core.workflows import confirmation
+
+        def run():
+            with self.rt.begin() as conn:
+                reason = {"competing_utterance": "barge_in", "not_a_confirmation": "barge_in",
+                          "connection_ending": "session_replaced",
+                          "reconnect": "session_replaced"}.get(action.reason, action.reason)
+                return confirmation.close_window(
+                    conn, self.rt.actor_id, action.nonce, reason)
+        await asyncio.to_thread(run)
+
+    async def submit_confirmation(self, action: m.SubmitConfirmation) -> None:
+        from services.core.domain.results import ConfirmRequest
+
+        request = ConfirmRequest(draft_id=action.draft_id, version=action.version,
+                                 nonce=action.nonce, channel=action.source, turn=action.turn,
+                                 session_id=self.rt.session_id)
+        await self._commit(request)
+
+    async def tap(self, message: Tap) -> None:
+        from services.core.domain.results import ConfirmRequest
+
+        # Tap uses the card's exact binding. Never replace it with the reducer's latest window.
+        def belongs() -> bool:
+            with self.rt.begin() as conn:
+                draft = store.current_draft(conn, self.rt.work_order_id)
+                return draft is not None and draft.id == message.draft_id
+        if not await asyncio.to_thread(belongs):
+            await self.send({"type": "error", "code": "NOT_ASSIGNED",
+                             "message": "No such draft for this job"})
+            return
+        request = ConfirmRequest(draft_id=message.draft_id, version=message.version,
+                                 hash=message.hash, channel="tap")
+        await self._commit(request)
+
+    async def _commit(self, request: Any) -> None:
+        from services.core.workflows.commit import confirm_and_commit
+
+        try:
+            result = await asyncio.to_thread(confirm_and_commit, self.rt.begin,
+                                             self.rt.actor_id, request)
+        except Exception:
+            log.exception("confirmation failed")
+            await self.send({"type": "error", "code": "ILLEGAL_STATE",
+                             "message": "Confirmation could not complete. Check operation status."})
+            if self.gateway:
+                self.gateway.feed(m.DomainSignal("commit.rejected", data={"code": "ILLEGAL_STATE"}))
+            return
+        if isinstance(result, ToolError):
+            await self.error(result)
+            if self.gateway:
+                self.gateway.feed(m.DomainSignal(
+                    "commit.rejected", data={"code": result.code.value}))
+        # Successful commits arrive through the committed database event, never a model claim.
+
+    async def error(self, error: ToolError) -> None:
+        await self.send({"type": "error", "code": error.code.value, "message": error.message})
+
+    async def new_live_session(self, reason: str, mode: Mode) -> tuple[str, str]:
+        session_id = str(uuid.uuid4())
+
+        def run() -> str:
+            with self.rt.begin() as conn:
+                if (self.rt.session_id and self.rt.make_fences(conn).active_session(
+                        self.rt.actor_id) != self.rt.session_id):
+                    raise PermissionError("Session was replaced")
+                sessions.open_session(conn, self.rt.actor_id, session_id)
+                context = tools.get_job_context(conn, self.rt.actor_id, self.rt.work_order_id)
+                if isinstance(context, ToolError):
+                    raise PermissionError(context.message)
+                return ("[system] Reconnected. Authoritative job context: "
+                        + context.model_dump_json())
+        summary = await asyncio.to_thread(run)
+        await self.send({"type": "mode", "mode": mode.value})
+        return session_id, summary
+
+    async def session_ended(self, reason: str) -> None:
+        session_id = self.rt.session_id
+
+        def run() -> None:
+            with self.rt.begin() as conn:
+                sessions.close_session(conn, session_id)
+        await asyncio.to_thread(run)
+
+
+def build_adapter(runtime: SessionRuntime):
+    """ADK is loaded only after authentication; credentials come from platform ADC."""
+    from google.adk.runners import Runner
+
+    from services.core.voice.adk_adapter import AdkLiveAdapter, build_agent
+    from services.core.voice.prompt import INSTRUCTION
+    from services.core.voice.session_store import create_session_store
+
+    service = create_session_store()
+    agent = build_agent(model=os.environ.get("FIELDSURE_VOICE_MODEL", "gemini-3.8-live"),
+                        instruction=INSTRUCTION, tools=make_tools(runtime),
+                        before_tool_callback=make_before_tool_callback(runtime))
+    runner = Runner(agent=agent, app_name=APP_NAME, session_service=service)
+    return AdkLiveAdapter(runner, session_service=service, app_name=APP_NAME,
+                          turn_source=lambda: runtime.response_turn,
+                          on_model_event=runtime.model_event)
+
+
+async def receive_controls(socket: WebSocket, gateway: Gateway, ports: SocketPorts) -> None:
+    while True:
+        frame = await socket.receive()
+        if frame["type"] == "websocket.disconnect":
+            return
+        if frame.get("bytes") is not None:
+            audio = frame["bytes"]
+            if not audio or len(audio) > MAX_AUDIO_BYTES or len(audio) % 2:
+                await ports.send({"type": "error", "code": "ILLEGAL_STATE",
+                                  "message": "Invalid PCM audio frame"})
+                continue
+            gateway.feed(m.MicAudio(audio))
+            continue
+        text = frame.get("text", "")
+        try:
+            if len(text.encode()) > MAX_CONTROL_BYTES:
+                raise ValueError("Control message too large")
+            msg = json.loads(text)
+            if not isinstance(msg, dict):
+                raise ValueError("Expected a control message")
+            kind = msg.get("type")
+            plain: dict[str, Callable[[], m.Event]] = {
+                "ptt_start": m.PttStart, "ptt_stop": m.PttStop,
+                "interrupt": m.BrowserInterrupt, "playback_done": m.PlaybackDone}
+            if kind in plain and set(msg) == {"type"}:
+                gateway.feed(plain[kind]())
+            elif kind == "set_mode" and set(msg) == {"type", "mode"}:
+                gateway.feed(m.ModeSwitchRequested(Mode(msg["mode"])))
+            elif kind == "tap_confirm":
+                await ports.tap(Tap.model_validate(msg))
+            else:
+                raise ValueError("Unknown control message")
+        except (ValueError, ValidationError, TypeError):
+            await ports.send({"type": "error", "code": "ILLEGAL_STATE",
+                              "message": "Invalid control message"})
+
+
+async def feed_domain(queue: asyncio.Queue, gateway: Gateway, runtime: SessionRuntime) -> None:
+    while True:
+        payload = await queue.get()
+        if payload.get("event") == "resync":
+            # A notification gap could conceal a superseding edit. Reopen from Postgres.
+            gateway.feed(m.LiveDisconnected("event stream resync"))
+        elif payload.get("work_order_id") == runtime.work_order_id:
+            if payload.get("event") == "confirmation.window":
+                correlation = str(payload.get("correlation_id", ""))
+                if (payload.get("state") != "closed"
+                        and not correlation.startswith(runtime.session_id + ":")):
+                    continue
+            if payload.get("event") == "confirmation.window" and payload.get("expires_at"):
+                expires = datetime.fromisoformat(str(payload["expires_at"]))
+                remaining = max(0.0, (expires - datetime.now(UTC)).total_seconds())
+                payload = {**payload, "ttl_s": remaining}
+            gateway.feed(m.DomainSignal(payload["event"], payload.get("draft_id"),
+                                        payload.get("version"), payload))
+
+
+@router.websocket("/v1/voice")
+async def voice(socket: WebSocket) -> None:
+    await socket.accept()
+    ports: SocketPorts | None = None
+    gateway: Gateway | None = None
+    tasks: list[asyncio.Task] = []
+    try:
+        # Tokens in query strings can be logged by proxies. Reject rather than accepting them.
+        if socket.query_params:
+            await socket.close(code=1008)
+            return
+        first = await asyncio.wait_for(socket.receive(), HELLO_TIMEOUT_S)
+        text = first.get("text")
+        if not isinstance(text, str) or len(text.encode()) > MAX_CONTROL_BYTES:
+            await socket.close(code=1008)
+            return
+        hello = Hello.model_validate_json(text)
+        user = decode_token(hello.token)
+        if user.role != Role.TECHNICIAN:
+            await socket.close(code=1008)
+            return
+        engine = getattr(socket.app.state, "engine", None)
+        hub = getattr(socket.app.state, "hub", None)
+        if engine is None or hub is None:
+            await socket.close(code=1013)
+            return
+
+        def authorise() -> str | None:
+            with engine.begin() as conn:
+                actor = store.get_user(conn, user.id)
+                job = store.get_work_order(conn, hello.work_order_id)
+                if (actor is None or actor.role != Role.TECHNICIAN or job is None
+                        or job.assigned_to != user.id):
+                    return None
+                return job.serial_no
+        serial_no = await asyncio.to_thread(authorise)
+        if serial_no is None:
+            await socket.close(code=1008)
+            return
+        runtime = SessionRuntime(user.id, hello.work_order_id, serial_no, "", engine.begin,
+                                 sessions.PgFences)
+        ports = SocketPorts(socket, runtime)
+        mode = Mode(hello.mode)
+        # Subscribe before opening a session or invoking tools, so committed windows cannot be lost.
+        with hub.subscribe() as queue:
+            runtime.session_id, summary = await ports.new_live_session("connect", mode)
+            factory = getattr(socket.app.state, "voice_adapter_factory", build_adapter)
+            adapter = factory(runtime)
+            gateway = Gateway(adapter, ports, runtime, user.id, mode=mode)
+            ports.gateway = gateway
+            await gateway.start(summary)
+            tasks = [asyncio.create_task(gateway.run()),
+                     asyncio.create_task(receive_controls(socket, gateway, ports)),
+                     asyncio.create_task(feed_domain(queue, gateway, runtime))]
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+    except (jwt.InvalidTokenError, ValidationError, ValueError, TimeoutError):
+        await socket.close(code=1008)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        log.exception("voice connection failed")
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+            await socket.close(code=1011)
+    finally:
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+        if gateway:
+            await gateway.stop()
+        if ports and ports.rt.session_id:
+            await ports.session_ended("socket_closed")
