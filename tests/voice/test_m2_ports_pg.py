@@ -148,3 +148,87 @@ async def test_status_wrapper_can_read_idle_job_and_refuses_foreign_operation(rt
     assert reply["ok"] and reply["phase"] == "IDLE" and reply["receipt"] is None
     foreign = await status("OP-foreign")
     assert foreign["code"] == "NOT_ASSIGNED"
+
+
+async def test_tool_readback_waits_until_actual_window_marker_is_sent(rt, monkeypatch):
+    from services.core.voice.gateway import Gateway
+    from tests.voice.fake_live import FakeLive
+
+    toolset = {fn.__name__: fn for fn in make_tools(rt)}
+    patched = await toolset["apply_draft_patch"](0, add=[
+        LineIn(part_id="RF-410A", qty=500, warehouse_id="V-17")])
+    loop = asyncio.get_running_loop()
+    queue = asyncio.Queue()
+    original = bus.publish
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    def capture(*args, **kwargs):
+        payload = original(*args, **kwargs)
+        loop.call_soon_threadsafe(queue.put_nowait, payload)
+        return payload
+    monkeypatch.setattr(bus, "publish", capture)
+
+    class SlowBrowser(Browser):
+        async def send_json(self, message):
+            if message["type"] == "playback":
+                entered.set()
+                await release.wait()
+            await super().send_json(message)
+
+    browser = SlowBrowser()
+    ports = SocketPorts(browser, rt)
+    gateway = Gateway(FakeLive(), ports, rt, rt.actor_id)
+    ports.gateway = gateway
+    await gateway.start()
+    runner = asyncio.create_task(gateway.run())
+    feed = asyncio.create_task(feed_domain(queue, gateway, rt))
+    preparation = asyncio.create_task(toolset["prepare_confirmation"](patched["version"]))
+    try:
+        await asyncio.wait_for(entered.wait(), 2)
+        assert not preparation.done()  # model cannot receive text before browser marker setup
+        release.set()
+        prompt = await asyncio.wait_for(preparation, 2)
+        assert prompt["ok"]
+        assert [message["type"] for message in browser.messages] == ["flush", "playback"]
+        assert browser.messages[-1]["id"] == gateway.state.window.nonce
+    finally:
+        release.set()
+        for task in (preparation, runner, feed):
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+        await gateway.stop()
+
+
+async def test_failed_readback_tap_recovery_has_fresh_unarmed_window_and_rest_commit(rt):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from services.core.app.auth import AuthUser, current_user
+    from services.core.app.routes import pending
+    from services.core.workflows import confirmation
+    from services.core.workflows.views import draft_view
+
+    _, _, old, draft = await draft_and_prompt(rt)
+    with rt.begin() as conn:
+        confirmation.close_window(conn, rt.actor_id, old["nonce"], "readback_mismatch")
+    browser = Browser()
+    ports = SocketPorts(browser, rt)
+    await ports.show_tap("readback_mismatch")
+    with rt.begin() as conn:
+        current = conn.execute(select(confirmations).where(
+            confirmations.c.closed.is_(False))).mappings().one()
+        view = draft_view(conn, rt.actor_id, draft.id)
+        assert current["nonce"] != old["nonce"] and current["armed_at"] is None
+        assert view.confirmation is not None and view.confirmation.state == "opened"
+    assert rt.tap_only_next  # notification adapter marks this new window tap-only locally
+    app = FastAPI()
+    app.include_router(pending.router)
+    app.state.engine = rt.begin.__self__
+    app.dependency_overrides[current_user] = lambda: AuthUser(rt.actor_id, "technician")
+    with TestClient(app) as client:
+        response = client.post(f"/v1/drafts/{draft.id}/confirm", json={
+            "version": draft.state.version, "hash": draft.state.canonical_hash})
+    assert response.status_code == 200
+    assert response.json()["ok"] and not response.json()["replayed"]

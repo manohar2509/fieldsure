@@ -48,6 +48,7 @@ class Window:
     draft_id: str
     version: int
     critical: tuple[str, ...]
+    tap_only: bool = False
     armed: bool = False
     deadline: float = 0.0
     eligible_bursts: int = 0  # utterances that started after the window armed
@@ -408,15 +409,31 @@ def _on_ptt_stop(r: _Run, e: m.PttStop) -> None:
 
 
 def _on_playback_done(r: _Run, e: m.PlaybackDone) -> None:
+    if r.s.window is not None and e.id != r.s.window.nonce:
+        return
     r.set(playing=False)
     _maybe_arm(r, e.at)
+
+
+def _on_playback_failed(r: _Run, e: m.PlaybackFailed) -> None:
+    w = r.s.window
+    if w is not None and e.id != w.nonce:
+        return
+    r.do(m.FlushPlayback())
+    r.set(playing=False, drop_audio=True, turn_text="", readback_text="")
+    if w is not None:
+        r.fail_readback(w, "readback_mismatch")
+        if r.s.failed_readbacks < MAX_READBACK_TRIES:
+            r.queue_injection(
+                "[system] Playback failed. Call prepare_confirmation again and read its text.",
+                f"playback-retry:{w.nonce}")
 
 
 def _maybe_arm(r: _Run, at: float) -> None:
     """Arm the window once the read-back has been spoken and has finished playing."""
     s = r.s
     w = s.window
-    if w is None or w.armed or not w.spoke or s.model_busy or s.playing:
+    if w is None or w.tap_only or w.armed or not w.spoke or s.model_busy or s.playing:
         return  # nothing spoken yet, or the model is still talking: wait for the next signal
     if readback_matches(s.readback_text, w.critical):
         r.set(window=replace(w, armed=True, deadline=at + CONFIRM_WINDOW_S),
@@ -507,10 +524,15 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
 def _on_window_signal(r: _Run, e: m.DomainSignal) -> None:
     state = e.data.get("state")
     if state == "opened" and e.draft_id is not None and e.version is not None:
+        r.do(m.FlushPlayback())
+        tap_only = bool(e.data.get("tap_only", False))
+        r.do(m.BeginPlayback(str(e.data["nonce"]), tap_only))
         r.set(window=Window(nonce=str(e.data["nonce"]), draft_id=e.draft_id, version=e.version,
-                            critical=tuple(e.data.get("critical", ())),
+                            critical=tuple(e.data.get("critical", ())), tap_only=tap_only,
                             deadline=e.at + float(e.data.get("ttl_s", 120.0))),
-              phase=Phase.READING_BACK, readback_text=r.s.turn_text)
+              phase=Phase.READING_BACK, readback_text="", turn_text="", playing=False,
+              failed_key=None if tap_only else r.s.failed_key,
+              failed_readbacks=0 if tap_only else r.s.failed_readbacks)
     elif state == "closed" and r.s.window is not None and (
         e.data.get("nonce") in (None, r.s.window.nonce)
     ):
@@ -539,6 +561,7 @@ _HANDLERS: dict[type, Callable[[_Run, Any], None]] = {
     m.PttStart: _on_ptt_start,
     m.PttStop: _on_ptt_stop,
     m.PlaybackDone: _on_playback_done,
+    m.PlaybackFailed: _on_playback_failed,
     m.TapConfirm: _on_tap,
     m.BrowserInterrupt: _on_browser_interrupt,
     m.ModeSwitchRequested: _on_mode_switch,

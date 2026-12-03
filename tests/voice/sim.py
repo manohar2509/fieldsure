@@ -50,7 +50,7 @@ class Sim:
         """The model speaks the read-back, finishes, and the browser reports playback done."""
         acts = self.model_speaks(text)
         acts += self.model_done()
-        acts += self.send(m.PlaybackDone(), dt=dt)
+        acts += self.send(m.PlaybackDone(self.state.window.nonce if self.state.window else None), dt=dt)
         return acts
 
     def armed_window(self, **kw) -> None:

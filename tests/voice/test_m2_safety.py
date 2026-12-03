@@ -45,3 +45,38 @@ def test_unarmed_window_expires_after_server_readback_timeout():
     acts = sim.wait(121)
     assert of(acts, m.CloseWindow)[0].reason == "expired"
     assert sim.state.window is None
+
+
+def test_stale_or_unbound_playback_done_cannot_arm_current_window():
+    sim = Sim()
+    sim.open_window(nonce="new")
+    sim.model_speaks("R410A 3 kg")
+    sim.send(m.TurnComplete())
+    assert not of(sim.send(m.PlaybackDone("old")), m.ArmWindow)
+    assert not of(sim.send(m.PlaybackDone(None)), m.ArmWindow)
+    assert of(sim.send(m.PlaybackDone("new")), m.ArmWindow)
+
+
+def test_playback_overflow_closes_readback_without_inventing_a_speech_turn():
+    sim = Sim()
+    sim.open_window()
+    sim.model_speaks("R410A 3 kg")
+    before = sim.state.turn
+    acts = sim.send(m.PlaybackFailed("n1", "overflow"))
+    assert of(acts, m.CloseWindow) and of(acts, m.FlushPlayback)
+    assert not sim.state.speech_open and sim.state.turn == before
+    assert not of(sim.send(m.PlaybackDone("n1")), m.ArmWindow)
+
+
+def test_tap_recovery_window_never_arms_on_old_transcript_or_tail_audio():
+    sim = Sim()
+    sim.open_window()
+    sim.model_speaks("R410A 3 kg")
+    sim.send(m.DomainSignal("confirmation.window", "D1", 3,
+                           {"state": "opened", "nonce": "tap", "critical": ["r410a", "3 kg"],
+                            "tap_only": True}))
+    assert sim.state.readback_text == "" and sim.state.failed_readbacks == 0
+    sim.model_speaks("R410A 3 kg")
+    sim.send(m.TurnComplete())
+    assert not of(sim.send(m.PlaybackDone("tap")), m.ArmWindow)
+    assert of(sim.send(m.TapConfirm()), m.SubmitConfirmation)

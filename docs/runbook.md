@@ -339,3 +339,9 @@ windows, correction racing confirmation, and two jobs racing the last stock.
 Procurement commits without reserving inventory. Telugu read-back wording still
 needs the owner's language review; live voice playback and ERP acceptance are
 separate integration gates.
+
+Voice audit follow-up: the real ADK adapter now waits for an acknowledgment of each translated event before resuming the ADK runner. The gateway's queue barrier alone was insufficient because ADK has its own producer task. A fake runner through `AdkLiveConnection` proves a tool callback cannot resume while the database turn update is blocked, and a separate test proves cancellation releases a producer waiting for acknowledgment. Local Voice suite: 345 passed; `make lint` passed.
+
+Playback safety follow-up (change request 14): read-back playback now has a nonce-bound marker and matching completion/failure messages. The tool waits for marker delivery before returning read-back text. Old/unbound completion cannot arm a replacement, overflow closes the read-back without inventing speech, and repeated failure creates a fresh tap-only card. Tests cover the actual Core event-to-browser marker barrier and a successful REST tap confirm on that recovery window. Final local combined Python suite: **719 passed**; lint and mypy passed (90 source files). Root Web implements the corresponding generation and overflow handling.
+
+The Live model factory now honors `GEMINI_LIVE_MODEL` (legacy `FIELDSURE_VOICE_MODEL` also works), explicitly configures Vertex, and uses service-account ADC. API-key environment variables are refused. Project/location and Agent Engine session storage accept `GOOGLE_CLOUD_PROJECT`/`GOOGLE_CLOUD_LOCATION` or deployment aliases `GCP_PROJECT`/`GCP_REGION`. No live Gemini call was made to validate deployment credentials.

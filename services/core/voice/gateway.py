@@ -33,6 +33,7 @@ class Ports(Protocol):
     """Everything the gateway does outside the Live connection."""
 
     async def transcript(self, role: str, text: str, finished: bool) -> None: ...
+    async def begin_playback(self, id: str, tap_only: bool = False) -> None: ...
     async def play(self, data: bytes) -> None: ...
     async def flush_playback(self) -> None: ...
     async def show_tap(self, reason: str) -> None: ...
@@ -162,6 +163,8 @@ class Gateway:
                     log.warning("turn counters differ: reducer %s, database %s", turn, real)
             case m.InjectText(text) if conn:
                 await conn.send_text(text)
+            case m.BeginPlayback(id, tap_only):
+                await self.ports.begin_playback(id, tap_only)
             case m.ArmWindow():
                 await self.ports.arm_window(action)
             case m.CloseWindow():

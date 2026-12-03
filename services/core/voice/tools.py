@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -52,6 +52,9 @@ class SessionRuntime:
     session_id: str
     begin: Callable[[], AbstractContextManager[Connection]]  # engine.begin in production
     make_fences: Callable[[Connection], Fences]  # PgFences in production, InMemoryFences in tests
+    playback_barrier: Callable[[], asyncio.Future[None]] | None = None
+    prepare_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    tap_only_next: bool = False
     turn: int = 0  # the fence's turn generation as this process last saw it
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
@@ -206,8 +209,20 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
     async def prepare_confirmation(expected_version: int) -> dict[str, Any]:
         """Get the final server read-back. Speak readback_text exactly, then wait for the user."""
-        return await asyncio.to_thread(execute, PrepareConfirmation, "prepare_confirmation",
-                                       expected_version)
+        async with rt.prepare_lock:
+            barrier = rt.playback_barrier() if rt.playback_barrier else None
+            result = await asyncio.to_thread(execute, PrepareConfirmation, "prepare_confirmation",
+                                             expected_version)
+            if barrier is not None and result.get("ok"):
+                try:
+                    await asyncio.wait_for(barrier, 10)
+                except TimeoutError:
+                    return ToolError(
+                        code=ErrorCode.CONFIRMATION_REQUIRED,
+                        message="Playback setup failed. Review the read-back card.",
+                        phase=result.get("phase"), allowed_tools=result.get("allowed_tools", [])
+                    ).model_dump(mode="json")
+            return result
 
     async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
         """Read this job's approval, confirmation, receipt and ERP status."""
