@@ -1,6 +1,6 @@
 """Admin routes: POST /v1/admin/reset and POST /v1/admin/stress/{name}."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from services.core.app.deps import Conn, CurrentUser
 from services.core.db import seed
@@ -32,9 +32,13 @@ def _require_ops(user: CurrentUser) -> None:
 
 
 @router.post("/reset")
-def reset_demo(user: CurrentUser, conn: Conn):
+def reset_demo(request: Request, user: CurrentUser):
     _require_ops(user)
-    seed.reset(conn)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        seed.reset(write_conn)
     return {"ok": True, "reset": True}
 
 
