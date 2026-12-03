@@ -2,7 +2,8 @@
 // decides money or approval.
 
 import type { DraftLine, DraftView } from "./api";
-import { formatRupees } from "./money";
+import { formatRupees, formatRupeesShort } from "./money";
+import { formatQty } from "./units";
 import { isPhase, type Phase } from "./vocab";
 
 export const PHASE_LABEL: Record<Phase, string> = {
@@ -32,8 +33,13 @@ export interface LineRow {
   source: string | null;
   qty: number;
   coverage: string;
+  coverageCode: DraftLine["coverage"];
   billable: boolean;
   amount: string;
+  // For the technician: "3 kg", "₹9,600", and the warehouse id the line is drawn from.
+  qtyText: string;
+  amountShort: string;
+  warehouseId: string | null;
 }
 
 export interface DraftModel {
@@ -48,9 +54,25 @@ export interface DraftModel {
   blocking: boolean;
   lines: LineRow[];
   total: string;
+  totalShort: string;
   remainingTotal: string | null;
+  remainingShort: string | null;
+  // Codes of the rule findings that explain why the manager is asked.
+  findingCodes: string[];
+  // An earlier approval was granted and then voided by a change to the order.
+  voidedApproval: boolean;
+  // The newest approval decision, "approved" or "rejected", or null when there is none.
+  lastDecision: string | null;
   notes: string;
   allowedTools: string[];
+}
+
+function newestDecision(approvals: DraftView["approvals"]): string | null {
+  let newest: DraftView["approvals"][number] | null = null;
+  for (const a of approvals) {
+    if (!newest || Date.parse(a.decided_at) >= Date.parse(newest.decided_at)) newest = a;
+  }
+  return newest?.decision ?? null;
 }
 
 export const shortHash = (hash: string) => hash.slice(0, 8);
@@ -79,12 +101,22 @@ export function toDraftModel(view: DraftView): DraftModel {
       source: line.warehouse_id ?? null,
       qty: line.qty,
       coverage: COVERAGE_LABEL[line.coverage],
+      coverageCode: line.coverage,
       billable: line.billable,
       amount: formatRupees(line.amount_paise),
+      qtyText: formatQty(line.qty, line.unit),
+      amountShort: formatRupeesShort(line.amount_paise),
+      warehouseId: line.warehouse_id ?? null,
     })),
     total: formatRupees(view.total_paise),
+    totalShort: formatRupeesShort(view.total_paise),
     remainingTotal:
       view.remaining_total_paise == null ? null : formatRupees(view.remaining_total_paise),
+    remainingShort:
+      view.remaining_total_paise == null ? null : formatRupeesShort(view.remaining_total_paise),
+    findingCodes: (view.findings ?? []).flatMap((f) => (f.code ? [f.code] : [])),
+    voidedApproval: view.approvals.some((a) => a.decision === "approved" && a.superseded),
+    lastDecision: newestDecision(view.approvals),
     notes: view.notes,
     allowedTools: view.allowed_tools,
   };

@@ -78,4 +78,65 @@ describe("toDraftModel", () => {
       toDraftModel(view({ kind: "cancel", phase: "COMMITTED", remaining_total_paise: 0 })),
     ).toMatchObject({ kind: "cancel", phaseLabel: "Cancellation saved", remainingTotal: "₹0.00" });
   });
+
+  it("gives the technician kilos, whole rupees and the source id", () => {
+    const model = toDraftModel(
+      view({
+        lines: [{ ...view().lines[0]!, warehouse_id: "V-17", qty: 2500, amount_paise: 800000 }],
+        total_paise: 800000,
+      }),
+    );
+    expect(model.lines[0]).toMatchObject({
+      qtyText: "2.5 kg",
+      amountShort: "₹8,000",
+      warehouseId: "V-17",
+      coverageCode: "excluded",
+    });
+    expect(model.totalShort).toBe("₹8,000");
+  });
+
+  it("reads the finding codes and a voided approval", () => {
+    const model = toDraftModel(
+      view({
+        findings: [
+          { rule: "R08", severity: "warn", code: "TECH_CAP_EXCEEDED", message: "x" },
+          { rule: "R07", severity: "block", message: "no code" },
+        ],
+        approvals: [
+          {
+            version: 2,
+            canonical_hash: "a",
+            decision: "approved",
+            superseded: true,
+            manager_id: "M-03",
+            decided_at: "2026-12-03T10:00:00Z",
+          },
+        ],
+      }),
+    );
+    expect(model.findingCodes).toEqual(["TECH_CAP_EXCEEDED"]);
+    expect(model.voidedApproval).toBe(true);
+    expect(model.lastDecision).toBe("approved");
+    expect(toDraftModel(view()).voidedApproval).toBe(false);
+  });
+
+  it("takes the newest decision by time, not by position", () => {
+    const decision = (decision: string, decided_at: string) => ({
+      version: 1,
+      canonical_hash: "a",
+      decision,
+      superseded: false,
+      manager_id: "M-03",
+      decided_at,
+    });
+    const model = toDraftModel(
+      view({
+        approvals: [
+          decision("rejected", "2026-12-03T10:05:00Z"),
+          decision("approved", "2026-12-03T10:00:00Z"),
+        ],
+      }),
+    );
+    expect(model.lastDecision).toBe("rejected");
+  });
 });
