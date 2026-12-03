@@ -8,14 +8,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import logging
 from collections.abc import AsyncIterator
 
-import psycopg
+from services.core.db.repo import bus
 
-from services.core.domain.bus import CHANNEL
-
-log = logging.getLogger("fieldsure.events")
 QUEUE_SIZE = 256
 HEARTBEAT_SECONDS = 15.0
 
@@ -27,7 +23,7 @@ def to_sse(payload: dict) -> str:
 
 class EventHub:
     def __init__(self, database_url: str) -> None:
-        self._dsn = database_url.replace("+psycopg", "")
+        self._url = database_url
         self._subs: set[asyncio.Queue] = set()
         self._task: asyncio.Task | None = None
         self._ready = asyncio.Event()
@@ -43,19 +39,8 @@ class EventHub:
                 await self._task
 
     async def _run(self) -> None:
-        while True:
-            try:
-                connection = await psycopg.AsyncConnection.connect(self._dsn, autocommit=True)
-                async with connection as conn:
-                    await conn.execute(f"LISTEN {CHANNEL}")
-                    self._ready.set()
-                    async for note in conn.notifies():
-                        self._fan_out(json.loads(note.payload))
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                log.exception("event listener lost its connection, retrying")
-                await asyncio.sleep(1)
+        async for payload in bus.listen(self._url, on_ready=self._ready.set):
+            self._fan_out(payload)
 
     def _fan_out(self, payload: dict) -> None:
         for q in list(self._subs):

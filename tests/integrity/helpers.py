@@ -1,14 +1,15 @@
 """Shared test helpers for the integrity tests."""
 from sqlalchemy import text
 
-from services.core.domain import sessions, tools
+from services.core.db.repo import sessions
+from services.core.db.repo.sessions import PgFences
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftLine,
     ResolvePart,
     ToolContext,
 )
-from services.core.domain.sessions import PgFences
+from services.core.workflows import tools
 
 WO = "WO-4412"
 

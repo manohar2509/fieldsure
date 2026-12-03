@@ -8,7 +8,7 @@ from services.core.db import seed
 from services.core.domain.contracts import (
     DraftLine,
 )
-from services.core.domain.fences import InMemoryFences
+from services.core.domain.state.fences import InMemoryFences
 from tests.integrity.helpers import patch
 
 pytestmark = pytest.mark.integrity

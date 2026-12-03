@@ -1,0 +1,171 @@
+"""Table definitions for queries. They mirror schema.sql plus the Alembic revisions.
+
+Queries are written against these objects, not against SQL strings, so a mistyped column name
+fails when the module loads and `mypy` and the editor can follow it. The tables are not used to
+create the schema: Alembic does that. `tests/integrity/test_tables_match_database.py` compares
+this file with the migrated database, so the two cannot drift apart.
+"""
+from __future__ import annotations
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import JSONB
+
+metadata = sa.MetaData()
+
+_UUID_DEFAULT = sa.text("gen_random_uuid()")
+_NOW = sa.text("now()")
+
+
+def _table(name: str, *columns: sa.Column | sa.PrimaryKeyConstraint) -> sa.Table:
+    return sa.Table(name, metadata, *columns)
+
+
+def _text(name: str, **kw) -> sa.Column:
+    return sa.Column(name, sa.Text, **kw)
+
+
+def _int(name: str, **kw) -> sa.Column:
+    return sa.Column(name, sa.Integer, **kw)
+
+
+def _bigint(name: str, **kw) -> sa.Column:
+    return sa.Column(name, sa.BigInteger, **kw)
+
+
+def _bool(name: str, **kw) -> sa.Column:
+    return sa.Column(name, sa.Boolean, **kw)
+
+
+def _ts(name: str, **kw) -> sa.Column:
+    return sa.Column(name, sa.DateTime(timezone=True), **kw)
+
+
+def _json(name: str, **kw) -> sa.Column:
+    return sa.Column(name, JSONB, **kw)
+
+
+def _uuid(name: str, **kw) -> sa.Column:
+    return sa.Column(name, sa.Uuid(as_uuid=False), **kw)
+
+
+users = _table("users", _text("id", primary_key=True), _text("name", nullable=False),
+               _text("role", nullable=False), _text("language", nullable=False))
+
+clients = _table("clients", _text("id", primary_key=True), _text("name", nullable=False),
+                 _bigint("preapproval_cap_paise", nullable=False))
+
+contracts = _table("contracts", _text("id", primary_key=True), _text("client_id", nullable=False),
+                   sa.Column("valid_from", sa.Date, nullable=False),
+                   sa.Column("valid_to", sa.Date, nullable=False))
+
+contract_coverage = _table(
+    "contract_coverage", _text("contract_id", primary_key=True),
+    _text("part_id", primary_key=True), _bool("covered", nullable=False))
+
+parts = _table("parts", _text("id", primary_key=True), _text("name", nullable=False),
+               _text("unit", nullable=False), _bigint("unit_price_paise", nullable=False),
+               _bigint("min_qty", nullable=False), _bigint("max_qty", nullable=False))
+
+part_aliases = _table("part_aliases", _text("alias", primary_key=True),
+                      _text("part_id", primary_key=True))
+
+part_embeddings = _table("part_embeddings", _text("part_id", primary_key=True),
+                         sa.Column("embedding", sa.ARRAY(sa.Float), nullable=False))
+
+equipment = _table("equipment", _text("serial_no", primary_key=True),
+                   _text("client_id", nullable=False), _text("contract_id"),
+                   _text("model", nullable=False))
+
+equipment_parts = _table("equipment_parts", _text("serial_no", primary_key=True),
+                         _text("part_id", primary_key=True))
+
+work_orders = _table("work_orders", _text("id", primary_key=True),
+                     _text("client_id", nullable=False), _text("serial_no", nullable=False),
+                     _text("assigned_to", nullable=False), _text("status", nullable=False),
+                     _bigint("tech_cap_paise", nullable=False))
+
+warehouses = _table("warehouses", _text("id", primary_key=True), _text("name", nullable=False),
+                    _text("kind", nullable=False))
+
+inventory = _table("inventory", _text("warehouse_id", primary_key=True),
+                   _text("part_id", primary_key=True), _bigint("on_hand", nullable=False),
+                   _bigint("reserved", nullable=False))
+
+stock_mirror = _table("stock_mirror", _text("warehouse_id", primary_key=True),
+                      _text("part_id", primary_key=True), _bigint("actual_qty", nullable=False),
+                      _bigint("reserved_qty", nullable=False), _ts("fetched_at", nullable=False))
+
+drafts = _table("drafts", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),
+                _text("work_order_id", nullable=False), _text("kind", nullable=False),
+                _int("version", nullable=False), _text("status", nullable=False),
+                _text("canonical_hash", nullable=False), _json("body", nullable=False),
+                _ts("created_at", nullable=False, server_default=_NOW))
+
+draft_versions = _table("draft_versions", _uuid("draft_id", primary_key=True),
+                        _int("version", primary_key=True), _text("canonical_hash", nullable=False),
+                        _json("body", nullable=False),
+                        _ts("created_at", nullable=False, server_default=_NOW))
+
+approvals = _table("approvals", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),
+                   _uuid("draft_id", nullable=False), _int("version", nullable=False),
+                   _text("canonical_hash", nullable=False), _text("manager_id", nullable=False),
+                   _text("decision", nullable=False),
+                   _bool("superseded", nullable=False, server_default=sa.false()),
+                   _ts("decided_at", nullable=False, server_default=_NOW))
+
+confirmations = _table(
+    "confirmations", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),
+    _uuid("draft_id", nullable=False), _int("version", nullable=False),
+    _text("canonical_hash", nullable=False), _text("readback_text", nullable=False),
+    _ts("armed_at"), _ts("expires_at"), _ts("accepted_at"), _text("method"),
+    _bool("closed", nullable=False, server_default=sa.false()),
+    _text("actor_id"), _text("session_id"), _int("session_epoch"), _int("turn"),
+    _text("nonce"))
+
+operations = _table("operations", _text("id", primary_key=True),
+                    _uuid("draft_id", nullable=False), _int("version", nullable=False),
+                    _text("kind", nullable=False), _json("receipt", nullable=False),
+                    _ts("committed_at", nullable=False, server_default=_NOW))
+
+operation_lines = _table(
+    "operation_lines", _text("operation_id", primary_key=True),
+    _int("line_no", primary_key=True), _text("part_id", nullable=False),
+    _text("warehouse_id", nullable=False), _bigint("qty", nullable=False),
+    _bigint("unit_price_paise", nullable=False), _bool("billable", nullable=False))
+
+completions = _table("completions", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),
+                     _text("operation_id", nullable=False),
+                     _text("authorised_operation_id", nullable=False), _json("discrepancy"),
+                     _ts("created_at", nullable=False, server_default=_NOW))
+
+credit_notes = _table("credit_notes", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),
+                      _text("operation_id", nullable=False),
+                      _bigint("amount_paise", nullable=False), _text("reason", nullable=False),
+                      _ts("created_at", nullable=False, server_default=_NOW))
+
+outbox = _table("outbox", _bigint("id", primary_key=True, autoincrement=True),
+                _text("event_id", nullable=False, unique=True),
+                _text("work_order_id", nullable=False), _int("seq", nullable=False),
+                _text("kind", nullable=False), _json("payload", nullable=False),
+                _text("status", nullable=False, server_default="PENDING"),
+                _int("attempts", nullable=False, server_default=sa.text("0")),
+                _text("erp_ref"), _text("last_error"),
+                _ts("created_at", nullable=False, server_default=_NOW), _ts("synced_at"))
+
+audit_log = _table("audit_log", _bigint("id", primary_key=True, autoincrement=True),
+                   _text("correlation_id", nullable=False), _text("actor", nullable=False),
+                   _text("action", nullable=False), _json("detail", nullable=False),
+                   _ts("at", nullable=False, server_default=_NOW))
+
+usage_meter = _table(
+    "usage_meter", _bigint("id", primary_key=True, autoincrement=True),
+    _text("session_id", nullable=False),
+    sa.Column("day", sa.Date, nullable=False, server_default=sa.text("current_date")),
+    _bigint("audio_in_tokens", nullable=False), _bigint("audio_out_tokens", nullable=False),
+    _bigint("text_in_tokens", nullable=False), _bigint("text_out_tokens", nullable=False),
+    _bigint("cost_micro_usd", nullable=False))
+
+live_sessions = _table("live_sessions", _text("id", primary_key=True),
+                       _text("user_id", nullable=False), _int("epoch", nullable=False),
+                       _int("turn", nullable=False, server_default=sa.text("0")),
+                       _ts("started_at", nullable=False, server_default=_NOW), _ts("closed_at"))

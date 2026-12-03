@@ -2,14 +2,15 @@
 
 import pytest
 
-from services.core.domain import sessions, tools
+from services.core.db.repo import sessions
+from services.core.db.repo.sessions import PgFences
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftLine,
     ErrorCode,
     ToolError,
 )
-from services.core.domain.sessions import PgFences
+from services.core.workflows import tools
 from tests.integrity.helpers import session_ctx, spoken
 
 pytestmark = pytest.mark.integrity

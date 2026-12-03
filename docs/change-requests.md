@@ -25,7 +25,7 @@ a unique nonce.
 **Why:** `docs/architecture.md` section 7 says the session epoch, turn generation and the
 confirmation window must be checked at commit, under the same locks as the data. The frozen
 schema has nowhere to keep them, so the fences run through an interface with an in-memory
-provider (`domain/fences.py`). That is fine on one instance. With more than one Cloud Run
+provider (`domain/state/fences.py`). That is fine on one instance. With more than one Cloud Run
 instance a reconnect can land elsewhere, and "one live session per technician" cannot be enforced.
 
 **Needed by:** M2 (confirmation and commit).
@@ -36,7 +36,7 @@ session_epoch, turn, nonce` (nonce unique). One addition beyond the request: a p
 index so a draft has at most one open confirmation window, which is spec section 6. The fence
 checks take a shared lock on the session row, so a barge-in or reconnect waits for a call that
 is already past its check. Lock order is now live session, work order, draft, confirmation.
-`domain/sessions.py` has `open_session`, `advance_turn`, `close_session` and `PgFences`.
+`db/repo/sessions.py` has `open_session`, `advance_turn`, `close_session` and `PgFences`.
 
 ## 2. Parts registered per asset and ambiguous aliases (schema.sql) - applied
 
@@ -84,7 +84,7 @@ the trace screen will print these ids, so they should match one source.
 
 `drafts.status` has six coarse values. The finer phase used by the gate (approved, reading back,
 waiting for confirmation) is computed from the draft, its approvals and its confirmations in
-`domain/phase.py`. No schema change is needed. `docs/architecture.md` section 5 listed a VALIDATED
+`domain/state/phase.py`. No schema change is needed. `docs/architecture.md` section 5 listed a VALIDATED
 phase; validation is a recompute with no stored state, so the gate table uses DRAFTING for it.
 
 ## 3 applied

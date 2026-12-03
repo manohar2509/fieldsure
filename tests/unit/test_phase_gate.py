@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 import pytest
 
 from services.core.domain.contracts import TOOL_NAMES, ErrorCode, ToolContext
-from services.core.domain.fences import InMemoryFences, check_fences
-from services.core.domain.gate import GATE, allowed_tools, check_gate
-from services.core.domain.phase import (
+from services.core.domain.state.fences import InMemoryFences, check_fences
+from services.core.domain.state.gate import GATE, allowed_tools, check_gate
+from services.core.domain.state.phase import (
     ApprovalState,
     ConfirmationState,
     DraftState,

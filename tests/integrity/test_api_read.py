@@ -6,9 +6,10 @@ from sqlalchemy import text
 from services.core.app.auth import issue_token
 from services.core.app.main import create_app
 from services.core.db import seed
-from services.core.domain import sessions, tools
+from services.core.db.repo import sessions
+from services.core.db.repo.sessions import PgFences
 from services.core.domain.contracts import ApplyDraftPatch, DraftLine, ToolContext
-from services.core.domain.sessions import PgFences
+from services.core.workflows import tools
 
 pytestmark = pytest.mark.integrity
 KEY = "api-read-key-0123456789-abcdefghijklmn"

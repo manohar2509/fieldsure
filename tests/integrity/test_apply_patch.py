@@ -3,7 +3,6 @@
 import pytest
 from sqlalchemy import text
 
-from services.core.domain import tools
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftBody,
@@ -12,6 +11,7 @@ from services.core.domain.contracts import (
     ToolError,
     canonical_hash,
 )
+from services.core.workflows import tools
 from tests.integrity.helpers import WO, ctx, first_draft, one, patch, versions
 
 pytestmark = pytest.mark.integrity
@@ -150,3 +150,13 @@ def test_draft_of_another_job_is_refused(conn, fences):
     r = patch(conn, fences, wo="WO-4420", draft_id=v1.draft_id, version=1,
               set_qty={"RF-410A": 2000})
     assert isinstance(r, ToolError) and r.code is ErrorCode.ILLEGAL_STATE
+
+
+@pytest.mark.parametrize("bad_id", ["not-a-uuid", "00000000-0000-0000-0000-000000000000"])
+def test_a_draft_id_that_does_not_exist_is_rejected_not_replaced_by_a_new_draft(
+    conn, fences, bad_id
+):
+    r = patch(conn, fences, draft_id=bad_id, version=1, add=[DraftLine(part_id="PT-01", qty=1)])
+    assert isinstance(r, ToolError) and r.code is ErrorCode.ILLEGAL_STATE
+    assert "does not exist" in r.message
+    assert one(conn, "SELECT count(*) FROM drafts WHERE work_order_id = 'WO-4412'")[0] == 0

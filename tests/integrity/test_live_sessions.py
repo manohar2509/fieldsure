@@ -8,15 +8,16 @@ import pytest
 from sqlalchemy import text
 
 from services.core.db import seed
-from services.core.domain import sessions, tools
+from services.core.db.repo import sessions
+from services.core.db.repo.sessions import PgFences
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftLine,
     ErrorCode,
     ToolError,
 )
-from services.core.domain.fences import check_fences
-from services.core.domain.sessions import PgFences
+from services.core.domain.state.fences import check_fences
+from services.core.workflows import tools
 from tests.integrity.helpers import new_draft, one, session_ctx
 
 pytestmark = pytest.mark.integrity
