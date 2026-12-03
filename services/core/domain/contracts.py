@@ -8,9 +8,9 @@ from __future__ import annotations
 import hashlib
 import json
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Paise = int
 Qty = int
@@ -78,6 +78,20 @@ class DraftLine(Model):
     amount_paise: Paise = Field(default=0, ge=0)  # customer charge for this line
 
 
+class CancellationSelection(Model):
+    original_line_no: int = Field(gt=0, strict=True)
+    reservation_id: str = Field(min_length=1)
+    qty: int = Field(gt=0, strict=True)
+
+
+class CancellationMetadata(Model):
+    original_operation_id: str = Field(min_length=1)
+    expected_work_order_version: int = Field(gt=0, strict=True)
+    reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED"
+    selections: list[CancellationSelection] = Field(min_length=1)
+    remaining_total_paise: int = Field(ge=0, strict=True)
+
+
 class DraftBody(Model):
     work_order_id: str
     kind: Literal["authorise", "complete", "cancel", "credit_note"] = "authorise"
@@ -85,6 +99,13 @@ class DraftBody(Model):
     contract_id: str | None = None  # the contract that priced the lines, if one applied
     rules_version: str = RULES_VERSION
     notes: str = ""  # non-material: excluded from the canonical hash
+    cancellation: CancellationMetadata | None = None
+
+    @model_validator(mode="after")
+    def cancellation_scope(self):
+        if (self.kind == "cancel") != (self.cancellation is not None):
+            raise ValueError("Cancellation metadata is required only for cancel drafts")
+        return self
 
 
 def canonical_hash(body: DraftBody) -> str:
@@ -94,7 +115,7 @@ def canonical_hash(body: DraftBody) -> str:
     quantities, the stock source, who pays, the rate and amount of every line, the contract
     and the rules version. A changed rate or contract therefore changes the hash.
     """
-    material = {
+    material: dict[str, object] = {
         "work_order_id": body.work_order_id,
         "kind": body.kind,
         "contract_id": body.contract_id,
@@ -115,6 +136,12 @@ def canonical_hash(body: DraftBody) -> str:
             key=lambda d: (d["part_id"], d["warehouse_id"] or "", d["qty"], d["billable"]),
         ),
     }
+    if body.cancellation is not None:
+        metadata = body.cancellation.model_dump()
+        metadata["selections"] = sorted(
+            metadata["selections"], key=lambda line: line["original_line_no"]
+        )
+        material["cancellation"] = metadata
     text = json.dumps(material, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -205,7 +232,11 @@ class GetOperationStatus(Model):
 
 class ProposeCancellation(Model):
     ctx: ToolContext
-    part_ids: list[str]
+    part_ids: list[str] = Field(min_length=1)
+    original_operation_id: str = Field(min_length=1)
+    expected_work_order_version: int = Field(gt=0, strict=True)
+    quantities: dict[str, Annotated[int, Field(gt=0, strict=True)]] | None = None
+    reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED"
 
 
 class ProposeCompletion(Model):
@@ -226,6 +257,9 @@ class Receipt(Model):
     total_paise: Paise
     lines: list[DraftLine]
     erp_status: Literal["PENDING", "SYNCED", "FAILED"] = "PENDING"
+    original_operation_id: str | None = None
+    released_paise: Paise | None = None
+    remaining_total_paise: Paise | None = None
 
 
 TOOL_NAMES = (

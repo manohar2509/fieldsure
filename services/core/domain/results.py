@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import Field
 
 from services.core.domain.contracts import (
+    CancellationMetadata,
     ConfirmationPrompt,
     DraftLine,
     Finding,
@@ -50,6 +51,23 @@ class CoverageLine(Model):
     covered: bool
 
 
+class ReservationView(Model):
+    reservation_id: str
+    original_operation_id: str
+    original_line_no: int
+    part_id: str
+    name: str
+    unit: Literal["g", "pc"]
+    warehouse_id: str
+    qty: int
+    remaining_qty: int
+    issued_qty: int
+    dispatched_qty: int
+    reserve: bool
+    rate_paise: int
+    billable: bool
+
+
 class JobContext(Model):
     ok: Literal[True] = True
     work_order_id: str
@@ -66,6 +84,11 @@ class JobContext(Model):
     draft_version: int | None
     phase: str
     allowed_tools: list[str]
+
+    work_order_version: int = 1
+    source_operation_id: str | None = None
+    reservation_lines: list[ReservationView] = Field(default_factory=list)
+    estimate_paise: int = 0
 
 
 class PatchResult(Model):
@@ -122,6 +145,13 @@ class DraftView(Model):
     confirmation: ConfirmationView | None = None
     approvals: list[ApprovalView]
     allowed_tools: list[str]
+
+    work_order_version: int = 1
+    source_operation_id: str | None = None
+    reservation_lines: list[ReservationView] = Field(default_factory=list)
+    estimate_paise: int = 0
+    cancellation: CancellationMetadata | None = None
+    remaining_total_paise: int | None = None
 
 
 class ValidateReply(ValidateResult):
@@ -226,9 +256,22 @@ class ApprovalItem(Model):
     caps: CapsView
 
 
+class CancellationFyi(Model):
+    operation_id: str
+    original_operation_id: str
+    work_order_id: str
+    client_name: str
+    serial_no: str
+    reason: Literal["CUSTOMER_DECLINED"]
+    released_paise: int
+    remaining_total_paise: int
+    committed_at: str
+
+
 class PendingApprovals(Model):
     ok: Literal[True] = True
     items: list[ApprovalItem]
+    cancellations: list[CancellationFyi] = Field(default_factory=list)
 
 
 class ERPView(Model):
