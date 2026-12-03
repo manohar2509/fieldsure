@@ -8,6 +8,7 @@ import { SavedView } from "../components/tech/SavedView";
 import { TechHeader } from "../components/tech/TechHeader";
 import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
+import { MicLevel } from "../components/MicLevel";
 import { VoiceBar, voiceStatus } from "../components/VoicePanel";
 import { CopyProvider, useCopy, useLang } from "../copy";
 import type { JobSummary } from "../core/api";
@@ -218,11 +219,9 @@ function JobScreen({
   const rejected = model?.phase === "DRAFTING" && model.lastDecision === "rejected";
   const needsTap = state.tapReason !== null && !!model;
   const voiceProblem =
-    state.errorCode === "permission"
-      ? copy.micRefused
-      : state.errorCode !== null && !state.reconnecting && !state.gaveUp
-        ? copy.voiceFailed
-        : null;
+    state.errorCode !== null && !state.reconnecting && !state.gaveUp
+      ? copy.micFix[state.errorCode]
+      : null;
 
   return (
     <>
@@ -247,6 +246,11 @@ function JobScreen({
         </p>
       )}
       {online && !live && <p className="banner">{copy.liveUpdatesOff}</p>}
+      <MicLevel
+        state={state}
+        copy={copy}
+        waitingForManager={model?.phase === "AWAITING_APPROVAL"}
+      />
       {voiceProblem && (
         <p className="error" role="alert">
           {voiceProblem}

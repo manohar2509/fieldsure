@@ -48,6 +48,9 @@ const en = {
     interrupted: "Interrupted",
     ptt: "Hold to talk",
     pttHeld: "Talking",
+    hearing: "Hearing you",
+    waiting: "Waiting for the manager",
+    blocked: "Microphone blocked",
   },
   conversation: "Conversation",
   you: "You",
@@ -151,6 +154,17 @@ const en = {
   micBody: "FieldSure listens to you speak the repair. The phone will ask once.",
   micButton: "TURN ON MIC",
   micRefused: "The microphone is blocked.",
+  micLevel: "Microphone level",
+  micFix: {
+    permission:
+      "The microphone is blocked. Tap the lock next to the address, choose Allow, then press START.",
+    insecure:
+      "This page is not secure, so the phone hides the microphone. Open the https address, then press START.",
+    no_mic: "No microphone found, or another app is using it. Close that app, then press START.",
+    mic_lost: "The microphone stopped. Plug the headset back in or end the call, then press START.",
+    network: "Voice did not connect. Check the network, then press START.",
+    server: "Voice is not working. Press START to try again.",
+  },
   micSteps: [
     "Tap the lock or the settings icon next to the address.",
     "Find Microphone and choose Allow.",
@@ -242,6 +256,9 @@ const hiEn: Copy = {
     interrupted: "Ruk gaya",
     ptt: "Dabake bolo",
     pttHeld: "Aap bol rahe ho",
+    hearing: "Aapko sun raha hoon",
+    waiting: "Manager ka intezaar",
+    blocked: "Mic band hai",
   },
   conversation: "Baat-cheet",
   you: "Aap",
@@ -338,6 +355,16 @@ const hiEn: Copy = {
   micBody: "FieldSure aapki baat sunta hai. Phone ek baar poochhega.",
   micButton: "MIC CHALU KARO",
   micRefused: "Mic band kiya hua hai.",
+  micLevel: "Mic ka level",
+  micFix: {
+    permission: "Mic band kiya hua hai. Address ke paas lock dabao, Allow chuno, phir SHURU dabao.",
+    insecure:
+      "Yeh page secure nahi hai, isliye phone mic chhupa deta hai. https wala address kholo, phir SHURU dabao.",
+    no_mic: "Mic nahi mila, ya koi aur app use kar rahi hai. Woh app band karo, phir SHURU dabao.",
+    mic_lost: "Mic ruk gaya. Headset wapas lagao ya call kaato, phir SHURU dabao.",
+    network: "Awaaz jud nahi payi. Network dekho, phir SHURU dabao.",
+    server: "Awaaz nahi chal rahi. SHURU dabake dobara koshish karo.",
+  },
   micSteps: [
     "Address ke paas lock ya settings ka nishan dabao.",
     "Microphone dhundo aur Allow chuno.",
@@ -425,6 +452,9 @@ const teEn: Copy = {
     interrupted: "Aagipoyindi",
     ptt: "Nokki cheppandi",
     pttHeld: "Meeru matladutunnaru",
+    hearing: "Meeru matladutunte vintunnanu",
+    waiting: "Manager kosam aagutunnanu",
+    blocked: "Mic block ayindi",
   },
   conversation: "Maatalu",
   you: "Meeru",
@@ -521,6 +551,19 @@ const teEn: Copy = {
   micBody: "FieldSure mee maata vintundi. Phone okasari adugutundi.",
   micButton: "MIC ON CHEYYI",
   micRefused: "Mic block chesi undi.",
+  micLevel: "Mic level",
+  micFix: {
+    permission:
+      "Mic block chesi undi. Address pakkana lock nokki Allow ennukoni, tarvata START CHEYYI nokkandi.",
+    insecure:
+      "Ee page secure kaadu, anduke phone mic dachestundi. https address teravandi, tarvata START CHEYYI nokkandi.",
+    no_mic:
+      "Mic dorakaledu, leda inko app vaadutondi. Aa app mooseyandi, tarvata START CHEYYI nokkandi.",
+    mic_lost:
+      "Mic aagipoyindi. Headset malli pettandi leda call aapandi, tarvata START CHEYYI nokkandi.",
+    network: "Voice connect kaaledu. Network chudandi, tarvata START CHEYYI nokkandi.",
+    server: "Voice panicheyyadam ledu. START CHEYYI nokki malli prayatninchandi.",
+  },
   micSteps: [
     "Address pakkana lock leda settings gurtu nokkandi.",
     "Microphone vethiki Allow ennukondi.",
