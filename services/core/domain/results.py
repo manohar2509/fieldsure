@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from services.core.domain.contracts import DraftLine, Model, Paise, Qty
+from services.core.domain.contracts import DraftLine, Finding, Model, Paise, Qty
 
 
 class PartInfo(Model):
@@ -65,4 +65,42 @@ class PatchResult(Model):
     changed: bool  # False when the patch changed nothing material (version not bumped)
     superseded_approvals: int = 0
     phase: str
+    allowed_tools: list[str]
+
+
+class JobSummary(Model):
+    work_order_id: str
+    status: str
+    client_id: str
+    client_name: str
+    serial_no: str
+    assigned_to: str
+    draft_id: str | None
+    draft_version: int | None
+    phase: str
+
+
+class ApprovalView(Model):
+    version: int
+    canonical_hash: str
+    decision: str
+    superseded: bool
+    manager_id: str
+    decided_at: str
+
+
+class DraftView(Model):
+    ok: Literal[True] = True
+    draft_id: str
+    work_order_id: str
+    kind: str
+    status: str
+    phase: str
+    version: int
+    canonical_hash: str
+    lines: list[DraftLine]
+    notes: str
+    total_paise: Paise  # customer charge, the sum of the line amounts
+    findings: list[Finding] = Field(default_factory=list)  # rule results arrive with M2
+    approvals: list[ApprovalView]
     allowed_tools: list[str]

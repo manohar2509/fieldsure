@@ -38,10 +38,7 @@ def _not_assigned() -> ToolError:
 
 
 def _may_use(user: store.User | None, wo: store.WorkOrder | None) -> bool:
-    """R01. A technician must be assigned to the job. Managers and ops may read any job."""
-    if user is None or wo is None:
-        return False
-    return user.role in ("manager", "ops") or wo.assigned_to == user.id
+    return store.can_access(user, wo)
 
 
 # ---- get_job_context --------------------------------------------------------

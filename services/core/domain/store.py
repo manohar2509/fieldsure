@@ -44,6 +44,13 @@ class DraftRow:
     body: DraftBody
 
 
+def can_access(user: User | None, wo: WorkOrder | None) -> bool:
+    """R01. A technician must be assigned to the job. Managers and ops may read any job."""
+    if user is None or wo is None:
+        return False
+    return user.role in ("manager", "ops") or wo.assigned_to == user.id
+
+
 def get_user(conn: Connection, user_id: str) -> User | None:
     row = conn.execute(text("SELECT id, role FROM users WHERE id = :i"), {"i": user_id}).first()
     return User(*row) if row else None

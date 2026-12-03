@@ -8,13 +8,17 @@ from fastapi.responses import StreamingResponse
 
 from services.core.app.auth import AuthUser, current_user
 from services.core.app.events_sse import EventHub
+from services.core.app.routes_read import router as read_router
+from services.core.db.engine import make_engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     url = os.environ.get("DATABASE_URL")
     app.state.hub = None
+    app.state.engine = None
     if url:
+        app.state.engine = make_engine(url)
         app.state.hub = EventHub(url)
         await app.state.hub.start()
     try:
@@ -22,6 +26,8 @@ async def lifespan(app: FastAPI):
     finally:
         if app.state.hub:
             await app.state.hub.stop()
+        if app.state.engine:
+            app.state.engine.dispose()
 
 
 def _todo(name: str):
@@ -45,17 +51,7 @@ def create_app() -> FastAPI:
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    @app.get("/v1/jobs")
-    def list_jobs():
-        _todo("list_jobs")
-
-    @app.get("/v1/jobs/{wo}")
-    def get_job(wo: str):
-        _todo("get_job")
-
-    @app.get("/v1/drafts/{draft_id}")
-    def get_draft(draft_id: str):
-        _todo("get_draft")
+    app.include_router(read_router)
 
     @app.post("/v1/drafts/{draft_id}/approve")
     def approve(draft_id: str):
