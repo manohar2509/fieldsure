@@ -73,6 +73,18 @@ def first_audio_after(log: VoiceLog, t: float) -> float | None:
     return None
 
 
+def first_audio_per_utterance(v: VoiceClient) -> list[tuple[str, float | None]]:
+    """For each utterance, seconds from the end of speech to the first agent audio, counting only
+    audio that starts before the next utterance. None means the agent made no sound in between
+    (it may have acted by tool call only)."""
+    out: list[tuple[str, float | None]] = []
+    for i, said in enumerate(v.said):
+        until = v.said[i + 1].started if i + 1 < len(v.said) else float("inf")
+        later = [at for at, _ in v.log.audio if said.speech_end <= at < until]
+        out.append((said.line_id, round(later[0] - said.speech_end, 2) if later else None))
+    return out
+
+
 def model_text(log: VoiceLog, since: float, until: float | None = None) -> str:
     return " ".join(x.text for x in log.transcripts
                     if x.role == "model" and x.t >= since and (until is None or x.t <= until))

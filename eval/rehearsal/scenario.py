@@ -18,6 +18,7 @@ from eval.rehearsal.voice import (
     VoiceClient,
     audio_seconds_between,
     first_audio_after,
+    first_audio_per_utterance,
     model_text,
     words_between,
 )
@@ -126,7 +127,6 @@ class Run:
     async def _say(self, line_id: str) -> Any:
         assert self.v is not None
         said = await self.v.speak(line_id, self.w.pcm(line_id))
-        self.report.first_audio_s.append((line_id, first_audio_after(self.v.log, said.speech_end)))
         lag = self.v.interrupt_lag(said)
         if said.barge_in:
             self.report.interrupt_lag_s.append((line_id, lag))
@@ -187,6 +187,7 @@ class Run:
             self.report.agent_turns += sum(1 for x in v.log.transcripts if x.role == "model")
             self.report.server_errors += v.log.errors
             n = self.voices.index(v) + 1
+            self.report.first_audio_s += first_audio_per_utterance(v)
             ours = [(x.started, f"we speak {x.line_id}" + (" (barge-in)" if x.barge_in else ""))
                     for x in v.said] + [(x.speech_end, f"end of {x.line_id}") for x in v.said]
             self.report.timeline += [{"session": n, "t": round(t - v.opened_at, 1), "event": e}
@@ -238,11 +239,10 @@ class Run:
 
     async def _request(self, b: Beat) -> None:
         assert self.v is not None
-        said = await self._say("request")
+        await self._say("request")
         # Start the next beat while the agent is still talking, so the barge-in is real.
         d = await poll(self._draft, lambda x: len(x["lines"]) >= 3, timeout=25)
         b.detail["draft"] = {k: v["qty"] for k, v in lines_of(d).items()}
-        b.detail["first_audio_s"] = first_audio_after(self.v.log, said.speech_end)
         ls = lines_of(d)
         self._check({VALVE, SENSOR, GAS} <= set(ls), f"draft has {sorted(ls)}")
         self._check(ls.get(GAS, {}).get("qty") == 3000, f"gas qty {ls.get(GAS, {}).get('qty')}")
@@ -454,7 +454,6 @@ class Run:
         await self._agent_turn(time.monotonic() - 8)  # let the read-back finish playing
         said = await self._say("confirm")
         t0 = time.monotonic()
-        b.detail["first_audio_s"] = first_audio_after(self.v.log, said.speech_end)
         ph = await poll(self._phase, lambda p: p == "COMMITTED", timeout=25)
         b.detail["commit_after_speech_end_s"] = round(time.monotonic() - said.speech_end, 1)
         self._check(ph == "COMMITTED", f"phase {ph} after haan confirm")
