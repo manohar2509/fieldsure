@@ -15,6 +15,7 @@ _COMMANDS: dict[str, SessionCommand] = {
     "sunna band karo": "pause", "awaaz pause karo": "pause",
     "सुनना बंद करो": "pause", "वॉइस पॉज़ करो": "pause",
     "vinadam aapu": "pause", "voice pause cheyyi": "pause",
+    "voice pause cheyi": "pause",
     "వినడం ఆపు": "pause", "వాయిస్ పాజ్ చేయి": "pause",
     "end voice session": "end", "end session": "end",
     "voice session band karo": "end", "session band karo": "end",

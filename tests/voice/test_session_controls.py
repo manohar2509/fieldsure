@@ -12,6 +12,7 @@ from services.core.voice.reducer import SESSION_COMMAND_MAX_S, VoiceState, on_ev
     ("Pause listening!", "pause"), ("pause voice", "pause"),
     ("sunna band karo", "pause"), ("सुनना बंद करो।", "pause"),
     ("vinadam aapu", "pause"), ("వినడం ఆపు", "pause"),
+    ("Voice pause cheyi.", "pause"),
     ("end voice session", "end"), ("end session", "end"),
     ("voice session band karo", "end"), ("वॉइस सेशन बंद करो", "end"),
     ("voice session aapey", "end"), ("వాయిస్ సెషన్ ముగించు", "end"),

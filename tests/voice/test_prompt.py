@@ -7,6 +7,7 @@ from services.core.voice.prompt import INSTRUCTION
 
 RULES = {
     "mirror the language": "Mirror the technician",
+    "server handles session controls": "Never say you cannot pause or stop listening",
     "english part names": "Part names stay in English",
     "short turns": "One idea per turn",
     "sentence length": "At most 12 words per sentence",
