@@ -171,7 +171,7 @@ Three palettes are rendered side by side in `mockups/themes.html`. All pass; the
 | Closest sites | ElevenLabs, Deepgram, Perplexity, Linear's accent | none exactly | Vapi, Linear, LiveKit |
 | Sunlight | Good (light) | Good (light) | Poor in direct sun, so never the technician default |
 
-**Recommendation: A for the app, C for the first page and the Ops board.** Reasons: warm paper is the most common light choice among the voice and agent products (four of ten with a measured page colour); one indigo accent separates "voice and brand" from the three status colours (green go, red stop, amber wait) so the accent never means "safe" or "danger"; and the technician's outdoor screen stays light.
+**Decision (owner, 5 Dec 2026): A, Paper and Indigo, for the app.** C stays for the first page and the Ops board. Original recommendation and reasons: Reasons: warm paper is the most common light choice among the voice and agent products (four of ten with a measured page colour); one indigo accent separates "voice and brand" from the three status colours (green go, red stop, amber wait) so the accent never means "safe" or "danger"; and the technician's outdoor screen stays light.
 
 Tokens for A (light) and C (dark). Contrast computed from the hex values (WCAG relative luminance). All text pairs are 4.5:1 or better and control borders 3:1 or better.
 
@@ -230,7 +230,7 @@ These add to the list in `design-language.md` section 10 (numbers continue from 
 | 22 | **Scrolling log with edge fade** inside `ActionTimeline` and the Ops feed, with a pause switch. | `components/ui/ActionTimeline.tsx`, `styles/components.css` | S | low | follows task 4 |
 | 23 | **Dark Ink Night theme** for the first page and the Ops board, switchable. | `styles/tokens.css`, `styles/ops.css`, `components/LoginView.tsx` | M | low | dashboards research (Ops) |
 
-Order I would take: 18 and 17 together (a small visible win, no dependency), then 20 (the first ten seconds of the demo), then 3 and 4 from round 1 (live state and timeline), then 19 and 21.
+Task 17 is now unblocked by the palette decision. Order I would take: 18 and 17 together (a small visible win, no dependency), then 20 (the first ten seconds of the demo), then 3 and 4 from round 1 (live state and timeline), then 19 and 21.
 
 ## 7. Honest limits
 
