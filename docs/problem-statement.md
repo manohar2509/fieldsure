@@ -53,7 +53,7 @@ Status: **Met** has evidence in `docs/`. **Partly** is built, with a stated gap.
 | Target user and setting | Commercial HVAC AMC technician on a plant-room or rooftop site, hands busy, noisy, on a phone. `docs/strategy/usp-and-pitch.md` | Met (as text) |
 | Operational friction | Repair request, contract coverage, repeat-repair check, stock, spending caps and manager approval done by phone calls and paper. `docs/strategy/flows-and-pain-points.md` | Met (as text) |
 | Action execution path | Spoken request, server rules R01 to R11, draft, manager approval, server read-back, "haan confirm", one Postgres transaction, outbox to ERP, spoken receipt. `docs/architecture.md`, `docs/spec-v4.2.md` | Met |
-| Commercial viability | Cost per transaction and ROI. `docs/strategy/data-and-analytics.md`, budget in `docs/design.md` section 9 | **Open**: no measured cost per transaction (token use is not logged in the rehearsal) and no measured time saved |
+| Commercial viability | Cost per transaction and ROI. `docs/strategy/unit-economics.md` | **Partly**: cost per transaction measured on 3 local runs (USD 0.05 to 0.40, central 0.18) with sourced prices. Time saved rests on an assumed manual baseline. ROI table is assumption driven. No bill check yet |
 
 ### Key capabilities
 | Capability | Status | Evidence and gap |
@@ -86,10 +86,10 @@ Status: **Met** has evidence in `docs/`. **Partly** is built, with a stated gap.
 |---|---|
 | Transactions completed | Rehearsal counts only. No volume data |
 | Level of automation | Not measured |
-| Time or effort saved | Not measured |
-| Errors avoided | Partly: ablation counts unsafe attempts blocked, in our harness |
+| Time or effort saved | Partly: FieldSure side measured (45 to 193 s, synthetic voices), manual side assumed (10 to 24 min). Saving modelled at 6.5 to 23 min. `docs/strategy/unit-economics.md` |
+| Errors avoided | Partly: ablation counts unsafe attempts blocked, in our harness (0 of 650 let through, against 50 of 50 and 300 of 300 for a direct tool). Not field rates |
 | Language coverage | Hindi, Telugu, English. Tamil left out |
-| Cost per transaction, ROI at scale | **Open** |
+| Cost per transaction, ROI at scale | **Partly**: USD 0.05 to 0.40 per transaction, fixed staging about USD 11 a month, break-even at about 5 to 11 minutes saved per transaction. Prices read 5 Dec 2026. Needs a check against Cloud Billing. `docs/strategy/unit-economics.md` |
 
 ### Bonus
 Classify or summarise spoken contributions into content for other audiences or channels: **Open**, not built. Cheap candidate: a manager summary of a day's spoken jobs in the manager's language.
@@ -98,7 +98,7 @@ The detailed audit of the exception, latency and action-view requirements, with 
 
 ## 3. What this means for the next work
 In order of how much each gap costs us with the judges:
-1. Cost per transaction and a time-saved estimate (Open, and it is a stated judging criterion).
+1. Check the cost figures against Cloud Billing and time a real manual baseline (the model is built; see `docs/strategy/unit-economics.md`).
 2. Visible latency and an action view on screen, and a latency number we can defend.
 3. Noise and field resilience numbers (in progress).
 4. Three clean demo runs on the current build.

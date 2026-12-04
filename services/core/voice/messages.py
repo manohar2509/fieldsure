@@ -85,6 +85,7 @@ class Usage:
     output_audio: int = 0
     output_text: int = 0
     thoughts: int = 0
+    cached: int = 0  # prompt tokens served from the context cache (part of the prompt counts)
     at: float = 0.0
 
 

@@ -26,6 +26,7 @@ from services.core.voice.live import LiveConnection, LiveModelAdapter
 from services.core.voice.messages import Event, Mode
 from services.core.voice.reducer import VoiceState, on_event
 from services.core.voice.tools import SessionRuntime
+from services.core.voice.usage_log import UsageSink, UsageTally
 
 log = logging.getLogger(__name__)
 TICK_S = 1.0
@@ -68,6 +69,8 @@ class Gateway:
     state: VoiceState = field(init=False)
     dropped_mic_frames: int = 0
     actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
+    usage_sink: UsageSink | None = None
+    usage_trace: bool = False
 
     def __post_init__(self) -> None:
         if self.idle is None:
@@ -79,6 +82,8 @@ class Gateway:
         self._ticker: asyncio.Task[None] | None = None
         self._done = asyncio.Event()
         self._submissions: set[asyncio.Task[None]] = set()
+        self.usage = UsageTally(self.runtime.work_order_id, self.clock, self.usage_sink,
+                                trace=self.usage_trace)
 
     # ---- inputs from outside the model ------------------------------------------------
 
@@ -96,6 +101,7 @@ class Gateway:
     # ---- life cycle -------------------------------------------------------------------
 
     async def start(self, first_turn: str | None = None) -> None:
+        self.usage.open(self.runtime.session_id)
         self._conn = await self.adapter.open(
             user_id=self.user_id, session_id=self.runtime.session_id, mode=self.mode,
             first_turn=first_turn)
@@ -116,6 +122,7 @@ class Gateway:
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",
                         event.text, event.finished)
+                self.usage.observe(event)
                 self.state, actions = on_event(self.state, event)
                 for action in actions:
                     self.actions_seen.append(action)
@@ -128,6 +135,7 @@ class Gateway:
 
     async def stop(self) -> None:
         self._done.set()
+        self.usage.close()
         for task in (self._pump, self._ticker):
             if task is not None:
                 task.cancel()

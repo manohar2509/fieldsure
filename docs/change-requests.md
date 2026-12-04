@@ -403,3 +403,14 @@ Written by the voice accuracy study (`docs/voice-accuracy.md`). The number may n
 
 ### Status note, demo rehearsal (5 Dec 2026)
 Item 2 of CR23 is partly done: the socket now sends a marker-only transcript as empty text and saves no turn for it, and the web client drops the empty line. The reducer and gateway user-transcript path is not changed.
+
+## 24. Persist per-session usage in `usage_meter` (Core db layer) - proposed
+
+Written by the unit economics study (`docs/strategy/unit-economics.md`). No frozen file changes: `usage_meter` already exists in `schema.sql` with token columns by direction and modality and `cost_micro_usd`. It has no `work_order_id`, so cost per work order needs either a join through `session_id` to `live_sessions` (works today) or a new column (would be a schema change, not asked for here).
+
+**What:** on socket close, write one `usage_meter` row per Live session from the tally in `services/core/voice/usage_log.py` (today it is only logged on the `fieldsure.usage` logger). Map `prompt_text`, `prompt_audio`, `output_text` plus `thoughts`, `output_audio`. Leave `cost_micro_usd` at 0 or fill it from an environment price table, so prices stay out of the code. The owner of the db layer adds a repo function and a Postgres test.
+
+**Why:** the daily cost cap named in `docs/design.md` section 9 and `docs/strategy/flows-and-pain-points.md` needs a stored count, and a log line is lost when the container is. The Voice side is done; this is the Core half.
+
+Status: not started.
+

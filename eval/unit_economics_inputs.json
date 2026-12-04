@@ -1,0 +1,174 @@
+{
+ "_about": "Every number the economics depend on. Edit here, then run: python -m eval.unit_economics table eval/unit_economics_inputs.json. Sources and dates are in docs/strategy/unit-economics.md. Keys starting with _ are notes.",
+ "usd_inr": 88.0,
+ "_usd_inr": "ASSUMPTION. Not read from a source. Edit to the current rate.",
+ "prices_usd_per_m_tokens": {
+  "text_in": 0.75,
+  "audio_in": 3.0,
+  "text_out": 4.5,
+  "audio_out": 12.0
+ },
+ "_prices": "Gemini 3.8 Live API, non-global, USD per 1M tokens, https://cloud.google.com/model-garden/pricing read 5 Dec 2026. Thinking tokens bill as output text. Context is re-billed every turn (the page says so).",
+ "cloud_run": {
+  "vcpu": 1.0,
+  "gib": 0.5,
+  "usd_per_vcpu_s": 2.4e-05,
+  "usd_per_gib_s": 2.5e-06
+ },
+ "_cloud_run": "Request-based billing, active time, tier 1 (asia-south1 is tier 1), https://cloud.google.com/run/pricing read 5 Dec 2026. 1 vCPU and 512Mi as in infra/gcp/deploy.sh. Assumes one open socket keeps the instance busy (no sharing), which overstates the cost.",
+ "scenarios": {
+  "short": {
+   "tokens": {
+    "prompt_text": 30888,
+    "prompt_audio": 5175,
+    "output_text": 233,
+    "output_audio": 610,
+    "thoughts": 630
+   },
+   "session_s": 44.9
+  },
+  "standard": {
+   "tokens": {
+    "prompt_text": 135976,
+    "prompt_audio": 13298,
+    "output_text": 746,
+    "output_audio": 1399,
+    "thoughts": 2828
+   },
+   "session_s": 123.6
+  },
+  "long_with_corrections": {
+   "tokens": {
+    "prompt_text": 215086,
+    "prompt_audio": 20279,
+    "output_text": 1145,
+    "output_audio": 1406,
+    "thoughts": 3950
+   },
+   "session_s": 201.7
+  },
+  "worst": {
+   "tokens": {
+    "prompt_text": 291378,
+    "prompt_audio": 35439,
+    "output_text": 1657,
+    "output_audio": 2445,
+    "thoughts": 6701
+   },
+   "session_s": 354.5
+  },
+  "cancel_add_on": {
+   "tokens": {
+    "prompt_text": 34780,
+    "prompt_audio": 10573,
+    "output_text": 286,
+    "output_audio": 519,
+    "thoughts": 549
+   },
+   "session_s": 34.5
+  },
+  "standard_with_cancel": {
+   "tokens": {
+    "prompt_text": 170756,
+    "prompt_audio": 23871,
+    "output_text": 1032,
+    "output_audio": 1918,
+    "thoughts": 3377
+   },
+   "session_s": 158.1
+  }
+ },
+ "_scenarios": "Token counts are measured (run 2 and run 3 of 6, local Core, gemini-3.8-live, 5 Dec 2026), cut by beat with eval.unit_economics beats. short = greeting, request, read-back and commit of run 2. standard = run 2 without the cancel. long_with_corrections = run 3 without the cancel (one correction was dropped by the model and had to be repeated). worst = run 3 plus two more reconnects and a repeat of the correction and re-approval. See the doc for the exact beats.",
+ "time": {
+  "manual_minutes": {
+   "call_supervisor_and_explain": {
+    "low": 3,
+    "high": 8
+   },
+   "paper_or_erp_entry_later": {
+    "low": 5,
+    "high": 10
+   },
+   "chase_approval_or_stock_check": {
+    "low": 2,
+    "high": 6
+   }
+  },
+  "fieldsure_minutes": {
+   "low": 0.75,
+   "high": 3.5
+  },
+  "_time": "ASSUMPTIONS for the manual path (no measured baseline exists: eval/manual_baseline.py has no recorded runs). FieldSure minutes are measured technician-side seconds from first word to the end of the read-back and commit, 45 s (short) to 193 s (long run with a repeated correction), without the wait for the manager, which the manual path also has."
+ },
+ "labour": {
+  "loaded_inr_per_hour": 190.0,
+  "_labour": "ASSUMPTION: about 40,000 INR a month fully loaded for a field technician, over 26 days of 8 hours (208 h). Not sourced."
+ },
+ "scale": {
+  "scenario": "standard_with_cancel",
+  "transactions_per_technician_per_day": 4,
+  "working_days": 26,
+  "_scale": "ASSUMPTIONS: 4 transactions per technician per day, 26 days a month. The unit cost uses a transaction that includes one cancel, which most transactions do not, so it overstates cost.",
+  "tiers": [
+   {
+    "technicians": 10,
+    "fixed_monthly": [
+     {
+      "name": "Cloud SQL db-f1-micro, asia-south1",
+      "usd_per_hour": 0.0126
+     },
+     {
+      "name": "Cloud SQL SSD 10 GiB",
+      "usd_per_month": 2.04
+     },
+     {
+      "name": "Artifact Registry, assumed under 1 GiB over the free 0.5 GiB",
+      "usd_per_month": 0.1
+     }
+    ]
+   },
+   {
+    "technicians": 100,
+    "fixed_monthly": [
+     {
+      "name": "Cloud SQL db-g1-small, asia-south1",
+      "usd_per_hour": 0.042
+     },
+     {
+      "name": "Cloud SQL SSD 20 GiB",
+      "usd_per_month": 4.08
+     },
+     {
+      "name": "Core and Worker, one warm instance each (idle rate, 1 vCPU, 0.5 GiB)",
+      "usd_per_month": 19.7
+     },
+     {
+      "name": "Artifact Registry",
+      "usd_per_month": 0.1
+     }
+    ]
+   },
+   {
+    "technicians": 1000,
+    "fixed_monthly": [
+     {
+      "name": "Cloud SQL 2 vCPU 8 GiB HA, vCPU price read, memory and HA derived",
+      "usd_per_hour": 0.3328
+     },
+     {
+      "name": "Cloud SQL SSD 100 GiB HA (2x the single price, derived)",
+      "usd_per_month": 40.8
+     },
+     {
+      "name": "Core and Worker, three warm instances (idle rate)",
+      "usd_per_month": 29.6
+     },
+     {
+      "name": "Artifact Registry",
+      "usd_per_month": 0.5
+     }
+    ]
+   }
+  ]
+ }
+}

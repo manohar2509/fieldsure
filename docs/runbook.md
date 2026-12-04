@@ -913,3 +913,8 @@ Not tested: a real phone, the real Gemini voice session (the agent's own reactio
 
 ## Voice resilience (5 Dec 2026)
 Silence policy, break matrix, race tests and the noise test: [voice-resilience.md](voice-resilience.md). Silence times come from `FIELDSURE_IDLE_NUDGE1_S`, `FIELDSURE_IDLE_NUDGE2_S`, `FIELDSURE_IDLE_PAUSE_S` and `FIELDSURE_MIC_STALL_S` (defaults 25, 60, 120, 8). Noise test: `.venv/bin/python -m eval.noise.cli plan`, then `build --out DIR`, `live --clips DIR --out FILE --budget-file FILE` (37 live connections, hard cap 40, audio only, Application Default Credentials) and `score FILE`.
+
+## Unit economics measurement (5 Dec 2026)
+
+Local Core on a throwaway database, real `gemini-3.8-live`, `VOICE_USAGE_TRACE=1`, 6 of 6 live runs used (3 rehearsals; runs 2 and 3 traced). Method, prices with sources, results and what is uncertain: [strategy/unit-economics.md](strategy/unit-economics.md). Recompute with `python -m eval.unit_economics table eval/unit_economics_inputs.json`. Core now writes one `fieldsure.usage` log line per voice socket (tokens by modality, turns, tool calls, seconds; no text).
+
