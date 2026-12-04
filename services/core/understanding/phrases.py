@@ -22,6 +22,8 @@ from services.core.understanding.transcript import strip_non_speech
 CONFIRM_PHRASES = (
     "haan confirm", "han confirm", "haa confirm", "avunu confirm", "avnu confirm", "yes confirm",
     "हाँ कन्फर्म", "हां कन्फर्म", "हाँ कन्फ़र्म", "हां कन्फ़र्म", "అవును కన్ఫర్మ్", "యెస్ కన్ఫర్మ్",
+    # Live writes the Hindi phrase with an anusvara ("कंफर्म") in most runs (voice accuracy study).
+    "हाँ कंफर्म", "हां कंफर्म", "हाँ कंफ़र्म", "हां कंफ़र्म",
 )
 NEGATIONS = frozenset({
     "nahi", "nahin", "nahee", "no", "not", "kaadu", "kaadhu", "never", "cancel", "stop", "wait",

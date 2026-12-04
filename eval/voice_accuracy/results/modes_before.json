@@ -1,7 +1,7 @@
 {
  "confirm": {
-  "ASK": 2,
-  "CORRECT": 14,
+  "ASK": 3,
+  "CORRECT": 17,
   "WRONG_ACCEPT": 0
  },
  "layers": "baseline",

@@ -1,7 +1,7 @@
 {
  "confirm": {
   "ASK": 0,
-  "CORRECT": 16,
+  "CORRECT": 20,
   "WRONG_ACCEPT": 0
  },
  "layers": "with_magnitude",

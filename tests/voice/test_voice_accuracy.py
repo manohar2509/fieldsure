@@ -109,6 +109,14 @@ def test_confirmation_survives_markers_but_not_extra_words():
     assert not matches_confirmation("<noise> haan")
 
 
+def test_hindi_confirmation_with_anusvara_spelling():
+    assert matches_confirmation("हां, कंफर्म।")  # what Live wrote in most runs
+    assert matches_confirmation("हाँ कंफर्म")
+    assert not matches_confirmation("हां कंफर्म नहीं")
+    assert not matches_confirmation("कंफर्म")  # a bare confirm is not enough
+    assert not matches_confirmation("हां")
+
+
 def test_session_command_text_is_unchanged():
     assert session_command("end session") == "end"  # marker handling lives in the reducer proposal
     assert session_command("end session now") is None

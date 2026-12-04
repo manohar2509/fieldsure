@@ -21,7 +21,7 @@ from eval.voice_accuracy import audio, modes
 from eval.voice_accuracy.corpus import BABBLE_LINES, PHRASES, Phrase
 from services.core.domain.rules.parts import match_part
 from services.core.understanding.numbers import Clarify, parse_quantity
-from services.core.understanding.phrases import matches_confirmation
+from services.core.understanding.phrases import canonical_text, matches_confirmation
 
 LEAD_S, TAIL_S = 0.4, 2.5
 NOISE_ONLY_RMS = (0.03, 0.15)
@@ -165,7 +165,9 @@ def cmd_live(argv: list[str]) -> int:
     if a.variant == "vocab":
         cfg_extra["transcription"] = {"custom_vocabulary": [
             "R410A", "refrigerant gas", "expansion valve", "pressure transducer",
-            "pressure sensor", "haan confirm", "avunu confirm", "kilo", "gram"]}
+            "pressure sensor", "haan confirm", "avunu confirm", "kilo", "gram", "ढाई किलो",
+            "डेढ़ किलो", "हां कन्फर्म", "అవును కన్ఫర్మ్", "ఒకటిన్నర కిలో", "రెండున్నర కిలో",
+            "dhai kilo", "dedh kilo", "teen nahi do kilo"]}
     elif a.variant.startswith("vad"):
         low = "END_SENSITIVITY_LOW", "START_SENSITIVITY_LOW"
         cfg_extra["vad"] = {}
@@ -209,6 +211,12 @@ def score_run(run: dict[str, Any]) -> dict[str, Any]:
         return {"outcome": "NO_TRANSCRIPT"}
     if ph.kind == "confirm":
         return {"outcome": "CORRECT" if matches_confirmation(text) else "ASK"}
+    if ph.unit == "pc":  # no unit word is spoken for pieces: judge the number heard
+        digits = {t for t in canonical_text(text).split() if t.isdigit() and len(t) == 1}
+        part_ids = _parts_in(text)
+        out = ("ASK" if not digits else "CORRECT" if digits == {str(ph.qty)} else "WRONG_ACCEPT")
+        return {"outcome": out, "part_found": ph.part_id in part_ids,
+                "part_wrong": bool(part_ids - {ph.part_id}) and ph.part_id not in part_ids}
     kind, qty, unit, _ = modes.decide(text, ph.part_id or "RF-410A")
     qty_ok = (kind == "CORRECT" and (qty, unit) == (ph.qty, ph.unit))
     out = "CORRECT" if qty_ok else ("ASK" if kind == "ASK" else "WRONG_ACCEPT")
