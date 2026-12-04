@@ -263,7 +263,7 @@ async def test_voice_pause_closes_real_window_and_fences_subsequent_model_tool(r
     browser = Browser()
     ports = SocketPorts(browser, rt)
     live = FakeLive()
-    gateway = Gateway(live, ports, rt, rt.actor_id)
+    gateway = Gateway(live, ports, rt, rt.actor_id, clock=live.clock)
     ports.gateway = gateway
     await gateway.start()
     runner = asyncio.create_task(gateway.run())
