@@ -14,6 +14,8 @@ Calls into the database run in a worker thread, so a slow query never stalls the
 from __future__ import annotations
 
 import asyncio
+import functools
+import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -114,6 +116,17 @@ class SessionRuntime:
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
     last_utterance: str = ""
+    # Told about every tool call and its reply (tool name, arguments, reply). Display and audit
+    # only: it cannot change a reply.
+    on_tool: Callable[[str, dict[str, Any], dict[str, Any]], None] | None = None
+
+    def observe(self, name: str, args: dict[str, Any], reply: Any) -> None:
+        if self.on_tool is None or not isinstance(reply, dict):
+            return
+        try:
+            self.on_tool(name, args, reply)
+        except Exception:
+            logging.getLogger(__name__).exception("tool observer failed")
 
     def user_spoke(self, turn: int) -> None:
         """The fence moved. The model's next output starts a new response."""
@@ -206,7 +219,10 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                         "current_version": version})
                 return _json(refused, phase, draft_kind)
 
-        return await asyncio.to_thread(check)
+        reply = await asyncio.to_thread(check)
+        if reply is not None:
+            rt.observe(tool.name, args, reply)
+        return reply
 
     return before_tool_callback
 
@@ -458,6 +474,15 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
-    return [get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
-            request_approval, prepare_confirmation, propose_cancellation, propose_completion,
-            propose_credit_note, get_operation_status]
+    def observed(fn: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(fn)
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            reply = await fn(*args, **kwargs)
+            rt.observe(fn.__name__, kwargs, reply)
+            return reply
+        return wrapper
+
+    return [observed(fn) for fn in (
+        get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
+        request_approval, prepare_confirmation, propose_cancellation, propose_completion,
+        propose_credit_note, get_operation_status)]

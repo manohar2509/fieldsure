@@ -208,8 +208,10 @@ class SocketPorts:
         self.rt = runtime
         self.gateway: Gateway | None = None
         self._send_lock = asyncio.Lock()
+        self._notices: set[asyncio.Task[None]] = set()
         self._playback_ready: asyncio.Future[None] | None = None
         runtime.playback_barrier = self.playback_barrier
+        runtime.on_tool = self.tool_observed
 
     async def send(self, message: dict[str, Any]) -> None:
         async with self._send_lock:
@@ -403,6 +405,20 @@ class SocketPorts:
 
     async def session_control(self, action: Literal["pause", "end"]) -> None:
         await self.send({"type": "session_control", "action": action})
+
+    def tool_observed(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> None:
+        """Tell the screen when the server refused a tool call. The screen words it itself."""
+        if reply.get("ok") is not False or "code" not in reply:
+            return
+        message = {"type": "refusal", "code": reply["code"], "tool": name,
+                   "heard": self.rt.last_utterance[:200]}
+        task = asyncio.get_running_loop().create_task(self._send_quietly(message))
+        self._notices.add(task)
+        task.add_done_callback(self._notices.discard)
+
+    async def _send_quietly(self, message: dict[str, Any]) -> None:
+        with contextlib.suppress(Exception):
+            await self.send(message)
 
     async def latency_sample(self, ms: int) -> None:
         """Show the technician the reply time, tell the screens, and keep it in the audit trail."""

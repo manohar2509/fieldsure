@@ -19,6 +19,8 @@ export interface VoiceState {
   tapReason: string | null;
   // Milliseconds from the end of the last spoken turn to the first agent audio.
   latencyMs: number | null;
+  // The last thing the server refused, with the words heard just before it.
+  refusal: { code: string; heard: string } | null;
   transcript: TranscriptLine[];
   error: string | null;
   // Why the session failed, in a form the screen can put in the user's language.
@@ -39,6 +41,7 @@ export const initialVoiceState: VoiceState = {
   interrupted: false,
   tapReason: null,
   latencyMs: null,
+  refusal: null,
   transcript: [],
   error: null,
   errorCode: null,
@@ -134,6 +137,8 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
           return { ...state, mode: message.mode, pttHeld: false };
         case "flush":
           return { ...state, modelSpeaking: false, interrupted: true };
+        case "refusal":
+          return { ...state, refusal: { code: message.code, heard: message.heard } };
         case "latency":
           return { ...state, latencyMs: message.ms };
         case "show_tap":
@@ -141,6 +146,9 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
         case "transcript":
           return {
             ...state,
+            // The technician answered, so the "not sure" or "blocked" notice has done its job.
+            refusal:
+              message.role === "user" && message.finished && message.text ? null : state.refusal,
             transcript: addTranscript(state.transcript, {
               role: message.role,
               text: message.text,

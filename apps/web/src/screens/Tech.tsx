@@ -7,6 +7,7 @@ import { Basket } from "../components/tech/Basket";
 import { UserMenu } from "../components/ui/UserMenu";
 import { SavedView } from "../components/tech/SavedView";
 import { TechHeader } from "../components/tech/TechHeader";
+import { VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
 import { MicLevel } from "../components/MicLevel";
@@ -357,6 +358,7 @@ function JobScreen({
           {copy.replyTime(seconds(state.latencyMs))}
         </p>
       )}
+      <VoiceNotices refusal={state.refusal} copy={copy} />
       {voiceProblem && (
         <p className="error" role="alert">
           {voiceProblem}

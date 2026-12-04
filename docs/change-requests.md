@@ -433,3 +433,6 @@ Written by the action-view work (`docs/output-requirements-audit.md` sections 3 
 **If this is not approved:** steps 1, 3 and 4 of the branch stand alone (latency, technician states, tests). The timeline then stays the existing Ops trace.
 
 **Approved by owner:** pending.
+
+### Voice socket messages added by the action-view work (no frozen file)
+`apps/web/src/voice/protocol.ts` gained two server messages, kept in step with `services/core/voice/socket.py` and the fake server: `{"type":"latency","ms":N}` after each reply, and `{"type":"refusal","code":"<ErrorCode>","tool":"<name>","heard":"<short text>"}` when the server refuses a tool call. The technician screen words the refusal from the code, never from model text.

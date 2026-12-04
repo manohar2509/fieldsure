@@ -26,6 +26,7 @@ export type ServerMessage =
   | { type: "show_tap"; reason: string }
   | { type: "transcript"; role: "user" | "model"; text: string; finished: boolean }
   | { type: "latency"; ms: number }
+  | { type: "refusal"; code: string; tool: string; heard: string }
   | { type: "error"; code: string; message: string };
 
 const SERVER_TYPES = [
@@ -36,6 +37,7 @@ const SERVER_TYPES = [
   "show_tap",
   "transcript",
   "latency",
+  "refusal",
   "error",
 ];
 const CLIENT_TYPES = [
@@ -74,6 +76,14 @@ export function parseServerMessage(text: string): ServerMessage | null {
   if (
     parsed?.type === "latency" &&
     (typeof parsed.ms !== "number" || !Number.isFinite(parsed.ms) || parsed.ms < 0)
+  )
+    return null;
+  if (
+    parsed?.type === "refusal" &&
+    (typeof parsed.code !== "string" ||
+      !parsed.code ||
+      typeof parsed.tool !== "string" ||
+      typeof parsed.heard !== "string")
   )
     return null;
   return parsed;

@@ -708,3 +708,19 @@ button.job-card:hover:not(:disabled) {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+.not-sure .heard q {
+  quotes: none;
+}
+
+.not-sure .heard b {
+  background: var(--warn-bg, #fff3cd);
+  padding: 0 0.15em;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.needs-human {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}

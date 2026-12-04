@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserAccount } from "../core/auth";
@@ -194,6 +194,65 @@ describe("Tech job states", () => {
     expect(screen.getByText("This part was replaced recently.")).toBeInTheDocument();
     expect(screen.getByText("0:00")).toBeInTheDocument();
     expect(screen.queryByText(/model text|PT-01/)).not.toBeInTheDocument();
+    expect(screen.getByText("Needs your manager")).toBeInTheDocument();
+    expect(screen.getByText("Asked: your manager")).toBeInTheDocument();
+  });
+
+  it("says it is not sure and marks the number when the server asks to clarify", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    expect(screen.queryByText("Not sure I heard that")).not.toBeInTheDocument();
+    fake.voiceDispatch({
+      type: "server",
+      message: {
+        type: "refusal",
+        code: "CLARIFY",
+        tool: "apply_draft_patch",
+        heard: "25 kilo gas",
+      },
+    });
+    expect(await screen.findByText("Not sure I heard that")).toBeInTheDocument();
+    expect(screen.getByText("25").tagName).toBe("B");
+    expect(screen.queryByText("gas")).toBeNull();
+    fake.voiceDispatch({
+      type: "server",
+      message: { type: "transcript", role: "user", text: "2.5 kilo", finished: true },
+    });
+    await waitFor(() => expect(screen.queryByText("Not sure I heard that")).toBeNull());
+  });
+
+  it("shows a plain banner for a stale or out of stock refusal, and nothing for others", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch({
+      type: "server",
+      message: { type: "refusal", code: "INSUFFICIENT_STOCK", tool: "validate_draft", heard: "" },
+    });
+    expect(await screen.findByText("There is not enough in stock for that.")).toBeInTheDocument();
+    fake.voiceDispatch({
+      type: "server",
+      message: { type: "refusal", code: "FORBIDDEN", tool: "validate_draft", heard: "" },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("There is not enough in stock for that.")).toBeNull(),
+    );
+    expect(screen.queryByText("Not sure I heard that")).toBeNull();
+  });
+
+  it("shows the stale banner in Hinglish", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech user={ravi({ language: "hi-en" })} />);
+    await userEvent.click(await screen.findByRole("button", { name: "SHURU" }));
+    await screen.findByRole("heading", { level: 1, name: "Aurora Mall" });
+    fake.voiceDispatch({
+      type: "server",
+      message: { type: "refusal", code: "STALE_VERSION", tool: "apply_draft_patch", heard: "" },
+    });
+    expect(await screen.findByText(/order badal gaya/)).toBeInTheDocument();
   });
 
   it("shows the voided approval and the new request after a correction", async () => {

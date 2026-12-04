@@ -16,6 +16,7 @@ export function WaitingView({ draft, copy }: { draft: DraftModel; copy: Copy }) 
     return () => clearInterval(timer);
   }, []);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
+  const elapsedText = copy.elapsed(Math.floor(seconds / 60), seconds % 60);
   const why = [...new Set(draft.findingCodes.flatMap((code) => techReason(copy, code) ?? []))];
   return (
     <div className="tech-scroll waiting">
@@ -31,9 +32,13 @@ export function WaitingView({ draft, copy }: { draft: DraftModel; copy: Copy }) 
       <p className="waiting-icon" aria-hidden="true">
         <Icon name="clock" size={28} />
       </p>
+      <p className="needs-human">
+        <strong>{copy.needsHumanTitle}</strong>
+        <span className="muted">{copy.needsHumanWho}</span>
+      </p>
       <h2 aria-live="polite">{copy.waitingTitle}</h2>
-      <p className="timer" aria-hidden="true">
-        {copy.elapsed(Math.floor(seconds / 60), seconds % 60)}
+      <p className="timer" aria-label={copy.needsHumanWaiting(elapsedText)}>
+        {elapsedText}
       </p>
       {why.length > 0 && (
         <ul className="reasons">

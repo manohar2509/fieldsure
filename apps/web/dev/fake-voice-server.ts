@@ -4,7 +4,8 @@
 //   - after about a second of microphone audio (or a push-to-talk release) it "hears" a phrase
 //     and replies with a tone, sent in real time as 24 kHz PCM,
 //   - `interrupt` or `ptt_start` while it is talking stops the tone and sends `flush`,
-//   - `tap_confirm` is answered with a transcript line.
+//   - `tap_confirm` is answered with a transcript line,
+//   - each reply is followed by a `latency` message (a fixed sample, not a measurement).
 // It checks that `hello` carries a token but never prints it. Run: npm run dev:voice
 
 import { WebSocketServer, type WebSocket } from "ws";
@@ -68,6 +69,7 @@ server.on("connection", (socket: WebSocket) => {
       text: "Theek hai. This is a test reply.",
       finished: true,
     });
+    say({ type: "latency", ms: 1800 });
     const frames = tone();
     let next = 0;
     speaking = setInterval(() => {
