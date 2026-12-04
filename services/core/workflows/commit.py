@@ -6,7 +6,7 @@ from typing import NoReturn
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import DBAPIError
 
-from services.core.db.repo import audit, bus, store
+from services.core.db.repo import actions, audit, bus, store
 from services.core.db.repo.sessions import PgFences
 from services.core.db.tables import (
     approvals as approvals_table,
@@ -313,6 +313,10 @@ def _commit(conn, actor_id, request: ConfirmRequest):
     confirmation.emit(
         conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
     )
+    actions.record(
+        conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.COMMIT,
+        outcome=actions.Outcome.ALLOWED, draft_id=draft.id, version=request.version,
+        summary="Saved. The repair is authorised and the parts are reserved")
     bus.publish(
         conn,
         Event.COMMIT_DONE,
@@ -667,6 +671,10 @@ def _commit_cancellation(
     confirmation.emit(
         conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
     )
+    actions.record(
+        conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.COMMIT,
+        outcome=actions.Outcome.ALLOWED, draft_id=draft.id, version=request.version,
+        summary="Saved. The parts were released")
     bus.publish(
         conn,
         Event.CANCELLATION_FYI,
@@ -871,6 +879,10 @@ def _commit_completion(
     confirmation.emit(
         conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
     )
+    actions.record(
+        conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.COMMIT,
+        outcome=actions.Outcome.ALLOWED, draft_id=draft.id, version=request.version,
+        summary="Saved. The repair is marked complete")
     bus.publish(
         conn,
         Event.COMMIT_DONE,
@@ -1016,6 +1028,10 @@ def _commit_credit_note(
     confirmation.emit(
         conn, draft, {"state": "accepted", "nonce": window["nonce"], "channel": request.channel}
     )
+    actions.record(
+        conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.COMMIT,
+        outcome=actions.Outcome.ALLOWED, draft_id=draft.id, version=request.version,
+        summary="Saved. The credit note was issued")
     bus.publish(
         conn,
         Event.COMMIT_DONE,
@@ -1061,6 +1077,10 @@ def confirm_and_commit(begin, actor_id: str, request: ConfirmRequest, fences=Non
                     )
                 ).scalars():
                     confirmation.close_window(conn, actor_id, nonce, "expired")
+            actions.record(
+                conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.DECISION,
+                outcome=actions.Outcome.REFUSED, code=error.code, draft_id=draft.id,
+                version=draft.state.version, summary="The save was refused")
             bus.publish(
                 conn,
                 Event.COMMIT_REJECTED,

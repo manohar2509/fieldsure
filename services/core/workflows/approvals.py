@@ -2,7 +2,7 @@
 
 from sqlalchemy import insert, select, update
 
-from services.core.db.repo import audit, bus, store
+from services.core.db.repo import actions, audit, bus, store
 from services.core.db.tables import approvals, drafts, manager_profiles, technician_profiles
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
@@ -76,6 +76,12 @@ def request_approval(conn, actor_id, work_order_id, request, fences):
             .where(drafts.c.id == draft.id)
             .values(status=DraftStatus.AWAITING_APPROVAL)
         )
+        actions.record(
+            conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.HUMAN,
+            draft_id=draft.id, version=draft.state.version,
+            summary=("Asked the manager to approve version "
+                     f"{draft.state.version}" + (" because " + " and ".join(
+                         sorted({f.message for f in reasons})[:2]) if reasons else "")))
         bus.publish(
             conn,
             Event.APPROVAL_REQUESTED,
@@ -176,6 +182,11 @@ def decide(conn, actor_id, draft_id, request):
             "hash": request.hash,
         }
         audit.record(conn, draft.id, actor_id, "approval.decided", detail)
+        said = "approved" if request.decision == "approved" else "said no to"
+        actions.record(
+            conn, work_order_id=wo.id, actor=actor_id, kind=actions.Kind.HUMAN,
+            draft_id=draft.id, version=request.version,
+            summary=f"The manager {said} version {request.version}")
         bus.publish(
             conn,
             Event.APPROVAL_DECIDED,

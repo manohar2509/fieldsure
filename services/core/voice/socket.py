@@ -20,12 +20,13 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from services.core.app.auth import decode_token
-from services.core.db.repo import audit, auth, bus, sessions, store, turns
+from services.core.db.repo import actions, audit, auth, bus, sessions, store, turns
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
 from services.core.domain.vocab import Role
 from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
+from services.core.voice.action_text import describe_call
 from services.core.voice.gateway import Gateway
 from services.core.voice.messages import Mode
 from services.core.voice.tools import (
@@ -208,9 +209,9 @@ class SocketPorts:
         self.rt = runtime
         self.gateway: Gateway | None = None
         self._send_lock = asyncio.Lock()
-        self._notices: set[asyncio.Task[None]] = set()
         self._playback_ready: asyncio.Future[None] | None = None
         runtime.playback_barrier = self.playback_barrier
+        runtime.on_call = self.tool_started
         runtime.on_tool = self.tool_observed
 
     async def send(self, message: dict[str, Any]) -> None:
@@ -245,6 +246,12 @@ class SocketPorts:
                             speaker=role,
                             text=cleaned,
                         )
+                        if role == "user":
+                            actions.record(
+                                conn, work_order_id=self.rt.work_order_id,
+                                actor=self.rt.actor_id, kind=actions.Kind.HEARD,
+                                summary=f'Heard: "{cleaned[:160]}"',
+                                correlation_id=self.rt.session_id)
                 except Exception:
                     log.warning("Failed to persist transcript turn", exc_info=True)
 
@@ -406,19 +413,39 @@ class SocketPorts:
     async def session_control(self, action: Literal["pause", "end"]) -> None:
         await self.send({"type": "session_control", "action": action})
 
-    def tool_observed(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> None:
-        """Tell the screen when the server refused a tool call. The screen words it itself."""
+    async def tool_started(self, name: str, args: dict[str, Any]) -> None:
+        """Add the tool call to the action timeline, before the tool changes anything."""
+        def run() -> None:
+            with self.rt.begin() as conn:
+                summary = describe_call(name, args, store.load_parts(conn))
+                actions.record(conn, work_order_id=self.rt.work_order_id,
+                               actor=self.rt.actor_id, kind=actions.Kind.TOOL_CALL,
+                               summary=summary, correlation_id=self.rt.session_id)
+        await asyncio.to_thread(run)
+
+    async def tool_observed(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> None:
+        """A refused tool call goes on the timeline with its reason, and the screen is told so it
+        can word it itself."""
         if reply.get("ok") is not False or "code" not in reply:
             return
-        message = {"type": "refusal", "code": reply["code"], "tool": name,
-                   "heard": self.rt.last_utterance[:200]}
-        task = asyncio.get_running_loop().create_task(self._send_quietly(message))
-        self._notices.add(task)
-        task.add_done_callback(self._notices.discard)
+        try:
+            code = ErrorCode(reply["code"])
+        except ValueError:
+            return
 
-    async def _send_quietly(self, message: dict[str, Any]) -> None:
-        with contextlib.suppress(Exception):
-            await self.send(message)
+        def run() -> None:
+            with self.rt.begin() as conn:
+                actions.record(conn, work_order_id=self.rt.work_order_id,
+                               actor=self.rt.actor_id, kind=actions.Kind.DECISION,
+                               outcome=actions.Outcome.REFUSED, code=code,
+                               summary="The server refused it",
+                               version=reply.get("current_version"),
+                               correlation_id=self.rt.session_id)
+        try:
+            await asyncio.to_thread(run)
+        finally:
+            await self.send({"type": "refusal", "code": code.value, "tool": name,
+                             "heard": self.rt.last_utterance[:200]})
 
     async def latency_sample(self, ms: int) -> None:
         """Show the technician the reply time, tell the screens, and keep it in the audit trail."""

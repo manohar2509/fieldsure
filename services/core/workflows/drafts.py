@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sqlalchemy import Connection, insert, update
 
-from services.core.db.repo import audit, bus, store
+from services.core.db.repo import actions, audit, bus, store
 from services.core.db.tables import approvals, confirmations, draft_versions, drafts
 from services.core.domain.contracts import (
     ApplyDraftPatch,
@@ -185,6 +185,11 @@ def _announce(
         )
 
     emit(Event.DRAFT_PATCHED, {"hash": digest})
+    actions.record(
+        conn, work_order_id=wo_id, actor=actor_id, kind=actions.Kind.DECISION,
+        outcome=actions.Outcome.ALLOWED, draft_id=draft_id, version=version, correlation_id=corr,
+        summary=(f"The server accepted the change. The order is now version {version}"
+                 + (f" and {superseded} earlier approval no longer counts" if superseded else "")))
     if superseded:
         emit(Event.APPROVAL_SUPERSEDED, {"count": superseded})
     for nonce in closed:

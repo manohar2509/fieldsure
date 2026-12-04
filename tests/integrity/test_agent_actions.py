@@ -7,10 +7,18 @@ from sqlalchemy import func, select
 from services.core.app.auth import issue_token
 from services.core.app.main import create_app
 from services.core.db import seed
-from services.core.db.repo import actions
+from services.core.db.repo import actions, sessions
 from services.core.db.repo.actions import Kind, Outcome
+from services.core.db.repo.sessions import PgFences
 from services.core.db.tables import audit_log
-from services.core.domain.contracts import ErrorCode
+from services.core.domain.contracts import (
+    DraftLine,
+    ErrorCode,
+    PrepareConfirmation,
+    RequestApproval,
+)
+from services.core.workflows import tools
+from tests.integrity.helpers import ctx, patch
 
 pytestmark = pytest.mark.integrity
 KEY = "agent-actions-key-0123456789-abcdefghij"
@@ -103,3 +111,61 @@ def test_manager_and_ops_read_any_job_and_see_the_same_rows(client, engine):
 
 def test_no_token_is_refused(client):
     assert client.get("/v1/jobs/WO-4412/actions").status_code in (401, 403)
+
+
+@pytest.fixture()
+def flow(client, engine):
+    with engine.begin() as conn:
+        seed.reset(conn)
+        sessions.open_session(conn, "T-17", "act-flow")
+        draft = patch(conn, PgFences(conn), session="act-flow", add=[
+            DraftLine(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR"),
+            DraftLine(part_id="RF-410A", qty=2000, warehouse_id="V-17")])
+        assert draft.ok
+        request = RequestApproval(ctx=ctx(draft.draft_id, draft.version, session="act-flow"))
+        assert tools.request_approval(conn, "T-17", "WO-4412", request, PgFences(conn)).ok
+    return client, draft
+
+
+def timeline(client, headers=TECH):
+    return client.get("/v1/jobs/WO-4412/actions", headers=headers).json()
+
+
+def test_a_whole_transaction_leaves_every_step_in_order(flow, engine):
+    client, draft = flow
+    binding = {"version": draft.version, "hash": draft.canonical_hash}
+    assert client.post(f"/v1/drafts/{draft.draft_id}/approve", headers=MANAGER,
+                       json={**binding, "decision": "approved"}).status_code == 200
+    with engine.begin() as conn:
+        request = PrepareConfirmation(ctx=ctx(draft.draft_id, draft.version, session="act-flow"))
+        assert tools.prepare_confirmation(conn, "T-17", "WO-4412", request, PgFences(conn)).ok
+    assert client.post(f"/v1/drafts/{draft.draft_id}/confirm", headers=TECH,
+                       json=binding).status_code == 200
+    rows = timeline(client)
+    steps = [(r["kind"], r["outcome"]) for r in rows]
+    assert steps == [("decision", "allowed"), ("human", "info"), ("human", "info"),
+                     ("confirmation", "info"), ("confirmation", "info"), ("commit", "allowed")]
+    assert "approved" in rows[2]["summary"] and "Saved" in rows[5]["summary"]
+    assert [r["seq"] for r in rows] == sorted(r["seq"] for r in rows)
+    assert timeline(client, OPS) == timeline(client, MANAGER) == rows
+    assert client.get("/v1/jobs/WO-4412/actions", headers=OTHER).status_code == 404
+
+
+def test_a_refused_save_is_a_row_with_the_reason(flow, engine):
+    client, draft = flow
+    with engine.begin() as conn:
+        assert patch(conn, PgFences(conn), session="act-flow", draft_id=draft.draft_id,
+                     version=draft.version, set_qty={"RF-410A": 1000}).ok
+    stale = {"version": draft.version, "hash": draft.canonical_hash}
+    assert client.post(f"/v1/drafts/{draft.draft_id}/confirm", headers=TECH,
+                       json=stale).status_code == 409
+    refused = [r for r in timeline(client) if r["outcome"] == "refused"]
+    assert refused and refused[-1]["code"] == "STALE_VERSION"
+    assert refused[-1]["reason"] == "the order had changed since the agent last looked"
+
+
+def test_no_row_holds_secrets_or_contact_details(flow):
+    client, draft = flow
+    text = str(timeline(client)).lower()
+    for word in ("token", "password", "@", "bearer", "phone"):
+        assert word not in text

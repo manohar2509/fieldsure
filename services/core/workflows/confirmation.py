@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import insert, select, update
 
-from services.core.db.repo import bus, store
+from services.core.db.repo import actions, bus, store
 from services.core.db.tables import confirmations, live_sessions, users, warehouses
 from services.core.domain import readback
 from services.core.domain.contracts import ErrorCode, ToolContext, ToolError
@@ -16,8 +16,19 @@ from services.core.domain.state.gate import allowed_tools
 from services.core.workflows import approvals, validation
 from services.core.workflows.jobs import not_assigned
 
+_STEPS = {
+    "opened": "The server wrote the read-back and opened the confirm window",
+    "accepted": "The technician's confirmation was accepted",
+}
+
 
 def emit(conn, draft, data, correlation_id=None):
+    step = _STEPS.get(data.get("state"))
+    if step:
+        actions.record(
+            conn, work_order_id=draft.work_order_id, actor="server",
+            kind=actions.Kind.CONFIRMATION, draft_id=draft.id, version=draft.state.version,
+            summary=step + (f" ({data['channel']})" if data.get("channel") else ""))
     bus.publish(
         conn,
         Event.CONFIRMATION_WINDOW,

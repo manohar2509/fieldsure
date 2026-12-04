@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 from sqlalchemy import Connection, Engine, exists, func, select, update
 
-from services.core.db.repo import bus
+from services.core.db.repo import actions, bus
 from services.core.db.tables import outbox
 from services.core.domain.events import Event
 from services.core.domain.vocab import OutboxStatus
@@ -93,6 +93,10 @@ def _publish(conn, row, state):
                 correlation_id=row["event_id"], draft_id=draft.get("id"),
                 version=draft.get("version"),
                 data={"operation_id": payload.get("operation_id"), "state": state})
+    actions.record(
+        conn, work_order_id=row["work_order_id"], actor="worker", kind=actions.Kind.ERP,
+        draft_id=draft.get("id"), version=draft.get("version"), correlation_id=row["event_id"],
+        summary=f"The office system update is {state}")
 
 
 def authorise(erp: ErpAdapter, snapshot: Snapshot) -> dict:
