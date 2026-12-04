@@ -318,3 +318,14 @@ async def test_push_to_talk_finalized_command_is_also_server_controlled():
         await settle()
         await rig.model(m.InputTranscript("end session", True))
         assert rig.ports.controls == ["end"] and rig.conn.closed
+
+
+async def test_a_flood_of_mic_frames_while_the_executor_is_busy_drops_audio_never_controls():
+    gw = Gateway(FakeLive(), FakePorts(), SessionRuntime(  # type: ignore[arg-type]
+        "T-17", "WO-4412", "VRF-05", "s1", begin=lambda: None, make_fences=lambda c: None),  # type: ignore[arg-type,return-value]
+        "T-17", clock=FakeClock())
+    for _ in range(1000):  # nobody is draining the inbox, as during a slow database call
+        gw.feed(m.MicAudio(b"\x00\x00"))
+    gw.feed(m.TapConfirm())  # a control message still gets in
+    assert gw.dropped_mic_frames > 700
+    assert gw._inbox.qsize() <= 256 and gw._inbox.qsize() >= 192

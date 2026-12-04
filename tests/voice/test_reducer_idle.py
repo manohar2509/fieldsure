@@ -248,3 +248,21 @@ def test_frames_that_keep_arriving_never_look_stalled():
     sim.wait_with_mic(5)
     assert "No microphone audio" not in "".join(
         a.text for a in sim.log if isinstance(a, m.InjectText))
+
+
+# ---- playback that never reports back (phone call, locked screen) --------------------------
+
+def test_a_lost_playback_done_does_not_freeze_the_silence_clock():
+    sim = quiet_sim()
+    sim.send(m.ModelAudio(b"\x00" * 48000))  # one second of speech
+    sim.send(m.TurnComplete())  # the browser never sends playback_done
+    assert sim.state.playing
+    assert nudges(sim.wait_with_mic(POLICY.nudge_first_s - 3)) == []
+    assert len(nudges(sim.wait_with_mic(15))) == 1  # the clock ran from the end of the audio
+
+
+def test_audio_that_is_still_within_its_own_length_does_hold_the_clock():
+    sim = quiet_sim()
+    sim.send(m.ModelAudio(b"\x00" * 48000 * 60))  # a minute of audio is queued in the browser
+    sim.send(m.TurnComplete())
+    assert nudges(sim.wait_with_mic(POLICY.nudge_first_s + 5)) == []

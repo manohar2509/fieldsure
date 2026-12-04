@@ -53,6 +53,8 @@ WAITING_LIMIT_S = 1800.0  # a draft waiting for the manager keeps the session op
 SESSION_COMMAND_MAX_S = 10.0
 SPEECH_OPEN_MAX_S = 10.0  # a lost "activity end" must not block injections for ever
 MAX_READBACK_TRIES = 2
+PLAYBACK_BYTES_PER_S = 48000.0  # model audio is 24 kHz, 16 bit, mono
+PLAYBACK_LOST_GRACE_S = 5.0  # after the audio's own length, a missing playback_done is lost
 _WINDOW_PHASES = frozenset({Phase.READING_BACK, Phase.AWAITING_CONFIRMATION})
 
 
@@ -95,6 +97,7 @@ class VoiceState:
     idle_deadline: float | None = None
     playing: bool = False
     drop_audio: bool = False
+    play_until: float = 0.0  # when the audio sent so far should have finished, by its length
     # silence (see idle.py): the clock, the checks already spoken, the closing line
     idle: IdlePolicy = DEFAULT_IDLE
     quiet_since: float = 0.0
@@ -294,10 +297,11 @@ class _Run:
         self.set(renew_reason=None, renew_deadline=None, connected=False, model_busy=False,
                  playing=False, speech_open=False, ptt_active=False)
 
-    def _silent_now(self) -> bool:
+    def _silent_now(self, at: float) -> bool:
         """Nobody is doing anything: the clock for a spoken check may run."""
         s = self.s
-        return (s.connected and self._model_quiet() and not s.playing and not s.pending
+        playing = s.playing and at <= s.play_until + PLAYBACK_LOST_GRACE_S
+        return (s.connected and self._model_quiet() and not playing and not s.pending
                 and s.window is None and s.phase not in _WINDOW_PHASES
                 and s.phase is not Phase.AWAITING_APPROVAL and s.renew_reason is None)
 
@@ -311,7 +315,7 @@ class _Run:
             return
         if s.pausing_since is not None:
             return
-        if not self._silent_now():
+        if not self._silent_now(at):
             # Someone is busy. A real agent turn means the conversation moved, so count again.
             self.set(quiet_since=at, nudges_sent=0)
 
@@ -342,7 +346,7 @@ class _Run:
             if not (s.model_busy or s.playing) or at - s.pausing_since >= p.pause_grace_s:
                 self._pause("idle_pause")
             return
-        if not self._silent_now():
+        if not self._silent_now(at):
             return
         if elapsed >= p.pause_s:
             self._inject(m.InjectText(_PAUSE_TEXT, f"idle-pause:{s.quiet_since}"))
@@ -392,7 +396,7 @@ def _on_audio(r: _Run, e: m.ModelAudio) -> None:
     r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
     if s.drop_audio:
         return  # audio of a reply that was cut by the technician, still in flight
-    r.set(playing=True)
+    r.set(playing=True, play_until=max(s.play_until, e.at) + len(e.data) / PLAYBACK_BYTES_PER_S)
     if s.window is not None and not s.window.armed and not s.window.spoke:
         r.set(window=replace(s.window, spoke=True))
     r.do(m.PlayAudio(e.data))

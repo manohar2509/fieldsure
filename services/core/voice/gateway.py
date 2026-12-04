@@ -66,6 +66,7 @@ class Gateway:
     mode: Mode = Mode.LISTENING
     idle: IdlePolicy | None = None  # None reads FIELDSURE_IDLE_* from the environment
     state: VoiceState = field(init=False)
+    dropped_mic_frames: int = 0
     actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
 
     def __post_init__(self) -> None:
@@ -85,6 +86,11 @@ class Gateway:
         """Browser messages and domain signals come in here. Stamps the time if missing."""
         if getattr(event, "at", 1.0) == 0.0:
             event = replace(event, at=self.clock())
+        if isinstance(event, m.MicAudio) and self._inbox.qsize() >= self._inbox.maxsize * 3 // 4:
+            # A slow database call or a renewal must not turn 50 audio frames a second into a
+            # crash. Audio is lossy, controls are not, so audio is dropped first.
+            self.dropped_mic_frames += 1
+            return
         self._inbox.put_nowait(event)
 
     # ---- life cycle -------------------------------------------------------------------
