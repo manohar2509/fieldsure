@@ -210,6 +210,35 @@ describe("Ops screen", () => {
     expect(screen.queryByText("Invite saved")).not.toBeInTheDocument();
   });
 
+  it("recovers a committed account after the invitation HTTP reply is lost", async () => {
+    const fake = fakes();
+    const base = await fake.services.api.listUsers!();
+    vi.mocked(fake.api.inviteUser!).mockImplementation(async () => {
+      vi.mocked(fake.api.listUsers!).mockResolvedValue({
+        ...base,
+        users: [
+          ...base.users,
+          {
+            ...base.users[0]!,
+            id: "SITA",
+            name: "Sita",
+            status: "invited",
+            email: "sita@coolserv.demo",
+          },
+        ],
+      });
+      throw new TypeError("Network response lost");
+    });
+    renderWith(fake, <Ops />);
+    await userEvent.click(screen.getByRole("tab", { name: "Team" }));
+    await userEvent.type(await screen.findByLabelText("Full name"), "Sita");
+    await userEvent.type(screen.getByLabelText("Google email"), "sita@coolserv.demo");
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check People");
+    expect(await screen.findByText("sita@coolserv.demo")).toBeInTheDocument();
+    expect(fake.api.inviteUser).toHaveBeenCalledTimes(1);
+  });
+
   it("assigns an open job from its own row", async () => {
     const fake = fakes();
     renderWith(fake, <Ops />);

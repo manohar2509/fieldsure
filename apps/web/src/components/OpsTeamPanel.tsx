@@ -122,7 +122,11 @@ export function OpsTeamPanel({
       });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      push(err instanceof Error ? err.message : "Could not invite this person. Try again.", true);
+      // A lost HTTP response can hide a committed account. Recover the list before
+      // suggesting that Ops provision the same person again.
+      const message = err instanceof Error ? err.message : "Could not confirm the invite result";
+      push(`${message}. Check People before creating another invite.`, true);
+      setReloadKey((k) => k + 1);
     } finally {
       setSending(false);
     }
