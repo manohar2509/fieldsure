@@ -5,7 +5,7 @@ State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and languag
 ## Current state
 
 **Code (all on `origin/main`)**
-- M1 to M4 code is merged: deterministic rules R01 to R11, revision-bound manager approval, server-written read-back and voice or tap confirmation, one-transaction commit with receipts, ordered outbox and ERP adapters, cancellation (M3, `services/core/workflows/cancellation.py`), and the three screens.
+- M1 to M4 code is merged: deterministic rules R01 to R11, revision-bound manager approval, server-written read-back and voice or tap confirmation, one-transaction commit with receipts, ordered outbox and ERP adapters, cancellation (M3, `services/core/workflows/cancellation.py`), completion and credit notes (M4), and the three screens.
 - Enterprise auth: Ops-invited users, Google Sign-In verified server side, role-isolated `/tech`, `/manager`, `/ops`, refresh cookie plus in-memory access token, migrations up to `0005`. See change request 17.
 - UX Release 1 (Web and Voice): one-screen technician job view with a pinned action bar, plain copy in en, hi-en and te-en, cues (vibration, tones, wake lock), manager card on a phone, ops Live and Team tabs, speech rules for short turns, waiting for the manager keeps the session open. Details in `docs/ux/` and the runbook sections "Web UX Release 1" and "Voice UX release 1".
 - Enterprise UI pass: design tokens and shared components, tables that stack below 640 px, rebuilt manager, ops and sign-in screens. `docs/ux/design-system.md` and `docs/ux/ui-retrospective.md` (measured defects before and after).
@@ -13,12 +13,9 @@ State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and languag
 - Language support study: `docs/ux/language-support.md` (coverage, measured table, recommendation).
 - Checks at the merge: ruff and mypy clean, 911 Python tests, 286 web tests, web lint, type check and build green.
 
-**M3 cancellation implementation is NOT in main.** Main has only the approved contract (`M3-CONTRACT.md`, change requests 15 and 16) and the propose side. The commit side, the ERP compensation and the voice changes exist only as uncommitted work in three Codex worktrees next to the repository. On 4 Dec 2026 their current state was copied, without touching the worktrees, to three WIP branches on origin:
-- `wip/codex-m3-core` (from `codex/m3-core`): `0004_cancellation_ledger.py` (differs from the `0004` already on main, so renumber or reconcile before use), `db/repo/cancellations.py`, `workflows/cancel_commit.py`, `workflows/cancellations.py`, and edits to commit, jobs, status, tools, validation and views.
-- `wip/codex-m3-voice` (from `codex/m3-voice`): gateway, prompt, reducer and tools changes, number parsing, `test_m3_cancel_ports_pg.py`, `test_quantity_evidence.py`.
-- `wip/codex-m3-worker` (from `codex/m3-worker`): `erp/compensation.py`, `outbox/cancellation.py`, `erp/M3-SETUP.md`, changes to `erp/base.py`, `erpnext.py`, `fake.py`, `dispatcher.py`, `payload.py`.
+**M3 is in main.** Commit `6b8e666` ("complete Core, Voice, and Worker cancellation with T01-T24/E01-E06 audit") is merged: the cancellation ledger (migration `0004_cancellation_ledger.py`), `propose_cancellation`, the atomic compensation commit with `LINES_CANCELLED` receipts and the manager FYI, schema 2 `cancel` outbox snapshots, and the ERP adapters `release_quantity` and `amend_quotation` (fake and ERPNext). T12, T21, T22 and E01 to E06 map to tests in `docs/M2-M3-HANDOFF.md`. On 4 Dec 2026 the full suite passed on real Postgres: 934 tests (integrity, ERP, voice, unit). What remains for M3 is live acceptance (real ERPNext with the `fieldsure_last_event_id` marker field and permissions, see `erp/` and `docs/M3-CONTRACT.md`), not code.
 
-These snapshots were not reviewed or run. Treat them as a starting point: finish them on the Codex worktrees (commit there), run `make test`, `make test-integrity` and `make lint`, then merge in order core, voice, worker, web. Do not mark M3 done before that.
+Optional hardening, not built: the contract asks Voice to verify every spoken quantity against server-captured current-turn speech. Main does this only for `propose_cancellation` (`last_utterance` and `parse_quantity` in `services/core/voice/tools.py`); `apply_draft_patch` quantities are not checked, and the check passes when no speech was captured. The read-back and the technician's confirmation still catch a wrong quantity. An unfinished stricter design (fail closed, also covers draft patches) is on branch `wip/codex-m3-voice` (a snapshot of the `fieldsure-codex-voice-m3` worktree, never reviewed); its prompt, tools and gateway edits conflict with the current main, so port the idea, not the diff. The older core and worker snapshots were superseded by `6b8e666` and removed.
 
 **Staging (`vaani-field-copilot-2026`, `asia-south1`)**
 - Core: https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app and worker: https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app. The earlier "404" was Cloud Run reserving `/healthz`; the deploy now probes `/v1/auth/config`.
@@ -46,7 +43,7 @@ Known issues and gaps:
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and M6 submission.
 
 Housekeeping:
-- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`. Keep the `codex/*` worktrees until the M3 work above is committed.
+- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`. The `codex/*` worktrees hold only superseded drafts; the one worth keeping is described above.
 - The owner's personal email was in older commits. Docs and tests now use `ops.owner@example.com`; the real value lives only in the git-ignored `.env` (`BOOTSTRAP_OPS_EMAILS`). Git history still has it, so check before making the repository public.
 
 ## How to run it locally
