@@ -33,6 +33,7 @@ ignore = ["UP042"]  # contracts.py is frozen; its (str, Enum) classes stay as th
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["E501"]  # long assertion lines read better unbroken
 "erp/live_gate.py" = ["E501"]  # report strings and help text read better unbroken
+"infra/erpnext/seed.py" = ["E501"]
 "services/worker/erp/base.py" = ["E501"]  # frozen interface
 
 [tool.mypy]
