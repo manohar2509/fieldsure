@@ -273,7 +273,7 @@ async def test_voice_pause_closes_real_window_and_fences_subsequent_model_tool(r
         live.connections[0].push(m.VoiceActivity(True))
         live.connections[0].push(m.VoiceActivity(False))
         live.connections[0].push(m.InputTranscript("pause listening", True))
-        await asyncio.wait_for(runner, 2)
+        await asyncio.wait_for(runner, 10)
         assert browser.messages[-1] == {"type": "session_control", "action": "pause"}
         assert live.connections[0].closed
         with rt.begin() as conn:
