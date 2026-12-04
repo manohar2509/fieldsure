@@ -385,7 +385,7 @@ remains proposed. No additional frozen-interface change was needed to publish.
 
 **Approved by owner:** 4 December 2026.
 
-## 23. Voice accuracy: wiring the new understanding checks and Live settings - proposed, not approved
+## 23. Voice accuracy: wiring the new understanding checks and Live settings - approved by owner 4 Dec 2026, item 1 done, items 2 to 4 pending
 
 Written by the voice accuracy study (`docs/voice-accuracy.md`). The number may need to change if another change request lands first. Nothing below is built. Every item touches a file outside the understanding folder, a frozen file, or the web audio capture, so it waits for the owner.
 
@@ -394,3 +394,9 @@ Written by the voice accuracy study (`docs/voice-accuracy.md`). The number may n
 3. **Echo the quantity digit by digit in the read-back.** `services/core/domain/readback.py` (Core) could add `quantity_echo(...)` text from `services/core/understanding/echo.py` for weighed parts ("2 point 5 kilo, 2 5 0 0 gram"), so that "25" and "2.5" sound different. `critical` strings stay the same. Needs native review of the wording first (same list as T-9 in `docs/ux/native-review-list.md`).
 4. **Live configuration** (`services/core/voice/adk_adapter.py`, `build_run_config`): see the table in `docs/voice-accuracy.md` section 8. In short: keep `mode` VERBATIM, test `custom_vocabulary`, and test a lower end-of-speech sensitivity only with the measured numbers there.
 5. **Optional, frozen file:** none needed. No change to `schema.sql`, `contracts.py`, `events.py`, `erp/base.py` or `docs/api.md`.
+
+**Status after approval (4 Dec 2026).**
+- Item 1 done: `_magnitude_conflict` in `services/core/voice/tools.py` runs in `apply_draft_patch` after the spoken-quantity check and answers CLARIFY with the likely alternative. Tests in `tests/voice/test_spoken_quantity.py`.
+- Item 2 not done on purpose: it edits the reducer and gateway, which the session fixing the re-entry bug owns. Do it after that merges.
+- Item 3 not done: needs native review of the wording first.
+- Item 4 not done: `build_run_config(mode)` has no language today. The language is known only in `socket.py`, so passing it to the adapter changes `socket.py` and the `LiveModelAdapter.open` protocol in `live.py`. Measured benefit: `docs/voice-accuracy.md` section 6 (`language_codes`). Do it together with the same session.

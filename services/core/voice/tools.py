@@ -17,6 +17,7 @@ import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,6 +44,7 @@ from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import DraftKind
+from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.workflows import tools
 
@@ -71,6 +73,27 @@ def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
         return None
     return (f"Spoken quantity ({parsed.qty} {parsed.unit}) disagrees with {requested} for "
             f"{part_id}. Ask the technician for one part and one quantity.")
+
+
+def _magnitude_conflict(conn: Connection, quantities: dict[str, int]) -> str | None:
+    """Ask once when a quantity is implausible for its part: 1 g of gas, or out of range with a
+    likely twin in range (25 kg for 2.5 kg). The model never picks the alternative itself.
+    Quantities that are merely legal and ordinary pass, and range errors without a twin are
+    left to rule R03. Returns the text for CLARIFY."""
+    parts = store.load_parts(conn)
+    for part_id, qty in quantities.items():
+        part = parts.get(part_id)
+        if part is None or qty <= 0:
+            continue
+        verdict = check_magnitude(
+            Quantity(qty=qty, unit=part.unit, number=Fraction(qty)), part.min_qty, part.max_qty)
+        in_range = part.min_qty <= qty <= part.max_qty
+        if isinstance(verdict, Ask) and (verdict.alternatives or in_range):
+            options = " or ".join(str(a) for a in verdict.alternatives)
+            return (f"{part_id}: {qty} {part.unit} looks wrong ({verdict.reason})."
+                    + (f" Did the technician mean {options}?" if options else "")
+                    + " Ask once, then use their answer.")
+    return None
 
 
 @dataclass
@@ -212,7 +235,9 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
                 spoken = {ln.part_id: ln.qty for ln in add or []} | (set_qty or {})
-                if (refused := _spoken_quantity_conflict(rt, conn, spoken)) is not None:
+                refused = (_spoken_quantity_conflict(rt, conn, spoken)
+                           or _magnitude_conflict(conn, spoken))
+                if refused is not None:
                     return _json(
                         ToolError(code=ErrorCode.CLARIFY, message=refused, phase=phase.value,
                                   allowed_tools=allowed_tools(phase, draft_kind)),

@@ -100,7 +100,7 @@ Everything is reproducible from the repository (`eval/voice_accuracy/`, macOS an
 
 Reading it:
 - **Wrong accepts 21 to 2.** The 2 left are "four kilo gas" for "two" and "six kilo gas" for "five": in range, a real word, no text rule can know. Only the read-back can catch them (section 7).
-- The "gram for kilo" rows moved from wrong accept to ask because `check_magnitude` exists, but `check_magnitude` is not wired into the tool path yet (change request 23, item 1). In the table it is part of the pipeline `modes.decide`. Until it is wired, those six are still accepted by the real system and only the read-back stops them. I count this honestly: the code is written and tested, the effect on the product is zero until the owner approves item 1.
+- The "gram for kilo" rows moved from wrong accept to ask because `check_magnitude` exists, and `check_magnitude` is wired into `apply_draft_patch` (change request 23, item 1, approved and done): the model's quantity of 1 g of gas now gets a CLARIFY naming 1000 as the likely alternative.
 - The other rows (`decimal_in_words`, `fraction_spelling`, `two_quantities`, `id_number`, `imperative_do`, confirmation phrases) are fixes inside `parse_quantity` and `matches_confirmation`, which the product already calls through `_spoken_quantity_conflict` and the reducer. Those are live as soon as this branch is merged.
 - Part names: no false accept. 9 of 15 ask, and all 9 should (ambiguous or unknown).
 
@@ -154,7 +154,7 @@ Changes (all pure code in `services/core/understanding/`, 30 new test functions 
 | Spelling variants of sawa, paune, saadhe (Live wrote "Sava do kilo"). Before, the unknown word was dropped and "sava do kilo" became 2 kg instead of 2.25. | `numbers.py` | fraction_spelling 3 to 0 |
 | Non-speech markers (`<no speech>{pause}`, `[music]`, `<noise>`) are ignored by `parse_quantity` and `matches_confirmation`. | `transcript.py`, `numbers.py`, `phrases.py` | "haan confirm <no speech>{pause}" now accepted, 3 wrongly refused confirmations to 0 |
 | Hindi confirm phrase with the anusvara spelling. | `phrases.py` | 8 of 15 live Hindi confirmations were refused, now accepted |
-| `check_magnitude` and `confusion_alternatives`: 1 g of gas asks ("1 gram or 1 kilo?"), 25 kg asks with 2.5 kg as the alternative. Weight only, only for parts whose maximum is a kilo or more, floor 50 g. | `magnitude.py` | not wired, see change request 23 item 1 |
+| `check_magnitude` and `confusion_alternatives`: 1 g of gas asks ("1 gram or 1 kilo?"), 25 kg asks with 2.5 kg as the alternative. Weight only, only for parts whose maximum is a kilo or more, floor 50 g. | `magnitude.py`, `voice/tools.py` | wired into `apply_draft_patch` |
 | `quantity_echo`: "2 point 5 kilo, 2 5 0 0 gram" so 25 and 2.5 sound different. | `echo.py` | not wired, item 3 |
 
 All existing tests still pass and none was changed or weakened. "kar do kilo" stays 2 kg (ambiguous wording, same as before).
@@ -177,7 +177,7 @@ Live settings tried (same clips, same scorer, `--variant`):
 | 3 | Recogniser settings | Mishearing | Live config | Defaults only. Nothing I tried helped in general (section 6). |
 | 4 | Normaliser (`parse_quantity`) | Unreadable, two-quantity, "or", id-next-to-number, decimal words, markers | `understanding/numbers.py` | Built, improved here. |
 | 5 | Catalogue range rule R03 | 25 kg, 50 kg, 0 | server | Built. |
-| 6 | Magnitude check | 1 g of gas, with the likely alternatives | `understanding/magnitude.py` | Written and tested, not wired (change request 23). |
+| 6 | Magnitude check | 1 g of gas, with the likely alternatives | `understanding/magnitude.py` | Built (change request 23, item 1). |
 | 7 | Spoken-quantity check against the transcript | The model's number differs from what was written | `voice/tools.py` | Built, fail open. |
 | 8 | Server-written read-back, armed after playback ends | A wrong number the model proposes, because the technician hears it | `reducer.py`, `domain/readback.py` | Built. The layer that catches the "ढाई heard as 2" case. |
 | 9 | One fresh "haan confirm" within 30 s, or a tap | Bare "haan", negations, a competing second utterance | `phrases.matches_confirmation`, reducer | Built. |

@@ -22,7 +22,7 @@ FieldSure does not promise a perfect recogniser. It promises that **a wrong numb
 
 ## False positives: before and after (offline, 69 quantity cases)
 
-Wrong values accepted by the understanding layer: **21 before, 2 after.** Fixed: "two point five" read as 5, "teen ya char kilo" read as 4, "kuch kilo gas daal do" read as 2, "VRF 100 5 gram" read as 105 g, "Sava do kilo" read as 2 kg, "1 g gas" for "1 kg" (the last one only once the magnitude check is wired). Still wrong, and shown: "four kilo" heard for "two" and "six" for "five", which no text rule can know. Also fixed: the Hindi "haan confirm" with the spelling Live really uses was refused in 8 of 15 runs. Part names: 0 wrong in 15 cases (9 asked, all should be). Confirmation phrases: 0 wrong accepts in 20.
+Wrong values accepted by the understanding layer: **21 before, 2 after.** Fixed: "two point five" read as 5, "teen ya char kilo" read as 4, "kuch kilo gas daal do" read as 2, "VRF 100 5 gram" read as 105 g, "Sava do kilo" read as 2 kg, "1 g gas" for "1 kg". Still wrong, and shown: "four kilo" heard for "two" and "six" for "five", which no text rule can know. Also fixed: the Hindi "haan confirm" with the spelling Live really uses was refused in 8 of 15 runs. Part names: 0 wrong in 15 cases (9 asked, all should be). Confirmation phrases: 0 wrong accepts in 20.
 
 The cases were written after the bugs were found, so "before" is bad by construction. The value is that each fix has a test and the controls still pass.
 
@@ -33,7 +33,7 @@ The cases were written after the bugs were found, so "before" is bad by construc
 3. Recogniser settings. Defaults. Nothing we tried helped in general.
 4. Number normaliser: refuses what it cannot read (two quantities, "or", ids next to numbers, unknown units).
 5. Catalogue range rule on the server.
-6. Magnitude check ("1 gram or 1 kilo?", "25 or 2.5?"). Written and tested, not wired yet.
+6. Magnitude check ("1 gram or 1 kilo?", "25 or 2.5?"). Built.
 7. The model's number is compared with what the technician said.
 8. Server-written read-back, spoken only after playback ends.
 9. One fresh "haan confirm" within 30 seconds, or a tap. A bare "haan" is refused.
