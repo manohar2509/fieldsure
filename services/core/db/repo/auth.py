@@ -379,6 +379,7 @@ def rotate_refresh_session(
                 t.refresh_sessions.c.expires_at > func.now(),
             )
         )
+        .with_for_update(of=t.refresh_sessions)
     ).first()
     if row is None or row.status != UserStatus.ACTIVE.value:
         return None

@@ -10,6 +10,8 @@ from services.core.db import seed
 from services.core.domain.vocab import AuthProvider, Role, UserStatus
 from services.core.platform.auth import VerifiedIdentity
 
+pytestmark = pytest.mark.integrity
+
 
 class _FakeVerifier:
     def __init__(self, identities: dict[str, VerifiedIdentity]) -> None:
@@ -306,3 +308,44 @@ def test_result_audit_failure_does_not_hide_created_account(client, monkeypatch)
     assert invited["invite_email_status"] == "accepted"
     assert client.post(f"/v1/admin/users/{invited['id']}/resend-invite",
                        headers=headers).status_code == 429
+
+
+def test_concurrent_refresh_consumes_old_token_only_once(engine):
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError
+    from datetime import UTC, datetime, timedelta
+    from threading import Event
+
+    from sqlalchemy import select
+
+    from services.core.db import tables as t
+    from services.core.db.repo import auth as auth_repo
+
+    expires = datetime.now(UTC) + timedelta(days=1)
+    with engine.begin() as conn:
+        seed.reset(conn)
+        auth_repo.create_refresh_session(conn, user_id="T-17", token_hash="old",
+                                         expires_at=expires)
+    started = Event()
+
+    def competing_rotation():
+        started.set()
+        with engine.begin() as conn:
+            return auth_repo.rotate_refresh_session(
+                conn, old_token_hash="old", new_token_hash="second", new_expires_at=expires,
+            )
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with engine.begin() as conn:
+            assert auth_repo.rotate_refresh_session(
+                conn, old_token_hash="old", new_token_hash="first", new_expires_at=expires,
+            ) == "T-17"
+            pending = pool.submit(competing_rotation)
+            assert started.wait(5)
+            with pytest.raises(TimeoutError):
+                pending.result(timeout=0.15)
+        assert pending.result(timeout=5) is None
+    with engine.connect() as conn:
+        rows = conn.execute(select(t.refresh_sessions)).mappings().all()
+        assert len(rows) == 2
+        assert [row["token_hash"] for row in rows if row["revoked_at"] is None] == ["first"]
+        assert "second" not in [row["token_hash"] for row in rows]
