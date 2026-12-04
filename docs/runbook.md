@@ -838,3 +838,7 @@ Open:
 ### What was verified on staging as it is, and what needs a deploy
 - On staging as it is: setup, beats 1 to 8, the reconnect, the spoken fake claim, claim 1 (S2), the stress buttons, the duplicate tap, ERP stuck at `PENDING`, defects D1, D2, D3, D4 and O1.
 - Only local, with the fixes: D1 to D4 fixed, whole run passing twice. After the owner deploys and re-seeds, run `eval.rehearsal.cli --runs 3` once more (about 8 live runs) before the demo.
+
+## Live ablation arm (5 Dec 2026)
+
+`python -m eval.ablation --live [--live-reps N --live-cap 60 --only KEY ...] --json PATH`. Opt-in; `make test` never calls Gemini. Model `gemini-3.8-flash`, location `global`, Application Default Credentials. Calls are counted in `~/.fieldsure/ablation-live-budget.json` (outside the repo) and refused past the cap. The 5 Dec run used 54 of 60 calls. Results and limits: [ablation-results.md](ablation-results.md).
