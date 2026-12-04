@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LANGUAGES, LANGUAGE_LABELS, LANGUAGE_TAGS, type Copy, type Lang } from "../core/copy";
 import { ActionBar } from "./tech/ActionBar";
+import { Icon } from "./ui/Icon";
 
 type Step = "language" | "mic" | "micRefused" | "practice";
 
@@ -77,20 +78,26 @@ export function FirstRun({
           </>
         )}
         {step === "mic" && (
-          <>
+          <div className="first-run-hero">
+            <span className="hero-badge" aria-hidden="true">
+              <Icon name="mic" size={40} />
+            </span>
             <h2>{copy.micTitle}</h2>
             <p>{copy.micBody}</p>
-          </>
+          </div>
         )}
         {step === "micRefused" && (
-          <>
+          <div className="first-run-hero refused">
+            <span className="hero-badge" aria-hidden="true">
+              <Icon name="mic" size={40} />
+            </span>
             <h2 role="alert">{copy.micRefused}</h2>
             <ol>
               {copy.micSteps.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ol>
-          </>
+          </div>
         )}
         {step === "practice" && (
           <>

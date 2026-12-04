@@ -179,3 +179,28 @@ Not done, and why:
 - A visual timeline rail for the Live trace: the table is kept because Ops tests and screen readers rely on its row structure.
 - Mic level meter: built by the mic and voice work (`components/MicLevel.tsx`). The empty reserved row this review left for it was removed when the two branches were integrated.
 - Structured reject reasons (UX plan M-3) and any other item that needs a frozen interface: untouched.
+
+## Visual polish pass (4 Dec 2026, branch `claude/ui-polish-31df94`)
+
+Method: own database `ui_polish`, Core on 8341 with demo login, Vite on 5341, built-in browser at 375x812 and 1280x800 (768 and 1440 checked for the sign in layout rules only). Mic capture is blocked in the pane, so live voice states were staged by setting the state on the real components and checked against the unit tests. Screenshots are kept outside the repo.
+
+Findings and fixes (CSS, markup and icons only; no hooks, data loading or voice logic touched):
+
+| Area | Before | After |
+|---|---|---|
+| Sign in | A white card on grey under a header with the word FieldSure. No value line, no brand. | Deep blue brand panel with mark, wordmark and one line ("Say the repair. We check it, you confirm it."), three plain points from 640 px, card on top of it on a phone, side by side from 896 px. The shell header is not shown when signed out. |
+| Brand mark | An "F" in a blue square made with `::before`. | `BrandMark` (inline SVG: voice bars ending in a tick), used in the shell, sign in and the boot screen. |
+| Tech voice state | Three mic symbols: a header dot with a state word, a small icon with an empty label in a level strip, and a 5 rem ring in the body. | One indicator: a 40 px badge whose colour and pulse show the state (grey off, green listening, filled green hearing, blue speaking, amber waiting, red blocked), the state in 17 px words, and the level meter, in one strip. The header keeps only the job name. Paused and ended still show through `statusText`. |
+| Undefined tokens | `.mic-level` used `--ink` and `--radius-md`, which do not exist. | Replaced by real tokens. |
+| Conversation | Plain lines "You: ..." in 13 px, history in a fold under them. | Chat bubbles: you on the right in the accent tint, FieldSure on the left in grey, a small name label, text wraps at 85% width. The history fold uses the same bubbles. The list name and structure are unchanged. |
+| Tech first run | Heading in a corner, empty screen. | Mic steps centred with a large badge (red when refused); language step has a muted subtitle. |
+| Tech home | A second header strip saying "Hello Ravi" above "Today's jobs". | The greeting is the page title, "Today's jobs" a quiet label. |
+| Profile menu | Items centred or left by chance, language line and badge misaligned, short targets. | One left edge, 44 px items, muted language line. |
+| Ops Team at 375 | The role filter tabs made the page 462 px wide. | Tabs wrap; the page is 375 px. |
+| Script rendering | `line-height: 1.2` on buttons clipped Devanagari and Telugu marks. | `:lang(hi)` and `:lang(te)` get 1.5 to 1.6. |
+
+Decisions for the owner:
+
+1. Font. The app uses the system stack. A self-hosted face (for example Inter plus Noto Sans Devanagari and Telugu, about 300 KB as variable woff2) would make the product look the same on every phone, but it adds binary files and a licence note. Not done; say yes and it is a small change in `tokens.css` and `index.css`.
+2. Scroll to the newest bubble. The technician screen shows older turns above newer ones and does not scroll to the latest. That needs a ref and effect in `Tech.tsx` next to the voice and draft logic, so it was left to the session that owns it.
+3. The mic badge animates only while the state is listening, hearing or speaking, and reduced motion turns it off (global rule).
