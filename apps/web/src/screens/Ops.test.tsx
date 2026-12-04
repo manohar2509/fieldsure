@@ -165,6 +165,37 @@ describe("Ops screen", () => {
     expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
   });
 
+  it.each([
+    ["accepted", "Email accepted by the mail server"],
+    ["failed", "Email could not be sent"],
+    ["disabled", "Email is not configured"],
+    ["unknown", "Email delivery status is unknown"],
+  ] as const)("preserves the account and shows %s email outcome", async (status, message) => {
+    const fake = fakes();
+    const existing = (await fake.services.api.listUsers!()).users[0]!;
+    vi.mocked(fake.api.inviteUser!).mockResolvedValue({
+      ...existing,
+      id: "U-NEW",
+      name: "Sita",
+      invite_email_status: status,
+    });
+    fake.api.resendInvite = vi.fn().mockResolvedValue({
+      user_id: "U-NEW",
+      invite_email_sent: true,
+      invite_email_status: "accepted",
+    });
+    renderWith(fake, <Ops />);
+    await userEvent.click(screen.getByRole("tab", { name: "Team" }));
+    await userEvent.type(await screen.findByLabelText("Full name"), "Sita");
+    await userEvent.type(screen.getByLabelText("Google email"), "sita@coolserv.demo");
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Account created" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Resend email" }));
+    expect(fake.api.resendInvite).toHaveBeenCalledWith("U-NEW");
+    expect(fake.api.inviteUser).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a plain error when an invite fails", async () => {
     const fake = fakes();
     vi.mocked(fake.api.inviteUser!).mockRejectedValueOnce(

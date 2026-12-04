@@ -63,6 +63,11 @@ export interface Api {
   updatePreferences?(body: { language?: string; phone?: string | null }): Promise<UserAccount>;
   listUsers?(params?: { role?: string; status?: string }): Promise<AdminUsersResponse>;
   inviteUser?(body: InviteUserPayload): Promise<UserAccount>;
+  resendInvite?(userId: string): Promise<{
+    user_id: string;
+    invite_email_sent: boolean;
+    invite_email_status: "disabled" | "accepted" | "failed" | "unknown";
+  }>;
   updateUser?(userId: string, body: UpdateUserPayload): Promise<UserAccount>;
   assignWorkOrder?(
     workOrderId: string,
@@ -114,6 +119,8 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
       return request(`/admin/users${suffix}`);
     },
     inviteUser: (body) => request("/admin/users", body),
+    resendInvite: (userId) =>
+      request(`/admin/users/${encodeURIComponent(userId)}/resend-invite`, {}),
     updateUser: (userId, body) => request(`/admin/users/${encodeURIComponent(userId)}`, body),
     assignWorkOrder: (workOrderId, technicianId) =>
       request(`/admin/work-orders/${encodeURIComponent(workOrderId)}/assign`, {

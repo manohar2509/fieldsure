@@ -55,3 +55,21 @@ describe("createApi", () => {
     expect(error).toMatchObject({ status: 401, code: null, message: "Invalid or expired token" });
   });
 });
+
+it("resends an invite for the existing user with an authenticated POST", async () => {
+  const fetchFn = vi
+    .fn()
+    .mockResolvedValue(
+      json({ user_id: "U/1", invite_email_sent: true, invite_email_status: "accepted" }),
+    );
+  const result = await createApi("tok", fetchFn).resendInvite!("U/1");
+  expect(fetchFn).toHaveBeenCalledWith(
+    "/v1/admin/users/U%2F1/resend-invite",
+    expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ Authorization: "Bearer tok" }),
+      body: "{}",
+    }),
+  );
+  expect(result.invite_email_status).toBe("accepted");
+});

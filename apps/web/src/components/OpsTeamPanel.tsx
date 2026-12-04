@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { Api, JobSummary } from "../core/api";
+import { ApiError, type Api, type JobSummary } from "../core/api";
 import type { UserAccount, UserRole, WarehouseSummary } from "../core/auth";
+import { LANGUAGE_LABELS } from "../core/copy";
 import { formatRupeesShort } from "../core/money";
 import { Chip, type Tone } from "./ui/Chip";
 import { DataTable, type Column } from "./ui/DataTable";
@@ -14,11 +15,7 @@ const ROLE_WORD: Record<UserRole, string> = {
   ops: "Ops",
 };
 
-const LANGUAGE_WORD: Record<string, string> = {
-  "hi-en": "Hinglish",
-  "te-en": "Telugu and English",
-  en: "English",
-};
+const LANGUAGE_WORD: Record<string, string> = LANGUAGE_LABELS;
 
 const STATUS_TONE: Record<string, Tone> = { active: "ok", invited: "info", disabled: "stop" };
 const STATUS_WORD: Record<string, string> = {
@@ -26,6 +23,15 @@ const STATUS_WORD: Record<string, string> = {
   invited: "Invited",
   disabled: "Disabled",
 };
+
+export function emailOutcome(status: string | undefined): string {
+  if (status === "accepted")
+    return "Email accepted by the mail server. Inbox delivery is not confirmed.";
+  if (status === "disabled")
+    return "Email is not configured. Share the sign-in link or ask the administrator to configure email.";
+  if (status === "failed") return "Email could not be sent. Share the link or retry sending.";
+  return "Email delivery status is unknown. Check with the recipient before retrying; another email may be sent.";
+}
 
 export function inviteLink(email: string): string {
   return `${window.location.origin}/login?email=${encodeURIComponent(email)}`;
@@ -43,9 +49,15 @@ export function OpsTeamPanel({
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [warehouses, setWarehouses] = useState<WarehouseSummary[]>([]);
   const { toasts, push, dismiss } = useToasts();
-  const [invited, setInvited] = useState<{ name: string; email: string; role: UserRole } | null>(
-    null,
-  );
+  const [sending, setSending] = useState(false);
+  const [resending, setResending] = useState<string | null>(null);
+  const [invited, setInvited] = useState<{
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    emailStatus?: string;
+  } | null>(null);
   const [confirmDisable, setConfirmDisable] = useState<UserAccount | null>(null);
 
   const [name, setName] = useState("");
@@ -81,6 +93,8 @@ export function OpsTeamPanel({
   async function handleInvite(event: FormEvent) {
     event.preventDefault();
     if (!api.inviteUser) return;
+    if (sending) return;
+    setSending(true);
     setInvited(null);
     try {
       const limitPaise =
@@ -98,10 +112,42 @@ export function OpsTeamPanel({
       setName("");
       setEmail("");
       setApprovalLimitRupees("");
-      setInvited({ name: created.name, email: email.trim(), role: created.role });
+      setInvited({
+        id: created.id,
+        name: created.name,
+        email: email.trim(),
+        role: created.role,
+        emailStatus:
+          created.invite_email_status ?? (created.invite_email_sent ? "accepted" : "unknown"),
+      });
       setReloadKey((k) => k + 1);
     } catch (err) {
       push(err instanceof Error ? err.message : "Could not invite this person. Try again.", true);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function resend(userId: string) {
+    if (!api.resendInvite || resending) return;
+    setResending(userId);
+    try {
+      const result = await api.resendInvite(userId);
+      push(emailOutcome(result.invite_email_status), result.invite_email_status !== "accepted");
+      setInvited((previous) =>
+        previous?.id === userId
+          ? { ...previous, emailStatus: result.invite_email_status }
+          : previous,
+      );
+    } catch (error) {
+      push(
+        error instanceof ApiError && error.status === 429
+          ? "Please wait before resending this invitation. You can share the sign-in link now."
+          : "Could not resend. Check with the recipient before retrying, or share the sign-in link.",
+        true,
+      );
+    } finally {
+      setResending(null);
     }
   }
 
@@ -135,7 +181,8 @@ export function OpsTeamPanel({
 
   async function copyInvite(email: string) {
     try {
-      await navigator.clipboard?.writeText(inviteLink(email));
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(inviteLink(email));
       push(`Invite link for ${email} copied.`);
     } catch {
       push(`Could not copy. The link is ${inviteLink(email)}`);
@@ -187,6 +234,16 @@ export function OpsTeamPanel({
           {u.status === "invited" && u.email && (
             <button type="button" className="sm" onClick={() => void copyInvite(u.email ?? "")}>
               Copy invite
+            </button>
+          )}
+          {u.status === "invited" && u.email && api.resendInvite && (
+            <button
+              type="button"
+              className="sm"
+              disabled={resending !== null}
+              onClick={() => void resend(u.id)}
+            >
+              {resending === u.id ? "Sending…" : "Resend email"}
             </button>
           )}
           <button
@@ -287,8 +344,8 @@ export function OpsTeamPanel({
               <label className="field">
                 Language
                 <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-                  <option value="hi-en">Hinglish</option>
-                  <option value="te-en">Telugu and English</option>
+                  <option value="hi-en">{LANGUAGE_LABELS["hi-en"]}</option>
+                  <option value="te-en">{LANGUAGE_LABELS["te-en"]}</option>
                   <option value="en">English</option>
                 </select>
               </label>
@@ -317,14 +374,15 @@ export function OpsTeamPanel({
                 </label>
               )}
             </div>
-            <button type="submit" className="brand">
-              Send invite
+            <button type="submit" className="brand" disabled={sending}>
+              {sending ? "Creating account…" : "Send invite"}
             </button>
           </form>
 
           {invited && (
             <div className="panel" role="status">
-              <h3>Invite saved</h3>
+              <h3>Account created</h3>
+              <p>{emailOutcome(invited.emailStatus)}</p>
               <p>
                 {invited.name} can now sign in as {ROLE_WORD[invited.role]} with the Google account{" "}
                 {invited.email}. Send them this link:
@@ -336,6 +394,15 @@ export function OpsTeamPanel({
                 <button type="button" onClick={() => void copyInvite(invited.email)}>
                   Copy link
                 </button>
+                {api.resendInvite && (
+                  <button
+                    type="button"
+                    disabled={resending !== null}
+                    onClick={() => void resend(invited.id)}
+                  >
+                    {resending === invited.id ? "Sending…" : "Resend email"}
+                  </button>
+                )}
               </div>
             </div>
           )}

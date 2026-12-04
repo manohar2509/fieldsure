@@ -20,6 +20,8 @@ export interface UserAccount {
   notify_email: boolean | null;
   created_at?: string | null;
   last_login_at?: string | null;
+  invite_email_sent?: boolean;
+  invite_email_status?: "disabled" | "accepted" | "failed" | "unknown";
 }
 
 export interface AuthConfig {
