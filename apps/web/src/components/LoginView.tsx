@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { copyFor } from "../core/copy";
 import { loginDemo, loginWithGoogle, type AuthConfig, type AuthSession } from "../core/auth";
 
@@ -40,28 +40,66 @@ export function LoginView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const mounted = useRef(false);
+  const inFlight = useRef(false);
+  const attempt = useRef(0);
+  const signedIn = useRef(onSignedIn);
+  useEffect(() => {
+    signedIn.current = onSignedIn;
+  }, [onSignedIn]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      attempt.current += 1;
+      inFlight.current = false;
+    };
+  }, []);
+
+  const runLogin = useCallback(
+    async (request: () => Promise<AuthSession>, current: () => boolean = () => true) => {
+      if (!mounted.current || inFlight.current || !current()) return;
+      inFlight.current = true;
+      const thisAttempt = ++attempt.current;
+      setBusy(true);
+      setError(null);
+      let accepted = false;
+      const live = () => mounted.current && attempt.current === thisAttempt && current();
+      try {
+        const session = await request();
+        if (live()) {
+          accepted = true;
+          signedIn.current(session);
+        }
+      } catch (err) {
+        if (live()) setError(err instanceof Error ? err.message : "Sign-in failed");
+      } finally {
+        if (!accepted && attempt.current === thisAttempt) {
+          inFlight.current = false;
+          if (mounted.current) setBusy(false);
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const clientId = config.google_client_id;
     if (!clientId || !googleBtnRef.current) return;
 
+    let active = true;
     const renderGoogle = () => {
       const idApi = window.google?.accounts?.id;
-      if (!idApi || !googleBtnRef.current) return;
+      if (!active || !mounted.current || !idApi || !googleBtnRef.current) return;
       idApi.initialize({
         client_id: clientId,
-        callback: async (resp) => {
-          if (!resp.credential) return;
-          setBusy(true);
-          setError(null);
-          try {
-            const session = await loginWithGoogle(resp.credential);
-            onSignedIn(session);
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Google sign-in failed");
-          } finally {
-            setBusy(false);
-          }
+        callback: (resp) => {
+          if (!active || !resp.credential) return;
+          const credential = resp.credential;
+          void runLogin(
+            () => loginWithGoogle(credential),
+            () => active,
+          );
         },
       });
       googleBtnRef.current.innerHTML = "";
@@ -74,7 +112,9 @@ export function LoginView({
 
     if (window.google?.accounts?.id) {
       renderGoogle();
-      return;
+      return () => {
+        active = false;
+      };
     }
 
     const existing = document.querySelector<HTMLScriptElement>(
@@ -82,28 +122,26 @@ export function LoginView({
     );
     if (existing) {
       existing.addEventListener("load", renderGoogle);
-      return () => existing.removeEventListener("load", renderGoogle);
+      return () => {
+        active = false;
+        existing.removeEventListener("load", renderGoogle);
+      };
     }
 
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.defer = true;
-    script.onload = renderGoogle;
+    script.addEventListener("load", renderGoogle);
     document.head.appendChild(script);
-  }, [config.google_client_id, onSignedIn]);
+    return () => {
+      active = false;
+      script.removeEventListener("load", renderGoogle);
+    };
+  }, [config.google_client_id, runLogin]);
 
-  async function handleDemo(userId: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const session = await loginDemo(userId);
-      onSignedIn(session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Demo sign-in failed");
-    } finally {
-      setBusy(false);
-    }
+  function handleDemo(userId: string) {
+    return runLogin(() => loginDemo(userId));
   }
 
   return (
