@@ -56,6 +56,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const jobs = useJobs(tick + refresh);
   const voice = useVoice();
+  const languagePending = useRef(false);
   const [languageSaving, setLanguageSaving] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -97,6 +98,8 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
 
   async function changeLanguage(language: Lang) {
     if (!api?.updatePreferences) throw new Error("Preferences unavailable");
+    if (languagePending.current) throw new Error("A language change is already being saved");
+    languagePending.current = true;
     setLanguageSaving(true);
     try {
       await voice.refreshAfter(async () => {
@@ -104,6 +107,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
         onUserUpdated?.(updated);
       });
     } finally {
+      languagePending.current = false;
       setLanguageSaving(false);
     }
   }
@@ -133,6 +137,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
       language={lang}
       prefs={prefs}
       canChangeLanguage={!!user && !!api?.updatePreferences}
+      languageSaving={languageSaving}
       onLanguage={changeLanguage}
       onSignOut={signOut}
       onClose={() => setMenu(false)}
@@ -146,6 +151,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
         <FirstRun
           name={user.name}
           copy={copy}
+          languageSaving={languageSaving}
           onLanguage={changeLanguage}
           onDone={() => {
             markFirstRunDone(user.id);

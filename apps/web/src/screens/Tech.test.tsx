@@ -548,6 +548,25 @@ describe("Tech languages and menu", () => {
     expect(onSignOut).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a focused profile setting while voice transcript updates arrive", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech user={ravi()} />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+    const sound = screen.getByRole("switch", { name: "Sounds" });
+    await userEvent.click(sound);
+    expect(sound).toHaveFocus();
+    fake.voiceDispatch({
+      type: "server",
+      message: { type: "transcript", role: "user", text: "change valve", finished: false },
+    });
+    expect(sound).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: /Profile: Ravi/ })).toHaveFocus();
+  });
+
   it("closes the menu with Escape", async () => {
     renderWith(fakes(), <Tech user={ravi()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));

@@ -97,6 +97,7 @@ export function UserMenu({
               type="button"
               role="menuitem"
               onClick={() => {
+                trigger.current?.focus();
                 setOpen(false);
                 onSettings();
               }}

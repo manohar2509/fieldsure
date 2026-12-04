@@ -140,6 +140,30 @@ describe("first run inside the technician screen", () => {
     notify_email: null,
   };
 
+  it("shares a pending onboarding language save with Profile settings", async () => {
+    const fake = fakes();
+    let resolve!: (value: typeof user) => void;
+    fake.api.updatePreferences = vi.fn(
+      () =>
+        new Promise<typeof user>((done) => {
+          resolve = done;
+        }),
+    );
+    renderWith(fake, <Tech user={user} />);
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+    for (const button of screen.getAllByRole("button", { name: "English" }))
+      expect(button).toBeDisabled();
+    for (const button of screen.getAllByRole("button", { name: "हिन्दी + English" }))
+      expect(button).toBeDisabled();
+    expect(fake.api.updatePreferences).toHaveBeenCalledTimes(1);
+    await act(async () => resolve({ ...user, language: "te-en" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Profile: Ravi/ })).toHaveFocus();
+  });
+
   it("is shown once, saves the language through the profile, and then never again", async () => {
     mic("allow");
     const fake = fakes();

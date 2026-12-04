@@ -33,6 +33,7 @@ export function MenuSheet({
   prefs,
   canChangeLanguage,
   onLanguage,
+  languageSaving = false,
   onSignOut,
   onClose,
 }: {
@@ -40,11 +41,13 @@ export function MenuSheet({
   language: Lang;
   prefs: Prefs;
   canChangeLanguage: boolean;
+  languageSaving?: boolean;
   onLanguage(language: Lang): Promise<void>;
   onSignOut?(): void;
   onClose(): void;
 }) {
-  const [saving, setSaving] = useState(false);
+  const [pending, setSaving] = useState(false);
+  const saving = languageSaving || pending;
   const [outcome, setOutcome] = useState<"saved" | "failed" | null>(null);
   const [asking, setAsking] = useState(false);
   return (

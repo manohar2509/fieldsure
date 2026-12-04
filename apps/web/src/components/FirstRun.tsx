@@ -21,15 +21,18 @@ export function FirstRun({
   name,
   copy,
   onLanguage,
+  languageSaving = false,
   onDone,
 }: {
   name: string;
   copy: Copy;
+  languageSaving?: boolean;
   onLanguage(language: Lang): void | Promise<void>;
   onDone(): void;
 }) {
   const [step, setStep] = useState<Step>("language");
-  const [saving, setSaving] = useState(false);
+  const [pending, setSaving] = useState(false);
+  const saving = languageSaving || pending;
   const [error, setError] = useState(false);
   const [practice, setPractice] = useState<0 | 1 | 2>(0);
 
