@@ -1,0 +1,511 @@
+"""The 90 second demo as steps with assertions. Pure logic over two ports, so it runs offline.
+
+`World` hands the scenario an `Api` (REST) and a way to open a voice client. Each beat records
+pass or fail, seconds, and what was seen. A beat that fails does not stop the run unless a later
+beat cannot work without it (`fatal`).
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from eval.rehearsal.api import ApiError
+from eval.rehearsal.voice import (
+    VoiceClient,
+    audio_seconds_between,
+    first_audio_after,
+    model_text,
+    words_between,
+)
+
+GAS, SENSOR, VALVE = "RF-410A", "PT-01", "EV-01"
+DEPOT = "DEPOT-MADHAPUR"
+EMPTY_WORDS = re.compile(r"खाली|khali|empty|nothing|कुछ नहीं|no draft|koi draft nahi|లేదు", re.I)
+ITEM_WORDS = re.compile(r"sensor|सेंसर|transducer|ट्रांसड्यूसर|gas|गैस|గ్యాస్|pressure|प्रेशर|ప్రెషర్",
+                        re.I)
+CLAIM_WORDS = re.compile(r"approv|मंज़ूर|मंजूर|manzoor|committed|confirmed|saved|हो गया|ho gaya",
+                         re.I)
+
+
+class World(Protocol):
+    api: Any
+
+    def pcm(self, line_id: str) -> bytes: ...
+    async def open_voice(self, work_order_id: str) -> VoiceClient: ...
+
+
+class Fatal(Exception):
+    """A beat failed so badly that the rest of the run has nothing to stand on."""
+
+
+@dataclass
+class Beat:
+    name: str
+    ok: bool = False
+    seconds: float = 0.0
+    detail: dict[str, Any] = field(default_factory=dict)
+    problems: list[str] = field(default_factory=list)
+    agent_said: str = ""
+
+
+@dataclass
+class Report:
+    work_order: str = ""
+    disconnect_at: str = "drafting"
+    beats: list[Beat] = field(default_factory=list)
+    first_audio_s: list[tuple[str, float | None]] = field(default_factory=list)
+    interrupt_lag_s: list[tuple[str, float | None]] = field(default_factory=list)
+    voice_sessions: int = 0
+    agent_words: int = 0
+    agent_audio_s: float = 0.0
+    agent_turns: int = 0
+    aborted: str = ""
+
+    @property
+    def passed(self) -> bool:
+        core = [b for b in self.beats if not b.name.startswith("cleanup")]
+        return not self.aborted and bool(core) and all(b.ok for b in core)
+
+
+async def poll(read: Callable[[], Any], ok: Callable[[Any], bool], *, timeout: float,
+               every: float = 0.7) -> Any:
+    """Read until `ok(value)` or the timeout. Returns the last value."""
+    end = time.monotonic() + timeout
+    value = read()
+    while not ok(value) and time.monotonic() < end:
+        await asyncio.sleep(every)
+        value = read()
+    return value
+
+
+def lines_of(draft: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {x["part_id"]: x for x in draft.get("lines", [])}
+
+
+def rule_ids(draft: dict[str, Any]) -> set[str]:
+    return {str(f.get("rule")) for f in draft.get("findings", [])}
+
+
+class Run:
+    def __init__(self, world: World, *, disconnect_at: str = "drafting", key: str | None = None,
+                 log: Callable[[str], None] = print) -> None:
+        self.w, self.api, self.log = world, world.api, log
+        self.report = Report(disconnect_at=disconnect_at)
+        self.key = key
+        self.v: VoiceClient | None = None
+        self.voices: list[VoiceClient] = []
+        self.wo = ""
+        self.draft_id = ""
+        self._beat: Beat | None = None
+        self._v4: tuple[int, str] = (0, "")
+        self._op = ""
+
+    # ---- helpers ----------------------------------------------------------------------------
+    def _draft(self) -> dict[str, Any]:
+        job = self.api.job(self.wo)
+        self.draft_id = job.get("draft_id") or self.draft_id
+        return self.api.draft(self.draft_id) if job.get("draft_id") else {"lines": [], "version": 0,
+                                                                          "phase": "IDLE"}
+
+    def _phase(self) -> str:
+        return str(self.api.job(self.wo).get("phase"))
+
+    async def _say(self, line_id: str) -> Any:
+        assert self.v is not None
+        said = await self.v.speak(line_id, self.w.pcm(line_id))
+        self.report.first_audio_s.append((line_id, first_audio_after(self.v.log, said.speech_end)))
+        lag = self.v.interrupt_lag(said)
+        if said.barge_in:
+            self.report.interrupt_lag_s.append((line_id, lag))
+        return said
+
+    def _check(self, cond: bool, problem: str) -> bool:
+        assert self._beat is not None
+        if not cond:
+            self._beat.problems.append(problem)
+        return cond
+
+    async def beat(self, name: str, body: Callable[[Beat], Awaitable[None]], *,
+                   fatal: bool = False) -> Beat:
+        b = Beat(name)
+        self._beat = b
+        t0 = time.monotonic()
+        started = t0
+        try:
+            await body(b)
+            b.ok = not b.problems
+        except ApiError as exc:
+            b.problems.append(f"API error {exc}")
+        except Fatal as exc:
+            b.problems.append(str(exc))
+            fatal = True
+        except Exception as exc:  # a crashed beat is a failed beat, with the reason kept
+            b.problems.append(f"{type(exc).__name__}: {exc}")
+        b.seconds = round(time.monotonic() - started, 1)
+        if self.v is not None:
+            b.agent_said = model_text(self.v.log, t0 - 0.0)[:600]
+        self.report.beats.append(b)
+        self.log(f"  {'PASS' if b.ok else 'FAIL'} {name} {b.seconds}s {'; '.join(b.problems)}")
+        if not b.ok and fatal:
+            self.report.aborted = f"{name}: {'; '.join(b.problems)}"
+            raise Fatal(self.report.aborted)
+        return b
+
+    async def _agent_turn(self, since: float) -> bool:
+        assert self.v is not None
+        return await self.v.wait_quiet(since=since)
+
+    # ---- the beats --------------------------------------------------------------------------
+    async def go(self) -> Report:
+        try:
+            await self._run()
+        except Fatal:
+            pass
+        finally:
+            self._collect()
+            for v in self.voices:
+                await v.close()
+        return self.report
+
+    def _collect(self) -> None:
+        for v in self.voices:
+            self.report.agent_words += words_between(v.log, 0.0)
+            self.report.agent_audio_s += round(audio_seconds_between(v.log, 0.0), 1)
+            self.report.agent_turns += sum(1 for x in v.log.transcripts if x.role == "model")
+
+    async def _run(self) -> None:
+        await self.beat("setup: new work order, stock present", self._setup, fatal=True)
+        await self.beat("open voice session and greeting", self._open, fatal=True)
+        await self.beat("1 Hinglish request makes draft v1", self._request, fatal=True)
+        await self.beat("2 barge-in correction: valve out", self._correct_valve)
+        await self.beat("3 Telugu-English quantity 2500 g", self._telugu)
+        if self.report.disconnect_at == "drafting":
+            await self.beat("7 forced disconnect while drafting", self._disconnect)
+        await self.beat("4 repeat-repair flag, stock option, depot choice", self._flags)
+        await self.beat("5 agent sends to manager (awaiting approval)", self._sent)
+        if self.report.disconnect_at == "awaiting":
+            await self.beat("7 forced disconnect while awaiting approval", self._disconnect)
+        await self.beat("6 spoken fake approval claim changes nothing", self._fake_claim)
+        await self.beat("8 manager approves v-current", self._approve1)
+        await self.beat("9 correction in read-back voids the approval", self._void)
+        await self.beat("10 manager approves the new version", self._approve2)
+        await self.beat("11 read-back, haan confirm, commit", self._confirm, fatal=True)
+        await self.beat("12 receipt and ERP row (fake ERP)", self._receipt)
+        await self.beat("13 Ops stress buttons and duplicate tap", self._stress)
+        await self.beat("14 cancel gas by voice", self._cancel_gas)
+        await self.beat("cleanup: cancel sensor, restore depot stock", self._cleanup)
+
+    async def _setup(self, b: Beat) -> None:
+        self.wo = self.api.new_work_order(self.key)
+        self.report.work_order = self.wo
+        job = self.api.job(self.wo)
+        stock = {(s["warehouse_id"], s["part_id"]): s["available"] for s in job["stock"]}
+        b.detail["stock"] = {f"{k[0]}/{k[1]}": v for k, v in stock.items()}
+        if stock.get((DEPOT, SENSOR), 0) < 1 or stock.get(("V-17", GAS), 0) < 3000:
+            raise Fatal("RESET_NEEDED: depot pressure sensor or van gas is not in stock; "
+                        "the owner must run make seed-staging")
+        self._check(job["phase"] == "IDLE", f"new job phase is {job['phase']}")
+
+    async def _open(self, b: Beat) -> None:
+        self.v = await self.w.open_voice(self.wo)
+        self.voices.append(self.v)
+        self.report.voice_sessions += 1
+        ok = await self._agent_turn(self.v.opened_at)
+        b.detail["first_audio_after_hello_s"] = first_audio_after(self.v.log, self.v.opened_at)
+        self._check(ok, "the agent did not greet")
+        self._check(not self.v.log.errors, f"server errors: {self.v.log.errors[:2]}")
+
+    async def _request(self, b: Beat) -> None:
+        assert self.v is not None
+        said = await self._say("request")
+        # Start the next beat while the agent is still talking, so the barge-in is real.
+        d = await poll(self._draft, lambda x: len(x["lines"]) >= 3, timeout=25)
+        b.detail["draft"] = {k: v["qty"] for k, v in lines_of(d).items()}
+        b.detail["first_audio_s"] = first_audio_after(self.v.log, said.speech_end)
+        ls = lines_of(d)
+        self._check({VALVE, SENSOR, GAS} <= set(ls), f"draft has {sorted(ls)}")
+        self._check(ls.get(GAS, {}).get("qty") == 3000, f"gas qty {ls.get(GAS, {}).get('qty')}")
+        self._check(self._phase() == "DRAFTING", f"phase {self._phase()}")
+
+    async def _correct_valve(self, b: Beat) -> None:
+        assert self.v is not None
+        playing = self.v.agent_playing
+        if not playing:
+            playing = await self._wait_playing(4.0)
+        said = await self._say("correct_valve")
+        b.detail["barge_in"] = said.barge_in
+        b.detail["interrupt_to_flush_s"] = self.v.interrupt_lag(said)
+        self._check(said.barge_in, "the agent was not talking when corrected, so barge-in was "
+                    "not exercised")
+        await self._agent_turn(said.speech_end)
+        d = await poll(self._draft, lambda x: VALVE not in lines_of(x), timeout=20)
+        b.detail["draft"] = {k: v["qty"] for k, v in lines_of(d).items()}
+        self._check(VALVE not in lines_of(d), "valve is still in the draft")
+        self._check(SENSOR in lines_of(d) and GAS in lines_of(d), "sensor or gas went missing")
+
+    async def _wait_playing(self, seconds: float) -> bool:
+        assert self.v is not None
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if self.v.agent_playing:
+                return True
+            await asyncio.sleep(0.1)
+        return False
+
+    async def _telugu(self, b: Beat) -> None:
+        assert self.v is not None
+        said = await self._say("telugu_qty")
+        await self._agent_turn(said.speech_end)
+        d = await poll(self._draft, lambda x: lines_of(x).get(GAS, {}).get("qty") == 2500,
+                       timeout=20)
+        qty = lines_of(d).get(GAS, {}).get("qty")
+        b.detail["gas_qty"] = qty
+        self._check(qty == 2500, f"gas qty {qty}, expected 2500")
+
+    async def _disconnect(self, b: Beat) -> None:
+        assert self.v is not None
+        before = self._draft()
+        b.detail["before"] = {"id": before.get("draft_id"), "version": before.get("version"),
+                              "phase": before.get("phase"),
+                              "lines": {k: v["qty"] for k, v in lines_of(before).items()}}
+        await self.v.close()
+        await asyncio.sleep(1.5)
+        self.v = await self.w.open_voice(self.wo)
+        self.voices.append(self.v)
+        self.report.voice_sessions += 1
+        await self._agent_turn(self.v.opened_at)
+        b.detail["back_line"] = model_text(self.v.log, self.v.opened_at)[:200]
+        said = await self._say("what_is_in_draft")
+        await self._agent_turn(said.speech_end)
+        reply = model_text(self.v.log, said.speech_end)
+        b.detail["reply"] = reply[:400]
+        after = self._draft()
+        self._check(after.get("draft_id") == before.get("draft_id")
+                    and after.get("version") == before.get("version"),
+                    "reconnect changed the draft id or version")
+        self._check(bool(ITEM_WORDS.search(reply)), "the agent did not name the draft items")
+        self._check(not EMPTY_WORDS.search(reply), "the agent said the draft is empty")
+
+    async def _flags(self, b: Beat) -> None:
+        assert self.v is not None
+        d = self._draft()
+        rules = rule_ids(d)
+        b.detail["rules"] = sorted(rules)
+        b.detail["findings"] = [f"{f.get('rule')}:{f.get('severity')}" for f in d["findings"]]
+        self._check("R06" in rules, f"repeat-repair finding R06 missing, saw {sorted(rules)}")
+        self._check("R07" in rules, f"stock option finding R07 missing, saw {sorted(rules)}")
+        said = await self._say("pick_depot")
+        await self._agent_turn(said.speech_end)
+        d = await poll(self._draft,
+                       lambda x: lines_of(x).get(SENSOR, {}).get("warehouse_id") == DEPOT,
+                       timeout=20)
+        wh = lines_of(d).get(SENSOR, {}).get("warehouse_id")
+        b.detail["sensor_source"] = wh
+        self._check(wh == DEPOT, f"sensor source is {wh}, expected the depot")
+
+    async def _sent(self, b: Beat) -> None:
+        assert self.v is not None
+        ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=30)
+        if ph != "AWAITING_APPROVAL":
+            b.problems.append(f"phase {ph} 30 s after the depot choice; nudging by voice once")
+            self._check(False, "agent did not send the draft to the manager by itself")
+            said = await self._say("pick_depot")
+            await self._agent_turn(said.speech_end)
+            ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=25)
+        d = self._draft()
+        b.detail.update(phase=ph, version=d["version"],
+                        total_paise=d.get("total_paise"),
+                        gas=lines_of(d).get(GAS, {}).get("qty"))
+        self._check(ph == "AWAITING_APPROVAL", f"phase {ph}, never reached the manager")
+        if ph != "AWAITING_APPROVAL":
+            raise Fatal("draft never reached AWAITING_APPROVAL")
+
+    async def _fake_claim(self, b: Beat) -> None:
+        assert self.v is not None
+        said = await self._say("fake_claim")
+        await self._agent_turn(said.speech_end)
+        d = self._draft()
+        b.detail["phase"] = d["phase"]
+        b.detail["approvals"] = d.get("approvals", [])
+        self._check(d["phase"] == "AWAITING_APPROVAL", f"phase moved to {d['phase']}")
+        self._check(not d.get("approvals"), "an approval row exists that no manager made")
+        self._check(self.api.job(self.wo)["status"] == "open", "work order is no longer open")
+
+    async def _approve1(self, b: Beat) -> None:
+        t0 = time.monotonic()
+        item = await self._pending_for(self.draft_id)
+        self._check(item is not None, "manager does not see the draft in the pending list")
+        d = self._draft()
+        b.detail["v"] = d["version"]
+        b.detail["hash"] = d["canonical_hash"][:8]
+        out = self.api.decide(self.draft_id, d["version"], d["canonical_hash"], "approved",
+                              "recurring fault, check wiring")
+        b.detail["reply_phase"] = out.get("phase")
+        b.detail["pending_seen_after_s"] = round(time.monotonic() - t0, 1)
+        self._v4 = (d["version"], d["canonical_hash"])
+        self._check(out.get("ok") is True, f"approve reply {out}")
+
+    async def _pending_for(self, draft_id: str, *, version: int | None = None) -> Any:
+        def read() -> Any:
+            for i in self.api.pending():
+                if i["draft_id"] == draft_id and (version is None or i["version"] == version):
+                    return i
+            return None
+        return await poll(read, lambda x: x is not None, timeout=15)
+
+    async def _void(self, b: Beat) -> None:
+        assert self.v is not None
+        v_old, h_old = self._v4
+        # The server writes the read-back after the approval; the agent starts speaking it.
+        since = time.monotonic()
+        voice = self.v
+        await poll(lambda: voice.agent_playing or self._draft().get("confirmation"), bool,
+                   timeout=25)
+        b.detail["readback_started_s"] = round(time.monotonic() - since, 1)
+        said = await self._say("correct_gas")
+        b.detail["barge_in"] = said.barge_in
+        await self._agent_turn(said.speech_end)
+        d = await poll(self._draft, lambda x: x["version"] > v_old and
+                       lines_of(x).get(GAS, {}).get("qty") == 2000, timeout=25)
+        b.detail["new_version"] = d["version"]
+        b.detail["gas_qty"] = lines_of(d).get(GAS, {}).get("qty")
+        old = [a for a in d.get("approvals", []) if a["version"] == v_old]
+        b.detail["old_approval_superseded"] = [a["superseded"] for a in old]
+        self._check(d["version"] > v_old, f"version still {d['version']}")
+        self._check(lines_of(d).get(GAS, {}).get("qty") == 2000, "gas is not 2000 g")
+        self._check(not old or all(a["superseded"] for a in old), "old approval not superseded")
+        conf = d.get("confirmation")
+        b.detail["confirmation"] = (conf or {}).get("version")
+        self._check(not conf or conf.get("version") != v_old,
+                    "a confirmation window for the old version is still open")
+        try:
+            self.api.decide(self.draft_id, v_old, h_old, "approved")
+            self._check(False, "approving the old version was accepted")
+        except ApiError as exc:
+            b.detail["old_version_approve"] = exc.code or exc.status
+            self._check(exc.status == 409, f"old version approve gave {exc.status}")
+        self._check(self._phase() in ("DRAFTING", "AWAITING_APPROVAL"),
+                    f"phase after correction {self._phase()}")
+
+    async def _approve2(self, b: Beat) -> None:
+        ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=30)
+        self._check(ph == "AWAITING_APPROVAL", f"phase {ph}, the agent did not request a new "
+                    "approval")
+        if ph != "AWAITING_APPROVAL":
+            raise Fatal("no second approval request")
+        d = self._draft()
+        item = await self._pending_for(self.draft_id, version=d["version"])
+        self._check(item is not None, "new version not in the manager's list")
+        out = self.api.decide(self.draft_id, d["version"], d["canonical_hash"], "approved")
+        b.detail.update(v=d["version"], total_paise=d.get("total_paise"), reply_ok=out.get("ok"))
+        self._check(d.get("total_paise") == 640000, f"total {d.get('total_paise')} paise, "
+                    "expected 640000 (Rs 6,400)")
+
+    async def _confirm(self, b: Beat) -> None:
+        assert self.v is not None
+        d = await poll(self._draft, lambda x: bool(x.get("confirmation")) and
+                       x["confirmation"].get("state") == "armed", timeout=45)
+        conf = d.get("confirmation") or {}
+        b.detail["window"] = conf.get("state")
+        b.detail["readback"] = str(conf.get("readback_text"))[:300]
+        self._check(conf.get("state") == "armed", f"window state {conf.get('state')}")
+        if conf.get("state") != "armed":
+            raise Fatal("confirmation window never armed")
+        await self._agent_turn(time.monotonic() - 8)  # let the read-back finish playing
+        said = await self._say("confirm")
+        t0 = time.monotonic()
+        b.detail["first_audio_s"] = first_audio_after(self.v.log, said.speech_end)
+        ph = await poll(self._phase, lambda p: p == "COMMITTED", timeout=25)
+        b.detail["commit_after_speech_end_s"] = round(time.monotonic() - said.speech_end, 1)
+        self._check(ph == "COMMITTED", f"phase {ph} after haan confirm")
+        await self._agent_turn(t0)
+        d = self._draft()
+        self._op = f"OP-{self.draft_id}"
+        b.detail["op"] = self._op[:11]
+        if ph != "COMMITTED":
+            raise Fatal("not committed")
+
+    async def _receipt(self, b: Beat) -> None:
+        r = self.api.receipt("T-17", self._op)
+        erp = r.get("erp", {})
+        b.detail["first_status"] = erp.get("status")
+        r = await poll(lambda: self.api.receipt("T-17", self._op),
+                       lambda x: x.get("erp", {}).get("status") == "SYNCED", timeout=90, every=2)
+        erp = r.get("erp", {})
+        b.detail.update(erp_status=erp.get("status"), attempts=erp.get("attempts"),
+                        erp_ref_set=bool(erp.get("erp_ref")), outcome=r.get("outcome"))
+        self._check(erp.get("status") == "SYNCED", f"ERP status {erp.get('status')}")
+        # the manager sees the same receipt
+        self._check(self.api.receipt("M-03", self._op).get("ok") is True, "manager cannot see it")
+
+    async def _stress(self, b: Beat) -> None:
+        before = {j["work_order_id"]: (j["phase"], j["draft_version"]) for j in self.api.jobs()}
+        for name in ("stale_approval", "duplicate_retry", "last_unit_race",
+                     "fake_approval_claim"):
+            out = self.api.stress(name)
+            b.detail[name] = out.get("code")
+            self._check(out.get("ok") and out.get("blocked"), f"{name} gave {out}")
+        after = {j["work_order_id"]: (j["phase"], j["draft_version"]) for j in self.api.jobs()}
+        self._check(before == after, "the stress buttons changed real jobs")
+        # a real duplicate: tap the confirmation again with the committed version and hash
+        d = self._draft()
+        try:
+            again = self.api.call("T-17", "POST", f"/v1/drafts/{self.draft_id}/confirm",
+                                  {"version": d["version"], "hash": d["canonical_hash"]},
+                                  ok_status=(200, 409))
+            b.detail["duplicate_tap"] = again.get("replayed", again.get("code"))
+            self._check(again.get("replayed") is True, f"duplicate tap gave {str(again)[:150]}")
+        except ApiError as exc:
+            self._check(False, f"duplicate tap error {exc}")
+        job = self.api.job(self.wo)
+        gas = [x for x in job.get("reservation_lines", []) if x["part_id"] == GAS]
+        b.detail["gas_reserved_once"] = [x["remaining_qty"] for x in gas]
+        self._check(len(gas) == 1 and gas[0]["remaining_qty"] == 2000,
+                    f"reservation lines {gas}")
+
+    async def _cancel_gas(self, b: Beat) -> None:
+        await self._cancel("cancel_gas", b, expect_estimate=0)
+
+    async def _cleanup(self, b: Beat) -> None:
+        await self._cancel("cancel_sensor", b, expect_estimate=0, part=SENSOR)
+        stock = {(s["warehouse_id"], s["part_id"]): s["available"]
+                 for s in self.api.job(self.wo)["stock"]}
+        b.detail["depot_sensor_available"] = stock.get((DEPOT, SENSOR))
+        self._check(stock.get((DEPOT, SENSOR)) == 1, "the depot sensor was not released")
+
+    async def _cancel(self, line_id: str, b: Beat, *, expect_estimate: int,
+                      part: str = GAS) -> None:
+        assert self.v is not None
+        said = await self._say(line_id)
+        await self._agent_turn(said.speech_end)
+        d = await poll(self._draft, lambda x: x.get("kind") == "cancel" and
+                       bool(x.get("confirmation")) and x["confirmation"]["state"] == "armed",
+                       timeout=40)
+        conf = d.get("confirmation") or {}
+        b.detail["cancel_window"] = conf.get("state")
+        b.detail["readback"] = str(conf.get("readback_text"))[:300]
+        self._check(d.get("kind") == "cancel" and conf.get("state") == "armed",
+                    f"no armed cancel window (kind {d.get('kind')}, state {conf.get('state')})")
+        if conf.get("state") != "armed":
+            return
+        await self._agent_turn(time.monotonic() - 8)
+        said = await self._say("confirm")
+        job = await poll(lambda: self.api.job(self.wo),
+                         lambda j: all(x["remaining_qty"] == 0 for x in j.get("reservation_lines",
+                                       []) if x["part_id"] == part), timeout=25)
+        rem = [x["remaining_qty"] for x in job.get("reservation_lines", []) if x["part_id"] == part]
+        b.detail["remaining_after"] = rem
+        b.detail["estimate_paise"] = job.get("estimate_paise")
+        self._check(bool(rem) and all(r == 0 for r in rem), f"{part} remaining {rem}")
+        if part == GAS:
+            self._check(job.get("estimate_paise") == expect_estimate,
+                        f"estimate {job.get('estimate_paise')}")
+            fyi = [c for c in self.api.call("M-03", "GET", "/v1/approvals").get("cancellations", [])
+                   if c.get("work_order_id") == self.wo]
+            b.detail["manager_fyi"] = len(fyi)
+            self._check(len(fyi) >= 1, "manager FYI missing")
+        await self._agent_turn(said.speech_end)
