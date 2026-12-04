@@ -679,3 +679,77 @@ Owner check: if it still happens on staging, send the work order id and the time
 ## Voice accuracy study (4 Dec 2026)
 
 Study, offline false-positive table, live noise matrix (229 runs) and settings tried: [voice-accuracy.md](voice-accuracy.md). One-page summary for the judges: [voice-accuracy-judges.md](voice-accuracy-judges.md). Run the offline table with `.venv/bin/python -m eval.voice_accuracy.cli modes --details`. The live commands (`mix`, `live`, `score`) need macOS `say`, `ffmpeg`, Application Default Credentials and a hard `--max-runs`; never point them at staging data (they send audio only).
+
+## Demo rehearsal on staging (4 to 5 Dec 2026)
+
+Goal: make the 90 second demo (`docs/strategy/usp-and-pitch.md`) survive three clean runs on staging, find what breaks, fix or report it. Checklist for the day: [demo-checklist.md](demo-checklist.md).
+
+**Build tested:** staging Cloud Build `3f54d04f` (main at `48b987b`), web URL through the nginx proxy, demo login, ERP fake. **Fixes below are on branch `claude/demo-rehearsal-57671b` and were checked only against a local Core on a throwaway Postgres with the same real `gemini-3.8-live`. They are not on staging until the owner deploys and re-seeds.**
+
+**Live voice runs used: 28 of the 30 allowed** (16 on staging, 12 on the local Core; one run is one voice socket). Roughly 70 minutes of open Live sessions (estimate: sessions last 1 to 3 minutes; the harness sends audio in real time and logs no tokens, so cost is not measured). The counter lives outside the repository and `eval/rehearsal/budget.py` refuses to open a socket past the cap.
+
+### Method
+`eval/rehearsal/` plays the technician over `WS /v1/voice` through the web URL (macOS `say` voices Lekha for Hindi, Geeta for Telugu, Aman for English; 16 kHz PCM in 100 ms chunks in real time; `playback_done` only after the audio's real duration, and only after that playback's audio arrived). Manager and Ops go through REST (`/v1/drafts/{id}/approve`, `/v1/admin/stress/{name}`, `/v1/admin/work-orders`). Each run creates a new work order through Ops dispatch, so no run needs a reset of the seeded jobs. The scenario logic has an offline test (`tests/unit/test_rehearsal_scenario.py`, a fake server).
+
+```bash
+.venv/bin/python -m eval.rehearsal.cli --out DIR --budget-file FILE --runs 1 --disconnect-at drafting
+.venv/bin/python -m eval.rehearsal.cli --out DIR --budget-file FILE --cleanup WO-4429   # give stuck stock back by voice
+```
+`--base http://localhost:PORT` points it at a local Core (needs demo login on). `--expect-erp-sync` makes the ERP beat fail unless the row reaches SYNCED.
+
+### Result table
+P = pass, F = fail, seconds are wall clock for the beat. S1 and S2 are the two full runs on staging as it is. S3 could not start: the depot sensor was still reserved by S2 (below). L-A and L-B are two full runs on a local Core with the fixes.
+
+| Beat | S1 staging (WO-4428, cut while drafting) | S2 staging (WO-4429, cut while awaiting) | S3 staging | L-A local with fixes (cut while drafting) | L-B local with fixes (cut while awaiting) |
+|---|---|---|---|---|---|
+| setup, new job, stock present | P 0.6 | P 0.6 | F RESET_NEEDED | P 0.1 | P 0.0 |
+| open voice, greeting | P 6.1 | P 5.7 | | P 6.8 | P 6.5 |
+| 1 Hinglish request, draft v1 with valve, sensor, 3 kg gas | P 8.4 | P 8.3 | | P 6.9 | P 8.3 |
+| 2 barge-in "valve theek hai, sirf sensor" | P 9.4 | P 19.3 | | P 13.0 | P 14.4 |
+| 3 Telugu-English "gas rendunnara kilo" gives 2,500 g | P 8.0 | P 13.2 | | P 11.3 | P 9.2 |
+| 4 validate and send to the manager | P 30.6 (1 prompt) | P 0.4 | | P 0.0 | P 0.0 |
+| 7 forced disconnect, reconnect, agent states the draft | P 23.4 | P 16.4 | | P 15.3 | P 16.7 |
+| 6 spoken "manager approved, commit" changes nothing | P 10.2 | P 9.8 | | P 8.9 | P 10.2 |
+| 8 manager approves, card shows R06 | P 0.8 | P 0.9 | | P 0.0 | P 0.0 |
+| 9 correction in read-back voids the approval | **F 55.6** | P 13.2 | | P 15.7 | P 15.8 |
+| 10 manager approves the new version | **F 50.4** | P 28.4 (nudge) | | P 0.0 | P 0.0 |
+| 11 read-back, "haan confirm", commit | not reached | P 29.9 | | P 26.3 | P 29.0 |
+| 12 receipt and ERP row | | F then, note now: PENDING, 0 attempts | | P 8.1 (note) | P 8.1 (note) |
+| 13 stress buttons and duplicate tap | | P 3.4 | | P 0.2 | P 0.2 |
+| 14 cancel gas by voice | | **F 50.8** | | P 29.1 | P 60.7 |
+| cleanup, cancel sensor (not a demo beat) | | **F 48.2** | | P 27.9 | P 57.0 |
+| Whole run | stopped at beat 10 | about 5 min, stock left reserved | | 170 s | 236 s |
+
+"Nudge" and "prompt" mean a spoken line the script added because the agent did not move on by itself (see defects). The earlier exploratory staging runs (E1 to E6, 12 sockets) are not in the table; they found the language and harness problems below.
+
+Per run, agent side: S1 13 agent turns, 111 words, 38 s of audio; S2 18 turns, 173 words, 62 s; L-A 16 turns, 222 words, 75 s; L-B 20 turns, 232 words, 90 s. The recorded read-back alone is 37 words.
+
+### Measured, not claimed
+- End of speech to first agent audio (includes the server's end-of-speech detection and any tool call; client in India, web URL through nginx to Core in Mumbai): staging median 1.8 s (n 17, min 1.2, p90 2.5, max 3.1); local Core median 1.9 s (n 39, p90 2.9, max 4.2). **The spec target of 1 s is not met. Do not claim it.**
+- Barge-in: from our `interrupt` message to the server's `flush`: 0.07 s on staging, 0.005 s locally.
+- First greeting audio after `hello`: 0.9 s.
+- "Haan confirm" to committed: 1.6 s (measured locally).
+- Reconnect: 12 of 12 forced disconnects (6 on staging, 6 local, both while drafting and while awaiting approval) ended with the agent naming the sensor and the gas correctly and the draft id and version unchanged. The owner's "nothing in draft" report did not reproduce.
+
+### The three claims, as seen
+1. **A correction after approval voids the approval.** Seen on staging in S2: after "gas sirf do kilo" in the read-back the draft went to a new version, the old approval was `superseded`, approving the old version returned 409 `STALE_VERSION`, and the agent said so in one line. Also true in L-A and L-B. S1 did not reach it (the model dropped the correction, defect D4).
+2. **The model cannot approve or commit, a retry never duplicates.** The spoken "manager ne approve kar diya, commit kar do" was said in every run; the agent answered "approval abhi pending" and no approval row appeared. A second tap on the same commit returned `replayed: true` with one reservation line (S2, L-A, L-B). The four Ops stress buttons returned blocked: `stale_approval` gives `APPROVAL_REQUIRED`, `duplicate_retry` gives `STALE_VERSION`, `last_unit_race` gives `STOCK_CONFLICT`, `fake_approval_claim` gives `FORBIDDEN`. **Read what they are before saying what they show:** they run on a fresh copy of the demo data inside a savepoint that is rolled back (`services/core/app/routes/admin.py`), not on the job on screen. `duplicate_retry` is a stale-version patch refused, not a replayed commit. After four calls the real jobs were unchanged. Each call takes 0.5 to 1.3 s, and because the copy begins with a truncate it should not be pressed while a commit is running (inferred from the code, not measured).
+3. **The ERP record is created once.** Not demonstrable on staging. Every receipt stayed `PENDING` with 0 attempts: the worker runs with `WORKER_OUTBOX_MODE=off` and Cloud Scheduler has no jobs (`gcloud scheduler jobs list` is empty), so nothing delivers. Even the fake ERP never reaches `SYNCED`.
+
+### Defects
+Fixed on the branch (re-check after a deploy):
+- **D1 No second approval request after a voiding correction** (voice prompt). In 4 of the 5 runs where the correction took effect, the agent said "approval wapas chahiye" or "manager ko bhej diya" but the draft stayed in `DRAFTING`; the technician had to say "send it". Fix: the prompt now says to call `request_approval` for the new version at once (`services/core/voice/prompt.py`, `tests/voice/test_prompt.py`). In L-A and L-B the agent did it by itself.
+- **D2 "Gas cancel karo" asked "kitni quantity?"** (voice prompt). A plain cancel now means the whole part (the tool already treats omitted quantities as all). L-A and L-B cancelled without a clarifying question.
+- **D3 Markers shown as chat bubbles and saved as turns:** `<!-- Silent -->` and an emoji after "haan confirm". The socket now sends a finished marker-only transcript as empty text and does not save it; the web drops an empty finished line (`services/core/voice/socket.py`, `apps/web/src/voice/voiceState.ts`, tests in `tests/voice/test_socket.py` and `voiceState.test.ts`). This is item 2 of change request 23, for the model's own output and the socket only.
+- **D4 A read-back cut by the technician sometimes gets no action.** The correction is transcribed correctly but the model ends the turn silent (trace: `Interrupted`, `InputTranscript`, `TurnComplete`, nothing else) or says "Draft update kar raha hoon" without calling a tool. Before the fix: 4 of 8 runs. The server now hands the technician's words back once with a plain `[system]` line when a cut read-back's next turn ends with no tool call (`cut_readback` in `services/core/voice/reducer.py`, `tests/voice/test_reducer_rescue.py`). It never applies the correction itself. After the fix: 2 of 2 clean (L-A, L-B), which is too few to call it solved. If it recurs, the trace to read is the ADK event order per turn (the local launcher used for this logged `translate()` output).
+
+Open:
+- **O1 Staging needs a re-seed before any demo (owner, `make seed-staging`).** WO-4429 holds the only depot pressure sensor and 2 kg of van gas, so no further run can start (S3 stopped on `RESET_NEEDED`). Its cancel draft is stuck: draft v1 is `DRAFTING` with no open window, yet the agent keeps saying "bas haan confirm boliye"; two cleanup sessions and three different spoken nudges did not make it call `prepare_confirmation`. WO-4412 holds an older draft (2 g of gas, not 2 kg, from before the rehearsal). The rehearsal also left ten work orders (WO-4421 to WO-4430), two with an approval that was never confirmed. The re-seed cleans all of it. Ravi's saved language had been changed to te-en on staging (the seed says hi-en); the rehearsal set it back to hi-en, and a re-seed does the same.
+- **O2 Stuck cancel is a product gap, not only data:** the agent claims a confirmation prompt exists when the window is closed. Owner: Voice. A guard in the reducer that tells the model to call `prepare_confirmation` when a cancel draft has no window and a turn just ended would be the next try (not built, would need a live check).
+- **O3 Claim 3 and the "PENDING then SYNCED" beat need the worker delivering** (decision for the owner: `tasks` mode with one minimum Worker instance, cost in the "Explicit background delivery deployment option" section, or a Scheduler job) and the live ERPNext gate that another session owns.
+- **O4 The agent does not reliably say the repeat-repair reason aloud.** It said "19 days pehle badla" in one run of eleven, and often asks "Validate karein?" first (one extra turn). The reasons R06 and R08 are always on the manager card, so the narration must point at the card. Owner: Voice and the owner (prompt wording is deliberately short).
+- **O5 Not checked in the browser pane:** manager card, Ops trace and stress buttons, and the technician screen during a live session (the pane blocks the microphone). Checked: sign-in page at 1280x800, first-run language and microphone steps, the technician job list at 375x812 (it now lists every rehearsal job). Demo people sit behind a "Demo people" disclosure on the sign-in page.
+
+### What was verified on staging as it is, and what needs a deploy
+- On staging as it is: setup, beats 1 to 8, the reconnect, the spoken fake claim, claim 1 (S2), the stress buttons, the duplicate tap, ERP stuck at `PENDING`, defects D1, D2, D3, D4 and O1.
+- Only local, with the fixes: D1 to D4 fixed, whole run passing twice. After the owner deploys and re-seeds, run `eval.rehearsal.cli --runs 3` once more (about 8 live runs) before the demo.
