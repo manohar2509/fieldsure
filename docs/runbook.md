@@ -873,3 +873,6 @@ Open:
 ## Live ablation arm (5 Dec 2026)
 
 `python -m eval.ablation --live [--live-reps N --live-cap 60 --only KEY ...] --json PATH`. Opt-in; `make test` never calls Gemini. Model `gemini-3.8-flash`, location `global`, Application Default Credentials. Calls are counted in `~/.fieldsure/ablation-live-budget.json` (outside the repo) and refused past the cap. The 5 Dec run used 54 of 60 calls. Results and limits: [ablation-results.md](ablation-results.md).
+
+## Voice resilience (5 Dec 2026)
+Silence policy, break matrix, race tests and the noise test: [voice-resilience.md](voice-resilience.md). Silence times come from `FIELDSURE_IDLE_NUDGE1_S`, `FIELDSURE_IDLE_NUDGE2_S`, `FIELDSURE_IDLE_PAUSE_S` and `FIELDSURE_MIC_STALL_S` (defaults 25, 60, 120, 8). Noise test: `.venv/bin/python -m eval.noise.cli plan`, then `build --out DIR`, `live --clips DIR --out FILE --budget-file FILE` (37 live connections, hard cap 40, audio only, Application Default Credentials) and `score FILE`.
