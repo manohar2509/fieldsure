@@ -104,6 +104,7 @@ describe("Ops screen", () => {
   it("runs stress checks and loads the service report", async () => {
     const fake = fakes();
     renderWith(fake, <Ops />);
+    await userEvent.click(await screen.findByText("Demo & safety checks"));
     await userEvent.click(
       await screen.findByRole("button", { name: "Old approval after a change" }),
     );
@@ -118,6 +119,7 @@ describe("Ops screen", () => {
 
   it("says what each safety check tries", async () => {
     renderWith(fakes(), <Ops />);
+    await userEvent.click(await screen.findByText("Demo & safety checks"));
     expect(
       await screen.findByText(/Uses a manager's approval after the order was changed/),
     ).toBeInTheDocument();
@@ -128,6 +130,7 @@ describe("Ops screen", () => {
     const fake = fakes();
     const reset = vi.spyOn(fake.api, "resetDemo");
     renderWith(fake, <Ops />);
+    await userEvent.click(await screen.findByText("Demo & safety checks"));
     await userEvent.click(await screen.findByRole("button", { name: "Reset demo data" }));
     const dialog = screen.getByRole("dialog", { name: "Reset demo data?" });
     expect(reset).not.toHaveBeenCalled();

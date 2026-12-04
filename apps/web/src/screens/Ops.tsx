@@ -259,61 +259,64 @@ export function Ops() {
           </div>
         )}
         {(api?.runStress || api?.resetDemo) && (
-          <div className="ops-detail">
-            {api?.runStress && (
-              <section aria-labelledby="stress-heading" className="card">
-                <h3 id="stress-heading">Safety checks</h3>
-                <p className="muted">
-                  Each button tries to break a rule. A pass means the system said no.
-                </p>
-                <ul className="check-list">
-                  {STRESS_CASES.map((item) => (
-                    <li key={item.id} className="stress-item">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStressError(null);
-                          void api
-                            .runStress?.(item.id)
-                            .then((res) => setStressResult(res))
-                            .catch((err) => setStressError(String(err)));
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                      <span className="tries muted">{item.tries}</span>
-                    </li>
-                  ))}
-                </ul>
-                {stressResult && (
-                  <p
-                    className={`banner ${stressResult.blocked ? "banner-ok" : "banner-stop"}`}
-                    role="status"
-                  >
-                    {stressSentence(stressResult)}
+          <details className="fold">
+            <summary>Demo &amp; safety checks</summary>
+            <div className="ops-detail">
+              {api?.runStress && (
+                <section aria-labelledby="stress-heading" className="card">
+                  <h3 id="stress-heading">Safety checks</h3>
+                  <p className="muted">
+                    Each button tries to break a rule. A pass means the system said no.
                   </p>
-                )}
-                {stressError && (
-                  <p className="error" role="alert">
-                    {stressError}
+                  <ul className="check-list">
+                    {STRESS_CASES.map((item) => (
+                      <li key={item.id} className="stress-item">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStressError(null);
+                            void api
+                              .runStress?.(item.id)
+                              .then((res) => setStressResult(res))
+                              .catch((err) => setStressError(String(err)));
+                          }}
+                        >
+                          {item.label}
+                        </button>
+                        <span className="tries muted">{item.tries}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {stressResult && (
+                    <p
+                      className={`banner ${stressResult.blocked ? "banner-ok" : "banner-stop"}`}
+                      role="status"
+                    >
+                      {stressSentence(stressResult)}
+                    </p>
+                  )}
+                  {stressError && (
+                    <p className="error" role="alert">
+                      {stressError}
+                    </p>
+                  )}
+                </section>
+              )}
+              {api?.resetDemo && (
+                <section className="card danger-zone" aria-labelledby="reset-heading">
+                  <h3 id="reset-heading">Demo data</h3>
+                  <p className="muted">
+                    Put every job, order and approval back to the starting demo.
                   </p>
-                )}
-              </section>
-            )}
-            {api?.resetDemo && (
-              <section className="card danger-zone" aria-labelledby="reset-heading">
-                <h3 id="reset-heading">Demo data</h3>
-                <p className="muted">
-                  Put every job, order and approval back to the starting demo.
-                </p>
-                <div className="actions">
-                  <button type="button" className="stop" onClick={() => setConfirmReset(true)}>
-                    Reset demo data
-                  </button>
-                </div>
-              </section>
-            )}
-          </div>
+                  <div className="actions">
+                    <button type="button" className="stop" onClick={() => setConfirmReset(true)}>
+                      Reset demo data
+                    </button>
+                  </div>
+                </section>
+              )}
+            </div>
+          </details>
         )}
       </div>
       {confirmReset && (
