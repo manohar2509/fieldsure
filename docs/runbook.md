@@ -675,3 +675,7 @@ Gap found and fixed:
 How to detect it next time: in Core logs a re-entry that goes wrong shows a `get_job_context` tool call right after the first turn; the first turn text starts `[system] New open job with no draft yet` while the job has a draft (this means `store.current_draft` returned nothing: look for a draft in status `cancelled` or `superseded`, or a draft on another work order); or `[system] Reconnected` (renewal) with no `Current draft items`.
 
 Owner check: if it still happens on staging, send the work order id and the time. The first-turn text and the draft rows decide at once whether the server or the model is at fault. Staging runs an older build than this branch, so test again after the deploy.
+
+## Voice accuracy study (4 Dec 2026)
+
+Study, offline false-positive table, live noise matrix (229 runs) and settings tried: [voice-accuracy.md](voice-accuracy.md). One-page summary for the judges: [voice-accuracy-judges.md](voice-accuracy-judges.md). Run the offline table with `.venv/bin/python -m eval.voice_accuracy.cli modes --details`. The live commands (`mix`, `live`, `score`) need macOS `say`, `ffmpeg`, Application Default Credentials and a hard `--max-runs`; never point them at staging data (they send audio only).

@@ -39,3 +39,27 @@ def test_a_quantity_that_disagrees_with_the_speech_asks_for_clarification(rt, ph
     rt.last_utterance = phrase
     message = _spoken_quantity_conflict(rt, None, quantities)
     assert message is not None and "RF-410A" in message
+
+
+# ---- magnitude check (change request 23, item 1) ----
+
+from services.core.voice.tools import _magnitude_conflict  # noqa: E402
+
+
+@pytest.fixture()
+def catalogue(monkeypatch):
+    monkeypatch.setattr("services.core.voice.tools.store.load_parts", lambda conn: {
+        "RF-410A": SimpleNamespace(unit="g", min_qty=1, max_qty=6000),
+        "PT-01": SimpleNamespace(unit="pc", min_qty=1, max_qty=4)})
+
+
+@pytest.mark.parametrize("quantities", [{"RF-410A": 2500}, {"RF-410A": 50}, {"PT-01": 1},
+                                        {"RF-410A": 6000}, {"UNKNOWN": 1}, {"RF-410A": 7001}])
+def test_ordinary_quantities_and_plain_range_errors_are_left_alone(catalogue, quantities):
+    assert _magnitude_conflict(None, quantities) is None  # 7001 has no twin: R03 answers
+
+
+@pytest.mark.parametrize("quantities,hint", [({"RF-410A": 1}, "1000"), ({"RF-410A": 25000}, "2500")])
+def test_implausible_quantities_ask_with_the_likely_alternative(catalogue, quantities, hint):
+    message = _magnitude_conflict(None, quantities)
+    assert message is not None and hint in message

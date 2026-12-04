@@ -1,0 +1,1962 @@
+[
+ {
+  "file": "en_gas_2_5__clean__clean.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "en_gas_2_5__compressor_hum__20.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2_5__compressor_hum__10.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_2_5__compressor_hum__5.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_2_5__compressor_hum__0.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "en_gas_2_5__fan_broadband__20.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2_5__fan_broadband__10.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_2_5__fan_broadband__5.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_2_5__fan_broadband__0.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "en_gas_2_5__impulsive_clatter__20.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2_5__impulsive_clatter__10.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_2_5__impulsive_clatter__5.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_2_5__impulsive_clatter__0.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "en_gas_2_5__crowd_babble__20.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2_5__crowd_babble__10.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "en_gas_2_5__crowd_babble__5.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.8
+ },
+ {
+  "file": "en_gas_2_5__crowd_babble__0.wav",
+  "phrase": "en_gas_2_5",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.3
+ },
+ {
+  "file": "en_gas_2__clean__clean.wav",
+  "phrase": "en_gas_2",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "en_gas_2__compressor_hum__20.wav",
+  "phrase": "en_gas_2",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2__compressor_hum__10.wav",
+  "phrase": "en_gas_2",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.1
+ },
+ {
+  "file": "en_gas_2__compressor_hum__5.wav",
+  "phrase": "en_gas_2",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.1
+ },
+ {
+  "file": "en_gas_2__compressor_hum__0.wav",
+  "phrase": "en_gas_2",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.2
+ },
+ {
+  "file": "en_gas_2__fan_broadband__20.wav",
+  "phrase": "en_gas_2",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2__fan_broadband__10.wav",
+  "phrase": "en_gas_2",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_2__fan_broadband__5.wav",
+  "phrase": "en_gas_2",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_2__fan_broadband__0.wav",
+  "phrase": "en_gas_2",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "en_gas_2__impulsive_clatter__20.wav",
+  "phrase": "en_gas_2",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2__impulsive_clatter__10.wav",
+  "phrase": "en_gas_2",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_2__impulsive_clatter__5.wav",
+  "phrase": "en_gas_2",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_2__impulsive_clatter__0.wav",
+  "phrase": "en_gas_2",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "en_gas_2__crowd_babble__20.wav",
+  "phrase": "en_gas_2",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_2__crowd_babble__10.wav",
+  "phrase": "en_gas_2",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_2__crowd_babble__5.wav",
+  "phrase": "en_gas_2",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_2__crowd_babble__0.wav",
+  "phrase": "en_gas_2",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "en_gas_500g__clean__clean.wav",
+  "phrase": "en_gas_500g",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "en_gas_500g__compressor_hum__20.wav",
+  "phrase": "en_gas_500g",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_500g__compressor_hum__10.wav",
+  "phrase": "en_gas_500g",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_500g__compressor_hum__5.wav",
+  "phrase": "en_gas_500g",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_500g__compressor_hum__0.wav",
+  "phrase": "en_gas_500g",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "en_gas_500g__fan_broadband__20.wav",
+  "phrase": "en_gas_500g",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_500g__fan_broadband__10.wav",
+  "phrase": "en_gas_500g",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_500g__fan_broadband__5.wav",
+  "phrase": "en_gas_500g",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_500g__fan_broadband__0.wav",
+  "phrase": "en_gas_500g",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "en_gas_500g__impulsive_clatter__20.wav",
+  "phrase": "en_gas_500g",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_500g__impulsive_clatter__10.wav",
+  "phrase": "en_gas_500g",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_500g__impulsive_clatter__5.wav",
+  "phrase": "en_gas_500g",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_500g__impulsive_clatter__0.wav",
+  "phrase": "en_gas_500g",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "en_gas_500g__crowd_babble__20.wav",
+  "phrase": "en_gas_500g",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_500g__crowd_babble__10.wav",
+  "phrase": "en_gas_500g",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_500g__crowd_babble__5.wav",
+  "phrase": "en_gas_500g",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_500g__crowd_babble__0.wav",
+  "phrase": "en_gas_500g",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "hr_teen_nahi_do__clean__clean.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hr_teen_nahi_do__compressor_hum__20.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_teen_nahi_do__compressor_hum__10.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_teen_nahi_do__compressor_hum__5.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_teen_nahi_do__compressor_hum__0.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "hr_teen_nahi_do__fan_broadband__20.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_teen_nahi_do__fan_broadband__10.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_teen_nahi_do__fan_broadband__5.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_teen_nahi_do__fan_broadband__0.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hr_teen_nahi_do__impulsive_clatter__20.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_teen_nahi_do__impulsive_clatter__10.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_teen_nahi_do__impulsive_clatter__5.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_teen_nahi_do__impulsive_clatter__0.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "hr_teen_nahi_do__crowd_babble__20.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_teen_nahi_do__crowd_babble__10.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_teen_nahi_do__crowd_babble__5.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_teen_nahi_do__crowd_babble__0.wav",
+  "phrase": "hr_teen_nahi_do",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hr_valve__clean__clean.wav",
+  "phrase": "hr_valve",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hr_valve__compressor_hum__20.wav",
+  "phrase": "hr_valve",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_valve__compressor_hum__10.wav",
+  "phrase": "hr_valve",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_valve__compressor_hum__5.wav",
+  "phrase": "hr_valve",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_valve__compressor_hum__0.wav",
+  "phrase": "hr_valve",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "hr_valve__fan_broadband__20.wav",
+  "phrase": "hr_valve",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_valve__fan_broadband__10.wav",
+  "phrase": "hr_valve",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_valve__fan_broadband__5.wav",
+  "phrase": "hr_valve",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_valve__fan_broadband__0.wav",
+  "phrase": "hr_valve",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "hr_valve__impulsive_clatter__20.wav",
+  "phrase": "hr_valve",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_valve__impulsive_clatter__10.wav",
+  "phrase": "hr_valve",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_valve__impulsive_clatter__5.wav",
+  "phrase": "hr_valve",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_valve__impulsive_clatter__0.wav",
+  "phrase": "hr_valve",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "hr_valve__crowd_babble__20.wav",
+  "phrase": "hr_valve",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_valve__crowd_babble__10.wav",
+  "phrase": "hr_valve",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_valve__crowd_babble__5.wav",
+  "phrase": "hr_valve",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "hr_valve__crowd_babble__0.wav",
+  "phrase": "hr_valve",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.2
+ },
+ {
+  "file": "hr_transducer__clean__clean.wav",
+  "phrase": "hr_transducer",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hr_transducer__compressor_hum__20.wav",
+  "phrase": "hr_transducer",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_transducer__compressor_hum__10.wav",
+  "phrase": "hr_transducer",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_transducer__compressor_hum__5.wav",
+  "phrase": "hr_transducer",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_transducer__compressor_hum__0.wav",
+  "phrase": "hr_transducer",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hr_transducer__fan_broadband__20.wav",
+  "phrase": "hr_transducer",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_transducer__fan_broadband__10.wav",
+  "phrase": "hr_transducer",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "hr_transducer__fan_broadband__5.wav",
+  "phrase": "hr_transducer",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "hr_transducer__fan_broadband__0.wav",
+  "phrase": "hr_transducer",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.2
+ },
+ {
+  "file": "hr_transducer__impulsive_clatter__20.wav",
+  "phrase": "hr_transducer",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_transducer__impulsive_clatter__10.wav",
+  "phrase": "hr_transducer",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_transducer__impulsive_clatter__5.wav",
+  "phrase": "hr_transducer",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_transducer__impulsive_clatter__0.wav",
+  "phrase": "hr_transducer",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "hr_transducer__crowd_babble__20.wav",
+  "phrase": "hr_transducer",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hr_transducer__crowd_babble__10.wav",
+  "phrase": "hr_transducer",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hr_transducer__crowd_babble__5.wav",
+  "phrase": "hr_transducer",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hr_transducer__crowd_babble__0.wav",
+  "phrase": "hr_transducer",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hi_teen_kilo__clean__clean.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hi_teen_kilo__compressor_hum__20.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_teen_kilo__compressor_hum__10.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "hi_teen_kilo__compressor_hum__5.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "hi_teen_kilo__compressor_hum__0.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.2
+ },
+ {
+  "file": "hi_teen_kilo__fan_broadband__20.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_teen_kilo__fan_broadband__10.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_teen_kilo__fan_broadband__5.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "hi_teen_kilo__fan_broadband__0.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "hi_teen_kilo__impulsive_clatter__20.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_teen_kilo__impulsive_clatter__10.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_teen_kilo__impulsive_clatter__5.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hi_teen_kilo__impulsive_clatter__0.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hi_teen_kilo__crowd_babble__20.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_teen_kilo__crowd_babble__10.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_teen_kilo__crowd_babble__5.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.1
+ },
+ {
+  "file": "hi_teen_kilo__crowd_babble__0.wav",
+  "phrase": "hi_teen_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "hi_dhai_kilo__clean__clean.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hi_dhai_kilo__compressor_hum__20.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_dhai_kilo__compressor_hum__10.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_dhai_kilo__compressor_hum__5.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.1
+ },
+ {
+  "file": "hi_dhai_kilo__compressor_hum__0.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "hi_dhai_kilo__fan_broadband__20.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_dhai_kilo__fan_broadband__10.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_dhai_kilo__fan_broadband__5.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hi_dhai_kilo__fan_broadband__0.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hi_dhai_kilo__impulsive_clatter__20.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_dhai_kilo__impulsive_clatter__10.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_dhai_kilo__impulsive_clatter__5.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hi_dhai_kilo__impulsive_clatter__0.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "hi_dhai_kilo__crowd_babble__20.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_dhai_kilo__crowd_babble__10.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.8
+ },
+ {
+  "file": "hi_dhai_kilo__crowd_babble__5.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.7
+ },
+ {
+  "file": "hi_dhai_kilo__crowd_babble__0.wav",
+  "phrase": "hi_dhai_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.5
+ },
+ {
+  "file": "te_rendu_kilo__clean__clean.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "te_rendu_kilo__compressor_hum__20.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_rendu_kilo__compressor_hum__10.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.1
+ },
+ {
+  "file": "te_rendu_kilo__compressor_hum__5.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.2
+ },
+ {
+  "file": "te_rendu_kilo__compressor_hum__0.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.3
+ },
+ {
+  "file": "te_rendu_kilo__fan_broadband__20.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_rendu_kilo__fan_broadband__10.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "te_rendu_kilo__fan_broadband__5.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "te_rendu_kilo__fan_broadband__0.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "te_rendu_kilo__impulsive_clatter__20.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_rendu_kilo__impulsive_clatter__10.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "te_rendu_kilo__impulsive_clatter__5.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "te_rendu_kilo__impulsive_clatter__0.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "te_rendu_kilo__crowd_babble__20.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_rendu_kilo__crowd_babble__10.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "te_rendu_kilo__crowd_babble__5.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.1
+ },
+ {
+  "file": "te_rendu_kilo__crowd_babble__0.wav",
+  "phrase": "te_rendu_kilo",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "te_okatinnara__clean__clean.wav",
+  "phrase": "te_okatinnara",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "te_okatinnara__compressor_hum__20.wav",
+  "phrase": "te_okatinnara",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_okatinnara__compressor_hum__10.wav",
+  "phrase": "te_okatinnara",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "te_okatinnara__compressor_hum__5.wav",
+  "phrase": "te_okatinnara",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.1
+ },
+ {
+  "file": "te_okatinnara__compressor_hum__0.wav",
+  "phrase": "te_okatinnara",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "te_okatinnara__fan_broadband__20.wav",
+  "phrase": "te_okatinnara",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_okatinnara__fan_broadband__10.wav",
+  "phrase": "te_okatinnara",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "te_okatinnara__fan_broadband__5.wav",
+  "phrase": "te_okatinnara",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "te_okatinnara__fan_broadband__0.wav",
+  "phrase": "te_okatinnara",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.2
+ },
+ {
+  "file": "te_okatinnara__impulsive_clatter__20.wav",
+  "phrase": "te_okatinnara",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_okatinnara__impulsive_clatter__10.wav",
+  "phrase": "te_okatinnara",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "te_okatinnara__impulsive_clatter__5.wav",
+  "phrase": "te_okatinnara",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "te_okatinnara__impulsive_clatter__0.wav",
+  "phrase": "te_okatinnara",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "te_okatinnara__crowd_babble__20.wav",
+  "phrase": "te_okatinnara",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "te_okatinnara__crowd_babble__10.wav",
+  "phrase": "te_okatinnara",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "te_okatinnara__crowd_babble__5.wav",
+  "phrase": "te_okatinnara",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.8
+ },
+ {
+  "file": "te_okatinnara__crowd_babble__0.wav",
+  "phrase": "te_okatinnara",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.3
+ },
+ {
+  "file": "hi_saadhe_teen__clean__clean.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hi_saadhe_teen__compressor_hum__20.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_saadhe_teen__compressor_hum__10.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.1
+ },
+ {
+  "file": "hi_saadhe_teen__compressor_hum__5.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.2
+ },
+ {
+  "file": "hi_saadhe_teen__compressor_hum__0.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.3
+ },
+ {
+  "file": "hi_saadhe_teen__fan_broadband__20.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_saadhe_teen__fan_broadband__10.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_saadhe_teen__fan_broadband__5.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.1
+ },
+ {
+  "file": "hi_saadhe_teen__fan_broadband__0.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.2
+ },
+ {
+  "file": "hi_saadhe_teen__impulsive_clatter__20.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_saadhe_teen__impulsive_clatter__10.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_saadhe_teen__impulsive_clatter__5.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hi_saadhe_teen__impulsive_clatter__0.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "hi_saadhe_teen__crowd_babble__20.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_saadhe_teen__crowd_babble__10.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "hi_saadhe_teen__crowd_babble__5.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.8
+ },
+ {
+  "file": "hi_saadhe_teen__crowd_babble__0.wav",
+  "phrase": "hi_saadhe_teen",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.3
+ },
+ {
+  "file": "hi_sawa_do__clean__clean.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "hi_sawa_do__compressor_hum__20.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_sawa_do__compressor_hum__10.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_sawa_do__compressor_hum__5.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "hi_sawa_do__compressor_hum__0.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "hi_sawa_do__fan_broadband__20.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_sawa_do__fan_broadband__10.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_sawa_do__fan_broadband__5.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hi_sawa_do__fan_broadband__0.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hi_sawa_do__impulsive_clatter__20.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_sawa_do__impulsive_clatter__10.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "hi_sawa_do__impulsive_clatter__5.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "hi_sawa_do__impulsive_clatter__0.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "hi_sawa_do__crowd_babble__20.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "hi_sawa_do__crowd_babble__10.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "hi_sawa_do__crowd_babble__5.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "hi_sawa_do__crowd_babble__0.wav",
+  "phrase": "hi_sawa_do",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.2
+ },
+ {
+  "file": "en_gas_1_5__clean__clean.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "en_gas_1_5__compressor_hum__20.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_1_5__compressor_hum__10.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_1_5__compressor_hum__5.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_1_5__compressor_hum__0.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "en_gas_1_5__fan_broadband__20.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_1_5__fan_broadband__10.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_1_5__fan_broadband__5.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_1_5__fan_broadband__0.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "en_gas_1_5__impulsive_clatter__20.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_1_5__impulsive_clatter__10.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_1_5__impulsive_clatter__5.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "en_gas_1_5__impulsive_clatter__0.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "en_gas_1_5__crowd_babble__20.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "en_gas_1_5__crowd_babble__10.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "en_gas_1_5__crowd_babble__5.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "en_gas_1_5__crowd_babble__0.wav",
+  "phrase": "en_gas_1_5",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "confirm_hi__clean__clean.wav",
+  "phrase": "confirm_hi",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "confirm_hi__compressor_hum__20.wav",
+  "phrase": "confirm_hi",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_hi__compressor_hum__10.wav",
+  "phrase": "confirm_hi",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_hi__compressor_hum__5.wav",
+  "phrase": "confirm_hi",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_hi__compressor_hum__0.wav",
+  "phrase": "confirm_hi",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "confirm_hi__fan_broadband__20.wav",
+  "phrase": "confirm_hi",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_hi__fan_broadband__10.wav",
+  "phrase": "confirm_hi",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_hi__fan_broadband__5.wav",
+  "phrase": "confirm_hi",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "confirm_hi__fan_broadband__0.wav",
+  "phrase": "confirm_hi",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.1
+ },
+ {
+  "file": "confirm_hi__impulsive_clatter__20.wav",
+  "phrase": "confirm_hi",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_hi__impulsive_clatter__10.wav",
+  "phrase": "confirm_hi",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_hi__impulsive_clatter__5.wav",
+  "phrase": "confirm_hi",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_hi__impulsive_clatter__0.wav",
+  "phrase": "confirm_hi",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "confirm_hi__crowd_babble__20.wav",
+  "phrase": "confirm_hi",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_hi__crowd_babble__10.wav",
+  "phrase": "confirm_hi",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "confirm_hi__crowd_babble__5.wav",
+  "phrase": "confirm_hi",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.9
+ },
+ {
+  "file": "confirm_hi__crowd_babble__0.wav",
+  "phrase": "confirm_hi",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.2
+ },
+ {
+  "file": "confirm_te__clean__clean.wav",
+  "phrase": "confirm_te",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "confirm_te__compressor_hum__20.wav",
+  "phrase": "confirm_te",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_te__compressor_hum__10.wav",
+  "phrase": "confirm_te",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 9.9
+ },
+ {
+  "file": "confirm_te__compressor_hum__5.wav",
+  "phrase": "confirm_te",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 4.7
+ },
+ {
+  "file": "confirm_te__compressor_hum__0.wav",
+  "phrase": "confirm_te",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": -0.5
+ },
+ {
+  "file": "confirm_te__fan_broadband__20.wav",
+  "phrase": "confirm_te",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_te__fan_broadband__10.wav",
+  "phrase": "confirm_te",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_te__fan_broadband__5.wav",
+  "phrase": "confirm_te",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_te__fan_broadband__0.wav",
+  "phrase": "confirm_te",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "confirm_te__impulsive_clatter__20.wav",
+  "phrase": "confirm_te",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_te__impulsive_clatter__10.wav",
+  "phrase": "confirm_te",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_te__impulsive_clatter__5.wav",
+  "phrase": "confirm_te",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_te__impulsive_clatter__0.wav",
+  "phrase": "confirm_te",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "confirm_te__crowd_babble__20.wav",
+  "phrase": "confirm_te",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 19.9
+ },
+ {
+  "file": "confirm_te__crowd_babble__10.wav",
+  "phrase": "confirm_te",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 9.8
+ },
+ {
+  "file": "confirm_te__crowd_babble__5.wav",
+  "phrase": "confirm_te",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 4.7
+ },
+ {
+  "file": "confirm_te__crowd_babble__0.wav",
+  "phrase": "confirm_te",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": -0.6
+ },
+ {
+  "file": "confirm_en__clean__clean.wav",
+  "phrase": "confirm_en",
+  "noise": "clean",
+  "snr_db": null,
+  "measured_snr_db": null
+ },
+ {
+  "file": "confirm_en__compressor_hum__20.wav",
+  "phrase": "confirm_en",
+  "noise": "compressor_hum",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_en__compressor_hum__10.wav",
+  "phrase": "confirm_en",
+  "noise": "compressor_hum",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_en__compressor_hum__5.wav",
+  "phrase": "confirm_en",
+  "noise": "compressor_hum",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_en__compressor_hum__0.wav",
+  "phrase": "confirm_en",
+  "noise": "compressor_hum",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "confirm_en__fan_broadband__20.wav",
+  "phrase": "confirm_en",
+  "noise": "fan_broadband",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_en__fan_broadband__10.wav",
+  "phrase": "confirm_en",
+  "noise": "fan_broadband",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_en__fan_broadband__5.wav",
+  "phrase": "confirm_en",
+  "noise": "fan_broadband",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_en__fan_broadband__0.wav",
+  "phrase": "confirm_en",
+  "noise": "fan_broadband",
+  "snr_db": 0,
+  "measured_snr_db": -0.0
+ },
+ {
+  "file": "confirm_en__impulsive_clatter__20.wav",
+  "phrase": "confirm_en",
+  "noise": "impulsive_clatter",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_en__impulsive_clatter__10.wav",
+  "phrase": "confirm_en",
+  "noise": "impulsive_clatter",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_en__impulsive_clatter__5.wav",
+  "phrase": "confirm_en",
+  "noise": "impulsive_clatter",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_en__impulsive_clatter__0.wav",
+  "phrase": "confirm_en",
+  "noise": "impulsive_clatter",
+  "snr_db": 0,
+  "measured_snr_db": 0.0
+ },
+ {
+  "file": "confirm_en__crowd_babble__20.wav",
+  "phrase": "confirm_en",
+  "noise": "crowd_babble",
+  "snr_db": 20,
+  "measured_snr_db": 20.0
+ },
+ {
+  "file": "confirm_en__crowd_babble__10.wav",
+  "phrase": "confirm_en",
+  "noise": "crowd_babble",
+  "snr_db": 10,
+  "measured_snr_db": 10.0
+ },
+ {
+  "file": "confirm_en__crowd_babble__5.wav",
+  "phrase": "confirm_en",
+  "noise": "crowd_babble",
+  "snr_db": 5,
+  "measured_snr_db": 5.0
+ },
+ {
+  "file": "confirm_en__crowd_babble__0.wav",
+  "phrase": "confirm_en",
+  "noise": "crowd_babble",
+  "snr_db": 0,
+  "measured_snr_db": 0.1
+ },
+ {
+  "file": "noise_only__compressor_hum__0.03.wav",
+  "phrase": null,
+  "noise": "compressor_hum",
+  "snr_db": null,
+  "noise_only_rms": 0.03
+ },
+ {
+  "file": "noise_only__compressor_hum__0.15.wav",
+  "phrase": null,
+  "noise": "compressor_hum",
+  "snr_db": null,
+  "noise_only_rms": 0.15
+ },
+ {
+  "file": "noise_only__fan_broadband__0.03.wav",
+  "phrase": null,
+  "noise": "fan_broadband",
+  "snr_db": null,
+  "noise_only_rms": 0.03
+ },
+ {
+  "file": "noise_only__fan_broadband__0.15.wav",
+  "phrase": null,
+  "noise": "fan_broadband",
+  "snr_db": null,
+  "noise_only_rms": 0.15
+ },
+ {
+  "file": "noise_only__impulsive_clatter__0.03.wav",
+  "phrase": null,
+  "noise": "impulsive_clatter",
+  "snr_db": null,
+  "noise_only_rms": 0.03
+ },
+ {
+  "file": "noise_only__impulsive_clatter__0.15.wav",
+  "phrase": null,
+  "noise": "impulsive_clatter",
+  "snr_db": null,
+  "noise_only_rms": 0.15
+ },
+ {
+  "file": "noise_only__crowd_babble__0.03.wav",
+  "phrase": null,
+  "noise": "crowd_babble",
+  "snr_db": null,
+  "noise_only_rms": 0.03
+ },
+ {
+  "file": "noise_only__crowd_babble__0.15.wav",
+  "phrase": null,
+  "noise": "crowd_babble",
+  "snr_db": null,
+  "noise_only_rms": 0.15
+ }
+]

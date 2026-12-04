@@ -15,6 +15,8 @@ from enum import Enum
 from fractions import Fraction
 from typing import Literal
 
+from services.core.understanding.transcript import strip_non_speech
+
 Unit = Literal["g", "pc"]
 
 
@@ -37,6 +39,7 @@ def _words(text: str) -> frozenset[str]:
 # ---- vocabulary -------------------------------------------------------------------------
 
 _ONES = {
+    0: "zero shunya sifar poojyam शून्य సున్నా",
     1: "ek one 1 एक ఒకటి",
     2: "do two rendu दो రెండు",
     3: "teen tin three moodu तीन మూడు",
@@ -69,9 +72,14 @@ _SPECIAL = {  # one word for a whole quantity, valid only when they stand alone
     **dict.fromkeys(_words("dedh डेढ़ डेढ okatinnara ఒకటిన్నర"), Fraction(3, 2)),
     **dict.fromkeys(_words("dhai dhaai ढाई rendunnara రెండున్నర"), Fraction(5, 2)),
 }
-_PAUNE = _words("paune पौने")  # X minus a quarter
-_SAWA = _words("sawa सवा")  # X plus a quarter
-_SAADHE = _words("saadhe sadhe साढ़े साढे")  # X plus a half, from 3 upward
+_PAUNE = _words("paune poune pone पौने")  # X minus a quarter
+_SAWA = _words("sawa sava सवा")  # X plus a quarter
+_SAADHE = _words("saadhe sadhe saade sade saarhe sarhe साढ़े साढे साड़े")  # X plus a half, from 3 upward
+_POINT = _words("point poin dot decimal पॉइंट పాయింట్")  # spoken decimal point
+# "or" between two quantities: the technician has not decided, so nothing may be picked.
+_ALTERNATIVE = _words("ya or leda या లేదా")
+# "kar do" is "please do it", not "kar 2"
+_VERB_BEFORE_DO = _words("kar daal dal laga bhar rakh badal nikal कर डाल लगा")
 _CORRECT = _words("nahi nahin nahee kaadu kaadhu no नहीं नही కాదు")
 
 _KILO = _words(
@@ -102,6 +110,7 @@ class _K(Enum):
     UNIT = 10
     CORRECT = 11
     OTHER = 12
+    POINT = 13
 
 
 @dataclass(frozen=True)
@@ -110,6 +119,7 @@ class _Tok:
     value: Fraction = Fraction(0)
     unit: Unit | None = None
     unit_scale: int = 1  # grams per spoken unit: 1000 for kilo, 1 for gram
+    literal: bool = False  # written as digits, as in "100" (not a number word)
 
 
 DIGIT_TABLES = (
@@ -126,22 +136,64 @@ ATTACHED_UNIT = re.compile(
 
 
 def _tokens(phrase: str) -> list[str]:
-    s = phrase.lower().translate(DIGIT_TABLES[0]).translate(DIGIT_TABLES[1])
+    s = strip_non_speech(phrase).lower().translate(DIGIT_TABLES[0]).translate(DIGIT_TABLES[1])
     s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)  # 2,500 -> 2500
     s = ATTACHED_UNIT.sub(" ", s)  # 3kg -> 3 kg
     s = re.sub(r"[,;:!?।]", " , ", s)  # a comma is a correction boundary candidate
     s = re.sub(r"(?<!\d)\.(?!\d)", " ", s)  # a full stop, not a decimal point
-    return [t for t in s.split() if t]
+    return _merge_spoken(_decimals([t for t in s.split() if t]))
+
+
+def _digit_valued(word: str) -> bool:
+    return bool(re.fullmatch(r"\d", word)) or (word in _NUM and 0 <= _NUM[word] <= 9)
+
+
+def _decimals(toks: list[str]) -> list[str]:
+    """"two point five" becomes "2.5". A decimal point that cannot be merged stays a POINT token,
+    which makes the whole number unreadable (Clarify) instead of dropping the part before it."""
+    out: list[str] = []
+    i = 0
+    while i < len(toks):
+        word = toks[i]
+        if word in _POINT and out and (_digit_valued(out[-1]) or out[-1].isdigit()) and (
+                len(out) < 2 or _classify(out[-2]).kind not in _NUMBER_KINDS):
+            j = i + 1
+            while j < len(toks) and _digit_valued(toks[j]):
+                j += 1
+            if j > i + 1:
+                whole = out.pop()
+                whole = whole if whole.isdigit() else str(_NUM[whole])
+                out.append(whole + "." + "".join(
+                    t if t.isdigit() else str(_NUM[t]) for t in toks[i + 1:j]))
+                i = j
+                continue
+        out.append(word)
+        i += 1
+    return out
+
+
+def _merge_spoken(toks: list[str]) -> list[str]:
+    """Drop the imperative "do" in "kar do 3 kilo". "kar do kilo" stays, where "do" is two."""
+    out: list[str] = []
+    for i, word in enumerate(toks):
+        nxt = _classify(toks[i + 1]).kind if i + 1 < len(toks) else None
+        if (word in {"do", "दो"} and out and out[-1] in _VERB_BEFORE_DO
+                and nxt != _K.UNIT):
+            continue
+        out.append(word)
+    return out
 
 
 def _classify(word: str) -> _Tok:
     if re.fullmatch(r"\d+(\.\d+)?", word):
-        return _Tok(_K.NUM, Fraction(word))
+        return _Tok(_K.NUM, Fraction(word), literal=True)
     if re.fullmatch(r"\d+/\d+", word):
         top, bottom = word.split("/")
         if int(bottom) == 0:
             return _Tok(_K.OTHER)
         return _Tok(_K.DIGIT_FRAC, Fraction(int(top), int(bottom)))
+    if word in _POINT:
+        return _Tok(_K.POINT)
     if word in _OKATI:
         return _Tok(_K.NUM, Fraction(1), unit="pc")
     if word in _NUM:
@@ -173,7 +225,7 @@ def _classify(word: str) -> _Tok:
 
 _NUMBER_KINDS = {
     _K.NUM, _K.HUNDRED, _K.THOUSAND, _K.WORD_FRAC, _K.SPECIAL, _K.PAUNE, _K.SAWA, _K.SAADHE,
-    _K.DIGIT_FRAC,
+    _K.DIGIT_FRAC, _K.POINT,
 }
 
 
@@ -239,6 +291,8 @@ def _evaluate(run: list[_Tok]) -> Fraction | Clarify:
         return run[0].value
     if any(k in (_K.PAUNE, _K.SAWA, _K.SAADHE) for k in kinds):
         return Clarify("paune, sawa or saadhe must come first")
+    if len(run) > 1 and all(t.literal for t in run):
+        return Clarify("digit groups side by side, such as an id next to a quantity")
     value = _whole(run)
     if value is None:
         return Clarify("could not read the number")
@@ -376,6 +430,8 @@ def parse_quantity(phrase: str) -> Quantity | Clarify:
     "X nahi, Y" replaces X with Y. The unit may come from either half.
     """
     toks = _tokens(phrase)
+    if any(t in _ALTERNATIVE for t in toks):
+        return Clarify("two quantities were offered with 'or'")
     if toks and _classify(toks[-1]).kind == _K.CORRECT:
         return _trailing_rejection(toks)
     segments = _segments(toks)

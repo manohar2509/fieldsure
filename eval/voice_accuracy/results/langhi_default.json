@@ -1,0 +1,518 @@
+{
+ "variant": "default",
+ "model": "gemini-3.8-live",
+ "region": "asia-south1",
+ "seconds": 114,
+ "runs": [
+  {
+   "file": "hi_teen_kilo__clean__clean.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "clean",
+   "snr_db": null,
+   "measured_snr_db": null,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__compressor_hum__20.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__compressor_hum__10.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 10,
+   "measured_snr_db": 9.9,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__compressor_hum__5.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 5,
+   "measured_snr_db": 4.9,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__compressor_hum__0.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 0,
+   "measured_snr_db": -0.2,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__fan_broadband__20.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__fan_broadband__10.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "3 kg gas lagegi.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__fan_broadband__5.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 5,
+   "measured_snr_db": 4.9,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__fan_broadband__0.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 0,
+   "measured_snr_db": -0.1,
+   "transcript": "3 किलो फैट लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__impulsive_clatter__20.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__impulsive_clatter__10.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__impulsive_clatter__5.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__impulsive_clatter__0.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 0,
+   "measured_snr_db": 0.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__crowd_babble__20.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__crowd_babble__10.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "3 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__crowd_babble__5.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 5,
+   "measured_snr_db": 5.1,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "hi_teen_kilo__crowd_babble__0.wav",
+   "phrase": "hi_teen_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 0,
+   "measured_snr_db": 0.1,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__clean__clean.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "clean",
+   "snr_db": null,
+   "measured_snr_db": null,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__compressor_hum__20.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "2.5 kg gas lagegi.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__compressor_hum__10.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__compressor_hum__5.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 5,
+   "measured_snr_db": 5.1,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__compressor_hum__0.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 0,
+   "measured_snr_db": 0.1,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__fan_broadband__20.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__fan_broadband__10.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "2.5 kg गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__fan_broadband__5.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "2.5 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__fan_broadband__0.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 0,
+   "measured_snr_db": 0.0,
+   "transcript": "2 kg gas lagegi.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__impulsive_clatter__20.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "2.5 kg gas lagegi.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__impulsive_clatter__10.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__impulsive_clatter__5.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "2 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__impulsive_clatter__0.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 0,
+   "measured_snr_db": -0.1,
+   "transcript": "2.5 किलो गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__crowd_babble__20.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "2.5 kg गैस लगेगी।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__crowd_babble__10.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 10,
+   "measured_snr_db": 9.8,
+   "transcript": "2.5 kg gas lagegi.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__crowd_babble__5.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 5,
+   "measured_snr_db": 4.7,
+   "transcript": "2.5 kg gas lagegi.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "hi_dhai_kilo__crowd_babble__0.wav",
+   "phrase": "hi_dhai_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 0,
+   "measured_snr_db": -0.5,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__clean__clean.wav",
+   "phrase": "confirm_hi",
+   "noise": "clean",
+   "snr_db": null,
+   "measured_snr_db": null,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__compressor_hum__20.wav",
+   "phrase": "confirm_hi",
+   "noise": "compressor_hum",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__compressor_hum__10.wav",
+   "phrase": "confirm_hi",
+   "noise": "compressor_hum",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "How can firm?",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__compressor_hum__5.wav",
+   "phrase": "confirm_hi",
+   "noise": "compressor_hum",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "How can farm?",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__compressor_hum__0.wav",
+   "phrase": "confirm_hi",
+   "noise": "compressor_hum",
+   "snr_db": 0,
+   "measured_snr_db": -0.1,
+   "transcript": "How can Farm?",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__fan_broadband__20.wav",
+   "phrase": "confirm_hi",
+   "noise": "fan_broadband",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__fan_broadband__10.wav",
+   "phrase": "confirm_hi",
+   "noise": "fan_broadband",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "Confirm.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__fan_broadband__5.wav",
+   "phrase": "confirm_hi",
+   "noise": "fan_broadband",
+   "snr_db": 5,
+   "measured_snr_db": 4.9,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__fan_broadband__0.wav",
+   "phrase": "confirm_hi",
+   "noise": "fan_broadband",
+   "snr_db": 0,
+   "measured_snr_db": -0.1,
+   "transcript": "Confirm.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__impulsive_clatter__20.wav",
+   "phrase": "confirm_hi",
+   "noise": "impulsive_clatter",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "Confirm.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__impulsive_clatter__10.wav",
+   "phrase": "confirm_hi",
+   "noise": "impulsive_clatter",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__impulsive_clatter__5.wav",
+   "phrase": "confirm_hi",
+   "noise": "impulsive_clatter",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__impulsive_clatter__0.wav",
+   "phrase": "confirm_hi",
+   "noise": "impulsive_clatter",
+   "snr_db": 0,
+   "measured_snr_db": -0.0,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__crowd_babble__20.wav",
+   "phrase": "confirm_hi",
+   "noise": "crowd_babble",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "हां, कंफर्म।",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__crowd_babble__10.wav",
+   "phrase": "confirm_hi",
+   "noise": "crowd_babble",
+   "snr_db": 10,
+   "measured_snr_db": 9.9,
+   "transcript": "Confirm.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__crowd_babble__5.wav",
+   "phrase": "confirm_hi",
+   "noise": "crowd_babble",
+   "snr_db": 5,
+   "measured_snr_db": 4.9,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "confirm_hi__crowd_babble__0.wav",
+   "phrase": "confirm_hi",
+   "noise": "crowd_babble",
+   "snr_db": 0,
+   "measured_snr_db": -0.2,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  }
+ ]
+}
