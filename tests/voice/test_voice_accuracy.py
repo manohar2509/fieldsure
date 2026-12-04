@@ -89,6 +89,24 @@ def test_one_number_and_ids_elsewhere_still_work():
     assert grams("ek sau pachaas gram") == 150
 
 
+# ---- spelling variants of sawa, paune, saadhe ---------------------------------------------
+
+@pytest.mark.parametrize("text,expected", [
+    ("Sava do kilo gas lagegi", 2250),  # Live wrote "Sava" for "sawa"
+    ("saade teen kilo", 3500),
+    ("pone do kilo", 1750),
+    ("sawa do kilo", 2250),
+])
+def test_fraction_word_spellings(text, expected):
+    assert grams(text) == expected
+
+
+def test_a_fraction_word_with_nothing_after_it_asks():
+    assert isinstance(parse_quantity("saade kilo"), Clarify)
+    assert isinstance(parse_quantity("pone kilo"), Clarify)
+    assert grams("sava kilo") == 1250  # "sawa" alone is one and a quarter, as before
+
+
 # ---- non speech markers -------------------------------------------------------------------
 
 def test_markers_are_removed():

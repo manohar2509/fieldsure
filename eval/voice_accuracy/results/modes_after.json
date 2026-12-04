@@ -26,6 +26,11 @@
    "CORRECT": 2,
    "WRONG_ACCEPT": 0
   },
+  "fraction_spelling": {
+   "ASK": 1,
+   "CORRECT": 5,
+   "WRONG_ACCEPT": 0
+  },
   "gram_for_kilo": {
    "ASK": 6,
    "CORRECT": 2,

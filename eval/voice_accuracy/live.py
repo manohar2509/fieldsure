@@ -145,7 +145,8 @@ def cmd_live(argv: list[str]) -> int:
     p.add_argument("--noise-only", action="store_true")
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--variant", default="default",
-                   choices=["default", "vocab", "vad_end_low", "vad_start_low", "vad_both_low"])
+                   choices=["default", "vocab", "vad_end_low", "vad_start_low", "vad_both_low",
+                            "lang_te", "lang_hi"])
     a = p.parse_args(argv)
     with open(f"{a.clips}/manifest.json") as fh:
         manifest = json.load(fh)
@@ -168,6 +169,9 @@ def cmd_live(argv: list[str]) -> int:
             "pressure sensor", "haan confirm", "avunu confirm", "kilo", "gram", "ढाई किलो",
             "डेढ़ किलो", "हां कन्फर्म", "అవును కన్ఫర్మ్", "ఒకటిన్నర కిలో", "రెండున్నర కిలో",
             "dhai kilo", "dedh kilo", "teen nahi do kilo"]}
+    elif a.variant in ("lang_te", "lang_hi"):
+        cfg_extra["transcription"] = {"language_codes": [
+            "te-IN" if a.variant == "lang_te" else "hi-IN", "en-IN"]}
     elif a.variant.startswith("vad"):
         low = "END_SENSITIVITY_LOW", "START_SENSITIVITY_LOW"
         cfg_extra["vad"] = {}

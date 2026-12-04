@@ -72,9 +72,9 @@ _SPECIAL = {  # one word for a whole quantity, valid only when they stand alone
     **dict.fromkeys(_words("dedh डेढ़ डेढ okatinnara ఒకటిన్నర"), Fraction(3, 2)),
     **dict.fromkeys(_words("dhai dhaai ढाई rendunnara రెండున్నర"), Fraction(5, 2)),
 }
-_PAUNE = _words("paune पौने")  # X minus a quarter
-_SAWA = _words("sawa सवा")  # X plus a quarter
-_SAADHE = _words("saadhe sadhe साढ़े साढे")  # X plus a half, from 3 upward
+_PAUNE = _words("paune poune pone पौने")  # X minus a quarter
+_SAWA = _words("sawa sava सवा")  # X plus a quarter
+_SAADHE = _words("saadhe sadhe saade sade saarhe sarhe साढ़े साढे साड़े")  # X plus a half, from 3 upward
 _POINT = _words("point poin dot decimal पॉइंट పాయింట్")  # spoken decimal point
 # "or" between two quantities: the technician has not decided, so nothing may be picked.
 _ALTERNATIVE = _words("ya or leda या లేదా")

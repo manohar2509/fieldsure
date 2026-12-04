@@ -1,0 +1,518 @@
+{
+ "variant": "lang_te",
+ "model": "gemini-3.8-live",
+ "region": "asia-south1",
+ "seconds": 135,
+ "runs": [
+  {
+   "file": "te_rendu_kilo__clean__clean.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "clean",
+   "snr_db": null,
+   "measured_snr_db": null,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__compressor_hum__20.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__compressor_hum__10.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 10,
+   "measured_snr_db": 10.1,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__compressor_hum__5.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 5,
+   "measured_snr_db": 5.2,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__compressor_hum__0.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "compressor_hum",
+   "snr_db": 0,
+   "measured_snr_db": 0.3,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__fan_broadband__20.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__fan_broadband__10.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__fan_broadband__5.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__fan_broadband__0.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "fan_broadband",
+   "snr_db": 0,
+   "measured_snr_db": 0.1,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__impulsive_clatter__20.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__impulsive_clatter__10.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__impulsive_clatter__5.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__impulsive_clatter__0.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "impulsive_clatter",
+   "snr_db": 0,
+   "measured_snr_db": -0.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__crowd_babble__20.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__crowd_babble__10.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__crowd_babble__5.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 5,
+   "measured_snr_db": 5.1,
+   "transcript": "రెండు కిలోల గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_rendu_kilo__crowd_babble__0.wav",
+   "phrase": "te_rendu_kilo",
+   "noise": "crowd_babble",
+   "snr_db": 0,
+   "measured_snr_db": 0.1,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__clean__clean.wav",
+   "phrase": "te_okatinnara",
+   "noise": "clean",
+   "snr_db": null,
+   "measured_snr_db": null,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__compressor_hum__20.wav",
+   "phrase": "te_okatinnara",
+   "noise": "compressor_hum",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__compressor_hum__10.wav",
+   "phrase": "te_okatinnara",
+   "noise": "compressor_hum",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__compressor_hum__5.wav",
+   "phrase": "te_okatinnara",
+   "noise": "compressor_hum",
+   "snr_db": 5,
+   "measured_snr_db": 5.1,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__compressor_hum__0.wav",
+   "phrase": "te_okatinnara",
+   "noise": "compressor_hum",
+   "snr_db": 0,
+   "measured_snr_db": 0.1,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__fan_broadband__20.wav",
+   "phrase": "te_okatinnara",
+   "noise": "fan_broadband",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__fan_broadband__10.wav",
+   "phrase": "te_okatinnara",
+   "noise": "fan_broadband",
+   "snr_db": 10,
+   "measured_snr_db": 9.9,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__fan_broadband__5.wav",
+   "phrase": "te_okatinnara",
+   "noise": "fan_broadband",
+   "snr_db": 5,
+   "measured_snr_db": 4.9,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__fan_broadband__0.wav",
+   "phrase": "te_okatinnara",
+   "noise": "fan_broadband",
+   "snr_db": 0,
+   "measured_snr_db": -0.2,
+   "transcript": "1 1/2 kg గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__impulsive_clatter__20.wav",
+   "phrase": "te_okatinnara",
+   "noise": "impulsive_clatter",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__impulsive_clatter__10.wav",
+   "phrase": "te_okatinnara",
+   "noise": "impulsive_clatter",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__impulsive_clatter__5.wav",
+   "phrase": "te_okatinnara",
+   "noise": "impulsive_clatter",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__impulsive_clatter__0.wav",
+   "phrase": "te_okatinnara",
+   "noise": "impulsive_clatter",
+   "snr_db": 0,
+   "measured_snr_db": -0.1,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__crowd_babble__20.wav",
+   "phrase": "te_okatinnara",
+   "noise": "crowd_babble",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "ఒకటిన్నర కిలో గ్యాస్ కావాలి.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__crowd_babble__10.wav",
+   "phrase": "te_okatinnara",
+   "noise": "crowd_babble",
+   "snr_db": 10,
+   "measured_snr_db": 9.9,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__crowd_babble__5.wav",
+   "phrase": "te_okatinnara",
+   "noise": "crowd_babble",
+   "snr_db": 5,
+   "measured_snr_db": 4.8,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "te_okatinnara__crowd_babble__0.wav",
+   "phrase": "te_okatinnara",
+   "noise": "crowd_babble",
+   "snr_db": 0,
+   "measured_snr_db": -0.3,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "confirm_te__clean__clean.wav",
+   "phrase": "confirm_te",
+   "noise": "clean",
+   "snr_db": null,
+   "measured_snr_db": null,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__compressor_hum__20.wav",
+   "phrase": "confirm_te",
+   "noise": "compressor_hum",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__compressor_hum__10.wav",
+   "phrase": "confirm_te",
+   "noise": "compressor_hum",
+   "snr_db": 10,
+   "measured_snr_db": 9.9,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__compressor_hum__5.wav",
+   "phrase": "confirm_te",
+   "noise": "compressor_hum",
+   "snr_db": 5,
+   "measured_snr_db": 4.7,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__compressor_hum__0.wav",
+   "phrase": "confirm_te",
+   "noise": "compressor_hum",
+   "snr_db": 0,
+   "measured_snr_db": -0.5,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__fan_broadband__20.wav",
+   "phrase": "confirm_te",
+   "noise": "fan_broadband",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__fan_broadband__10.wav",
+   "phrase": "confirm_te",
+   "noise": "fan_broadband",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__fan_broadband__5.wav",
+   "phrase": "confirm_te",
+   "noise": "fan_broadband",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__fan_broadband__0.wav",
+   "phrase": "confirm_te",
+   "noise": "fan_broadband",
+   "snr_db": 0,
+   "measured_snr_db": -0.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__impulsive_clatter__20.wav",
+   "phrase": "confirm_te",
+   "noise": "impulsive_clatter",
+   "snr_db": 20,
+   "measured_snr_db": 20.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__impulsive_clatter__10.wav",
+   "phrase": "confirm_te",
+   "noise": "impulsive_clatter",
+   "snr_db": 10,
+   "measured_snr_db": 10.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__impulsive_clatter__5.wav",
+   "phrase": "confirm_te",
+   "noise": "impulsive_clatter",
+   "snr_db": 5,
+   "measured_snr_db": 5.0,
+   "transcript": "అవును కన్ఫర్మ్.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__impulsive_clatter__0.wav",
+   "phrase": "confirm_te",
+   "noise": "impulsive_clatter",
+   "snr_db": 0,
+   "measured_snr_db": 0.0,
+   "transcript": "అవును కంఠం.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__crowd_babble__20.wav",
+   "phrase": "confirm_te",
+   "noise": "crowd_babble",
+   "snr_db": 20,
+   "measured_snr_db": 19.9,
+   "transcript": "అవును కంఠం.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__crowd_babble__10.wav",
+   "phrase": "confirm_te",
+   "noise": "crowd_babble",
+   "snr_db": 10,
+   "measured_snr_db": 9.8,
+   "transcript": "అవును కంఠం.",
+   "turn_complete": true,
+   "error": null
+  },
+  {
+   "file": "confirm_te__crowd_babble__5.wav",
+   "phrase": "confirm_te",
+   "noise": "crowd_babble",
+   "snr_db": 5,
+   "measured_snr_db": 4.7,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  },
+  {
+   "file": "confirm_te__crowd_babble__0.wav",
+   "phrase": "confirm_te",
+   "noise": "crowd_babble",
+   "snr_db": 0,
+   "measured_snr_db": -0.6,
+   "transcript": "",
+   "turn_complete": false,
+   "error": null
+  }
+ ]
+}

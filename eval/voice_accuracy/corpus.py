@@ -36,6 +36,12 @@ PHRASES: tuple[Phrase, ...] = (
            "RF-410A"),
     Phrase("te_okatinnara", "Geeta", "ఒకటిన్నర కిలో గ్యాస్ కావాలి", "quantity", 1500, "g",
            "RF-410A"),
+    # Held out: the vocabulary variant in live.py never lists these words.
+    Phrase("hi_saadhe_teen", "Lekha", "साढ़े तीन किलो गैस लगेगी", "quantity", 3500, "g",
+           "RF-410A"),
+    Phrase("hi_sawa_do", "Lekha", "सवा दो किलो गैस लगेगी", "quantity", 2250, "g", "RF-410A"),
+    Phrase("en_gas_1_5", AMAN, "Add one and a half kilos of gas", "quantity", 1500, "g",
+           "RF-410A"),
     Phrase("confirm_hi", AMAN, "haan confirm", "confirm"),
     Phrase("confirm_te", "Geeta", "అవును కన్ఫర్మ్", "confirm"),
     Phrase("confirm_en", AMAN, "yes confirm", "confirm"),

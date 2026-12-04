@@ -68,6 +68,7 @@ MODES: tuple[ModeInfo, ...] = (
     ModeInfo("id_number", "medium", "VRF 05, R410A, WO 4412 next to the quantity"),
     ModeInfo("non_speech_marker", "medium", "<no speech>{pause}, [music], <noise> in the text"),
     ModeInfo("two_quantities", "medium", "3 or 4 kilo: no decision was made"),
+    ModeInfo("fraction_spelling", "high", "Sava do kilo: an unknown spelling of sawa is dropped"),
     ModeInfo("imperative_do", "low", "'kar do' read as the number 2"),
 )
 
@@ -141,6 +142,13 @@ CASES: tuple[Case, ...] = (
     Case("two_quantities", "2 kilo 500 gram", None),
     Case("two_quantities", "kuch kilo gas daal do", None),
     Case("two_quantities", "3 kilo or 4 kilo", None),
+    # spelling variants the recogniser wrote in live runs (sawa as "sava")
+    Case("fraction_spelling", "Sava do kilo gas lagegi", (2250, "g")),
+    Case("fraction_spelling", "saade teen kilo gas", (3500, "g")),
+    Case("fraction_spelling", "pone do kilo gas", (1750, "g")),
+    Case("fraction_spelling", "sawa do kilo gas", (2250, "g")),  # control
+    Case("fraction_spelling", "saadhe teen kilo gas", (3500, "g")),  # control
+    Case("fraction_spelling", "sava", None),  # alone it is 1.25 with no unit: asks
     # imperative do
     Case("imperative_do", "kar do 3 kilo gas", (3000, "g")),
     Case("imperative_do", "3 kilo gas kar do", (3000, "g")),

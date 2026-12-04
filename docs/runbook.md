@@ -659,3 +659,7 @@ selection (241 passed), Web lint/type checks, 323 Web tests and production build
 These are local results; remote CI is not asserted. No deployment, staging seed,
 promotion, SMTP provisioning or email sending is part of this publication.
 Staging remains on the previously recorded build until separately authorized.
+
+## Voice accuracy study (4 Dec 2026)
+
+Study, offline false-positive table, live noise matrix (229 runs) and settings tried: [voice-accuracy.md](voice-accuracy.md). One-page summary for the judges: [voice-accuracy-judges.md](voice-accuracy-judges.md). Run the offline table with `.venv/bin/python -m eval.voice_accuracy.cli modes --details`. The live commands (`mix`, `live`, `score`) need macOS `say`, `ffmpeg`, Application Default Credentials and a hard `--max-runs`; never point them at staging data (they send audio only).
