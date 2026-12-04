@@ -21,13 +21,15 @@ ORGANIZATIONS: list[dict[str, Any]] = [
 
 USERS = [
     {"id": "T-17", "org_id": "ORG-DEFAULT", "email": "ravi@coolserv.demo", "name": "Ravi",
-     "role": Role.TECHNICIAN.value, "status": "active", "language": "hi-en"},
+     "phone": "+91 00000 00017", "role": Role.TECHNICIAN.value, "status": "active",
+     "language": "hi-en"},
     {"id": "T-22", "org_id": "ORG-DEFAULT", "email": "suresh@coolserv.demo", "name": "Suresh",
-     "role": Role.TECHNICIAN.value, "status": "active", "language": "te-en"},
+     "phone": "+91 00000 00022", "role": Role.TECHNICIAN.value, "status": "active",
+     "language": "te-en"},
     {"id": "M-03", "org_id": "ORG-DEFAULT", "email": "priya@coolserv.demo", "name": "Priya",
-     "role": Role.MANAGER.value, "status": "active", "language": "en"},
+     "phone": "+91 00000 00003", "role": Role.MANAGER.value, "status": "active", "language": "en"},
     {"id": "O-01", "org_id": "ORG-DEFAULT", "email": "ops@coolserv.demo", "name": "Ops Desk",
-     "role": Role.OPS.value, "status": "active", "language": "en"},
+     "phone": "+91 00000 00001", "role": Role.OPS.value, "status": "active", "language": "en"},
 ]
 
 TECHNICIAN_PROFILES: list[dict[str, Any]] = [
@@ -40,7 +42,8 @@ TECHNICIAN_PROFILES: list[dict[str, Any]] = [
 ]
 
 MANAGER_PROFILES: list[dict[str, Any]] = [
-    {"user_id": "M-03", "approval_limit_paise": None, "region": "Hyderabad", "notify_email": True},
+    {"user_id": "M-03", "approval_limit_paise": 5000000, "region": "Hyderabad",
+     "notify_email": True},
 ]
 
 PARTS = [

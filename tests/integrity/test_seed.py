@@ -38,3 +38,14 @@ def test_reset_is_repeatable(engine):
         seed.reset(c)
         seed.reset(c)
         assert one(c, "SELECT count(*) FROM work_orders")[0] == 3
+
+
+def test_seed_profiles_have_a_phone_and_the_manager_a_limit(conn):
+    phones = dict(conn.execute(text("SELECT id, phone FROM users")).all())
+    assert set(phones) == {"T-17", "T-22", "M-03", "O-01"}
+    assert all(p and p.startswith("+91 00000 ") for p in phones.values())
+    assert one(conn, "SELECT approval_limit_paise FROM manager_profiles"
+                     " WHERE user_id = 'M-03'")[0] == 5000000
+    # Suresh has no van on purpose, so a profile shows an empty field.
+    assert one(conn, "SELECT van_warehouse_id FROM technician_profiles"
+                     " WHERE user_id = 'T-22'")[0] is None
