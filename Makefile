@@ -43,3 +43,7 @@ web-test:
 	cd apps/web && npm test
 web-build: web-api
 	cd apps/web && npm run build
+
+.PHONY: ablation
+ablation: db-up  ## governed vs ungoverned arms on a throwaway database; prints the failures/runs table
+	FIELDSURE_TEST_PG_ADMIN_URL=$(ADMIN_URL) python -m eval.ablation $(ABLATION_ARGS)
