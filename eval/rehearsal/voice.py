@@ -100,6 +100,7 @@ class VoiceClient:
         self._play_end = 0.0  # when queued audio would finish playing
         self._last_audio = 0.0
         self._pb_id: str | None = None
+        self._pb_heard = False  # audio has arrived since the last `playback` message
         self._buf: dict[str, str] = {"user": "", "model": ""}
         self.opened_at = 0.0
 
@@ -142,6 +143,7 @@ class VoiceClient:
                     self.log.audio.append((now, len(frame)))
                     self._play_end = max(self._play_end, now) + len(frame) / PLAYBACK_BYTES_PER_S
                     self._last_audio = now
+                    self._pb_heard = True
                     continue
                 self._on_json(now, json.loads(frame))
         except Exception as exc:
@@ -166,6 +168,7 @@ class VoiceClient:
                 self._buf[role] = self._buf.get(role, "") + text
         elif kind == "playback":
             self._pb_id = str(msg["id"])
+            self._pb_heard = False
             self.log.playbacks.append((now, self._pb_id))
             self._restart_ack()
         elif kind == "flush":
@@ -192,7 +195,8 @@ class VoiceClient:
             now = time.monotonic()
             if self._pb_id != pb:
                 return
-            if now >= self._play_end and now - self._last_audio >= ACK_QUIET_S:
+            if (self._pb_heard and now >= self._play_end
+                    and now - self._last_audio >= ACK_QUIET_S):
                 break
             await asyncio.sleep(0.05)
         self.log.acks.append((time.monotonic(), pb))
