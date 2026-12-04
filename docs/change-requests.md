@@ -353,3 +353,12 @@ build the reviewed plan. See `docs/ux/technician-consistency-implementation.md`
 for verification and limits. CR18's optional near-confirm hint event remains
 unimplemented; no such frozen event was added. Cloud provisioning/deployment,
 actual invitation delivery and native-language review remain separate gates.
+
+
+### CR18b/19/20 main publication, 4 Dec 2026
+
+The owner explicitly requested that the completed implementation and all docs be
+in main. The feature history through `c3ea5cf` is integrated into main with the
+current handover and implementation checkpoint. This supersedes the branch-only
+location above; scope and rollout gates are unchanged. CR18's optional hint event
+remains proposed. No additional frozen-interface change was needed to publish.

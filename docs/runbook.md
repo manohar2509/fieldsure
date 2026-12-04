@@ -643,3 +643,19 @@ Checks on this branch: Ruff/mypy passed (115 source files), make test 793 passed
 Postgres/fake-ERP selection 241 passed, Web lint/type checks and build passed,
 323 Web tests passed. Real Gemini audio and SMTP credential checks, including
 limitations and synthetic speech conditions, are in the implementation checkpoint.
+
+
+## Technician consistency publication to main, 4 Dec 2026
+
+The owner explicitly requested that all completed implementation and docs be in
+main. The complete `codex/technician-consistency` history through `c3ea5cf` was
+integrated from the `ead28ae` main baseline using an isolated publication worktree.
+The earlier branch-only checkpoint above is historical. Start new agent tasks
+from freshly fetched `origin/main`; read HANDOVER and the implementation checkpoint.
+The original local checkout and unrelated worktrees were left untouched.
+
+Publication checks: make lint, make test (793 passed), the real-Postgres/fake-ERP
+selection (241 passed), Web lint/type checks, 323 Web tests and production build.
+These are local results; remote CI is not asserted. No deployment, staging seed,
+promotion, SMTP provisioning or email sending is part of this publication.
+Staging remains on the previously recorded build until separately authorized.

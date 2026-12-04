@@ -52,3 +52,14 @@ Done when: README reproduces the demo from scratch and the scorecard has no empt
 
 ## M6 Freeze and submit
 No new code. Three clean rehearsals on prod, `min-instances` set to 1, submission deliverables checked against the hackathon page.
+
+
+## Technician consistency follow-up, 4 Dec 2026
+
+Completed code and documentation are integrated into main through feature
+checkpoint `c3ea5cf`, under the owner's explicit publication instruction. This
+adds selected-language Live sessions, persistent technician profile access,
+separate hands-free controls, invitation outcome/resend recovery, and long-session
+auth fixes. See `ux/technician-consistency-implementation.md` for measured checks
+and limits. It does not complete M5/M6 or the live ERP/noise/native-speaker gates,
+and has not been deployed. New agent tasks start from origin/main.

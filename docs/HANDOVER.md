@@ -2,12 +2,13 @@
 
 ## Start here for technician consistency work, 4 Dec 2026
 
-The implementation and its docs are published together on
-`origin/codex/technician-consistency`, based on main at `ead28ae`. This branch
-contains the reviewed language/profile/hands-free/invitation work and follow-up
-session fixes. It is not merged into main and has not been deployed. For a task
-continuing this work, branch from that remote branch rather than an older Codex
-worktree. For unrelated main work, use current origin/main as usual.
+The technician consistency implementation and its docs are now integrated into
+`origin/main` under the owner's explicit request to put everything in main.
+This includes feature history through `c3ea5cf`: selected-language voice sessions,
+persistent profile access, hands-free pause/end, invitation outcomes and resend,
+and session/auth fixes. Start every new task from freshly fetched `origin/main`.
+Older feature worktrees are historical, not the starting point. This publication
+does not deploy the changes; staging still runs the earlier release below.
 
 Read [the implementation checkpoint](ux/technician-consistency-implementation.md)
 first for exact behavior, passing checks, live-test limits and rollout steps;
@@ -20,7 +21,7 @@ Example fresh task worktree (replace TASK with your task name):
 
 ```bash
 git fetch origin
-git worktree add -b codex/TASK ../fieldsure-TASK origin/codex/technician-consistency
+git worktree add -b codex/TASK ../fieldsure-TASK origin/main
 ```
 
 Local validation before publication: lint/type checks, 1,034 Python tests,
@@ -39,8 +40,8 @@ State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and languag
 - Enterprise UI pass: design tokens and shared components, tables that stack below 640 px, rebuilt manager, ops and sign-in screens. `docs/ux/design-system.md` and `docs/ux/ui-retrospective.md` (measured defects before and after).
 - Microphone path: the mic starts before the socket, no audio is sent before hello, each mic problem is named, and a live level bar is on the technician screen. The "beep" the owner heard was the fake voice server's 440 Hz reply tone, not a broken mic. See "Testing voice locally and on a phone" in the runbook.
 - Language support study: `docs/ux/language-support.md` (coverage, measured table, recommendation).
-- Sign-out: technicians sign out from the first-run steps (button at the bottom) or the ☰ menu; manager and ops from the name chip (with a chevron) at the top right. Before 4 Dec 2026 the first-run steps had no sign-out.
-- Checks on 4 Dec 2026: ruff and mypy clean, 945 Python tests (real Postgres, ERP, voice, unit), 288 web tests, web lint, type check and build green.
+- Profile and sign-out: technicians use the persistent top header avatar during onboarding, home and jobs. Profile includes language, settings and Sign out; the bottom onboarding sign-out button is removed. Manager and Ops retain their top name menu.
+- Current implementation checks: Ruff/mypy, 1,034 Python tests (including real Postgres and fake ERP), 323 Web tests, Web lint/type checks and production build passed. Earlier dated counts below are historical.
 
 **M3 is in main.** Commit `6b8e666` ("complete Core, Voice, and Worker cancellation with T01-T24/E01-E06 audit") is merged: the cancellation ledger (migration `0004_cancellation_ledger.py`), `propose_cancellation`, the atomic compensation commit with `LINES_CANCELLED` receipts and the manager FYI, schema 2 `cancel` outbox snapshots, and the ERP adapters `release_quantity` and `amend_quotation` (fake and ERPNext). T12, T21, T22 and E01 to E06 map to tests in `docs/M2-M3-HANDOFF.md`. On 4 Dec 2026 the full suite passed on real Postgres: 934 tests (integrity, ERP, voice, unit). What remains for M3 is live acceptance (real ERPNext with the `fieldsure_last_event_id` marker field and permissions, see `erp/` and `docs/M3-CONTRACT.md`), not code.
 
@@ -57,7 +58,7 @@ Spoken-quantity check: `propose_cancellation` and `apply_draft_patch` both compa
 Owner decisions:
 1. **T-8** (default the only in-stock source for a line; changes R07): approve or reject. Plan in `docs/ux/implementation-plan.md`.
 2. **T-9** (shorter single-language read-back): needs native review of the wording (`docs/ux/native-review-list.md`) and an audio replay first. Risk high; do not ship before that.
-3. Voice follow-ups, to be approved as change requests before any code: a reducer "hint" event for the near-confirm hint (the model cannot know if a window is armed), and the technician's language in the first-turn context (today the first greeting is Hinglish for everyone). See change request 18.
+3. CR18b preferred-language context is implemented in main. CR18's optional reducer near-confirm hint event remains proposed; the unsupported model hint instruction was removed. See change requests 18 and 18b.
 4. UI choices: Approve and Reject stacked on a phone and side by side from 640 px; nav labels "Approvals" and "Operations"; dark theme is not built.
 5. Language claim for the submission: Hindi, Telugu and English; Tamil experimental or left out (`docs/ux/language-support.md`).
 6. Done on 4 Dec 2026: the staging web URL is an authorised JavaScript origin of the OAuth client and Google Sign-In works. A new web URL (for example prod) needs the same console step; also `http://localhost:5300` and `http://localhost:5173` for local sign-in.
@@ -72,7 +73,7 @@ Known issues and gaps:
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and M6 submission.
 
 Housekeeping:
-- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`. The `codex/*` worktrees hold only superseded drafts; the one worth keeping is described above.
+- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`. Older `codex/*` worktrees include superseded drafts. The technician consistency work through `c3ea5cf` is integrated into main; preserve unrelated unmerged work and use origin/main for new tasks.
 - The owner's personal email was in older commits. Docs and tests now use `ops.owner@example.com`; the real value lives only in the git-ignored `.env` (`BOOTSTRAP_OPS_EMAILS`). Git history still has it, so check before making the repository public.
 
 ## How to run it locally
@@ -143,7 +144,7 @@ were performed.
 ## Technician consistency implementation, 4 Dec 2026 (not deployed)
 
 Read [the implementation checkpoint](ux/technician-consistency-implementation.md)
-for the current branch `codex/technician-consistency`, behavior, checks and rollout.
+for the implementation now integrated into main, behavior, checks and rollout.
 It implements the reviewed language/profile/hands-free/invitation plan, atomic
 language-change fencing, and long-session auth/event-stream recovery. Lint,
 1,034 Python tests and 323 Web tests/build passed. Real Gemini greetings and

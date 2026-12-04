@@ -3,7 +3,9 @@
 4 December 2026. Baseline `origin/main` at `ead28ae`. Implementation branch:
 `codex/technician-consistency`, isolated from the original checkout. The owner
 requested implementation of the reviewed plan, including invitation email.
-This is a local implementation and validation checkpoint, not a staging release.
+The owner subsequently requested publication to main: the complete feature
+history through `c3ea5cf` is integrated into `origin/main`. New agents start from
+origin/main. This records local validation, not a staging release or remote CI result.
 
 ## Implemented
 
@@ -165,7 +167,8 @@ incoming-call, speaker-echo or headset tests.
 
 ## Still required before rollout
 
-1. Owner reviews/merges this branch. Main and the original checkout were not moved.
+1. Main publication is complete under the owner's explicit instruction. Fetch
+   origin/main for new work; the original local checkout was left untouched.
 2. Provision SMTP secrets and authorize a staging deployment separately. Deployment,
    seed-staging, promote and live email sending were not performed by this task.
    Staging therefore still runs its earlier code/configuration.
