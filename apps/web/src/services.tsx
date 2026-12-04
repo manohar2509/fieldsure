@@ -52,11 +52,19 @@ export function createServices(token: string): Services {
   };
 }
 
-export function ServicesFromToken({ token, children }: { token: string; children: ReactNode }) {
+export function ServicesFromToken({
+  token,
+  identity = token,
+  children,
+}: {
+  token: string;
+  identity?: string;
+  children: ReactNode;
+}) {
   const services = useMemo(() => (token ? createServices(token) : null), [token]);
   // Changing identity must discard cached views and stop the previous voice session.
   return (
-    <ServicesProvider key={token} value={services}>
+    <ServicesProvider key={identity} value={services}>
       {children}
     </ServicesProvider>
   );

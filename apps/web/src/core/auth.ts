@@ -84,25 +84,52 @@ async function authPost<T>(
   body?: unknown,
   fetchFn: typeof fetch = fetch,
 ): Promise<T> {
-  const response = await fetchFn(`/v1${path}`, {
-    method: "POST",
-    credentials: "include",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  if (!response.ok) {
-    const err = (await response.json().catch(() => ({}))) as { detail?: string; message?: string };
-    throw new Error(err.detail ?? err.message ?? response.statusText);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetchFn(`/v1${path}`, {
+      method: "POST",
+      credentials: "include",
+      signal: controller.signal,
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok) {
+      const err = (await response.json().catch(() => ({}))) as {
+        detail?: string;
+        message?: string;
+      };
+      throw new AuthRequestError(err.detail ?? err.message ?? response.statusText, response.status);
+    }
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timeout);
   }
-  return (await response.json()) as T;
+}
+
+export class AuthRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
 export async function fetchAuthConfig(fetchFn: typeof fetch = fetch): Promise<AuthConfig> {
-  const response = await fetchFn("/v1/auth/config", { credentials: "include" });
-  if (!response.ok) {
-    return { google_client_id: null, demo_login_enabled: false };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetchFn("/v1/auth/config", {
+      credentials: "include",
+      signal: controller.signal,
+    });
+    if (!response.ok)
+      throw new AuthRequestError("Could not load sign-in settings", response.status);
+    return (await response.json()) as AuthConfig;
+  } finally {
+    clearTimeout(timeout);
   }
-  return (await response.json()) as AuthConfig;
 }
 
 export function loginWithGoogle(
@@ -116,10 +143,23 @@ export function loginDemo(userId: string, fetchFn: typeof fetch = fetch): Promis
   return authPost<AuthSession>("/auth/demo", { user_id: userId }, fetchFn);
 }
 
+let refreshInFlight: Promise<AuthSession> | null = null;
+
 export function refreshSession(fetchFn: typeof fetch = fetch): Promise<AuthSession> {
-  return authPost<AuthSession>("/auth/refresh", undefined, fetchFn);
+  if (!refreshInFlight) {
+    const pending = authPost<AuthSession>("/auth/refresh", undefined, fetchFn);
+    refreshInFlight = pending;
+    const clear = () => {
+      if (refreshInFlight === pending) refreshInFlight = null;
+    };
+    void pending.then(clear, clear);
+  }
+  return refreshInFlight;
 }
 
-export function logoutSession(fetchFn: typeof fetch = fetch): Promise<{ ok: boolean }> {
+export async function logoutSession(fetchFn: typeof fetch = fetch): Promise<{ ok: boolean }> {
+  // A rotated cookie must arrive (or its fetch be aborted) before logout revokes it.
+  // Ignoring a late refresh's React state alone cannot prevent a late Set-Cookie.
+  await refreshInFlight?.catch(() => undefined);
   return authPost<{ ok: boolean }>("/auth/logout", undefined, fetchFn);
 }

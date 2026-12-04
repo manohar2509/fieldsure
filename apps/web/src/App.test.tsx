@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,7 +37,34 @@ const opsUser = {
 afterEach(() => localStorage.clear());
 
 describe("App", () => {
+  it("shows a retryable startup error instead of waiting forever after a network failure", async () => {
+    let offline = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url === "/v1/auth/config") {
+          if (offline) return Promise.reject(new TypeError("network"));
+          return Promise.resolve(
+            new Response(JSON.stringify({ google_client_id: null, demo_login_enabled: false })),
+          );
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "No cookie" }), { status: 401 }),
+        );
+      }),
+    );
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not connect");
+    offline = false;
+    await userEvent.click(screen.getByRole("button", { name: "TRY AGAIN" }));
+    expect(await screen.findByText("Sign in to FieldSure")).toBeInTheDocument();
+  });
   it("shows login screen when no refresh session exists and supports demo sign-in", async () => {
+    let finishLogout!: (response: Response) => void;
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string) => {
@@ -66,7 +93,8 @@ describe("App", () => {
             ),
           );
         }
-        if (url === "/v1/auth/logout") return new Promise(() => {});
+        if (url === "/v1/auth/logout")
+          return new Promise<Response>((done) => (finishLogout = done));
         if (url === "/v1/events") return new Promise(() => {});
         if (url === "/v1/jobs") {
           return Promise.resolve(
@@ -103,8 +131,10 @@ describe("App", () => {
     expect(screen.getByText("Namaste Ravi")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
-    expect(await screen.findByText("Sign in to FieldSure")).toBeInTheDocument();
     expect(screen.queryByText("Namaste Ravi")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sign in to FieldSure")).not.toBeInTheDocument();
+    await act(async () => finishLogout(new Response(JSON.stringify({ ok: true }))));
+    expect(await screen.findByText("Sign in to FieldSure")).toBeInTheDocument();
   });
 
   it("restores ops session on reload and isolates ops from manager screen", async () => {

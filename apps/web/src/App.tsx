@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { asLang, copyFor, LANG_ATTR } from "./core/copy";
 import { usePrefs } from "./core/prefs";
+import { useSessionRefresh } from "./core/useSessionRefresh";
 import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
 import { UserMenu } from "./components/ui/UserMenu";
@@ -38,19 +39,30 @@ export function App() {
   });
   const [session, setSession] = useState<AuthSession | null>(null);
   const [booting, setBooting] = useState(true);
+  const [bootError, setBootError] = useState(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
+  const [signingOut, setSigningOut] = useState<"pending" | "failed" | null>(null);
+  const [exitLanguage, setExitLanguage] = useState("en");
+  const refreshRetrying = useSessionRefresh(session, setSession);
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchAuthConfig(), refreshSession().catch(() => null)]).then(([cfg, restored]) => {
-      if (!active) return;
-      setConfig(cfg);
-      setSession(restored);
-      setBooting(false);
-    });
+    Promise.all([fetchAuthConfig(), refreshSession().catch(() => null)])
+      .then(([cfg, restored]) => {
+        if (!active) return;
+        setConfig(cfg);
+        setSession(restored);
+        setBooting(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBootError(true);
+        setBooting(false);
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [bootAttempt]);
 
   const prefs = usePrefs();
   useEffect(() => {
@@ -63,8 +75,15 @@ export function App() {
   }, [signedInLanguage]);
 
   async function handleSignOut() {
+    if (session) setExitLanguage(session.user.language);
+    setSigningOut("pending");
     setSession(null);
-    await logoutSession().catch(() => undefined);
+    try {
+      await logoutSession();
+      setSigningOut(null);
+    } catch {
+      setSigningOut("failed");
+    }
   }
 
   function handleUserUpdated(user: UserAccount) {
@@ -78,7 +97,15 @@ export function App() {
   const home = user ? roleHomePath(user.role) : "/login";
 
   return (
-    <ServicesFromToken token={session?.access_token ?? ""}>
+    <ServicesFromToken
+      token={session?.access_token ?? ""}
+      identity={user ? `${user.org_id}:${user.id}:${user.role}` : "signed-out"}
+    >
+      {refreshRetrying && (
+        <p className="banner" role="status">
+          {copyFor(asLang(user?.language)).sessionRetrying}
+        </p>
+      )}
       {user?.role !== "technician" && (
         <header className="shell-header">
           <span className="brand-mark">FieldSure</span>
@@ -99,7 +126,36 @@ export function App() {
         </header>
       )}
 
-      {booting ? (
+      {signingOut ? (
+        <main>
+          <p role={signingOut === "failed" ? "alert" : "status"}>
+            {
+              copyFor(asLang(exitLanguage))[
+                signingOut === "failed" ? "signOutFailed" : "signingOut"
+              ]
+            }
+          </p>
+          {signingOut === "failed" && (
+            <button type="button" onClick={() => void handleSignOut()}>
+              {copyFor(asLang(exitLanguage)).tryAgain}
+            </button>
+          )}
+        </main>
+      ) : bootError ? (
+        <main>
+          <p role="alert">Could not connect to FieldSure. Check your connection and retry.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setBootError(false);
+              setBooting(true);
+              setBootAttempt((value) => value + 1);
+            }}
+          >
+            {copyFor("en").tryAgain}
+          </button>
+        </main>
+      ) : booting ? (
         <main>
           <p className="muted" role="status">
             {copyFor("en").restoring}

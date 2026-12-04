@@ -24,18 +24,29 @@ export function useCoreEvents(handlers: {
   const services = useServices();
   const [status, setStatus] = useState<StreamStatus>("connecting");
   const latest = useRef(handlers);
+  const previousServices = useRef(services);
   useEffect(() => {
     latest.current = handlers;
   });
 
   useEffect(() => {
     if (!services) return;
+    let resyncOnOpen = previousServices.current !== services;
+    previousServices.current = services;
     const controller = new AbortController();
     void services.stream(
       {
         onEvent: (event) => latest.current.onEvent?.(event),
         onResync: () => latest.current.onResync?.(),
-        onStatus: setStatus,
+        onStatus: (next) => {
+          setStatus(next);
+          // Token renewal replaces the stream while retaining the mounted job.
+          // Reload its snapshot to recover events emitted during the rollover gap.
+          if (next === "open" && resyncOnOpen) {
+            resyncOnOpen = false;
+            latest.current.onResync?.();
+          }
+        },
       },
       controller.signal,
     );
