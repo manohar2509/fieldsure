@@ -39,6 +39,7 @@ grant "$SA_BUILD" roles/run.admin
 grant "$SA_BUILD" roles/artifactregistry.writer
 grant "$SA_BUILD" roles/logging.logWriter
 grant "$SA_BUILD" roles/storage.objectViewer
+grant "$SA_BUILD" roles/cloudscheduler.admin  # staging outbox sweep job (WORKER_OUTBOX_MODE=scheduler)
 for sa in "$SA_CORE" "$SA_WORKER" "$SA_INVOKER"; do
   gcloud iam service-accounts add-iam-policy-binding "$sa" --project "$PROJECT" \
     --member "serviceAccount:$SA_BUILD" --role roles/iam.serviceAccountUser --quiet >/dev/null
