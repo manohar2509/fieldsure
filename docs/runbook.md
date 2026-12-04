@@ -873,3 +873,8 @@ Open:
 ## Live ablation arm (5 Dec 2026)
 
 `python -m eval.ablation --live [--live-reps N --live-cap 60 --only KEY ...] --json PATH`. Opt-in; `make test` never calls Gemini. Model `gemini-3.8-flash`, location `global`, Application Default Credentials. Calls are counted in `~/.fieldsure/ablation-live-budget.json` (outside the repo) and refused past the cap. The 5 Dec run used 54 of 60 calls. Results and limits: [ablation-results.md](ablation-results.md).
+
+## Unit economics measurement (5 Dec 2026)
+
+Local Core on a throwaway database, real `gemini-3.8-live`, `VOICE_USAGE_TRACE=1`, 6 of 6 live runs used (3 rehearsals; runs 2 and 3 traced). Method, prices with sources, results and what is uncertain: [strategy/unit-economics.md](strategy/unit-economics.md). Recompute with `python -m eval.unit_economics table eval/unit_economics_inputs.json`. Core now writes one `fieldsure.usage` log line per voice socket (tokens by modality, turns, tool calls, seconds; no text).
+
