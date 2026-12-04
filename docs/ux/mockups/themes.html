@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FieldSure themes and fonts</title>
+<!-- Preview only: fonts load from Google Fonts. The app would self-host them. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Geist:wght@400;500;600&family=Public+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&display=swap">
+<style>
+body{margin:0;padding:24px 16px 48px;background:#e9e7e1;font:15px/1.5 'Inter',system-ui,sans-serif;color:#15151a}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.02em}p.n{color:#55535c;max-width:75ch;margin:0 0 16px;font-size:14px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;max-width:1240px}
+.th{background:var(--bg);color:var(--ink);border-radius:14px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.15)}
+.th h2{font-size:16px;margin:0;padding:14px 16px 2px}.th .d{margin:0;padding:0 16px 12px;color:var(--muted);font-size:13px}
+.hdr{display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--hdr);color:var(--hdrink);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.hdr span{color:var(--muted);font-size:13px}
+.band{display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.band .ic{width:40px;height:40px;border-radius:50%;background:var(--tint);box-shadow:0 0 0 2px var(--accent) inset}
+.band .w{font-size:22px;font-weight:600;letter-spacing:-.015em}.band .s{font-size:13px;color:var(--muted)}
+.body{padding:14px 16px 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}.r{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.r:last-child{border:0}
+.r i{width:10px;height:10px;border-radius:50%}i.ok{background:var(--go)}i.wn{background:var(--warn)}i.st{background:var(--stop)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.chip{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px}
+.chip.ok{background:var(--gobg);color:var(--go)}.chip.wn{background:var(--warnbg);color:var(--warn)}.chip.st{background:var(--stopbg);color:var(--stop)}.chip.sp{background:var(--speakbg);color:var(--speak)}
+.rb{border:2px solid var(--go);border-radius:12px;padding:10px 14px;background:var(--card)}.rb .m{font-size:13px;color:var(--muted)}.ph{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.btns{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-top:12px}.b{height:48px;border-radius:8px;font:600 15px inherit;border:1px solid transparent;cursor:default}
+.b.go{background:var(--go);color:var(--bg)}.b.ac{background:var(--accent);color:var(--onacc)}.b.stp{background:transparent;color:var(--stop);border-color:var(--stop)}
+h3{font-size:18px;margin:36px 0 10px}.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;max-width:1240px}
+.fs{background:#fff;border-radius:12px;padding:16px 18px;box-shadow:0 4px 16px rgba(0,0,0,.08)}.fn{font-weight:600;font-size:14px}.note2{font-size:12px;color:#55535c;margin-bottom:10px;font-family:system-ui}
+.big{font-size:26px;font-weight:500;letter-spacing:-.025em;line-height:1.15}.mid{font-size:17px;margin:8px 0;font-weight:500}.sm{font-size:15px;color:#33333a;margin-top:4px}.tn{font-variant-numeric:tabular-nums}
+</style></head><body>
+<h1>Colour themes and fonts, side by side</h1>
+<p class="n">Same screen content in three palettes. All text pairs pass 4.5:1 and control borders 3:1 (numbers in docs/ux/benchmark-round2.md). Pick one for the app, keep the dark one for the first page and the Ops wall display.</p>
+<div class="g"><section class="th" style="--bg:#f7f5f0;--card:#ffffff;--ink:#15151a;--muted:#55535c;--line:#dcd9d0;--accent:#3b36c9;--tint:#ecebfb;--go:#0f6b34;--gobg:#e3f3e8;--stop:#b42318;--stopbg:#fdeceb;--warn:#5c3b00;--warnbg:#fff1cc;--speak:#0b6b6b;--speakbg:#dff1ef;--onacc:#fff;--hdr:#f7f5f0;--hdrink:#15151a"><h2>A. Paper & Indigo (recommended)</h2><p class="d">Warm paper, ink text, one indigo accent. Technician and manager. First page uses the dark ink variant.</p>
+<div class="hdr"><b>FieldSure</b><span>Sunrise Hospital · VRF-02</span></div>
+<div class="band"><span class="ic"></span><div><div class="w">Listening</div><div class="s">Say the repair</div></div></div>
+<div class="body">
+ <div class="card"><div class="lbl">Steps</div><div class="r"><i class="ok"></i>Covered by contract</div><div class="r"><i class="wn"></i>This part was replaced recently</div><div class="r"><i class="st"></i>More than your limit of ₹3,000</div></div>
+ <div class="chips"><span class="chip ok">Repair authorised</span><span class="chip wn">Manager review</span><span class="chip st">Commit refused</span><span class="chip sp">Speaking</span></div>
+ <div class="rb"><div class="m">Bolo:</div><div class="ph">“HAAN CONFIRM”</div></div>
+ <div class="btns"><button class="b go">CONFIRM</button><button class="b ac">Details</button><button class="b stp">Reject</button></div>
+</div></section><section class="th" style="--bg:#f3f6f8;--card:#ffffff;--ink:#0f1b24;--muted:#4b5c69;--line:#d5dde3;--accent:#0b6e8a;--tint:#e2f2f7;--go:#0f6b34;--gobg:#e3f3e8;--stop:#b42318;--stopbg:#fdeceb;--warn:#5c3b00;--warnbg:#fff1cc;--speak:#5b3fb0;--speakbg:#ece8f8;--onacc:#fff;--hdr:#f3f6f8;--hdrink:#0f1b24"><h2>B. Steel & Cyan</h2><p class="d">Cooler, closer to the current look but with a teal-cyan accent and a navy-black ink. HVAC feel.</p>
+<div class="hdr"><b>FieldSure</b><span>Sunrise Hospital · VRF-02</span></div>
+<div class="band"><span class="ic"></span><div><div class="w">Listening</div><div class="s">Say the repair</div></div></div>
+<div class="body">
+ <div class="card"><div class="lbl">Steps</div><div class="r"><i class="ok"></i>Covered by contract</div><div class="r"><i class="wn"></i>This part was replaced recently</div><div class="r"><i class="st"></i>More than your limit of ₹3,000</div></div>
+ <div class="chips"><span class="chip ok">Repair authorised</span><span class="chip wn">Manager review</span><span class="chip st">Commit refused</span><span class="chip sp">Speaking</span></div>
+ <div class="rb"><div class="m">Bolo:</div><div class="ph">“HAAN CONFIRM”</div></div>
+ <div class="btns"><button class="b go">CONFIRM</button><button class="b ac">Details</button><button class="b stp">Reject</button></div>
+</div></section><section class="th" style="--bg:#0e0e13;--card:#17171e;--ink:#fffaea;--muted:#b4b0a4;--line:#2f2f3a;--accent:#9aa0ff;--tint:#1d1f3d;--go:#6fd08c;--gobg:#14301f;--stop:#ff9b94;--stopbg:#3a1b19;--warn:#f3c969;--warnbg:#3a2e12;--speak:#7fd6d0;--speakbg:#10312f;--onacc:#0e0e13;--hdr:#0e0e13;--hdrink:#fffaea"><h2>C. Ink Night (dark)</h2><p class="d">Near-black with cream text, as on Vapi, Linear and LiveKit. Ops wall display and the first page. Poor in direct sun, so not the technician default.</p>
+<div class="hdr"><b>FieldSure</b><span>Sunrise Hospital · VRF-02</span></div>
+<div class="band"><span class="ic"></span><div><div class="w">Listening</div><div class="s">Say the repair</div></div></div>
+<div class="body">
+ <div class="card"><div class="lbl">Steps</div><div class="r"><i class="ok"></i>Covered by contract</div><div class="r"><i class="wn"></i>This part was replaced recently</div><div class="r"><i class="st"></i>More than your limit of ₹3,000</div></div>
+ <div class="chips"><span class="chip ok">Repair authorised</span><span class="chip wn">Manager review</span><span class="chip st">Commit refused</span><span class="chip sp">Speaking</span></div>
+ <div class="rb"><div class="m">Bolo:</div><div class="ph">“HAAN CONFIRM”</div></div>
+ <div class="btns"><button class="b go">CONFIRM</button><button class="b ac">Details</button><button class="b stp">Reject</button></div>
+</div></section></div>
+<h3>Fonts, same text at 4 sizes, Latin, digits, Devanagari and Telugu</h3>
+<div class="fg"><div class="fs" style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif"><div class="fn">Current: system stack</div><div class="note2">Looks different on every phone (San Francisco, Roboto, Segoe). Not bundled.</div>
+<div class="big">2 kg R410A refrigerant gas</div>
+<div class="mid"><span class="tn">₹6,400</span> · WO-4412 · VRF-02 · v1 8f40cbf7 · 0 O 1 l I</div>
+<div class="sm">Part found: Pressure transducer PT-01. Manager ka jawab baaki hai. Aap dusra kaam kar lo.</div>
+<div class="sm" style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif,'Noto Sans Devanagari','Noto Sans Telugu'">“Haan confirm” हाँ कन्फर्म · తెలుగు + English · हिन्दी + English</div></div><div class="fs" style="font-family:'Inter',sans-serif"><div class="fn">Inter (recommended)</div><div class="note2">Used by Linear (Inter Variable), ElevenLabs and Brex for body text. Tabular figures, clear digits. Free, variable.</div>
+<div class="big">2 kg R410A refrigerant gas</div>
+<div class="mid"><span class="tn">₹6,400</span> · WO-4412 · VRF-02 · v1 8f40cbf7 · 0 O 1 l I</div>
+<div class="sm">Part found: Pressure transducer PT-01. Manager ka jawab baaki hai. Aap dusra kaam kar lo.</div>
+<div class="sm" style="font-family:'Inter',sans-serif,'Noto Sans Devanagari','Noto Sans Telugu'">“Haan confirm” हाँ कन्फर्म · తెలుగు + English · हिन्दी + English</div></div><div class="fs" style="font-family:'Geist',sans-serif"><div class="fn">Geist</div><div class="note2">Vercel's family. Slightly geometric, tight. Free, variable.</div>
+<div class="big">2 kg R410A refrigerant gas</div>
+<div class="mid"><span class="tn">₹6,400</span> · WO-4412 · VRF-02 · v1 8f40cbf7 · 0 O 1 l I</div>
+<div class="sm">Part found: Pressure transducer PT-01. Manager ka jawab baaki hai. Aap dusra kaam kar lo.</div>
+<div class="sm" style="font-family:'Geist',sans-serif,'Noto Sans Devanagari','Noto Sans Telugu'">“Haan confirm” हाँ कन्फर्म · తెలుగు + English · हिन्दी + English</div></div><div class="fs" style="font-family:'Public Sans',sans-serif"><div class="fn">Public Sans</div><div class="note2">Used by LiveKit. Calm and wide, very readable at small sizes. Free, variable.</div>
+<div class="big">2 kg R410A refrigerant gas</div>
+<div class="mid"><span class="tn">₹6,400</span> · WO-4412 · VRF-02 · v1 8f40cbf7 · 0 O 1 l I</div>
+<div class="sm">Part found: Pressure transducer PT-01. Manager ka jawab baaki hai. Aap dusra kaam kar lo.</div>
+<div class="sm" style="font-family:'Public Sans',sans-serif,'Noto Sans Devanagari','Noto Sans Telugu'">“Haan confirm” हाँ कन्फर्म · తెలుగు + English · हिन्दी + English</div></div></div></body></html>

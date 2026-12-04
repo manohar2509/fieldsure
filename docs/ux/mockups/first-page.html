@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FieldSure first page, motion prototype</title>
+<!-- Preview only: Inter is loaded from Google Fonts here. The app would self-host it. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{
+  --ink:#0e0e13;--ink-2:#17171e;--ink-3:#22222c;--cream:#fffaea;--muted:#b4b0a4;--line:#2f2f3a;
+  --accent:#9aa0ff;--accent-deep:#3b36c9;--go:#6fd08c;--warn:#f3c969;--stop:#ff9b94;--speak:#7fd6d0;
+  --paper:#f7f5f0;--paper-ink:#15151a;--paper-muted:#55535c;--paper-line:#dcd9d0;
+  --expo:cubic-bezier(.16,1,.3,1);--sheet:cubic-bezier(.32,.72,0,1);
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Telugu",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--cream);font:400 16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+/* atmosphere: one slow orb, no video */
+.stage{position:relative;min-height:100vh;overflow:hidden;isolation:isolate}
+.orb{position:absolute;z-index:-1;width:720px;height:720px;right:-160px;top:-120px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(154,160,255,.55),rgba(59,54,201,.28) 40%,rgba(14,14,19,0) 70%);filter:blur(30px);opacity:0;
+  animation:orbIn 1400ms var(--expo) 200ms forwards,breathe 7s ease-in-out 1600ms infinite}
+.orb.two{width:520px;height:520px;left:-200px;top:380px;right:auto;background:radial-gradient(circle at 60% 40%,rgba(127,214,208,.35),rgba(14,14,19,0) 68%);animation-delay:500ms,2000ms}
+@keyframes orbIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.top{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;max-width:1200px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.01em}
+.logo i{width:30px;height:30px;border-radius:8px;background:var(--cream);display:grid;place-items:center}
+.logo svg{width:20px;height:20px;color:var(--ink)}
+.toggle{font:500 13px var(--font);color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.wrap{max-width:1200px;margin:0 auto;padding:40px 24px 72px;display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+@media(max-width:860px){.wrap{grid-template-columns:1fr;gap:32px;padding-top:12px}}
+.eyebrow{font:500 13px var(--font);color:var(--accent);letter-spacing:.02em;margin:0 0 16px}
+h1{font-size:clamp(40px,6.4vw,76px);line-height:1.02;letter-spacing:-.035em;font-weight:500;margin:0 0 20px}
+h1 .w{display:inline-block;opacity:0;transform:translateY(.45em);animation:rise 900ms var(--expo) both;animation-delay:calc(500ms + var(--i)*80ms)}
+h1 .w.dim{color:var(--muted)}
+@keyframes rise{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
+.sub{color:var(--muted);font-size:18px;max-width:34ch;margin:0 0 28px;opacity:0;animation:fade 800ms var(--expo) 1500ms forwards}
+@keyframes fade{to{opacity:1}}
+.signin{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:420px;opacity:0;transform:translateY(18px);animation:arrive 720ms var(--expo) 1800ms forwards}
+@keyframes arrive{to{opacity:1;transform:none}}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:10px;border:0;font:600 16px var(--font);cursor:pointer}
+.btn.light{background:var(--cream);color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--cream);border:1px solid #4a4a58;margin-top:10px}
+.btn:focus-visible,.toggle:focus-visible,.close:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.signin small{display:block;color:var(--muted);font-size:13px;margin-top:12px}
+/* live demo card */
+.live{background:rgba(23,23,30,.82);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;overflow:hidden;opacity:0;transform:translateY(24px);animation:arrive 900ms var(--expo) 1100ms forwards;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.live .hd{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.live .hd b{font-weight:600}.live .hd span{color:var(--muted);font-size:13px;margin-left:auto}
+.state{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);min-height:76px}
+.state .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;transition:background 240ms,color 240ms;position:relative;flex:none}
+.state .ic svg{width:22px;height:22px}
+.state .w1{font-size:22px;font-weight:600;letter-spacing:-.01em;transition:opacity 160ms}
+.state .s1{font-size:13px;color:var(--muted)}
+.state.listen .ic{background:#1d1f3d;color:var(--accent)}
+.state.listen .ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--accent);opacity:.4;animation:ping 1.6s var(--expo) infinite}
+.state.think .ic{background:#3a2e12;color:var(--warn)}
+.state.wait .ic{background:#3a2e12;color:var(--warn)}
+.state.done .ic{background:#14301f;color:var(--go)}
+@keyframes ping{from{transform:scale(.9);opacity:.5}to{transform:scale(1.3);opacity:0}}
+.tx{padding:16px 18px;min-height:82px;font-size:20px;line-height:1.4;letter-spacing:-.01em}
+.tx .label{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:4px;letter-spacing:.02em}
+.tx .tw{opacity:0;animation:word 260ms ease-out forwards}
+@keyframes word{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.log{margin:0;padding:6px 18px 14px;list-style:none;height:218px;overflow:hidden;position:relative;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 6px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 18px,#000 calc(100% - 6px),transparent 100%)}
+.log li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;padding:8px 0;font-size:15px;align-items:start;opacity:0;transform:translateY(10px);animation:row 240ms var(--expo) forwards;transition:opacity 400ms}
+.log li.old{opacity:.55}
+.log .i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:#14301f;color:var(--go)}
+.log li.warn .i{background:#3a2e12;color:var(--warn)}.log li.stop .i{background:#3a1b19;color:var(--stop)}
+.log time{font:500 12px var(--mono);color:var(--muted)}
+.log small{display:block;color:var(--muted);font-size:13px}
+@keyframes row{to{opacity:1;transform:none}}
+.replay{display:block;margin:0 auto 14px;font:500 13px var(--font);color:var(--muted);background:none;border:0;cursor:pointer;text-decoration:underline}
+/* modal card */
+.scrim{position:fixed;inset:0;background:rgba(6,6,10,.62);backdrop-filter:blur(2px);display:none;z-index:10}
+.scrim.open{display:grid;place-items:center;animation:scrim 420ms ease-out both}
+@keyframes scrim{from{opacity:0}to{opacity:1}}
+.card{width:min(440px,calc(100vw - 32px));background:var(--paper);color:var(--paper-ink);border-radius:18px;padding:22px 22px 18px;box-shadow:0 40px 100px rgba(0,0,0,.55);animation:cardIn 620ms var(--expo) 80ms both}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+.scrim.closing{animation:scrimOut 200ms ease-in forwards}.scrim.closing .card{animation:cardOut 200ms ease-in forwards}
+@keyframes scrimOut{to{opacity:0}}@keyframes cardOut{to{opacity:0;transform:translateY(8px)}}
+.card .st{opacity:0;transform:translateY(8px);animation:row 420ms var(--expo) both;animation-delay:calc(260ms + var(--s)*70ms)}
+.card h2{font-size:22px;letter-spacing:-.02em;margin:0;font-weight:600}
+.card .meta{color:var(--paper-muted);font-size:13px}
+.card .why{background:#fff1cc;color:#5c3b00;border-radius:8px;padding:9px 12px;margin:6px 0;font-size:15px}
+.card .why small{display:block;font-size:12px;opacity:.85}
+.card .ln{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--paper-line);font-weight:500}
+.card .tot{font-size:26px;font-weight:600;letter-spacing:-.02em;margin:12px 0 6px}
+.card .row2{display:grid;grid-template-columns:1fr 1.5fr;gap:12px;margin-top:14px}
+.card .a,.card .r{height:52px;border-radius:10px;font:600 16px var(--font);cursor:pointer}
+.card .a{background:#0f6b34;color:#fff;border:0}.card .r{background:#fff;color:#b42318;border:1px solid #b42318}
+.card .foot{font-size:12px;color:var(--paper-muted);text-align:center;margin-top:10px}
+.close{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--paper-muted);font-size:22px;cursor:pointer}
+.card{position:relative}
+/* reduced motion and the on-page switch */
+.calm *,.calm *::before,.calm *::after{animation-duration:80ms!important;animation-delay:0ms!important;transition-duration:80ms!important}
+.calm .orb{animation:orbIn 80ms forwards}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:80ms!important;animation-delay:0ms!important;transition-duration:80ms!important}.orb{animation:orbIn 80ms forwards}.state.listen .ic::after{animation:none;opacity:.4}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mic" viewBox="0 0 24 24"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="19" cy="12" r="2.4" fill="currentColor"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 6v6l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="logo" viewBox="0 0 24 24"><path fill="currentColor" d="M3 10h2v4H3zm4-3h2v10H7zm4-4h2v18h-2zm4 4h2v10h-2z"/></symbol>
+</defs></svg>
+<div class="stage" id="stage">
+  <div class="orb"></div><div class="orb two"></div>
+  <div class="top"><div class="logo"><i><svg><use href="#logo"/></svg></i>FieldSure</div><button class="toggle" id="calm" aria-pressed="false">Motion: on</button></div>
+  <main class="wrap">
+    <section>
+      <p class="eyebrow" style="opacity:0;animation:fade 700ms var(--expo) 300ms forwards">Voice agent for HVAC repair requests</p>
+      <h1 id="h1" aria-label="Say the repair. We check it. You confirm it."></h1>
+      <p class="sub">The order is read back to you. One “haan confirm” and it is saved once.</p>
+      <div class="signin">
+        <button class="btn light" type="button">Sign in with Google</button>
+        <button class="btn ghost" type="button" id="openModal">Preview a manager approval</button>
+        <small>Your Ops administrator invited you. Demo people are for tests only.</small>
+      </div>
+    </section>
+    <section class="live" aria-label="Live example">
+      <div class="hd"><b>Ravi</b><span>Sunrise Hospital · VRF-02</span></div>
+      <div class="state listen" id="state"><span class="ic"><svg><use href="#mic"/></svg></span><div><div class="w1" id="w1">Listening</div><div class="s1" id="s1">Say the repair</div></div></div>
+      <div class="tx" id="tx"><span class="label">What I understood</span><span id="txt"></span></div>
+      <ul class="log" id="log" role="log" aria-live="polite"></ul>
+      <button class="replay" id="replay" type="button">Replay</button>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="card" id="card">
+    <button class="close" id="close" aria-label="Close preview">×</button>
+    <div class="st" style="--s:0"><h2 id="mt">T-17 needs this</h2><div class="meta">Sunrise Hospital · VRF-02 · WO-4412 · 2 min ago</div></div>
+    <div class="st" style="--s:1"><div class="why">This part was replaced recently<small>Repeat repair rule</small></div></div>
+    <div class="st" style="--s:2"><div class="why">The charge is more than T-17’s limit<small>Limit ₹3,000</small></div></div>
+    <div class="st" style="--s:3"><div class="ln"><span>1 piece Pressure transducer</span><span style="color:#55535c">covered</span></div><div class="ln"><span>2 kg R410A refrigerant gas</span><span class="num">₹6,400</span></div></div>
+    <div class="st" style="--s:4"><div class="tot num">Customer pays ₹6,400</div></div>
+    <div class="st" style="--s:5"><div class="row2"><button class="r" type="button">Reject</button><button class="a" type="button">Approve</button></div><div class="foot">You approve exactly this order, v1 8f40cbf7. If it changes, the approval ends.</div></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var calm=false, timers=[];
+  function reduced(){return calm||matchMedia("(prefers-reduced-motion: reduce)").matches}
+  // headline: each word rises in turn
+  var words=["Say","the","repair.","We","check","it.","You","confirm","it."], h1=document.getElementById("h1");
+  words.forEach(function(w,i){var s=document.createElement("span");s.className="w"+(i>2&&i<6?" dim":"");s.style.setProperty("--i",i);s.textContent=w;h1.appendChild(s);h1.appendChild(document.createTextNode(" "));});
+  var state=document.getElementById("state"),w1=document.getElementById("w1"),s1=document.getElementById("s1"),txt=document.getElementById("txt"),log=document.getElementById("log");
+  var ICON={listen:"mic",think:"dots",wait:"clock",done:"check"};
+  function setState(k,word,sub){state.className="state "+k;state.querySelector("use").setAttribute("href","#"+ICON[k]);w1.style.opacity=0;setTimeout(function(){w1.textContent=word;s1.textContent=sub;w1.style.opacity=1},reduced()?0:140)}
+  function later(fn,ms){timers.push(setTimeout(fn,reduced()?Math.min(ms,60):ms))}
+  function stream(text,start,pace){var parts=text.split(" ");parts.forEach(function(p,i){later(function(){var s=document.createElement("span");s.className="tw";s.textContent=(i?" ":"")+p;txt.appendChild(s)},start+i*pace)});return start+parts.length*pace}
+  function row(cls,ic,t,sub,tm,at){later(function(){Array.prototype.forEach.call(log.children,function(c){c.classList.add("old")});var li=document.createElement("li");li.className=cls;li.innerHTML='<span class="i">'+ic+'</span><div>'+t+(sub?'<small>'+sub+'</small>':'')+'</div><time>'+tm+'</time>';log.appendChild(li);log.scrollTo({top:log.scrollHeight,behavior:reduced()?"auto":"smooth"})},at)}
+  function play(){
+    timers.forEach(clearTimeout);timers=[];txt.innerHTML="";log.innerHTML="";
+    setState("listen","Listening","Say the repair");
+    var t=stream("do pressure sensor badlo, aur 2 kilo R410A gas",1900,150);
+    later(function(){setState("think","Checking","Stock and limits")},t+300);
+    var b=t+700;
+    row("","✓","Heard: pressure transducer, 2 kg R410A","","0:02",b);
+    row("","✓","Part found: Pressure transducer PT-01","","0:03",b+900);
+    row("","✓","Covered by contract","","0:03",b+1800);
+    row("warn","!","This part was replaced recently","Needs a manager","0:04",b+2700);
+    row("","✓","R410A on van V-17, 2 kg free","","0:05",b+3600);
+    row("stop","!","More than your limit of ₹3,000","Customer pays ₹6,400","0:05",b+4500);
+    later(function(){setState("wait","Manager is looking","0:12 · Total ₹6,400")},b+5100);
+    row("","…","Sent to Priya","Waiting","0:06",b+5200);
+  }
+  play();
+  document.getElementById("replay").onclick=play;
+  var scrim=document.getElementById("scrim"),opener=document.getElementById("openModal");
+  function open(){scrim.className="scrim open";document.getElementById("close").focus()}
+  function close(){scrim.classList.add("closing");setTimeout(function(){scrim.className="scrim";opener.focus()},reduced()?60:200)}
+  opener.onclick=open;document.getElementById("close").onclick=close;
+  scrim.addEventListener("click",function(e){if(e.target===scrim)close()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&scrim.classList.contains("open"))close()});
+  var tg=document.getElementById("calm");tg.onclick=function(){calm=!calm;document.getElementById("stage").classList.toggle("calm",calm);document.body.classList.toggle("calm",calm);tg.setAttribute("aria-pressed",calm);tg.textContent="Motion: "+(calm?"off":"on");play()};
+  window.__open=open;
+})();
+</script>
+</body>
+</html>
