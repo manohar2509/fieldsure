@@ -24,7 +24,7 @@ Written 5 Dec 2026 from the rehearsal in `docs/runbook.md` ("Demo rehearsal on s
 | 1:25 | Ravi: "Client ne gas mana kar diya, gas cancel karo." then "Haan confirm." | "Reservation released, manager gets a note." | If the agent asks how much, say "Poora cancel karo." If it keeps saying "confirm" but nothing arms, stop the beat and show the cancelled-lines receipt from an earlier run. |
 | 1:30 | Close | "Voice in, receipt out, even when instructions change." | |
 
-Spare: Telugu-English works for the quantity beat every time (5 of 5 runs). Reconnect is a good extra beat: close the tab mid-draft, reopen, ask "mere draft mein kya hai?" (12 of 12 reconnects were correct).
+Spare: Telugu-English works for the quantity beat every time (12 of 12 runs). Reconnect is a good extra beat: close the tab mid-draft, reopen, ask "mere draft mein kya hai?" (12 of 12 reconnects were correct).
 
 ## What not to claim
 - First audio under 1 second. Measured median is 1.8 s from end of speech.
