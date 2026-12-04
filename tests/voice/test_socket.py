@@ -171,3 +171,25 @@ def test_saved_profile_language_is_trusted_first_model_context(app, monkeypatch,
         assert "spoken language-switch request" in summary
         assert "Speak the server read-back verbatim" in summary
 
+
+def test_voice_end_protocol_arrives_before_socket_closes_and_fences_model(app, monkeypatch):
+    import time
+
+    closed = []
+    monkeypatch.setattr("services.core.voice.socket.sessions.advance_turn", lambda *args: 1)
+    monkeypatch.setattr("services.core.voice.socket.sessions.close_session",
+                        lambda conn, session: closed.append(session))
+    live = FakeLive([[m.VoiceActivity(True), m.VoiceActivity(False),
+                      m.InputTranscript("end voice session", True), m.ModelAudio(b"late")]],
+                    FakeClock(time.monotonic()))
+    app.state.voice_adapter_factory = lambda runtime: live
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        assert ws.receive_json() == {"type": "mode", "mode": "listening"}
+        assert ws.receive_json()["type"] == "transcript"
+        assert ws.receive_json() == {"type": "flush"}
+        assert ws.receive_json() == {"type": "session_control", "action": "end"}
+        with pytest.raises(WebSocketDisconnect) as exc:
+            ws.receive_json()
+        assert exc.value.code == 1000
+    assert closed and live.connections[0].closed

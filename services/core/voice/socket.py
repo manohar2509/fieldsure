@@ -242,6 +242,9 @@ class SocketPorts:
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary
 
+    async def session_control(self, action: Literal["pause", "end"]) -> None:
+        await self.send({"type": "session_control", "action": action})
+
     async def session_ended(self, reason: str) -> None:
         session_id = self.rt.session_id
 

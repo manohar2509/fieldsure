@@ -17,7 +17,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Protocol
+from typing import Literal, Protocol
 
 from services.core.voice import messages as m
 from services.core.voice.live import LiveConnection, LiveModelAdapter
@@ -50,6 +50,7 @@ class Ports(Protocol):
         """Open a new session in Postgres (new epoch, open windows closed). Returns the session
         id and the server summary to send as the first turn (None for no summary)."""
         ...
+    async def session_control(self, action: Literal["pause", "end"]) -> None: ...
     async def session_ended(self, reason: str) -> None: ...
 
 
@@ -182,6 +183,8 @@ class Gateway:
                 log.info("tool call %s rejected by the reducer: %s", call_id, code)
             case m.RenewLive(reason, mode):
                 await self._renew(reason, mode)
+            case m.SessionControl(command):
+                await self.ports.session_control(command)
             case m.CloseSession(reason):
                 await self.ports.session_ended(reason)
             case m.Log(message):

@@ -31,6 +31,7 @@ from services.core.domain.contracts import ErrorCode
 from services.core.domain.state.gate import check_gate
 from services.core.domain.state.phase import Phase
 from services.core.understanding.phrases import matches_confirmation, readback_matches
+from services.core.understanding.session_commands import session_command
 from services.core.voice import messages as m
 from services.core.voice.messages import Action, Event, Mode
 
@@ -41,6 +42,7 @@ RENEW_HARD_S = 525.0  # the provider closes at about 9 minutes, so fail closed b
 GO_AWAY_MARGIN_S = 5.0
 IDLE_TIMEOUT_S = 120.0
 WAITING_LIMIT_S = 1800.0  # a draft waiting for the manager keeps the session open this long
+SESSION_COMMAND_MAX_S = 10.0
 SPEECH_OPEN_MAX_S = 10.0  # a lost "activity end" must not block injections for ever
 MAX_READBACK_TRIES = 2
 _WINDOW_PHASES = frozenset({Phase.READING_BACK, Phase.AWAITING_CONFIRMATION})
@@ -63,6 +65,7 @@ class Window:
 class Burst:
     started_at: float
     eligible: bool  # started after the window armed, so it may be the confirmation
+    turn: int
 
 
 @dataclass(frozen=True)
@@ -172,7 +175,7 @@ class _Run:
             self.set(window=w)
             if w.eligible_bursts > 1:
                 self.close_window("competing_utterance")
-        self.set(bursts=(*self.s.bursts, Burst(at, eligible))[-8:])
+        self.set(bursts=(*self.s.bursts, Burst(at, eligible, turn))[-8:])
 
     def fail_readback(self, w: Window, reason: str) -> None:
         """The read-back did not go through. One retry (the model reads it again), then tap."""
@@ -196,6 +199,8 @@ class _Run:
     # ---- after every event -------------------------------------------------------------
 
     def settle(self, at: float) -> None:
+        if self.s.closed:
+            return
         s = self.s
         if s.idle_deadline is not None and at >= s.idle_deadline:
             self.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
@@ -304,6 +309,16 @@ def _on_input_transcript(r: _Run, e: m.InputTranscript) -> None:
     s = r.s
     burst = s.bursts[0] if s.bursts else None
     r.set(bursts=s.bursts[1:])
+    command = session_command(e.text)
+    if (s.connected and command is not None and burst is not None and burst.turn == s.turn
+            and not s.bursts[1:] and 0 <= e.at - burst.started_at <= SESSION_COMMAND_MAX_S):
+        r.close_window("connection_ending")
+        r.do(m.FlushPlayback())
+        r.do(m.SessionControl(command))
+        r.do(m.CloseSession("voice_" + command))
+        r.set(closed=True, connected=False, playing=False, speech_open=False,
+              ptt_active=False, pending=(), renew_reason=None)
+        return
     w = s.window
     if w is None or not w.armed:
         return

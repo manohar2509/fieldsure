@@ -27,6 +27,7 @@ class FakePorts:
         self.commit_gate = asyncio.Event()
         self.new_sessions: list[tuple[str, Mode]] = []
         self.ended: list[str] = []
+        self.controls: list[str] = []
         self.summary = "[system] Reconnected. Draft v3 holds R410A 3000 g."
 
     async def transcript(self, role: str, text: str, finished: bool) -> None:
@@ -61,6 +62,9 @@ class FakePorts:
     async def new_live_session(self, reason: str, mode: Mode) -> tuple[str, str | None]:
         self.new_sessions.append((reason, mode))
         return f"s{len(self.new_sessions) + 1}", self.summary
+
+    async def session_control(self, action: str) -> None:
+        self.controls.append(action)
 
     async def session_ended(self, reason: str) -> None:
         self.ended.append(reason)
@@ -272,3 +276,41 @@ async def test_a_late_transcript_replayed_after_arming_does_not_confirm():
         await rig.user_says("haan confirm")
         assert len(rig.ports.commits) == 1
         rig.ports.commit_gate.set()
+
+
+async def test_voice_pause_closes_capture_protocol_session_and_model_without_renewal():
+    async with Rig() as rig:
+        await rig.arm()
+        await rig.user_says("వినడం ఆపు")
+        assert rig.ports.controls == ["pause"]
+        assert rig.ports.ended == ["voice_pause"]
+        assert rig.ports.closed[-1].reason == "connection_ending"
+        assert not rig.ports.commits and rig.conn.closed
+        assert rig.gw.state.closed and not rig.ports.new_sessions
+        rig.gw.feed(m.LiveDisconnected("late disconnect"))
+        await settle()
+        assert not rig.ports.new_sessions
+
+
+async def test_voice_end_waits_for_an_already_executing_commit_without_cancelling_it():
+    async with Rig() as rig:
+        await rig.arm()
+        await rig.user_says("haan confirm")
+        assert len(rig.ports.commits) == 1
+        await rig.user_says("end voice session")
+        assert rig.ports.controls == ["end"] and rig.ports.ended == ["voice_end"]
+        assert rig.task is not None and not rig.task.done()
+        assert not rig.ports.commit_gate.is_set()
+        rig.ports.commit_gate.set()
+        await settle()
+        assert rig.task.done() and not rig.task.cancelled()
+        assert not rig.ports.new_sessions
+
+
+async def test_push_to_talk_finalized_command_is_also_server_controlled():
+    async with Rig(Mode.PTT) as rig:
+        rig.gw.feed(m.PttStart())
+        rig.gw.feed(m.PttStop())
+        await settle()
+        await rig.model(m.InputTranscript("end session", True))
+        assert rig.ports.controls == ["end"] and rig.conn.closed

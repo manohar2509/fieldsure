@@ -253,3 +253,40 @@ async def test_every_session_rereads_saved_profile_language_on_connect_and_renew
         with rt.begin() as conn:
             assert sessions.PgFences(conn).active_session(rt.actor_id) == rt.session_id
 
+
+async def test_voice_pause_closes_real_window_and_fences_subsequent_model_tool(rt):
+    from services.core.voice.gateway import Gateway
+    from services.core.voice.tools import make_before_tool_callback
+    from tests.voice.fake_live import FakeLive
+
+    _, _, window, _ = await draft_and_prompt(rt)
+    browser = Browser()
+    ports = SocketPorts(browser, rt)
+    live = FakeLive()
+    gateway = Gateway(live, ports, rt, rt.actor_id)
+    ports.gateway = gateway
+    await gateway.start()
+    runner = asyncio.create_task(gateway.run())
+    try:
+        # Same model event ordering as production, where the pump's inbox barrier
+        # must finish closing Postgres before any subsequent tool callback runs.
+        live.connections[0].push(m.VoiceActivity(True))
+        live.connections[0].push(m.VoiceActivity(False))
+        live.connections[0].push(m.InputTranscript("pause listening", True))
+        await asyncio.wait_for(runner, 2)
+        assert browser.messages[-1] == {"type": "session_control", "action": "pause"}
+        assert live.connections[0].closed
+        with rt.begin() as conn:
+            assert sessions.PgFences(conn).active_session(rt.actor_id) is None
+            assert conn.execute(select(confirmations.c.closed).where(
+                confirmations.c.nonce == window["nonce"])).scalar_one()
+        callback = make_before_tool_callback(rt)
+        rejected = await callback(SimpleNamespace(name="get_job_context"), {}, None)
+        assert rejected["code"] == "STALE_SESSION"
+        assert not gateway._submissions
+    finally:
+        await gateway.stop()
+        if not runner.done():
+            runner.cancel()
+            with suppress(asyncio.CancelledError):
+                await runner

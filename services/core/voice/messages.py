@@ -271,6 +271,11 @@ class RenewLive:  # open a fresh Live session, starting with a server summary
 
 
 @dataclass(frozen=True)
+class SessionControl:
+    action: Literal["pause", "end"]
+
+
+@dataclass(frozen=True)
 class CloseSession:
     reason: str
 
@@ -284,5 +289,5 @@ Action = (
     SendAudio | PlayAudio | FlushPlayback | SendActivityStart | SendActivityEnd | AdvanceTurn
     | InjectText | BeginPlayback | ArmWindow | CloseWindow | SubmitConfirmation | ShowTapConfirm
     | RejectToolCall
-    | RenewLive | CloseSession | Log
+    | RenewLive | SessionControl | CloseSession | Log
 )
