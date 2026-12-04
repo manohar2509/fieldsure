@@ -108,6 +108,18 @@ export interface WorkOrderTurn {
   created_at: string;
 }
 
+// One step the agent took or one decision the server made (GET /v1/jobs/{id}/actions).
+export interface AgentAction {
+  seq: number;
+  at: string;
+  kind: "heard" | "tool_call" | "decision" | "human" | "confirmation" | "commit" | "erp";
+  outcome: "info" | "allowed" | "refused";
+  summary: string;
+  code: string | null;
+  reason: string | null;
+  version: number | null;
+}
+
 export interface Api {
   listJobs(): Promise<JobSummary[]>;
   getJob(workOrderId: string): Promise<JobContext>;
@@ -137,6 +149,7 @@ export interface Api {
   listAdminWorkOrders?(): Promise<AdminWorkOrdersResponse>;
   createWorkOrder?(body: CreateWorkOrderPayload): Promise<DispatchWorkOrder>;
   getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
+  getJobActions?(workOrderId: string): Promise<AgentAction[]>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -198,5 +211,6 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     listAdminWorkOrders: () => request("/admin/work-orders"),
     createWorkOrder: (body) => request("/admin/work-orders", body),
     getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
+    getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
   };
 }

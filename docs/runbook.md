@@ -918,3 +918,14 @@ Silence policy, break matrix, race tests and the noise test: [voice-resilience.m
 
 Local Core on a throwaway database, real `gemini-3.8-live`, `VOICE_USAGE_TRACE=1`, 6 of 6 live runs used (3 rehearsals; runs 2 and 3 traced). Method, prices with sources, results and what is uncertain: [strategy/unit-economics.md](strategy/unit-economics.md). Recompute with `python -m eval.unit_economics table eval/unit_economics_inputs.json`. Core now writes one `fieldsure.usage` log line per voice socket (tokens by modality, turns, tool calls, seconds; no text).
 
+
+## Action timeline and reply latency (5 Dec 2026)
+
+Reply latency (on main after this branch): the voice gateway stamps the end of the technician's speech (push to talk release, or the end of voice activity) and the first agent audio. It sends `latency.sample` on the event stream, writes the same number to `audit_log`, and sends `{"type":"latency","ms":N}` on the voice socket.
+- Technician screen: "Replied in 1.8 s" under the microphone line after each reply.
+- Ops screen, "Reply time" card: last, median and slowest 1 in 10 (p90), with the count. It counts samples since the page was opened and never shows a best case. A turn the technician cut short is not counted.
+- Locally: `make dev`, open `/tech`, speak a request, open `/ops` in another window. `npm run dev:voice` in `apps/web` sends a fixed 1.8 s sample, which is a stand-in and not a measurement.
+
+Action timeline (needs change request 25 approved): open `/ops`, pick a job. "What the agent did" lists, oldest first with times, what was heard, each tool call, each server decision (a refusal shows the reason in plain words and the code), each human step, the confirmation, the save and the office system sync. The manager card shows the last five rows. The same rows come from `GET /v1/jobs/{wo}/actions` (token required; a technician sees only their own jobs). To see rows without Gemini: `make db-up`, `make migrate`, `make reset-demo`, then run `tests/integrity/test_agent_actions.py`, which drives a whole transaction.
+
+Tests: `make test`, `FIELDSURE_TEST_PG_ADMIN_URL=... pytest -m integrity` (rows in the same transaction, role isolation), `make web-test`.

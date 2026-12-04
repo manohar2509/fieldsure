@@ -26,6 +26,26 @@ describe("Manager screen", () => {
     expect(screen.getByText(/You approve exactly this order/)).toBeInTheDocument();
   });
 
+  it("shows what the agent did on this job, in the manager's language", async () => {
+    const fake = fakes();
+    fake.api.getJobActions!.mockResolvedValue([
+      {
+        seq: 1,
+        at: "2026-12-05T10:00:00Z",
+        kind: "human",
+        outcome: "info",
+        summary: "Asked the manager to approve version 2",
+        code: null,
+        reason: null,
+        version: 2,
+      },
+    ]);
+    renderWith(fake, <Manager user={priya} />);
+    expect(await screen.findByRole("heading", { name: "Agent ne kya kiya" })).toBeInTheDocument();
+    expect(await screen.findByText("Asked the manager to approve version 2")).toBeInTheDocument();
+    expect(fake.api.getJobActions).toHaveBeenCalledWith("WO-4412");
+  });
+
   it("keeps the version and hash out of the decision and in a small fold", async () => {
     renderWith(fakes(), <Manager />);
     const fold = (await screen.findByText("Details")).closest("details")!;

@@ -1,5 +1,5 @@
 """Agent action rows on real Postgres: one audit_log row per step, in the same transaction as the
-change, served by role (change request 24)."""
+change, served by role (change request 25)."""
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select

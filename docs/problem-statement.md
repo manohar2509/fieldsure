@@ -65,11 +65,11 @@ Status: **Met** has evidence in `docs/`. **Partly** is built, with a stated gap.
 | Real backend action | Partly | Postgres commit proven. Live ERPNext v16 outbox proof passed. ERP delivery on staging needs the Scheduler sweep deployed |
 | Multi-step orchestration | Met | Validate, approval, read-back, commit, cancel, completion, credit note |
 | Intelligent next step | Met | Server gate and rules decide the allowed tools each turn |
-| Exception handling: duplicate, out-of-policy, stale | Met | Ablation and stress buttons. `docs/ablation-results.md` |
+| Exception handling: duplicate, out-of-policy, stale | Met | Ablation and stress buttons. `docs/ablation-results.md`. The technician screen now says "not sure I heard that" (heard text, number in bold), "needs your manager" with the wait, and a plain banner for stale, duplicate and stock refusals, in en, hi-en and te-en |
 | Exception handling: low confidence from noise | **Partly** | Quantity and magnitude checks are fail-open. No noise measurement yet. `docs/voice-accuracy.md` |
 | Human in the loop | Met | Manager approval bound to draft id, version and hash |
 | Transaction safety, undo | Met | Server read-back, fresh confirm in 30 s, voice cancel with compensation (M3) |
-| Workflow visibility | **Partly** | Ops trace and manager card exist. Dashboards look thin. Research in progress |
+| Workflow visibility | **Partly** | Ops trace and manager card exist. The action timeline (heard, tool call, server decision, human step, confirmation, save, ERP) is built on branch `claude/action-view-866f07` and tested on Postgres, but needs change request 25 approved before it is on main. Not yet seen on a live session |
 | Acoustic and field resilience | **Open** | No plant-room or speaker noise numbers. A noise harness is being built |
 
 ### Demonstration requirements
@@ -79,7 +79,7 @@ Status: **Met** has evidence in `docs/`. **Partly** is built, with a stated gap.
 | More than one language or code-switching, with noise | Partly | Languages yes. Noise not shown |
 | Real backend action | Met | Postgres. ERP on staging pending deploy |
 | Exception and human involvement | Met | Manager approval, blocked stress cases |
-| Visible latency and action view | **Open** | No latency readout on screen. Action view is thin |
+| Visible latency and action view | **Partly** | Latency: the gateway measures end of speech to first agent audio, the technician sees a badge, Ops sees last, median and slowest tenth (built and unit tested; no live measurement of this build yet, the rehearsal median of 1.8 s is from the harness). Action view: see Workflow visibility, pending change request 25 |
 
 ### Measurable value to show
 | Metric | Status |

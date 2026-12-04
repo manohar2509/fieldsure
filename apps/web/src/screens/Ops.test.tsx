@@ -55,6 +55,27 @@ describe("Ops screen", () => {
     expect(screen.getByText("No replies measured yet.")).toBeInTheDocument();
   });
 
+  it("shows the action timeline for the chosen job and keeps agent actions out of the event list", async () => {
+    const fake = fakes();
+    fake.api.getJobActions!.mockResolvedValue([
+      {
+        seq: 1,
+        at: "2026-12-05T10:00:00Z",
+        kind: "heard",
+        outcome: "info",
+        summary: 'Heard: "do sensor"',
+        code: null,
+        reason: null,
+        version: null,
+      },
+    ]);
+    renderWith(fake, <Ops />);
+    await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
+    expect(await screen.findByText('Heard: "do sensor"')).toBeInTheDocument();
+    fake.emit({ event: "agent.action", work_order_id: "WO-4412", correlation_id: "c", seq: 2 });
+    expect(await screen.findByText("Nothing has happened yet.")).toBeInTheDocument();
+  });
+
   it("filters events by work order and by words", async () => {
     const fake = fakes();
     renderWith(fake, <Ops />);

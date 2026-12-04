@@ -98,7 +98,7 @@ export function toTraceRow(id: number, event: CoreEvent): TraceRow {
 }
 
 // HH:MM:SS.mmm in the viewer's time zone.
-function clock(iso: string): string {
+export function clock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const pad = (n: number, width = 2) => String(n).padStart(width, "0");

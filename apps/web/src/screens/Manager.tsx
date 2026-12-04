@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
+import { ActionTimeline } from "../components/ActionTimeline";
 import { CapBar } from "../components/CapBar";
 import { Chip } from "../components/ui/Chip";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -157,6 +158,7 @@ function ManagerScreen() {
             key={identity(item)}
             item={item}
             copy={copy}
+            tick={tick + refresh}
             pending={!!current}
             live={!approvals.error && status === "open"}
             replacement={replacement}
@@ -177,6 +179,7 @@ function ManagerScreen() {
 function ApprovalCard({
   item,
   copy,
+  tick,
   pending,
   live,
   replacement,
@@ -186,6 +189,7 @@ function ApprovalCard({
 }: {
   item: ApprovalItem;
   copy: Copy;
+  tick: number;
   pending: boolean;
   live: boolean;
   replacement: ApprovalItem | undefined;
@@ -274,6 +278,12 @@ function ApprovalCard({
           ))}
         </ul>
       </div>
+      <ActionTimeline
+        workOrderId={item.work_order_id}
+        tick={tick}
+        compact
+        title={copy.mgrAgentDid}
+      />
       <div className="approval-section">
         <h4>{copy.mgrWhat}</h4>
         <ul className="manager-lines">

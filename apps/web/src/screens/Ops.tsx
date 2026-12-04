@@ -1,4 +1,5 @@
 import { useMemo, useReducer, useRef, useState } from "react";
+import { ActionTimeline } from "../components/ActionTimeline";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
 import { JobPanel } from "../components/JobPanel";
@@ -101,7 +102,9 @@ export function Ops() {
   const nextId = useRef(0);
   const status = useCoreEvents({
     onEvent: (event) => {
-      setRows((old) => addRow(old, toTraceRow(nextId.current++, event)));
+      // Agent action rows have their own timeline, so they stay out of this event list.
+      if (event.event !== "agent.action")
+        setRows((old) => addRow(old, toTraceRow(nextId.current++, event)));
       const ms = event.event === "latency.sample" ? sampleMs(event) : null;
       if (ms !== null) setSamples((old) => addSample(old, ms));
       if (shouldReload(event)) bump();
@@ -267,6 +270,7 @@ export function Ops() {
             {jobs.data && <JobList jobs={jobs.data} selectedId={chosen} onSelect={setChosen} />}
           </section>
         </div>
+        {job && <ActionTimeline workOrderId={job.work_order_id} tick={tick} />}
         {(context.data || draft.data) && (
           <div className="ops-detail">
             {context.data && <JobPanel job={context.data} />}

@@ -173,6 +173,7 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
       net_paise: 640000,
     }),
     resetDemo: vi.fn().mockResolvedValue({ ok: true, reset: true }),
+    getJobActions: vi.fn().mockResolvedValue([]),
     runStress: vi.fn().mockResolvedValue({
       ok: true,
       scenario: "stale_approval",
