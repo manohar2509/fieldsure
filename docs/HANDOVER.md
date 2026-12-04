@@ -13,6 +13,13 @@ State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and languag
 - Language support study: `docs/ux/language-support.md` (coverage, measured table, recommendation).
 - Checks at the merge: ruff and mypy clean, 911 Python tests, 286 web tests, web lint, type check and build green.
 
+**M3 cancellation implementation is NOT in main.** Main has only the approved contract (`M3-CONTRACT.md`, change requests 15 and 16) and the propose side. The commit side, the ERP compensation and the voice changes exist only as uncommitted work in three Codex worktrees next to the repository. On 4 Dec 2026 their current state was copied, without touching the worktrees, to three WIP branches on origin:
+- `wip/codex-m3-core` (from `codex/m3-core`): `0004_cancellation_ledger.py` (differs from the `0004` already on main, so renumber or reconcile before use), `db/repo/cancellations.py`, `workflows/cancel_commit.py`, `workflows/cancellations.py`, and edits to commit, jobs, status, tools, validation and views.
+- `wip/codex-m3-voice` (from `codex/m3-voice`): gateway, prompt, reducer and tools changes, number parsing, `test_m3_cancel_ports_pg.py`, `test_quantity_evidence.py`.
+- `wip/codex-m3-worker` (from `codex/m3-worker`): `erp/compensation.py`, `outbox/cancellation.py`, `erp/M3-SETUP.md`, changes to `erp/base.py`, `erpnext.py`, `fake.py`, `dispatcher.py`, `payload.py`.
+
+These snapshots were not reviewed or run. Treat them as a starting point: finish them on the Codex worktrees (commit there), run `make test`, `make test-integrity` and `make lint`, then merge in order core, voice, worker, web. Do not mark M3 done before that.
+
 **Staging (`vaani-field-copilot-2026`, `asia-south1`)**
 - Core: https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app and worker: https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app. The earlier "404" was Cloud Run reserving `/healthz`; the deploy now probes `/v1/auth/config`.
 - Cloud Build `e3a75ec1-44c1-4701-bd0c-f05132cf9b34` deployed main at `73717ce` to staging (SUCCESS, 9 min 34 s). Staging was seeded with the synthetic demo data the same day (`make seed-staging`).
@@ -39,7 +46,7 @@ Known issues and gaps:
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and M6 submission.
 
 Housekeeping:
-- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`, and the `codex/*` worktrees next to the repository.
+- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`. Keep the `codex/*` worktrees until the M3 work above is committed.
 - The owner's personal email was in older commits. Docs and tests now use `ops.owner@example.com`; the real value lives only in the git-ignored `.env` (`BOOTSTRAP_OPS_EMAILS`). Git history still has it, so check before making the repository public.
 
 ## How to run it locally

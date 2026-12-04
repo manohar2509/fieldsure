@@ -6,7 +6,9 @@ Each milestone ends with a working deploy on staging and a passing smoke test. A
 
 Main (`73717ce` or later) holds M1 to M4 code, enterprise auth, cancellation, UX Release 1 and the enterprise UI. Staging runs it (Cloud Build `e3a75ec1`), seeded with demo data; the web service is not deployed there yet. See `HANDOVER.md` for the open decisions and known gaps.
 
-Not done: the M2 live gate (real Gemini audio run, native Telugu wording review, noise measurements, live ERPNext acceptance), change request 8, T-8 and T-9 of the UX plan, M5 evidence (noise matrix, scorecard, demo video) and M6 submission. T12 and T21 depend on the cancellation path; T23 was dropped under change request 6. The lists below keep the original plan; they do not declare that every listed test or deployment has passed.
+M3 is not done: cancellation commit, ERP compensation and the voice changes are uncommitted in Codex worktrees and snapshotted on `wip/codex-m3-*` branches (see `HANDOVER.md`).
+
+Also not done: the M2 live gate (real Gemini audio run, native Telugu wording review, noise measurements, live ERPNext acceptance), change request 8, T-8 and T-9 of the UX plan, M5 evidence (noise matrix, scorecard, demo video) and M6 submission. T12 and T21 depend on the cancellation path; T23 was dropped under change request 6. The lists below keep the original plan; they do not declare that every listed test or deployment has passed.
 
 ## M0 Foundations (this PR)
 Repo, CLAUDE.md, docs, frozen interfaces, stubs, CI. Human setup: GCP project and credits, budget alerts, APIs on, ERPNext trial, local tools.
