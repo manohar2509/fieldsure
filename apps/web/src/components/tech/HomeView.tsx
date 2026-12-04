@@ -31,7 +31,7 @@ export function HomeView({
   return (
     <>
       <div className="tech-scroll">
-        <h2>{copy.homeTitle}</h2>
+        <h2 className="section-label">{copy.homeTitle}</h2>
         {open.length === 0 && <p className="empty">{copy.noJobs}</p>}
         <ul className="job-cards">
           {open.map((job) => (

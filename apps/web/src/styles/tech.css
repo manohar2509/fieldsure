@@ -572,6 +572,57 @@ button.job-card:hover:not(:disabled) {
   font-size: var(--fs-2xl);
 }
 
+.first-run h2 {
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+.first-run:has(.first-run-hero) {
+  align-content: center;
+}
+
+.first-run-hero {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-4);
+  padding-bottom: var(--s-8);
+  text-align: center;
+}
+
+.first-run-hero h2 {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.first-run-hero p,
+.first-run-hero ol {
+  max-width: 26rem;
+  font-size: var(--fs-lg);
+}
+
+.first-run-hero ol {
+  text-align: left;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.hero-badge {
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent-tint) 55%, transparent);
+}
+
+.refused .hero-badge {
+  background: var(--stop-bg);
+  color: var(--stop);
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--stop-bg) 55%, transparent);
+}
+
 .first-run .choice-row button {
   min-height: var(--primary-h);
   font-size: var(--fs-xl);
@@ -615,4 +666,40 @@ button.job-card:hover:not(:disabled) {
 }
 .tech-account-header .menu-pop .who {
   overflow-wrap: anywhere;
+}
+
+/* Home: the greeting is the page title, not a second header strip. */
+.tech-account-header + .tech-header:not(:has(button.icon)) {
+  background: transparent;
+  border-bottom: 0;
+  padding: var(--s-5) var(--s-4) 0;
+}
+
+.tech-account-header + .tech-header:not(:has(button.icon)) h1 {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.015em;
+}
+
+.tech-scroll h2.section-label {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+.tech-header button.icon {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+.listening {
+  padding-top: var(--s-4);
+}
+
+.listening .example {
+  width: 100%;
+  padding: var(--s-4);
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
 }
