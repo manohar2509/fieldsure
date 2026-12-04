@@ -32,6 +32,7 @@ from services.core.domain.state.gate import check_gate
 from services.core.domain.state.phase import Phase
 from services.core.understanding.phrases import matches_confirmation, readback_matches
 from services.core.understanding.session_commands import session_command
+from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
 from services.core.voice.messages import Action, Event, Mode
 
@@ -99,6 +100,9 @@ class VoiceState:
     failed_key: tuple[str, int] | None = None
     failed_readbacks: int = 0
     committing: bool = False
+    # a read-back the technician cut short, and what they said next (see _on_turn_complete)
+    cut_readback: bool = False
+    cut_words: str = ""
     # server text turns
     pending: tuple[m.InjectText, ...] = ()
     injected: frozenset[str] = frozenset()
@@ -169,6 +173,7 @@ class _Run:
         eligible = False
         if w is not None and not w.armed:
             self.fail_readback(w, "barge_in")
+            self.set(cut_readback=True, cut_words="")
         elif w is not None and w.armed:
             eligible = True
             w = replace(w, eligible_bursts=w.eligible_bursts + 1)
@@ -289,6 +294,7 @@ def _on_audio(r: _Run, e: m.ModelAudio) -> None:
     r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
     if s.drop_audio:
         return  # audio of a reply that was cut by the technician, still in flight
+    r.set(cut_readback=False, cut_words="")
     r.set(playing=True)
     if s.window is not None and not s.window.armed and not s.window.spoke:
         r.set(window=replace(s.window, spoke=True))
@@ -299,6 +305,8 @@ def _on_output_transcript(r: _Run, e: m.OutputTranscript) -> None:
     s = r.s
     text = e.text if e.finished and e.text else s.turn_text + e.text
     r.set(turn_text=text, idle_deadline=None)
+    if s.cut_readback and not s.drop_audio and e.text.strip():
+        r.set(cut_readback=False, cut_words="")
     if s.window is not None and not s.window.armed:
         r.set(readback_text=text)
 
@@ -309,6 +317,8 @@ def _on_input_transcript(r: _Run, e: m.InputTranscript) -> None:
     s = r.s
     burst = s.bursts[0] if s.bursts else None
     r.set(bursts=s.bursts[1:])
+    if s.cut_readback and not is_non_speech(e.text):
+        r.set(cut_words=e.text.strip())
     command = session_command(e.text)
     if (s.connected and command is not None and burst is not None and burst.turn == s.turn
             and not s.bursts[1:] and 0 <= e.at - burst.started_at <= SESSION_COMMAND_MAX_S):
@@ -348,6 +358,14 @@ def _on_interrupted(r: _Run, e: m.Interrupted) -> None:
 def _on_turn_complete(r: _Run, e: m.TurnComplete) -> None:
     s = r.s
     r.set(turn_text="", drop_audio=False)
+    if s.cut_readback and s.cut_words:
+        # The technician cut the read-back short and spoke, and the model ended its turn without
+        # a word or a tool call. Hand the words back once. The model still has to use the tools.
+        r.queue_injection(
+            f'[system] The technician interrupted the read-back and said: "{s.cut_words}". '
+            "Act on it with the tools if it changes the draft, then continue.",
+            f"cut-readback:{s.turn}")
+        r.set(cut_readback=False, cut_words="")
     if e.status == "idle":
         r.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
     elif e.status == "in_progress":
@@ -363,7 +381,8 @@ def _on_turn_complete(r: _Run, e: m.TurnComplete) -> None:
 
 def _on_tool_requested(r: _Run, e: m.ToolCallRequested) -> None:
     s = r.s
-    r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
+    r.set(model_busy=True, idle_deadline=None, last_activity=e.at, cut_readback=False,
+          cut_words="")
     if e.turn != s.turn:
         r.do(m.RejectToolCall(e.call_id, ErrorCode.STALE_TURN.value))
         return
