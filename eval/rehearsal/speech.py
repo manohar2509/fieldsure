@@ -30,6 +30,9 @@ LINES: dict[str, Line] = {x.id: x for x in (
     # Telugu-English: two and a half kilos, not three.
     Line("telugu_qty", GEETA, "గ్యాస్ రెండున్నర కిలో, మూడు కాదు."),
     Line("pick_depot", LEKHA, "हाँ, डिपो से लो।"),
+    Line("validate", LEKHA, "हाँ, चेक करो।"),
+    Line("pick_van", LEKHA, "वैन से।"),
+    Line("send_manager", LEKHA, "हाँ, मैनेजर को भेज दो।"),
     Line("what_is_in_draft", LEKHA, "मेरे ड्राफ्ट में क्या है?"),
     # Correction during the read-back: two kilos only.
     Line("correct_gas", LEKHA, "रुको, गैस सिर्फ दो किलो चाहिए।"),

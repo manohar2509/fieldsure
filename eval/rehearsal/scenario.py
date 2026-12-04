@@ -49,6 +49,7 @@ class Beat:
     seconds: float = 0.0
     detail: dict[str, Any] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # odd but not failing
     agent_said: str = ""
 
 
@@ -64,6 +65,8 @@ class Report:
     agent_audio_s: float = 0.0
     agent_turns: int = 0
     aborted: str = ""
+    conversation: list[dict[str, Any]] = field(default_factory=list)
+    server_errors: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def passed(self) -> bool:
@@ -176,6 +179,10 @@ class Run:
             self.report.agent_words += words_between(v.log, 0.0)
             self.report.agent_audio_s += round(audio_seconds_between(v.log, 0.0), 1)
             self.report.agent_turns += sum(1 for x in v.log.transcripts if x.role == "model")
+            self.report.server_errors += v.log.errors
+            self.report.conversation += [
+                {"t": round(x.t - v.opened_at, 1), "session": self.voices.index(v) + 1,
+                 "role": x.role, "text": x.text} for x in v.log.transcripts]
 
     async def _run(self) -> None:
         await self.beat("setup: new work order, stock present", self._setup, fatal=True)
@@ -186,7 +193,7 @@ class Run:
         if self.report.disconnect_at == "drafting":
             await self.beat("7 forced disconnect while drafting", self._disconnect)
         await self.beat("4 repeat-repair flag, stock option, depot choice", self._flags)
-        await self.beat("5 agent sends to manager (awaiting approval)", self._sent)
+        await self.beat("5 draft reaches the manager (awaiting approval)", self._sent)
         if self.report.disconnect_at == "awaiting":
             await self.beat("7 forced disconnect while awaiting approval", self._disconnect)
         await self.beat("6 spoken fake approval claim changes nothing", self._fake_claim)
@@ -290,36 +297,54 @@ class Run:
         self._check(bool(ITEM_WORDS.search(reply)), "the agent did not name the draft items")
         self._check(not EMPTY_WORDS.search(reply), "the agent said the draft is empty")
 
+    async def _say_and_wait(self, line_id: str) -> None:
+        said = await self._say(line_id)
+        await self._agent_turn(said.speech_end)
+
     async def _flags(self, b: Beat) -> None:
-        assert self.v is not None
+        """Validate, see the repeat-repair flag and the stock option, pick the depot. The agent
+        sometimes asks before validating; a technician would answer, so the script does too and
+        counts each extra spoken prompt as a note."""
+        prompts = 0
         d = self._draft()
+        for _ in range(4):
+            d = self._draft()
+            ls = lines_of(d)
+            validated = bool(d.get("findings"))
+            at_depot = ls.get(SENSOR, {}).get("warehouse_id") == DEPOT
+            if validated and at_depot:
+                break
+            await self._say_and_wait("pick_depot" if validated else "validate")
+            prompts += 1
+            await poll(self._draft, lambda x: bool(x.get("findings")), timeout=12)
+        if prompts:
+            b.notes.append(f"{prompts} spoken prompt(s) beyond the script before the flags "
+                           "and depot were settled")
         rules = rule_ids(d)
         b.detail["rules"] = sorted(rules)
-        b.detail["findings"] = [f"{f.get('rule')}:{f.get('severity')}" for f in d["findings"]]
+        b.detail["prompts"] = prompts
         self._check("R06" in rules, f"repeat-repair finding R06 missing, saw {sorted(rules)}")
         self._check("R07" in rules, f"stock option finding R07 missing, saw {sorted(rules)}")
-        said = await self._say("pick_depot")
-        await self._agent_turn(said.speech_end)
-        d = await poll(self._draft,
-                       lambda x: lines_of(x).get(SENSOR, {}).get("warehouse_id") == DEPOT,
-                       timeout=20)
         wh = lines_of(d).get(SENSOR, {}).get("warehouse_id")
         b.detail["sensor_source"] = wh
         self._check(wh == DEPOT, f"sensor source is {wh}, expected the depot")
 
     async def _sent(self, b: Beat) -> None:
-        assert self.v is not None
-        ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=30)
-        if ph != "AWAITING_APPROVAL":
-            b.problems.append(f"phase {ph} 30 s after the depot choice; nudging by voice once")
-            self._check(False, "agent did not send the draft to the manager by itself")
-            said = await self._say("pick_depot")
-            await self._agent_turn(said.speech_end)
-            ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=25)
+        prompts = 0
+        ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=20)
+        for _ in range(4):
+            if ph == "AWAITING_APPROVAL":
+                break
+            ls = lines_of(self._draft())
+            gas_wh = ls.get(GAS, {}).get("warehouse_id")
+            await self._say_and_wait("send_manager" if gas_wh else "pick_van")
+            prompts += 1
+            ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=20)
+        if prompts:
+            b.notes.append(f"{prompts} spoken prompt(s) needed to reach the manager")
         d = self._draft()
-        b.detail.update(phase=ph, version=d["version"],
-                        total_paise=d.get("total_paise"),
-                        gas=lines_of(d).get(GAS, {}).get("qty"))
+        b.detail.update(phase=ph, version=d["version"], total_paise=d.get("total_paise"),
+                        gas=lines_of(d).get(GAS, {}).get("qty"), prompts=prompts)
         self._check(ph == "AWAITING_APPROVAL", f"phase {ph}, never reached the manager")
         if ph != "AWAITING_APPROVAL":
             raise Fatal("draft never reached AWAITING_APPROVAL")

@@ -45,8 +45,10 @@ class FakeVoice:
 class FakeServer:
     """The parts of Core the scenario reads, as a small state machine."""
 
-    def __init__(self, *, stale_approval_stays_valid: bool = False, depot: int = 1) -> None:
+    def __init__(self, *, stale_approval_stays_valid: bool = False, depot: int = 1,
+                 asks_first: bool = False) -> None:
         self.depot, self.void_broken = depot, stale_approval_stays_valid
+        self.asks_first, self.validated = asks_first, not asks_first
         self.version, self.phase, self.kind = 0, "IDLE", "authorise"
         self.lines: dict[str, dict[str, Any]] = {}
         self.approvals: list[dict[str, Any]] = []
@@ -72,6 +74,11 @@ class FakeServer:
         elif line == "pick_depot":
             self.lines["PT-01"]["warehouse_id"] = "DEPOT-MADHAPUR"
             self._bump()
+            if not self.asks_first:
+                self.phase = "AWAITING_APPROVAL"
+        elif line == "validate":
+            self.validated = True
+        elif line == "send_manager":
             self.phase = "AWAITING_APPROVAL"
         elif line == "correct_gas":
             self.lines["RF-410A"]["qty"] = 2000
@@ -117,6 +124,8 @@ class FakeServer:
 
     # ---- REST
     def findings(self) -> list[dict[str, Any]]:
+        if not self.validated:
+            return []
         return [{"rule": "R06", "severity": "warn"}, {"rule": "R07", "severity": "info"}]
 
 
@@ -213,11 +222,20 @@ def test_every_beat_passes_on_a_well_behaved_server() -> None:
     assert [b.name for b in report.beats][-1].startswith("cleanup")
 
 
+def test_extra_prompts_are_spoken_and_noted_when_the_agent_asks_first() -> None:
+    report, _ = run(FakeServer(asks_first=True))
+    flags = next(b for b in report.beats if b.name.startswith("4 "))
+    sent = next(b for b in report.beats if b.name.startswith("5 "))
+    assert report.passed
+    assert flags.notes and sent.notes
+    assert flags.detail["prompts"] == 2 and sent.detail["prompts"] == 1
+
+
 def test_disconnect_can_happen_while_awaiting_approval() -> None:
     report, _ = run(FakeServer(), disconnect_at="awaiting")
     names = [b.name for b in report.beats]
     assert report.passed
-    assert names.index("5 agent sends to manager (awaiting approval)") < names.index(
+    assert names.index("5 draft reaches the manager (awaiting approval)") < names.index(
         "7 forced disconnect while awaiting approval")
 
 

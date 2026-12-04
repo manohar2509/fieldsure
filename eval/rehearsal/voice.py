@@ -141,12 +141,15 @@ class VoiceClient:
         if kind == "transcript":
             role = str(msg.get("role"))
             text = str(msg.get("text", ""))
-            self._buf[role] = self._buf.get(role, "") + text
             if msg.get("finished"):
-                final = self._buf[role].strip()
+                # A finished message carries the whole text of the turn (reducer.py); the
+                # partial pieces before it are only what had arrived so far.
+                final = (text or self._buf.get(role, "")).strip()
                 self._buf[role] = ""
                 if final and final not in ("{pause}", "<no speech>", "<no speech>{pause}"):
                     self.log.transcripts.append(Transcript(now, role, final))
+            else:
+                self._buf[role] = self._buf.get(role, "") + text
         elif kind == "playback":
             self._pb_id = str(msg["id"])
             self.log.playbacks.append((now, self._pb_id))
