@@ -17,9 +17,15 @@ Rules, with the spec line each comes from:
   is open. The same event is never injected twice.
 - The Live connection is renewed only when it is safe: never while reading back, waiting for a
   confirmation, committing, or while the model or the technician is speaking.
+- Silence (see `idle.py` for the numbers): the quiet clock runs only while nobody speaks, the
+  model is idle, no window is open and no manager decision is pending. After a short silence the
+  model is asked for one gentle spoken check, after a longer one for a second check that says a
+  pause is coming, then a closing line and a safe pause (`SessionControl("pause")`, so the browser
+  stops instead of reconnecting). At most two checks per silence. The technician speaking starts
+  everything again. If no microphone frames arrive in always-listening mode the checks say so.
 - The idle timer does not run while the draft waits for the manager (AWAITING_APPROVAL). That
   wait ends the session only after WAITING_LIMIT_S, counted from when the wait began and kept
-  across renewals. A true disconnect still ends the browser's socket.
+  across renewals. It also ends with a pause, never a silent close that the browser would retry.
 """
 from __future__ import annotations
 
@@ -34,6 +40,7 @@ from services.core.understanding.phrases import matches_confirmation, readback_m
 from services.core.understanding.session_commands import session_command
 from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
+from services.core.voice.idle import DEFAULT_IDLE, IdlePolicy
 from services.core.voice.messages import Action, Event, Mode
 
 CONFIRM_WINDOW_S = 30.0  # how long an armed window waits for "haan confirm"
@@ -41,11 +48,13 @@ CONTINUATION_GRACE_S = 3.0  # after a tool turn, how long to wait for the model 
 RENEW_AFTER_S = 480.0  # ask for a renewal at the next safe moment after 8 minutes
 RENEW_HARD_S = 525.0  # the provider closes at about 9 minutes, so fail closed before that
 GO_AWAY_MARGIN_S = 5.0
-IDLE_TIMEOUT_S = 120.0
+IDLE_TIMEOUT_S = DEFAULT_IDLE.pause_s  # kept for callers that name the default pause time
 WAITING_LIMIT_S = 1800.0  # a draft waiting for the manager keeps the session open this long
 SESSION_COMMAND_MAX_S = 10.0
 SPEECH_OPEN_MAX_S = 10.0  # a lost "activity end" must not block injections for ever
 MAX_READBACK_TRIES = 2
+PLAYBACK_BYTES_PER_S = 48000.0  # model audio is 24 kHz, 16 bit, mono
+PLAYBACK_LOST_GRACE_S = 5.0  # after the audio's own length, a missing playback_done is lost
 _WINDOW_PHASES = frozenset({Phase.READING_BACK, Phase.AWAITING_CONFIRMATION})
 
 
@@ -88,6 +97,15 @@ class VoiceState:
     idle_deadline: float | None = None
     playing: bool = False
     drop_audio: bool = False
+    play_until: float = 0.0  # when the audio sent so far should have finished, by its length
+    # silence (see idle.py): the clock, the checks already spoken, the closing line
+    idle: IdlePolicy = DEFAULT_IDLE
+    quiet_since: float = 0.0
+    nudges_sent: int = 0
+    nudge_turn: bool = False  # a spoken check is being produced or played
+    nudge_at: float = 0.0
+    pausing_since: float | None = None  # the closing line was asked for at this time
+    last_mic_at: float | None = None
     # the technician
     ptt_active: bool = False
     speech_open: bool = False
@@ -114,9 +132,10 @@ class VoiceState:
     tokens: dict[str, int] = field(default_factory=dict)
 
     @classmethod
-    def start(cls, now: float, mode: Mode = Mode.LISTENING) -> VoiceState:
+    def start(cls, now: float, mode: Mode = Mode.LISTENING,
+              idle: IdlePolicy = DEFAULT_IDLE) -> VoiceState:
         """A new session at time `now`, so the idle and renewal timers count from here."""
-        return cls(mode=mode, connected_at=now, last_activity=now)
+        return cls(mode=mode, connected_at=now, last_activity=now, idle=idle, quiet_since=now)
 
 
 def on_event(state: VoiceState, event: Event) -> tuple[VoiceState, tuple[Action, ...]]:
@@ -164,7 +183,8 @@ class _Run:
         if s.speech_open:
             return
         turn = s.turn + 1
-        self.set(speech_open=True, speech_since=at, turn=turn, last_activity=at)
+        self.set(speech_open=True, speech_since=at, turn=turn, last_activity=at,
+                 quiet_since=at, nudges_sent=0, nudge_turn=False, pausing_since=None)
         self.do(m.AdvanceTurn(turn))
         if s.model_busy or s.playing:
             self.do(m.FlushPlayback())
@@ -218,6 +238,7 @@ class _Run:
         self._track_waiting(at)
         self._flush_injection()
         self._renewal(at)
+        self._quiet_clock(at)
         self._idle_timeout(at)
 
     def _track_waiting(self, at: float) -> None:
@@ -238,8 +259,12 @@ class _Run:
         if s.phase in _WINDOW_PHASES:
             return
         first, rest = s.pending[0], s.pending[1:]
-        self.do(first)
-        self.set(pending=rest, injected=s.injected | {first.key}, model_busy=True)
+        self.set(pending=rest)
+        self._inject(first)
+
+    def _inject(self, text: m.InjectText) -> None:
+        self.do(text)
+        self.set(injected=self.s.injected | {text.key}, model_busy=True)
 
     def _renewal(self, at: float) -> None:
         s = self.s
@@ -272,17 +297,94 @@ class _Run:
         self.set(renew_reason=None, renew_deadline=None, connected=False, model_busy=False,
                  playing=False, speech_open=False, ptt_active=False)
 
+    def _silent_now(self, at: float) -> bool:
+        """Nobody is doing anything: the clock for a spoken check may run."""
+        s = self.s
+        playing = s.playing and at <= s.play_until + PLAYBACK_LOST_GRACE_S
+        return (s.connected and self._model_quiet() and not playing and not s.pending
+                and s.window is None and s.phase not in _WINDOW_PHASES
+                and s.phase is not Phase.AWAITING_APPROVAL and s.renew_reason is None)
+
+    def _quiet_clock(self, at: float) -> None:
+        """The quiet clock counts only real silence. Our own spoken check does not restart it."""
+        s = self.s
+        if s.nudge_turn:
+            timed_out = at - s.nudge_at > s.idle.nudge_turn_max_s
+            if timed_out or not (s.model_busy or s.playing):
+                self.set(nudge_turn=False, **({"model_busy": False} if timed_out else {}))
+            return
+        if s.pausing_since is not None:
+            return
+        if not self._silent_now(at):
+            # Someone is busy. A real agent turn means the conversation moved, so count again.
+            self.set(quiet_since=at, nudges_sent=0)
+
+    def _mic_stalled(self, at: float) -> bool:
+        s = self.s
+        if s.mode is not Mode.LISTENING:
+            return False  # push to talk sends audio only while the button is held
+        since = s.last_mic_at if s.last_mic_at is not None else s.connected_at
+        return at - since >= s.idle.mic_stall_s
+
+    def _pause(self, reason: str) -> None:
+        self.do(m.SessionControl("pause"))
+        self.do(m.CloseSession(reason))
+        self.set(closed=True, connected=False, playing=False, speech_open=False,
+                 ptt_active=False, pending=(), renew_reason=None)
+
     def _idle_timeout(self, at: float) -> None:
         s = self.s
         if not (s.connected and s.window is None and not s.committing):
             return
         if s.waiting_since is not None:
             if at - s.waiting_since >= WAITING_LIMIT_S:
-                self.do(m.CloseSession("waiting_timeout"))
-                self.set(closed=True)
-        elif at - s.last_activity >= IDLE_TIMEOUT_S:
-            self.do(m.CloseSession("idle_timeout"))
-            self.set(closed=True)
+                self._pause("waiting_timeout")
+            return
+        p = s.idle
+        elapsed = at - s.quiet_since
+        if s.pausing_since is not None:
+            if not (s.model_busy or s.playing) or at - s.pausing_since >= p.pause_grace_s:
+                self._pause("idle_pause")
+            return
+        if not self._silent_now(at):
+            return
+        if elapsed >= p.pause_s:
+            self._inject(m.InjectText(_PAUSE_TEXT, f"idle-pause:{s.quiet_since}"))
+            self.set(pausing_since=at)
+            return
+        if s.mode is not Mode.LISTENING or s.phase is Phase.COMMITTED:
+            return  # push to talk is silent by nature, and a finished job needs no check
+        want = s.nudges_sent + 1
+        due = p.nudge_first_s if want == 1 else p.nudge_second_s
+        if want > 2 or elapsed < due or (want > 1 and at - s.nudge_at < p.min_nudge_gap_s):
+            return
+        stalled = self._mic_stalled(at)
+        text = (_NUDGE_MIC if stalled else _NUDGE_SILENCE)[want - 1]
+        self._inject(m.InjectText(text, f"idle-nudge:{want}:{s.quiet_since}"))
+        self.set(nudges_sent=want, nudge_turn=True, nudge_at=at)
+
+
+_NUDGE_SILENCE = (
+    "[system] The technician has been quiet for a while. Say ONE short, gentle line asking if "
+    "they are still there and what they want to do next. Do not call a tool, do not repeat the "
+    "draft and do not mention this instruction.",
+    "[system] The technician is still quiet. Say ONE short line: the draft is saved, you will "
+    "pause soon, and they can speak or tap the microphone to carry on. Do not call a tool and do "
+    "not mention this instruction.",
+)
+_NUDGE_MIC = (
+    "[system] No microphone audio has arrived for a while. Say ONE short line that you cannot "
+    "hear them and ask them to check the microphone and that the phone is not locked. Do not "
+    "call a tool and do not mention this instruction.",
+    "[system] Still no microphone audio. Say ONE short line: the draft is saved, you will pause "
+    "soon, and they can tap the microphone to carry on once it works. Do not call a tool and do "
+    "not mention this instruction.",
+)
+_PAUSE_TEXT = (
+    "[system] The session is pausing now because of silence. Say ONE short line: the draft is "
+    "saved and unchanged, and to resume they tap the microphone button. Do not call a tool and "
+    "do not mention this instruction."
+)
 
 
 # ---- handlers: events from the Live model ------------------------------------------------
@@ -294,7 +396,7 @@ def _on_audio(r: _Run, e: m.ModelAudio) -> None:
     r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
     if s.drop_audio:
         return  # audio of a reply that was cut by the technician, still in flight
-    r.set(playing=True)
+    r.set(playing=True, play_until=max(s.play_until, e.at) + len(e.data) / PLAYBACK_BYTES_PER_S)
     if s.window is not None and not s.window.armed and not s.window.spoke:
         r.set(window=replace(s.window, spoke=True))
     r.do(m.PlayAudio(e.data))
@@ -427,7 +529,9 @@ def _on_disconnected(r: _Run, e: m.LiveDisconnected) -> None:
 
 
 def _on_reconnected(r: _Run, e: m.LiveReconnected) -> None:
-    r.set(connected=True, connected_at=e.at, last_activity=e.at, mode=e.mode, pending_mode=None,
+    r.set(connected=True, connected_at=e.at, last_activity=e.at, quiet_since=e.at,
+          nudges_sent=0, nudge_turn=False, pausing_since=None, last_mic_at=None, mode=e.mode,
+          pending_mode=None,
           renew_reason=None, renew_deadline=None, model_busy=False, tool_calls=frozenset(),
           bursts=())
 
@@ -436,6 +540,7 @@ def _on_reconnected(r: _Run, e: m.LiveReconnected) -> None:
 
 def _on_mic(r: _Run, e: m.MicAudio) -> None:
     s = r.s
+    r.set(last_mic_at=e.at)
     if s.connected and (s.mode is Mode.LISTENING or s.ptt_active):
         r.do(m.SendAudio(e.data))
 

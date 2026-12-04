@@ -910,3 +910,6 @@ Scenario matrix. Web tests are `apps/web/src/screens/Tech.races.test.tsx` (S1 to
 | S12 | New window after expiry replaces the closed one | S12 | none needed | pass |
 
 Not tested: a real phone, the real Gemini voice session (the agent's own reaction to approval and rejection is Voice's area), the Cloud Run proxy buffering SSE (nginx config sets no buffering; not re-measured on staging), and a manager screen timer (the manager card's "waiting since" timer only repaints; it changes no data).
+
+## Voice resilience (5 Dec 2026)
+Silence policy, break matrix, race tests and the noise test: [voice-resilience.md](voice-resilience.md). Silence times come from `FIELDSURE_IDLE_NUDGE1_S`, `FIELDSURE_IDLE_NUDGE2_S`, `FIELDSURE_IDLE_PAUSE_S` and `FIELDSURE_MIC_STALL_S` (defaults 25, 60, 120, 8). Noise test: `.venv/bin/python -m eval.noise.cli plan`, then `build --out DIR`, `live --clips DIR --out FILE --budget-file FILE` (37 live connections, hard cap 40, audio only, Application Default Credentials) and `score FILE`.

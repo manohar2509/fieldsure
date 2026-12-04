@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from collections import deque
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
 from services.core.voice import messages as m
+from services.core.voice.idle import IdlePolicy
 from services.core.voice.live import LiveConnection, LiveModelAdapter
 from services.core.voice.messages import Event, Mode
 from services.core.voice.reducer import VoiceState, on_event
@@ -62,11 +64,15 @@ class Gateway:
     user_id: str
     clock: Callable[[], float] = time.monotonic
     mode: Mode = Mode.LISTENING
+    idle: IdlePolicy | None = None  # None reads FIELDSURE_IDLE_* from the environment
     state: VoiceState = field(init=False)
+    dropped_mic_frames: int = 0
     actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
 
     def __post_init__(self) -> None:
-        self.state = VoiceState.start(self.clock(), self.mode)
+        if self.idle is None:
+            self.idle = IdlePolicy.from_env(os.environ)
+        self.state = VoiceState.start(self.clock(), self.mode, self.idle)
         self._inbox: asyncio.Queue[Event | None] = asyncio.Queue(maxsize=256)
         self._conn: LiveConnection | None = None
         self._pump: asyncio.Task[None] | None = None
@@ -80,6 +86,11 @@ class Gateway:
         """Browser messages and domain signals come in here. Stamps the time if missing."""
         if getattr(event, "at", 1.0) == 0.0:
             event = replace(event, at=self.clock())
+        if isinstance(event, m.MicAudio) and self._inbox.qsize() >= self._inbox.maxsize * 3 // 4:
+            # A slow database call or a renewal must not turn 50 audio frames a second into a
+            # crash. Audio is lossy, controls are not, so audio is dropped first.
+            self.dropped_mic_frames += 1
+            return
         self._inbox.put_nowait(event)
 
     # ---- life cycle -------------------------------------------------------------------
