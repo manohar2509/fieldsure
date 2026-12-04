@@ -2,6 +2,13 @@
 
 ## Start here for technician consistency work, 4 Dec 2026
 
+- **Work order dispatch, open-pool claim & manager hierarchy (CR21, 4 Dec 2026)**:
+  - Migration `0006_dispatch_and_hierarchy.py`: `work_orders.assigned_to` nullable (`NULL` = open dispatch pool), `idempotency_key`, `priority`, `notes`, `created_by`, `created_at`; `technician_profiles.manager_id`.
+  - Core (`services/core/workflows/dispatch.py`, `routes/dispatch.py`, `routes/jobs.py`, `routes/admin.py`, `workflows/status.py`, `workflows/approvals.py`): `POST /v1/admin/work-orders` (idempotent), `GET /v1/jobs/available`, atomic `POST /v1/jobs/{wo}/claim` (single winner, idempotent retry), version-fenced `POST /v1/admin/work-orders/{wo}/assign` (`expected_version`, `supersede_draft`), `GET /v1/approvals` restricted to `Role.MANAGER` and scoped by `technician_profiles.manager_id`, and `manager_profiles.approval_limit_paise` enforcement.
+  - Web UI: Ops 3-tab layout (`Live | Dispatch | Team`) with `OpsDispatchPanel` (Post Work Order sheet, Open Pool vs Assigned table, Assign/Reassign sheet), `OpsTeamPanel` (role filter pills + grouped Reporting Teams cards + `manager_id` assignment), and Tech `HomeView` ("Available to claim" pool).
+  - GCP staging SMTP secrets provisioned via `infra/gcp/setup-mail.sh staging` (`fieldsure-smtp-user-staging`, `fieldsure-smtp-password-staging`).
+  - Latest local verification on `main`: `ruff`, `mypy`, **1,125 Python tests**, **323 Web tests** (`42` files), Web lint/typecheck, and `vite build` all passed.
+
 The technician consistency implementation and its docs are now integrated into
 `origin/main` under the owner's explicit request to put everything in main.
 This includes feature history through `c3ea5cf`: selected-language voice sessions,

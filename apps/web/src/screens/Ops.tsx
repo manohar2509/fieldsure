@@ -2,6 +2,7 @@ import { useMemo, useReducer, useRef, useState } from "react";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
 import { JobPanel } from "../components/JobPanel";
+import { OpsDispatchPanel } from "../components/OpsDispatchPanel";
 import { OpsTeamPanel } from "../components/OpsTeamPanel";
 import { Sheet } from "../components/ui/Sheet";
 import { ReceiptPanel } from "../components/ReceiptPanel";
@@ -49,7 +50,7 @@ export function stressSentence(result: StressResult): string {
     : `Failed: "${name}" was not stopped. Tell the engineers.`;
 }
 
-type Tab = "live" | "team";
+type Tab = "live" | "dispatch" | "team";
 
 export function Ops() {
   const api = useServices()?.api;
@@ -134,7 +135,7 @@ export function Ops() {
           </p>
         </div>
         <div role="tablist" aria-label="Ops sections" className="tabs">
-          {(["live", "team"] as const).map((id) => (
+          {(["live", "dispatch", "team"] as const).map((id) => (
             <button
               key={id}
               type="button"
@@ -145,11 +146,16 @@ export function Ops() {
               className={tab === id ? "tab selected" : "tab"}
               onClick={() => setTab(id)}
             >
-              {id === "live" ? "Live" : "Team"}
+              {id === "live" ? "Live" : id === "dispatch" ? "Dispatch" : "Team"}
             </button>
           ))}
         </div>
       </div>
+      {tab === "dispatch" && (
+        <div role="tabpanel" id="ops-panel-dispatch" aria-labelledby="ops-tab-dispatch">
+          {api && <OpsDispatchPanel api={api} onChanged={bump} />}
+        </div>
+      )}
       {tab === "team" && (
         <div role="tabpanel" id="ops-panel-team" aria-labelledby="ops-tab-team">
           {api && <OpsTeamPanel api={api} jobs={jobs.data ?? []} onAssigned={bump} />}

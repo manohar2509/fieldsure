@@ -1,4 +1,4 @@
-import type { JobSummary } from "../../core/api";
+import type { DispatchWorkOrder, JobSummary } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import { ActionBar } from "./ActionBar";
 import { JobCard } from "./JobCards";
@@ -8,14 +8,22 @@ export const isOpenJob = (job: JobSummary) => job.status === "open";
 
 export function HomeView({
   jobs,
+  availableJobs,
+  claimingId,
+  claimError,
   copy,
   onOpen,
   onStart,
+  onClaim,
 }: {
   jobs: JobSummary[];
+  availableJobs?: DispatchWorkOrder[];
+  claimingId?: string | null;
+  claimError?: string | null;
   copy: Copy;
   onOpen(workOrderId: string): void;
   onStart(workOrderId: string): void;
+  onClaim?(workOrderId: string): void;
 }) {
   const open = jobs.filter(isOpenJob);
   const past = jobs.filter((job) => !isOpenJob(job));
@@ -32,6 +40,36 @@ export function HomeView({
             </li>
           ))}
         </ul>
+        {availableJobs && availableJobs.length > 0 && onClaim && (
+          <section className="fold" aria-labelledby="pool-heading">
+            <h3 id="pool-heading">Available to claim ({availableJobs.length})</h3>
+            {claimError && (
+              <p className="error" role="alert">
+                {claimError}
+              </p>
+            )}
+            <ul className="job-cards">
+              {availableJobs.map((job) => (
+                <li key={job.work_order_id} className="job-card">
+                  <div className="job-card-head">
+                    <strong>{job.client_name}</strong>
+                    <span className="muted">
+                      {job.work_order_id} · {job.serial_no} · {job.priority}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="brand sm"
+                    disabled={claimingId === job.work_order_id}
+                    onClick={() => onClaim(job.work_order_id)}
+                  >
+                    {claimingId === job.work_order_id ? "Claiming…" : "Claim job"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {past.length > 0 && (
           <details className="fold">
             <summary>{copy.pastJobs(past.length)}</summary>

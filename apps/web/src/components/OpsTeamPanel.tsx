@@ -64,10 +64,12 @@ export function OpsTeamPanel({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<UserRole>("technician");
   const [language, setLanguage] = useState("hi-en");
+  const [managerId, setManagerId] = useState("");
   const [vanId, setVanId] = useState("");
   const [approvalLimitRupees, setApprovalLimitRupees] = useState("");
-
-  const [assignTech, setAssignTech] = useState<Record<string, string>>({});
+  const [roleFilter, setRoleFilter] = useState<
+    "all" | "manager" | "technician" | "ops" | "invited"
+  >("all");
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -106,11 +108,13 @@ export function OpsTeamPanel({
         email,
         role,
         language,
+        manager_id: role === "technician" && managerId ? managerId : null,
         van_warehouse_id: role === "technician" && vanId ? vanId : null,
         approval_limit_paise: limitPaise,
       });
       setName("");
       setEmail("");
+      setManagerId("");
       setApprovalLimitRupees("");
       setInvited({
         id: created.id,
@@ -171,15 +175,14 @@ export function OpsTeamPanel({
     }
   }
 
-  async function handleAssign(workOrderId: string, techId: string) {
-    if (!api.assignWorkOrder || !techId) return;
+  async function updateTechManager(tech: UserAccount, nextManagerId: string) {
+    if (!api.updateUser) return;
     try {
-      const res = await api.assignWorkOrder(workOrderId, techId);
-      const tech = users.find((u) => u.id === res.assigned_to);
-      push(`${res.id} is now with ${tech ? tech.name : res.assigned_to}.`);
-      onAssigned();
+      await api.updateUser(tech.id, { manager_id: nextManagerId || null });
+      push(`Updated reporting manager for ${tech.name}.`);
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      push(err instanceof Error ? err.message : "Could not assign this job. Try again.", true);
+      push(err instanceof Error ? err.message : "Could not update manager.", true);
     }
   }
 
@@ -196,8 +199,15 @@ export function OpsTeamPanel({
   if (!api.listUsers) return null;
 
   const vans = warehouses.filter((w) => w.kind === "van");
-  const activeTechs = users.filter((u) => u.role === "technician" && u.status !== "disabled");
-  const openJobs = jobs.filter((j) => j.status === "open");
+  const managers = users.filter((u) => u.role === "manager" && u.status !== "disabled");
+  const managerById = new Map(users.filter((u) => u.role === "manager").map((m) => [m.id, m]));
+  const filteredUsers = users.filter((u) => {
+    if (roleFilter === "invited") return u.status === "invited";
+    if (roleFilter === "all") return true;
+    return u.role === roleFilter;
+  });
+  void jobs;
+  void onAssigned;
 
   const columns: Column<UserAccount>[] = [
     {
@@ -222,12 +232,21 @@ export function OpsTeamPanel({
     {
       key: "details",
       header: "Details",
-      cell: (u) =>
-        u.role === "technician"
-          ? `${LANGUAGE_WORD[u.language] ?? u.language}${u.van_warehouse_id ? ` · ${u.van_warehouse_id}` : ""}`
-          : u.role === "manager" && u.approval_limit_paise != null
-            ? `Limit ${formatRupeesShort(u.approval_limit_paise)}`
-            : "-",
+      cell: (u) => {
+        if (u.role === "technician") {
+          const mgr = u.manager_id ? managerById.get(u.manager_id) : undefined;
+          const parts = [
+            LANGUAGE_WORD[u.language] ?? u.language,
+            u.van_warehouse_id,
+            mgr ? `Mgr: ${mgr.name}` : "No manager",
+          ].filter(Boolean);
+          return parts.join(" · ");
+        }
+        if (u.role === "manager" && u.approval_limit_paise != null) {
+          return `Limit ${formatRupeesShort(u.approval_limit_paise)}`;
+        }
+        return "-";
+      },
     },
     {
       key: "actions",
@@ -269,53 +288,93 @@ export function OpsTeamPanel({
           <section className="card">
             <div className="section-title">
               <h2 id="team-heading">Team</h2>
-              <span className="muted tnum">{users.length} people</span>
+              <span className="muted tnum">
+                {filteredUsers.length} of {users.length}
+              </span>
             </div>
-            {users.length === 0 ? (
-              <EmptyState icon="users" title="No people yet">
-                Invite the first person with the form.
+            <div className="tabs" role="group" aria-label="Filter team">
+              {(
+                [
+                  ["all", "All"],
+                  ["manager", "Managers"],
+                  ["technician", "Technicians"],
+                  ["ops", "Ops"],
+                  ["invited", "Invited"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={roleFilter === id ? "tab selected" : "tab"}
+                  onClick={() => setRoleFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {filteredUsers.length === 0 ? (
+              <EmptyState icon="users" title="No people in this view">
+                Try another filter or invite a new person.
               </EmptyState>
             ) : (
-              <DataTable caption="People" columns={columns} rows={users} rowKey={(u) => u.id} />
+              <DataTable
+                caption="People"
+                columns={columns}
+                rows={filteredUsers}
+                rowKey={(u) => u.id}
+              />
             )}
           </section>
-          {openJobs.length > 0 && activeTechs.length > 0 && (
-            <section className="card" aria-labelledby="assign-heading">
-              <h3 id="assign-heading">Jobs waiting for a technician</h3>
-              <ul className="assign-list">
-                {openJobs.map((j) => (
-                  <li key={j.work_order_id} className="assign-row">
-                    <span>
-                      {j.work_order_id} · {j.client_name}
-                    </span>
-                    <select
-                      aria-label={`Technician for ${j.work_order_id}`}
-                      value={assignTech[j.work_order_id] ?? ""}
-                      onChange={(e) =>
-                        setAssignTech((old) => ({ ...old, [j.work_order_id]: e.target.value }))
-                      }
-                    >
-                      <option value="">Choose technician</option>
-                      {activeTechs.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="brand"
-                      disabled={!assignTech[j.work_order_id]}
-                      aria-label={`Assign ${j.work_order_id}`}
-                      onClick={() =>
-                        void handleAssign(j.work_order_id, assignTech[j.work_order_id] ?? "")
-                      }
-                    >
-                      Assign
-                    </button>
-                  </li>
-                ))}
-              </ul>
+          {managers.length > 0 && (
+            <section className="card" aria-labelledby="hierarchy-heading">
+              <h3 id="hierarchy-heading">Reporting teams</h3>
+              <div className="stack-md">
+                {managers.map((mgr) => {
+                  const reports = users.filter(
+                    (u) => u.role === "technician" && u.manager_id === mgr.id,
+                  );
+                  return (
+                    <div key={mgr.id} className="panel">
+                      <div className="section-title">
+                        <strong>
+                          {mgr.name} ({mgr.id})
+                        </strong>
+                        <span className="muted">
+                          {mgr.approval_limit_paise != null
+                            ? `Limit ${formatRupeesShort(mgr.approval_limit_paise)}`
+                            : "No approval cap"}{" "}
+                          · {reports.length} technician{reports.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      {reports.length === 0 ? (
+                        <p className="muted">No technicians assigned to this manager yet.</p>
+                      ) : (
+                        <ul className="assign-list">
+                          {reports.map((tech) => (
+                            <li key={tech.id} className="assign-row">
+                              <span>
+                                {tech.name} ({tech.id}) · {tech.van_warehouse_id ?? "No van"}
+                              </span>
+                              <select
+                                aria-label={`Manager for ${tech.id}`}
+                                value={tech.manager_id ?? ""}
+                                onChange={(e) => void updateTechManager(tech, e.target.value)}
+                              >
+                                <option value="">Unassigned manager</option>
+                                {managers.map((m) => (
+                                  <option key={m.id} value={m.id}>
+                                    {m.name} ({m.id})
+                                  </option>
+                                ))}
+                              </select>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           )}
         </div>
@@ -354,17 +413,30 @@ export function OpsTeamPanel({
                 </select>
               </label>
               {role === "technician" && (
-                <label className="field">
-                  Van
-                  <select value={vanId} onChange={(e) => setVanId(e.target.value)}>
-                    <option value="">No van yet</option>
-                    {vans.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <>
+                  <label className="field">
+                    Reporting manager
+                    <select value={managerId} onChange={(e) => setManagerId(e.target.value)}>
+                      <option value="">Any manager (no fixed manager)</option>
+                      {managers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.id})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    Van
+                    <select value={vanId} onChange={(e) => setVanId(e.target.value)}>
+                      <option value="">No van yet</option>
+                      {vans.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
               )}
               {role === "manager" && (
                 <label className="field">

@@ -49,6 +49,58 @@ export interface StressResult {
   code: string;
 }
 
+export interface DispatchWorkOrder {
+  work_order_id: string;
+  client_id: string;
+  client_name: string;
+  serial_no: string;
+  equipment_model: string;
+  assigned_to: string | null;
+  assigned_to_name: string | null;
+  status: string;
+  tech_cap_paise: number;
+  version: number;
+  priority: "low" | "normal" | "high" | "urgent";
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface ClientSummary {
+  id: string;
+  name: string;
+  preapproval_cap_paise: number;
+}
+
+export interface EquipmentSummary {
+  serial_no: string;
+  client_id: string;
+  contract_id: string | null;
+  model: string;
+}
+
+export interface AdminWorkOrdersResponse {
+  work_orders: DispatchWorkOrder[];
+  clients: ClientSummary[];
+  equipment: EquipmentSummary[];
+}
+
+export interface CreateWorkOrderPayload {
+  client_id: string;
+  serial_no: string;
+  assigned_to?: string | null;
+  tech_cap_paise?: number | null;
+  priority?: "low" | "normal" | "high" | "urgent";
+  notes?: string | null;
+  idempotency_key?: string;
+}
+
+export interface AssignWorkOrderPayload {
+  technician_id: string | null;
+  expected_version?: number;
+  supersede_draft?: boolean;
+}
+
 export interface Api {
   listJobs(): Promise<JobSummary[]>;
   getJob(workOrderId: string): Promise<JobContext>;
@@ -71,8 +123,12 @@ export interface Api {
   updateUser?(userId: string, body: UpdateUserPayload): Promise<UserAccount>;
   assignWorkOrder?(
     workOrderId: string,
-    technicianId: string,
-  ): Promise<{ id: string; assigned_to: string }>;
+    technicianOrPayload: string | AssignWorkOrderPayload,
+  ): Promise<DispatchWorkOrder | { id: string; assigned_to: string }>;
+  listAvailableJobs?(): Promise<DispatchWorkOrder[]>;
+  claimJob?(workOrderId: string): Promise<DispatchWorkOrder>;
+  listAdminWorkOrders?(): Promise<AdminWorkOrdersResponse>;
+  createWorkOrder?(body: CreateWorkOrderPayload): Promise<DispatchWorkOrder>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -122,9 +178,16 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     resendInvite: (userId) =>
       request(`/admin/users/${encodeURIComponent(userId)}/resend-invite`, {}),
     updateUser: (userId, body) => request(`/admin/users/${encodeURIComponent(userId)}`, body),
-    assignWorkOrder: (workOrderId, technicianId) =>
-      request(`/admin/work-orders/${encodeURIComponent(workOrderId)}/assign`, {
-        technician_id: technicianId,
-      }),
+    assignWorkOrder: (workOrderId, technicianOrPayload) =>
+      request(
+        `/admin/work-orders/${encodeURIComponent(workOrderId)}/assign`,
+        typeof technicianOrPayload === "string"
+          ? { technician_id: technicianOrPayload }
+          : technicianOrPayload,
+      ),
+    listAvailableJobs: () => request("/jobs/available"),
+    claimJob: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/claim`, {}),
+    listAdminWorkOrders: () => request("/admin/work-orders"),
+    createWorkOrder: (body) => request("/admin/work-orders", body),
   };
 }

@@ -10,6 +10,7 @@ export interface UserAccount {
   role: UserRole;
   status: UserStatus;
   language: string;
+  manager_id?: string | null;
   van_warehouse_id: string | null;
   depot_warehouse_id: string | null;
   default_tech_cap_paise: number | null;
@@ -53,6 +54,7 @@ export interface InviteUserPayload {
   role: UserRole;
   language: string;
   phone?: string | null;
+  manager_id?: string | null;
   van_warehouse_id?: string | null;
   depot_warehouse_id?: string | null;
   default_tech_cap_paise?: number;
@@ -68,6 +70,7 @@ export interface UpdateUserPayload {
   phone?: string | null;
   status?: UserStatus;
   language?: string;
+  manager_id?: string | null;
   van_warehouse_id?: string | null;
   depot_warehouse_id?: string | null;
   approval_limit_paise?: number | null;

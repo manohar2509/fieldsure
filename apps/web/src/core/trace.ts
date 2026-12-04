@@ -24,6 +24,8 @@ export function sentence(event: CoreEvent): string {
   switch (event.event) {
     case "draft.patched":
       return `The order was changed${v}`;
+    case "work_order.assigned":
+      return `Work order assignment was updated${v}`;
     case "voice.interrupted":
       return "The technician spoke over the agent and it stopped";
     case "rules.evaluated":

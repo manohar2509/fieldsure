@@ -239,16 +239,40 @@ describe("Ops screen", () => {
     expect(fake.api.inviteUser).toHaveBeenCalledTimes(1);
   });
 
-  it("assigns an open job from its own row", async () => {
+  it("assigns an open job from the Dispatch tab", async () => {
     const fake = fakes();
+    fake.api.listAdminWorkOrders = vi.fn().mockResolvedValue({
+      work_orders: [
+        {
+          work_order_id: "WO-4412",
+          client_id: "CL-01",
+          client_name: "Aurora Mall",
+          serial_no: "VRF-02",
+          equipment_model: "VRF outdoor unit",
+          assigned_to: null,
+          assigned_to_name: null,
+          status: "open",
+          tech_cap_paise: 300000,
+          version: 1,
+          priority: "normal",
+          notes: null,
+          created_by: "O-01",
+          created_at: "2026-12-04T00:00:00Z",
+        },
+      ],
+      clients: [],
+      equipment: [],
+    });
     renderWith(fake, <Ops />);
-    await userEvent.click(screen.getByRole("tab", { name: "Team" }));
-    const assign = await screen.findByRole("button", { name: "Assign WO-4412" });
-    expect(assign).toBeDisabled();
-    await userEvent.selectOptions(screen.getByLabelText("Technician for WO-4412"), "U-RAVI");
-    await userEvent.click(assign);
-    expect(fake.api.assignWorkOrder).toHaveBeenCalledWith("WO-4412", "U-RAVI");
-    expect(await screen.findByText("WO-4412 is now with Ravi.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Dispatch" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Assign" }));
+    await userEvent.selectOptions(screen.getByLabelText("Assign technician"), "U-RAVI");
+    await userEvent.click(screen.getByRole("button", { name: "Save assignment" }));
+    expect(fake.api.assignWorkOrder).toHaveBeenCalledWith("WO-4412", {
+      technician_id: "U-RAVI",
+      expected_version: 1,
+      supersede_draft: false,
+    });
   });
 
   it("asks before disabling someone", async () => {

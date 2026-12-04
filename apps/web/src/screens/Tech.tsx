@@ -13,7 +13,7 @@ import { ReadbackCard } from "../components/ReadbackCard";
 import { MicLevel } from "../components/MicLevel";
 import { VoiceBar, voiceStatus } from "../components/VoicePanel";
 import { CopyProvider, useCopy, useLang } from "../copy";
-import type { JobSummary } from "../core/api";
+import type { DispatchWorkOrder, JobSummary } from "../core/api";
 import type { UserAccount } from "../core/auth";
 import type { Lang } from "../core/copy";
 import { toDraftModel } from "../core/draftModel";
@@ -55,6 +55,13 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   const { tick, status } = useReloadTick();
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const jobs = useJobs(tick + refresh);
+  const available = useResource<DispatchWorkOrder[]>(
+    api?.listAvailableJobs ? "available-jobs" : null,
+    () => (api?.listAvailableJobs ? api.listAvailableJobs() : Promise.resolve([])),
+    tick + refresh,
+  );
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
   const voice = useVoice();
   const languagePending = useRef(false);
   const [languageSaving, setLanguageSaving] = useState(false);
@@ -194,11 +201,26 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
           {list && (
             <HomeView
               jobs={list}
+              availableJobs={available.data ?? undefined}
+              claimingId={claimingId}
+              claimError={claimError}
               copy={copy}
               onOpen={open}
               onStart={(id) => {
                 open(id);
                 voice.start(id);
+              }}
+              onClaim={(id) => {
+                if (!api?.claimJob) return;
+                setClaimingId(id);
+                setClaimError(null);
+                void api
+                  .claimJob(id)
+                  .then(() => reload())
+                  .catch((err) =>
+                    setClaimError(err instanceof Error ? err.message : "Could not claim job"),
+                  )
+                  .finally(() => setClaimingId(null));
               }}
             />
           )}
