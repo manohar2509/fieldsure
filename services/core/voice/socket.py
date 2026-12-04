@@ -553,7 +553,8 @@ async def voice(socket: WebSocket) -> None:
             runtime.session_id, summary = await ports.new_live_session("connect", mode)
             factory = getattr(socket.app.state, "voice_adapter_factory", build_adapter)
             adapter = factory(runtime)
-            gateway = Gateway(adapter, ports, runtime, user.id, mode=mode)
+            gateway = Gateway(adapter, ports, runtime, user.id, mode=mode,
+                              usage_trace=os.environ.get("VOICE_USAGE_TRACE") == "1")
             ports.gateway = gateway
             await gateway.start(summary)
             tasks = [asyncio.create_task(gateway.run()),

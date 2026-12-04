@@ -81,3 +81,26 @@ async def test_gateway_writes_one_usage_record_when_it_stops() -> None:
     (record,) = sink.records
     assert record["work_order_id"] == "WO-4412"
     assert record["sessions"][0]["tokens_summed"]["output_audio"] == 20  # type: ignore[index]
+
+
+def test_trace_rows_carry_counts_and_tool_names_only() -> None:
+    sink = ListSink()
+    tally = UsageTally("WO-1", iter([0.0, 5.0]).__next__, sink, trace=True, wall=lambda: 1000.0)
+    tally.open("s1")
+    tally.observe(m.Usage(prompt_text=7, cached=3))
+    tally.observe(m.ToolCallRequested("c1", "validate_draft", 1))
+    tally.observe(m.TurnComplete())
+    tally.observe(m.InputTranscript("secret words", finished=True))
+    tally.close()
+    trace = sink.records[0]["sessions"][0]["trace"]  # type: ignore[index]
+    assert [r["k"] for r in trace] == ["usage", "tool", "turn"]
+    assert trace[0]["cached"] == 3 and trace[1]["name"] == "validate_draft"
+    assert "secret" not in json.dumps(sink.records)
+
+
+def test_trace_is_off_by_default() -> None:
+    tally, sink = _tally([0.0, 1.0])
+    tally.open("s1")
+    tally.observe(m.Usage(prompt_text=1))
+    tally.close()
+    assert "trace" not in sink.records[0]["sessions"][0]  # type: ignore[index]

@@ -52,6 +52,8 @@ class Beat:
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # odd but not failing
     agent_said: str = ""
+    started_at: float = 0.0  # wall clock (epoch), to line a beat up with the server's usage trace
+    ended_at: float = 0.0
 
 
 @dataclass
@@ -140,7 +142,7 @@ class Run:
 
     async def beat(self, name: str, body: Callable[[Beat], Awaitable[None]], *,
                    fatal: bool = False) -> Beat:
-        b = Beat(name)
+        b = Beat(name, started_at=time.time())
         self._beat = b
         t0 = time.monotonic()
         started = t0
@@ -155,6 +157,7 @@ class Run:
         except Exception as exc:  # a crashed beat is a failed beat, with the reason kept
             b.problems.append(f"{type(exc).__name__}: {exc}")
         b.seconds = round(time.monotonic() - started, 1)
+        b.ended_at = time.time()
         if self.v is not None:
             b.agent_said = model_text(self.v.log, t0 - 0.0)[:600]
         self.report.beats.append(b)

@@ -131,6 +131,7 @@ def _usage(u: types.GenerateContentResponseUsageMetadata, at: float) -> m.Usage:
         output_audio=by_modality(u.candidates_tokens_details, "AUDIO"),
         output_text=by_modality(u.candidates_tokens_details, "TEXT"),
         thoughts=u.thoughts_token_count or 0,
+        cached=u.cached_content_token_count or 0,
         at=at,
     )
 

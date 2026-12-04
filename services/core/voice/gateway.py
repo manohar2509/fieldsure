@@ -66,6 +66,7 @@ class Gateway:
     state: VoiceState = field(init=False)
     actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
     usage_sink: UsageSink | None = None
+    usage_trace: bool = False
 
     def __post_init__(self) -> None:
         self.state = VoiceState.start(self.clock(), self.mode)
@@ -75,7 +76,8 @@ class Gateway:
         self._ticker: asyncio.Task[None] | None = None
         self._done = asyncio.Event()
         self._submissions: set[asyncio.Task[None]] = set()
-        self.usage = UsageTally(self.runtime.work_order_id, self.clock, self.usage_sink)
+        self.usage = UsageTally(self.runtime.work_order_id, self.clock, self.usage_sink,
+                                trace=self.usage_trace)
 
     # ---- inputs from outside the model ------------------------------------------------
 
