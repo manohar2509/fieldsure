@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile mockup</title><link rel="stylesheet" href="mockup.css"></head><body>
+<div class="note">Mockup. Synthetic data. One profile sheet, three role layouts. Every field maps to GET /v1/auth/me (exists) unless marked NEW. Today the menu shows only the name, role and Sign out.</div>
+<main>
+<h1>Profile sheet, by role</h1><p class="sub">Opens from the name menu. A sheet on a phone, a side panel from 640 px. Read only except language and phone.</p>
+<div class="grid g3" style="margin-top:14px">
+ <section class="card"><div class="row"><span class="av" style="width:48px;height:48px;font-size:16px">R</span><div><b style="font-size:17px">Ravi</b><br><span class="chip info">Technician</span> <span class="chip ok">Active</span></div></div>
+  <dl class="kv" style="margin-top:14px">
+   <dt>Employee code</dt><dd>EMP-17</dd><dt>Territory</dt><dd>Madhapur</dd><dt>Manager</dt><dd>Priya · Hyderabad <small class="dim">(NEW: name)</small></dd>
+   <dt>Van</dt><dd>Van 17 <small class="dim">(NEW: name)</small></dd><dt>Depot</dt><dd>Madhapur depot</dd>
+   <dt>Limit per visit</dt><dd>₹3,000</dd><dt>Language</dt><dd>हिन्दी + English <a href="#">Change</a></dd>
+   <dt>Phone</dt><dd class="empty">Not added <a href="#">Add</a></dd><dt>Email</dt><dd>ravi@coolserv.demo</dd><dt>Last sign-in</dt><dd>Today 09:12</dd></dl>
+  <h3 style="margin-top:14px">This week (NEW)</h3><p class="sub">6 jobs · 4 authorised · ₹21,300 · 1 repeat flag</p></section>
+ <section class="card"><div class="row"><span class="av" style="width:48px;height:48px;font-size:16px">P</span><div><b style="font-size:17px">Priya</b><br><span class="chip info">Manager</span> <span class="chip ok">Active</span></div></div>
+  <dl class="kv" style="margin-top:14px">
+   <dt>Region</dt><dd>Hyderabad</dd><dt>Approval limit</dt><dd>₹50,000 per request <small class="dim">(seed has none today)</small></dd>
+   <dt>Team</dt><dd>Ravi, Suresh, Asha <small class="dim">(NEW)</small></dd><dt>Email alerts</dt><dd>On <small class="dim">(stored, nothing sends yet)</small></dd>
+   <dt>Language</dt><dd>English</dd><dt>Phone</dt><dd class="empty">Not added</dd><dt>Last sign-in</dt><dd>Today 09:10</dd></dl>
+  <h3 style="margin-top:14px">This week (NEW)</h3><p class="sub">41 decided · 36 approved · median 4 min · ₹1.9 lakh authorised</p></section>
+ <section class="card"><div class="row"><span class="av" style="width:48px;height:48px;font-size:16px">OD</span><div><b style="font-size:17px">Ops Desk</b><br><span class="chip info">Ops</span> <span class="chip ok">Active</span></div></div>
+  <dl class="kv" style="margin-top:14px">
+   <dt>Scope</dt><dd>All regions</dd><dt>Can do</dt><dd>Invite people, post and assign jobs, read the audit trail</dd><dt>Cannot do</dt><dd>Approve repairs, act as a technician</dd>
+   <dt>Language</dt><dd>English</dd><dt>Last sign-in</dt><dd>Today 08:55</dd><dt>Invited by</dt><dd class="empty">Bootstrap account</dd></dl>
+  <h3 style="margin-top:14px">This week (NEW)</h3><p class="sub">12 jobs posted · 9 assigned · 2 invites sent</p></section>
+</div>
+<p class="sub" style="margin-top:14px">The "Can do / Cannot do" lines are fixed text per role. They show segregation of duties to the person and to a judge.</p>
+</main></body></html>
