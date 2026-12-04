@@ -69,6 +69,36 @@ def get_user_account(conn: Connection, user_id: str) -> dict[str, Any] | None:
     return _serialize_user(dict(row), tech_map, mgr_map)
 
 
+def get_profile_account(conn: Connection, user_id: str) -> dict[str, Any] | None:
+    """The account for `GET /v1/auth/me`: `get_user_account` plus names, so a profile page can
+    show a manager or a van without a second call. Ops gets nothing extra."""
+    account = get_user_account(conn, user_id)
+    if account is None:
+        return None
+    if account["role"] == Role.TECHNICIAN:
+        wanted = [w for w in (account["van_warehouse_id"], account["depot_warehouse_id"]) if w]
+        names = dict(conn.execute(
+            select(t.warehouses.c.id, t.warehouses.c.name).where(t.warehouses.c.id.in_(wanted))
+        ).all())
+        manager_name = None
+        if account["manager_id"]:
+            manager_name = conn.execute(
+                select(t.users.c.name).where(t.users.c.id == account["manager_id"])).scalar()
+        account["manager_name"] = manager_name
+        account["van_warehouse_name"] = names.get(account["van_warehouse_id"])
+        account["depot_warehouse_name"] = names.get(account["depot_warehouse_id"])
+    elif account["role"] == Role.MANAGER:
+        rows = conn.execute(
+            select(t.users.c.id, t.users.c.name)
+            .select_from(t.technician_profiles.join(
+                t.users, t.users.c.id == t.technician_profiles.c.user_id))
+            .where(t.technician_profiles.c.manager_id == user_id,
+                   t.users.c.status != UserStatus.DISABLED)
+            .order_by(t.users.c.name, t.users.c.id)).all()
+        account["team"] = [{"id": r.id, "name": r.name} for r in rows]
+    return account
+
+
 def get_user_by_email(conn: Connection, email: str) -> dict[str, Any] | None:
     norm = _normalize_email(email)
     row = conn.execute(

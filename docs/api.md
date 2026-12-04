@@ -26,7 +26,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | POST | `/v1/auth/demo` | none | Exchange seeded user id for session when `DEMO_LOGIN_ENABLED=true` |
 | POST | `/v1/auth/refresh` | none | Rotate `HttpOnly` refresh cookie and issue fresh access JWT |
 | POST | `/v1/auth/logout` | none | Revoke refresh cookie and clear session |
-| GET | `/v1/auth/me` | any | Current user account and role profile |
+| GET | `/v1/auth/me` | any | Current user account and role profile. A technician also gets `manager_name`, `van_warehouse_name`, `depot_warehouse_name`; a manager gets `team` (`[{id, name}]` of mapped technicians) (change request 26) |
 | POST | `/v1/me/preferences` | any | Update own safe preferences (`language`, `phone`) |
 | GET | `/v1/admin/users` | ops | List users, role profiles, and warehouses |
 | POST | `/v1/admin/users` | ops | Invite user and create role profile |
