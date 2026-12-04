@@ -23,7 +23,7 @@ pytestmark = pytest.mark.integrity
 def rt(conn):
     sessions.open_session(conn, "T-17", "s1")
     return SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", begin=lambda: nullcontext(conn),
-                          make_fences=PgFences)
+                          make_fences=PgFences, require_quantity_evidence=False)
 
 
 @pytest.fixture()
@@ -102,7 +102,7 @@ async def test_get_job_context_uses_the_server_side_actor_and_work_order(tools):
 @pytest.mark.asyncio
 async def test_another_technicians_job_is_not_assigned(conn):
     rt = SessionRuntime("T-22", "WO-4412", "VRF-02", "s9", begin=lambda: nullcontext(conn),
-                        make_fences=PgFences)
+                        make_fences=PgFences, require_quantity_evidence=False)
     reply = await {fn.__name__: fn for fn in make_tools(rt)}["get_job_context"]()
     assert reply["ok"] is False and reply["code"] == "NOT_ASSIGNED"
     assert reply["allowed_tools"]  # even a refusal says what is legal
@@ -118,7 +118,7 @@ async def test_resolve_part_uses_the_serial_number_of_the_job(tools):
 @pytest.mark.asyncio
 async def test_resolve_part_on_equipment_with_two_sensors_is_a_question(conn):
     rt = SessionRuntime("T-17", "WO-4420", "VRF-05", "s1", begin=lambda: nullcontext(conn),
-                        make_fences=PgFences)
+                        make_fences=PgFences, require_quantity_evidence=False)
     sessions.open_session(conn, "T-17", "s1")
     reply = await {fn.__name__: fn for fn in make_tools(rt)}["resolve_part"]("pressure sensor")
     assert reply["status"] == "ambiguous"
@@ -174,7 +174,7 @@ async def test_in_memory_fences_work_in_the_same_wrappers(conn):
     fences = InMemoryFences()
     fences.open_session("T-17", "s1")
     rt = SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", begin=lambda: nullcontext(conn),
-                        make_fences=lambda c: fences)
+                        make_fences=lambda c: fences, require_quantity_evidence=False)
     reply = await {fn.__name__: fn for fn in make_tools(rt)}["apply_draft_patch"](
         expected_version=0, add=[LineIn(part_id="PT-01", qty=1)])
     assert reply["ok"]
@@ -184,3 +184,23 @@ async def test_in_memory_fences_work_in_the_same_wrappers(conn):
     assert stale["code"] == "STALE_TURN"  # the old response's call
     rt.model_event()  # a new response starts under the new turn
     assert await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None) is None
+
+
+@pytest.mark.asyncio
+async def test_runtime_quantity_verification_refuses_model_mismatch_before_any_draft_write(conn, rt, tools):
+    from services.core.db.repo import store
+
+    rt.require_quantity_evidence = True
+    absent = await tools["apply_draft_patch"](0, add=[LineIn(part_id="RF-410A", qty=2000)])
+    assert absent["code"] == "CLARIFY"
+    assert store.current_draft(conn, rt.work_order_id) is None
+    rt.capture_input("gas three kilo", 0)
+    mismatch = await tools["apply_draft_patch"](0, add=[LineIn(part_id="RF-410A", qty=2000)])
+    assert mismatch["code"] == "CLARIFY"
+    assert store.current_draft(conn, rt.work_order_id) is None
+    rt.capture_input("gas teen nahi, do kilo", 0)
+    accepted = await tools["apply_draft_patch"](0, add=[LineIn(part_id="RF-410A", qty=2000)])
+    assert accepted["ok"] and accepted["lines"][0]["qty"] == 2000
+    stale = await tools["apply_draft_patch"](0, set_qty={"RF-410A": 3000})
+    assert stale["code"] == "STALE_VERSION"  # never hide a stale call behind quantity clarification
+

@@ -17,9 +17,9 @@ import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Connection
 
 from services.core.db.repo import store
@@ -30,6 +30,7 @@ from services.core.domain.contracts import (
     ErrorCode,
     GetOperationStatus,
     PrepareConfirmation,
+    ProposeCancellation,
     RequestApproval,
     ResolvePart,
     ToolContext,
@@ -39,6 +40,7 @@ from services.core.domain.contracts import (
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
+from services.core.understanding.numbers import Clarify, parse_quantity, quantity_mentioned
 from services.core.workflows import tools
 
 
@@ -58,11 +60,28 @@ class SessionRuntime:
     turn: int = 0  # the fence's turn generation as this process last saw it
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
+    require_quantity_evidence: bool = True
+    completed_input: str | None = None
+    input_turn: int | None = None
+    ambiguous_input_turn: int | None = None
 
     def user_spoke(self, turn: int) -> None:
         """The fence moved. The model's next output starts a new response."""
         self.turn = turn
         self.response_open = False
+        self.completed_input = None
+        self.input_turn = None
+        self.ambiguous_input_turn = None
+
+    def capture_input(self, text: str, turn: int | None, ambiguous: bool = False) -> None:
+        if ambiguous:
+            self.ambiguous_input_turn = self.turn
+            self.completed_input = None
+            self.input_turn = None
+        if (turn is not None and turn == self.turn
+                and self.ambiguous_input_turn != self.turn):
+            self.completed_input = text
+            self.input_turn = turn
 
     def model_event(self) -> None:
         """Called for every model output, before any tool call it carries runs. The first one
@@ -78,7 +97,7 @@ class LineIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     part_id: str = Field(description="Part id from resolve_part")
-    qty: int = Field(description="Integer base units: grams for gas, pieces for parts")
+    qty: int = Field(strict=True, description="Integer base units: grams for gas, pieces for parts")
     warehouse_id: str | None = Field(default=None, description="Stock source, only if named")
 
 
@@ -98,6 +117,35 @@ def _phase_and_version(
     draft = store.current_draft(conn, rt.work_order_id)
     phase = store.phase_of(conn, draft)
     return phase, (draft.state.version if draft else None), (draft.id if draft else None)
+
+
+def verify_quantities(rt: SessionRuntime, conn: Connection, quantities: dict[str, int],
+                      selected: list[str] | None = None) -> ToolError | None:
+    """Server-captured current speech is evidence; model arguments are only proposals."""
+    if not rt.require_quantity_evidence:
+        return None
+    if rt.completed_input is None or rt.input_turn != rt.response_turn:
+        return ToolError(code=ErrorCode.CLARIFY, message="Please say the part and quantity again")
+    phrase = rt.completed_input
+    if not quantities:
+        if quantity_mentioned(phrase):
+            return ToolError(code=ErrorCode.CLARIFY,
+                             message="Please state the exact quantity to cancel")
+        return None  # no spoken quantity: all remaining selected stock
+    if len(quantities) != 1 or selected is not None and len(selected) != 1:
+        return ToolError(code=ErrorCode.CLARIFY,
+                         message="Please give the quantity for one part at a time")
+    parsed = parse_quantity(phrase)
+    if isinstance(parsed, Clarify):
+        return ToolError(code=ErrorCode.CLARIFY,
+                         message="Please say one quantity with its unit: " + parsed.reason)
+    part_id, proposed = next(iter(quantities.items()))
+    part = store.load_parts(conn).get(part_id)
+    if part is not None and (type(proposed) is not int or proposed != parsed.qty
+                             or part.unit != parsed.unit):
+        return ToolError(code=ErrorCode.CLARIFY,
+                         message="The quantity does not match what you said. Please repeat it")
+    return None
 
 
 def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
@@ -166,7 +214,17 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         """Change the draft. Pass expected_version from the last reply, or 0 for the first draft."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
-                phase, _, draft_id = _phase_and_version(rt, conn)
+                phase, version, draft_id = _phase_and_version(rt, conn)
+                fence = check_fences(rt.make_fences(conn), rt.actor_id,
+                                     ctx(draft_id, expected_version))
+                if fence is not None:
+                    return _json(fence, phase)
+                if expected_version != (version or 0):
+                    return _json(ToolError(code=ErrorCode.STALE_VERSION,
+                        message="The draft changed", current_version=version), phase)
+                quantities = {line.part_id: line.qty for line in add or []} | (set_qty or {})
+                if quantities and (refused := verify_quantities(rt, conn, quantities)) is not None:
+                    return _json(refused, phase)
                 patch = ApplyDraftPatch(
                     ctx=ctx(draft_id, expected_version),
                     add=[DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
@@ -191,6 +249,43 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             result = getattr(tools, method)(
                 conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
             return _json(result, phase)
+
+    async def propose_cancellation(
+        expected_version: int, part_ids: list[str], original_operation_id: str,
+        expected_work_order_version: int, quantities: dict[str, int] | None = None,
+        reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED",
+    ) -> dict[str, Any]:
+        """Propose cancellation of unused parts. Omitted quantities mean all remaining.
+
+        Copy both revisions and original_operation_id from job context. This only proposes a draft.
+        Correct an unconfirmed cancellation by calling this again with its latest expected_version.
+        """
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, version, draft_id = _phase_and_version(rt, conn)
+                call_ctx = ctx(draft_id, expected_version)
+                fence = check_fences(rt.make_fences(conn), rt.actor_id, call_ctx)
+                if fence is not None:
+                    return _json(fence, phase)
+                if expected_version != (version or 0):
+                    return _json(ToolError(code=ErrorCode.STALE_VERSION,
+                        message="The draft changed", current_version=version), phase)
+                refused = verify_quantities(rt, conn, quantities or {}, part_ids)
+                if refused is not None:
+                    return _json(refused, phase)
+                try:
+                    request = ProposeCancellation(
+                        ctx=call_ctx, part_ids=part_ids,
+                        original_operation_id=original_operation_id,
+                        expected_work_order_version=expected_work_order_version,
+                        quantities=quantities, reason=reason)
+                except ValidationError:
+                    return _json(ToolError(code=ErrorCode.CLARIFY,
+                        message="Use the source receipt and integer quantities from context"),
+                        phase)
+                return _json(tools.propose_cancellation(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)), phase)
+        return await asyncio.to_thread(run)
 
     async def validate_draft(expected_version: int) -> dict[str, Any]:
         """Check coverage, stock, repeat repairs and spending caps for this draft version."""
@@ -240,4 +335,4 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         return await asyncio.to_thread(run)
 
     return [get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
-            request_approval, prepare_confirmation, get_operation_status]
+            request_approval, prepare_confirmation, get_operation_status, propose_cancellation]

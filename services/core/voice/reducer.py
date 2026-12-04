@@ -59,6 +59,7 @@ class Window:
 class Burst:
     started_at: float
     eligible: bool  # started after the window armed, so it may be the confirmation
+    turn: int = 0
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ class VoiceState:
     mode: Mode = Mode.LISTENING
     phase: Phase = Phase.IDLE
     version: int | None = None
+    draft_id: str | None = None
     approved: bool = False
     turn: int = 0
     connected: bool = True
@@ -167,7 +169,7 @@ class _Run:
             self.set(window=w)
             if w.eligible_bursts > 1:
                 self.close_window("competing_utterance")
-        self.set(bursts=(*self.s.bursts, Burst(at, eligible))[-8:])
+        self.set(bursts=(*self.s.bursts, Burst(at, eligible, turn))[-8:])
 
     def fail_readback(self, w: Window, reason: str) -> None:
         """The read-back did not go through. One retry (the model reads it again), then tap."""
@@ -477,6 +479,13 @@ def _on_phase(r: _Run, e: m.PhaseObserved) -> None:
 
 def _on_domain(r: _Run, e: m.DomainSignal) -> None:
     s = r.s
+    activates = e.kind == "draft.patched" or (
+        e.kind == "confirmation.window" and e.data.get("state") == "opened")
+    if e.draft_id is not None:
+        if s.draft_id is not None and e.draft_id != s.draft_id and not activates:
+            return  # a delayed result for the source receipt cannot clear its compensation window
+        if activates or s.draft_id is None:
+            r.set(draft_id=e.draft_id)
     r.set(last_activity=e.at)
     if e.version is not None:
         r.set(version=e.version)

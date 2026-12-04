@@ -37,6 +37,7 @@ def _words(text: str) -> frozenset[str]:
 # ---- vocabulary -------------------------------------------------------------------------
 
 _ONES = {
+    0: "zero shunya sunna शून्य जीरो సున్నా జీరో",
     1: "ek one 1 एक ఒకటి",
     2: "do two rendu दो రెండు",
     3: "teen tin three moodu तीन మూడు",
@@ -185,6 +186,8 @@ def _can_add(current: Fraction, v: Fraction) -> bool:
 
 def _whole(run: list[_Tok]) -> Fraction | None:
     """Evaluate NUM, HUNDRED, THOUSAND and DIGIT_FRAC tokens. None when it makes no sense."""
+    if len(run) > 1 and any(tok.kind == _K.NUM and tok.value == 0 for tok in run):
+        return None  # zero is an amount, never an implicit digit inside a compound quantity
     total = Fraction(0)
     current = Fraction(0)
     fraction_seen = False
@@ -404,3 +407,11 @@ def parse_quantity(phrase: str) -> Quantity | Clarify:
     if grams != int(grams):
         return Clarify("more precise than one gram")
     return Quantity(qty=int(grams), unit="g", number=number)
+
+
+def quantity_mentioned(phrase: str) -> bool:
+    """A numeric token prevents treating a partial cancellation as an omitted/full quantity.
+
+    Alphanumeric catalogue ids stay whole, so R410A alone does not claim a quantity.
+    """
+    return any(_classify(word).kind in _NUMBER_KINDS for word in _tokens(phrase))

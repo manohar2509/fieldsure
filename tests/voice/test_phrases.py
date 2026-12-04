@@ -81,3 +81,11 @@ def test_currency_normalisation_preserves_part_identifiers_and_separate_quantiti
 def test_adjacent_sku_digit_tokens_are_never_combined_into_a_number():
     assert canonical_text("PT 20 5 R410A VRF 05") == "pt 20 5 r410a vrf 05"
     assert not readback_matches("PT 20 5", ["25"])
+
+
+@pytest.mark.parametrize("spoken", ["zero", "shunya", "sunna", "शून्य", "సున్నా", "జీరో"])
+def test_zero_remaining_estimate_is_critical_without_losing_released_amount(spoken):
+    assert readback_matches("Released six thousand four hundred. Remaining estimate " + spoken,
+                            ["6400", "0"])
+    assert not readback_matches("Released six thousand four hundred. Remaining estimate one",
+                                ["6400", "0"])

@@ -98,6 +98,10 @@ class Gateway:
             if event is None:
                 break
             try:
+                if isinstance(event, m.InputTranscript) and event.finished:
+                    burst = self.state.bursts[0] if self.state.bursts else None
+                    self.runtime.capture_input(event.text, burst.turn if burst else None,
+                                               ambiguous=len(self.state.bursts) > 1)
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",

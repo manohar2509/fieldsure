@@ -253,3 +253,8 @@ def test_explicit_trailing_rejection_preserves_affirmative_quantity(phrase, expe
 ])
 def test_uncertain_trailing_rejections_still_clarify(phrase):
     clarifies(phrase)
+
+
+@pytest.mark.parametrize("phrase", ["zero kg", "shunya kilo", "sunna gram", "సున్నా కిలో", "zero one kilo"])
+def test_zero_amount_vocabulary_never_permits_zero_or_ambiguous_quantities(phrase):
+    clarifies(phrase)

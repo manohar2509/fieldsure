@@ -272,3 +272,17 @@ async def test_a_late_transcript_replayed_after_arming_does_not_confirm():
         await rig.user_says("haan confirm")
         assert len(rig.ports.commits) == 1
         rig.ports.commit_gate.set()
+
+
+async def test_gateway_captures_only_completed_unambiguous_current_turn_speech():
+    async with Rig() as rig:
+        await rig.model(m.VoiceActivity(True), m.VoiceActivity(False))
+        await rig.model(m.InputTranscript("gas 2 kg", False))
+        assert rig.rt.completed_input is None
+        await rig.model(m.InputTranscript("gas 2 kg", True))
+        assert rig.rt.completed_input == "gas 2 kg" and rig.rt.input_turn == 1
+        await rig.model(m.VoiceActivity(True), m.VoiceActivity(False))
+        assert rig.rt.completed_input is None
+        await rig.model(m.VoiceActivity(True), m.VoiceActivity(False))
+        await rig.model(m.InputTranscript("gas 3 kg", True), m.InputTranscript("gas 2 kg", True))
+        assert rig.rt.completed_input is None  # two pending bursts have no trustworthy identity

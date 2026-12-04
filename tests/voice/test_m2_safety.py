@@ -80,3 +80,16 @@ def test_tap_recovery_window_never_arms_on_old_transcript_or_tail_audio():
     sim.send(m.TurnComplete())
     assert not of(sim.send(m.PlaybackDone("tap")), m.ArmWindow)
     assert of(sim.send(m.TapConfirm()), m.SubmitConfirmation)
+
+
+def test_delayed_original_commit_does_not_clear_new_cancellation_readback_window():
+    sim = Sim()
+    sim.send(m.DomainSignal("commit.done", "authorise", 1,
+                            {"receipt_id": "OP-authorise", "outcome": "REPAIR_AUTHORISED"}))
+    sim.send(m.DomainSignal("draft.patched", "cancel", 1))
+    sim.send(m.DomainSignal("confirmation.window", "cancel", 1,
+                           {"state": "opened", "nonce": "cancel-window", "critical": ["cancel"]}))
+    sim.send(m.DomainSignal("commit.done", "authorise", 1,
+                           {"receipt_id": "OP-authorise", "outcome": "REPAIR_AUTHORISED"}))
+    assert sim.state.window is not None and sim.state.window.nonce == "cancel-window"
+    assert sim.state.draft_id == "cancel"

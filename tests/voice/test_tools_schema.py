@@ -34,7 +34,7 @@ def test_only_the_m2_tools_exist_and_all_are_gated():
     names = {fn.__name__ for fn in make_tools(runtime())}
     assert names == {"get_job_context", "resolve_part", "apply_draft_patch", "validate_draft",
                      "choose_option", "request_approval", "prepare_confirmation",
-                     "get_operation_status"}
+                     "get_operation_status", "propose_cancellation"}
     assert names <= set(TOOL_NAMES) and names <= set(GATE)
 
 

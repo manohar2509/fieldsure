@@ -21,7 +21,7 @@ def rt(engine):
     with engine.begin() as conn:
         seed.reset(conn)
         sessions.open_session(conn, "T-17", "s1")
-    return SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", engine.begin, sessions.PgFences)
+    return SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", engine.begin, sessions.PgFences, require_quantity_evidence=False)
 
 
 class Browser:
