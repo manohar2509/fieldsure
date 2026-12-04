@@ -929,3 +929,7 @@ Reply latency (on main after this branch): the voice gateway stamps the end of t
 Action timeline (needs change request 25 approved): open `/ops`, pick a job. "What the agent did" lists, oldest first with times, what was heard, each tool call, each server decision (a refusal shows the reason in plain words and the code), each human step, the confirmation, the save and the office system sync. The manager card shows the last five rows. The same rows come from `GET /v1/jobs/{wo}/actions` (token required; a technician sees only their own jobs). To see rows without Gemini: `make db-up`, `make migrate`, `make reset-demo`, then run `tests/integrity/test_agent_actions.py`, which drives a whole transaction.
 
 Tests: `make test`, `FIELDSURE_TEST_PG_ADMIN_URL=... pytest -m integrity` (rows in the same transaction, role isolation), `make web-test`.
+
+## Inter font and type scale (5 Dec 2026)
+
+Inter (variable, Latin subset, SIL Open Font License) is self-hosted from `apps/web/src/assets/fonts/` with its licence file. No font CDN is called. Measured from `npm run build`: one added file, `inter-latin-wght-normal.woff2`, 48.25 kB (about 47.1 KiB). The CSS grew by the `@font-face` rules and the type tokens only. A metric-matched Arial stand-in (`size-adjust` 107.4 percent) is used while it loads. Hindi and Telugu text still comes from the device fonts (Noto, Kohinoor, Nirmala).

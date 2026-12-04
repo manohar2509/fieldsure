@@ -47,9 +47,9 @@
 
   /* Type */
   --font:
-    system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Kohinoor Devanagari",
-    "Kohinoor Telugu", "Nirmala UI", sans-serif;
+    "Inter Variable", "Inter Fallback", system-ui, -apple-system, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Devanagari",
+    "Noto Sans Telugu", "Kohinoor Devanagari", "Kohinoor Telugu", "Nirmala UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
@@ -63,6 +63,11 @@
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
+  --track-display: -0.035em;
+  --track-headline: -0.02em;
+  --track-title: -0.015em;
+  --track-body: -0.003em;
+  --fs-display: clamp(2.5rem, 7vw, 4.75rem);
 
   /* Space: 4 px base, 8 px steps */
   --s-1: 0.25rem;
@@ -103,6 +108,8 @@
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--track-body);
 }
 
 /* Comfortable: the technician, gloves on. Large targets only for the primary action and for the

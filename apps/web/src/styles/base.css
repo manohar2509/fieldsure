@@ -42,19 +42,23 @@ h4 {
   margin: 0;
   line-height: var(--lh-tight);
   font-weight: var(--fw-semibold);
-  letter-spacing: -0.005em;
 }
 
+/* Large text is weight 500 with tight tracking; small text keeps 600. */
 h1 {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-headline);
 }
 
 h2 {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-xl);
+  letter-spacing: var(--track-title);
 }
 
 h3 {
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
+  letter-spacing: var(--track-title);
 }
 
 h4 {
@@ -79,8 +83,10 @@ a {
 }
 
 code,
-pre {
+pre,
+.mono {
   font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: 0.875em;
 }
 
