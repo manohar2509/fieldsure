@@ -19,8 +19,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 12 | `FORBIDDEN` error code (`contracts.py`) | Approved 3 Dec 2026, applied in Core M2 |
 | 13 | Unique index on outbox (work order, seq) | Approved 3 Dec 2026, applied in Core M2 |
 | 14 | Bind playback completion and failure to the read-back window | Implemented safety correction, 3 Dec 2026; architecture section 18.10 |
-| 15 | Cancellation references/hash, proposal fields, compensation receipt and manager FYI event | Approved explicitly by owner 3 Dec 2026; implementation in progress; see M3-CONTRACT.md |
-| 16 | Quantity-aware ERP reservation release and draft quotation amendment | Approved explicitly by owner 3 Dec 2026; implementation in progress; see M3-CONTRACT.md |
+| 15 | Cancellation references/hash, proposal fields, compensation receipt and manager FYI event | Approved explicitly by owner 3 Dec 2026; implemented in `6b8e666`; live ERP acceptance open; see M3-CONTRACT.md |
+| 16 | Quantity-aware ERP reservation release and draft quotation amendment | Approved explicitly by owner 3 Dec 2026; implemented in `6b8e666`; live ERP acceptance open; see M3-CONTRACT.md |
 | 17 | Enterprise auth, refresh sessions, role profiles and user management (`schema.sql`, `docs/api.md`) | Approved by owner 4 Dec 2026; ready for migration `0005` |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on

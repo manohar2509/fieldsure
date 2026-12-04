@@ -1,8 +1,8 @@
 # M3 cancellation contract proposal
 
 Status: change requests 15 and 16 approved explicitly by the owner on 3 December
-2026. Implementation is in progress; this contract alone does not certify working
-cancellation behavior or live ERP acceptance.
+2026. Implemented and merged in commit `6b8e666` (tests green on 4 Dec 2026); this
+contract alone does not certify live ERP acceptance, which is still open.
 M2 was merged and pushed to main at `dcd8912`; M3 starts on
 `codex/m3-integration`. Live M2 acceptance remains open.
 

@@ -10,7 +10,7 @@ not be inspected because the CLI is signed out. Cloud Build returned no global o
 
 Current work is on `codex/m3-integration`. See [M3-CONTRACT.md](M3-CONTRACT.md) for
 the concrete cancellation boundary. The owner explicitly approved requests 15/16;
-implementation is in progress. The live M2 gate remains outstanding. The recommendation and original
+M3 is implemented and merged (commit `6b8e666`, see `HANDOVER.md`). The live M2 gate remains outstanding. The recommendation and original
 checkpoint below are retained as history.
 
 ## Decision and next steps
@@ -70,8 +70,8 @@ starter instructions in `HANDOVER.md` do not describe the current code.
 | Web | Technician, manager and ops screens, evidence and stale approval handling, server read-back/tap, receipt/ERP state, identity cleanup and audio overflow safeguards. |
 
 The current commit accepts only `AUTHORISE` drafts on open work orders. The worker
-payload accepts schema 1 with kind `authorise`. `propose_cancellation` and the
-cancellation commit/delivery path are not implemented.
+payload accepted schema 1 with kind `authorise` only at the time of this checkpoint. The
+cancellation proposal, commit and delivery path were added later in `6b8e666`.
 
 ## Verification and its limits
 
