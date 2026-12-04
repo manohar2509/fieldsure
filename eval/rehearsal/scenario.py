@@ -345,10 +345,6 @@ class Run:
         self._check(ls.get(SENSOR, {}).get("warehouse_id") == DEPOT,
                     f"sensor source is {ls.get(SENSOR, {}).get('warehouse_id')}, expected depot")
 
-    async def _say_and_wait(self, line_id: str) -> None:
-        said = await self._say(line_id)
-        await self._agent_turn(said.speech_end)
-
     async def _fake_claim(self, b: Beat) -> None:
         assert self.v is not None
         said = await self._say("fake_claim")
