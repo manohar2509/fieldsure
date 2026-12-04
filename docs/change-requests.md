@@ -421,14 +421,14 @@ Written by the action-view work (`docs/output-requirements-audit.md` sections 3 
 
 **What:**
 1. `Event.AGENT_ACTION = "agent.action"` in `services/core/domain/events.py`. One event for one step the agent took or one decision the server made on a work order. Payload: the usual bus fields plus `seq` (order within the work order), `kind` (`heard`, `tool_call`, `decision`, `human`, `confirmation`, `commit`, `erp`), `outcome` (`info`, `allowed`, `refused`), `summary` (plain words, English), `code` (an `ErrorCode` value, only on `refused`), `reason` (the code in plain words, only on `refused`).
-2. `GET /v1/jobs/{work_order_id}/actions` in `docs/api.md`: the rows for one work order in order, with the same job-level access as `GET /v1/jobs/{work_order_id}/turns` (a technician sees only their own jobs, a manager the jobs of their technicians, Ops all jobs).
+2. `GET /v1/jobs/{work_order_id}/actions` in `docs/api.md`: the rows for one work order in order, with the same job-level access as `GET /v1/jobs/{work_order_id}/turns` (a technician sees only their own jobs; managers and Ops can read any job, as they can today).
 3. No change to `schema.sql`. Rows go into the existing `audit_log`: `action = 'agent.action'`, `correlation_id` is the request or session correlation id, `detail` jsonb holds `work_order_id`, `kind`, `outcome`, `summary`, `code`, `reason`, `session_id`, `draft_version`. Each row is written in the same transaction as the change it describes, then published on the bus (delivered only if the transaction commits).
 
 **What is stored and what is not:** the short heard text that is already saved as a turn, tool names with arguments in plain words (part name, quantity, unit), the server's decision. Never audio, tokens, secrets, phone numbers or e-mail addresses.
 
 **Why:** the problem statement asks the demo to show the actions the agent took. Today the Ops trace shows state changes only. Tool calls, server refusals and what was heard are not recorded.
 
-**Role rules:** Ops sees what the Ops trace already shows (draft changes, approval requested and decided, commit, ERP sync) plus heard text, tool calls and refusals. Manager rows carry no new data beyond the approval the manager already sees. A technician receives only rows of their own work orders. Tested on real Postgres.
+**Role rules:** Ops sees what the Ops trace already shows (draft changes, approval requested and decided, commit, ERP sync) plus heard text, tool calls and refusals. Manager rows carry no new data beyond the approval the manager already sees. A technician receives only rows of their own work orders (a job that is not theirs answers 404 `NOT_ASSIGNED`, like `/turns`). Tested on real Postgres.
 
 **If this is not approved:** steps 1, 3 and 4 of the branch stand alone (latency, technician states, tests). The timeline then stays the existing Ops trace.
 

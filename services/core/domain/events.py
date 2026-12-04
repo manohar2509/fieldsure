@@ -20,3 +20,4 @@ class Event(str, Enum):
     LATENCY_SAMPLE = "latency.sample"
     COST_SAMPLE = "cost.sample"
     WORK_ORDER_ASSIGNED = "work_order.assigned"
+    AGENT_ACTION = "agent.action"

@@ -18,6 +18,7 @@ export const EVENT_NAMES = [
   "latency.sample",
   "cost.sample",
   "work_order.assigned",
+  "agent.action",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 

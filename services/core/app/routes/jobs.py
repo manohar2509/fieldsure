@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from services.core.app.deps import Conn, CurrentUser, not_found
+from services.core.db.repo import actions as actions_repo
 from services.core.db.repo import dispatch as dispatch_repo
 from services.core.db.repo import store
 from services.core.db.repo import turns as turns_repo
@@ -56,6 +57,17 @@ def get_job_turns(work_order_id: str, user: CurrentUser, conn: Conn) -> list[dic
             ToolError(code=ErrorCode.NOT_ASSIGNED, message="This job is not assigned to you")
         )  # type: ignore[return-value]
     return turns_repo.recent_turns(conn, work_order_id, limit=20)
+
+
+@router.get("/{work_order_id}/actions")
+def get_job_actions(work_order_id: str, user: CurrentUser, conn: Conn) -> list[dict[str, Any]]:
+    actor = store.get_user(conn, user.id)
+    wo = store.get_work_order(conn, work_order_id)
+    if not store.can_access(actor, wo):
+        return not_found(
+            ToolError(code=ErrorCode.NOT_ASSIGNED, message="This job is not assigned to you")
+        )  # type: ignore[return-value]
+    return actions_repo.for_work_order(conn, work_order_id)
 
 
 @router.get("/{work_order_id}", response_model=JobContext)
