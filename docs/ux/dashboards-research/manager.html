@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manager dashboard mockup</title><link rel="stylesheet" href="mockup.css"></head><body>
+<div class="note">Mockup. Synthetic data. Not built. Source of every number is named under it. "NEW" means the proposed read-only endpoint <code>GET /v1/dashboard</code>. Proposal: docs/ux/dashboards-research.md.</div>
+<header class="shell"><b>FieldSure</b><span class="tab">Approvals</span><span class="sp"></span><span class="who"><span class="av">P</span>Priya · Manager</span></header>
+<main>
+<div class="spread"><div><h1>Approvals</h1><p class="sub">Hyderabad region · your limit ₹50,000 per request · 3 technicians</p></div><span class="chip ok">Live · connected</span></div>
+<div class="grid g4 keep" style="margin:12px 0">
+ <div class="card kpi bad"><div class="n">3</div><div class="l">Waiting for you</div><div class="src">GET /v1/approvals (exists)</div></div>
+ <div class="card kpi alert"><div class="n">14 min</div><div class="l">Oldest request</div><div class="src">approvals.requested_at (exists)</div></div>
+ <div class="card kpi"><div class="n">9 <span class="dim" style="font-size:16px">of 11</span></div><div class="l">Decided today, approved</div><div class="src">NEW: approvals by manager_id, decided_at</div></div>
+ <div class="card kpi good"><div class="n">4 min</div><div class="l">Median time to decide (7 days)</div><div class="src">NEW: audit_log requested vs approvals.decided_at</div></div>
+</div>
+<div class="grid g12">
+ <section class="card">
+  <h2>Needs your OK (3) <span class="dim" style="font-weight:400">· highest risk first</span></h2>
+  <div class="card" style="border-color:var(--accent);background:var(--accent-tint);margin-bottom:8px"><div class="spread"><b>WO-4412 · Sunrise Hospital</b><span class="score high">75 <small>High</small></span></div><div class="spread sub"><span>Ravi · ₹6,400</span><span class="chip warn">14 min</span></div></div>
+  <div class="card" style="margin-bottom:8px"><div class="spread"><b>WO-4503 · Orion Data Centre</b><span class="score med">35 <small>Medium</small></span></div><div class="spread sub"><span>Suresh · ₹11,200</span><span class="chip">6 min</span></div></div>
+  <div class="card"><div class="spread"><b>WO-4511 · Lakeview Mall</b><span class="score low">10 <small>Low</small></span></div><div class="spread sub"><span>Ravi · ₹1,800</span><span class="chip">1 min</span></div></div>
+  <h3 style="margin-top:14px">Decided today</h3>
+  <p class="fade sub" style="margin:4px 0">WO-4498 · Approved 09:12 · ₹2,400</p>
+  <p class="fade sub" style="margin:4px 0">WO-4490 · Rejected 08:40 · "Use depot stock"</p>
+  <details style="margin-top:12px"><summary class="chip info">Cancellations (1)</summary><p class="sub">WO-4455 · customer declined gas · released ₹6,400 · estimate now ₹2,000</p></details>
+ </section>
+ <section class="card">
+  <div class="spread"><div><h2 style="margin:0">Ravi needs this</h2><p class="sub">Sunrise Hospital (demo) · VRF-02 · WO-4412 · asked 14 min ago</p></div><span class="score high" title="How is this scored?">Risk 75 · High ▾</span></div>
+  <div class="grid g2" style="margin-top:12px">
+   <div><h3>Why you</h3>
+    <ul class="why" style="list-style:none;margin:0;padding:0">
+     <li><span><span class="chip warn">R06</span> Same part replaced 19 days ago on WO-4301</span><b>+40</b></li>
+     <li><span><span class="chip warn">R08</span> ₹6,400 is over Ravi's ₹3,000 limit (113% over)</span><b>+35</b></li>
+     <li class="dim"><span><span class="chip">R04</span> Pressure transducer is covered by contract C7</span><b>0</b></li>
+    </ul>
+    <p class="sub" style="margin-top:6px">Score only orders the queue. The rules decide what needs you.</p>
+    <h3 style="margin-top:12px">Repair history, VRF-02</h3>
+    <div class="card" style="padding:10px"><div class="spread"><b>Pressure transducer</b><span class="chip warn">19 days ago</span></div><p class="sub">WO-4301 · Ravi · covered · ₹4,200 value · depot stock</p><a class="sub" href="#timeline">Open WO-4301</a></div>
+   </div>
+   <div><h3>What</h3>
+    <div class="spread"><b>1 piece Pressure transducer</b><span>covered</span></div><p class="sub">From Madhapur depot</p>
+    <div class="spread" style="margin-top:6px"><b>2 kg R410A refrigerant gas</b><span>₹6,400</span></div><p class="sub">From Van 17</p>
+    <p style="font-size:20px;font-weight:700;margin:10px 0 6px">Customer pays ₹6,400</p>
+    <div class="bar" style="margin:10px 0"><i style="width:80%"></i><s style="left:37.5%"></s><s class="red" style="left:100%"></s></div>
+    <p class="sub">Ravi's limit ₹3,000 · Client's limit ₹8,000 · already authorised this visit ₹0</p>
+    <p class="sub">Your limit ₹50,000: this uses 13%</p>
+   </div>
+  </div>
+  <div class="row" style="margin-top:14px"><a class="btn" href="#timeline">What the agent heard</a><span class="sp" style="flex:1"></span><span class="btn rej">Reject…</span><span class="btn go">Approve</span></div>
+  <p class="sub" style="margin-top:8px">You approve exactly this order, version 1. If it changes, the approval ends.</p>
+ </section>
+</div>
+<div class="grid g2" style="margin-top:12px">
+ <section class="card"><h2>My team today</h2><table><tr><th>Technician</th><th>State</th><th>Open</th><th>Authorised</th></tr>
+  <tr><td>Ravi · T-17</td><td><span class="chip ok">On a call</span></td><td>2</td><td>₹6,400 waiting</td></tr>
+  <tr><td>Suresh · T-22</td><td><span class="chip">Idle 40 min</span></td><td>1</td><td>₹0</td></tr>
+  <tr><td>Asha · T-31</td><td><span class="chip">Offline</span></td><td>0</td><td>₹3,100</td></tr></table>
+  <div class="src">NEW: live_sessions (closed_at null), work_orders, operations. Team figures only for technicians mapped to you.</div></section>
+ <section class="card"><h2>Repeat repairs to watch (90 days)</h2><table><tr><th>Unit</th><th>Part</th><th>Times</th><th>Last</th></tr>
+  <tr><td>VRF-02 · Sunrise</td><td>Pressure transducer</td><td><span class="chip bad">2</span></td><td>19 days</td></tr>
+  <tr><td>CH-01 · Orion</td><td>Expansion valve</td><td><span class="chip warn">2</span></td><td>51 days</td></tr></table>
+  <div class="src">NEW: operations + operation_lines grouped by serial and part (analytics view repeat_repairs, 90 day filter)</div></section>
+</div>
+
+<h1 id="timeline" style="margin-top:28px">Modal: what the agent heard and what the server decided</h1>
+<div class="modal" style="max-width:640px;margin-top:16px"><span class="label">WO-4412 · versions 1 to 2</span>
+ <ul class="tl">
+  <li><small>09:41:02 · Ravi said</small><span class="said">"Valve aur pressure sensor badalna hai, teen kilo gas bhi."</span></li>
+  <li class="srv"><small>09:41:04 · Server</small>Version 1 saved: 3 lines. Price taken from the database.</li>
+  <li><small>09:41:20 · Ravi said</small><span class="said">"Ruko, valve theek hai, sirf sensor."</span></li>
+  <li class="srv"><small>09:41:21 · Server</small>Version 2 saved: valve removed. R04 covered. R06 repeat flagged (WO-4301, 19 days). R08 over limit.</li>
+  <li class="srv"><small>09:41:40 · Server</small>Sent to Priya. Waiting.</li>
+  <li class="bad"><small>09:44:10 · Server</small>Ravi changed gas from 2.5 kg to 2 kg. Approval of version 2 ended. Version 3 needs a new decision.</li>
+ </ul>
+ <p class="sub">Spoken words are the transcript the model heard, shown as text. Server rows are the audit log. Nothing here is edited or summarised by the model.</p>
+</div>
+</main></body></html>
