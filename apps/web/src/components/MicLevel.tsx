@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Copy } from "../core/copy";
 import { LEVEL_STEPS, micLevel } from "../voice/micLevel";
 import { micKey, type VoiceState } from "../voice/voiceState";
+import { Icon } from "./ui/Icon";
 
 // A calm microphone level bar and one state line, so a technician sees at once that the phone
 // hears them. It only reads the level the capture already measures: it never sends or plays
@@ -39,34 +40,31 @@ export function MicLevel({
   const key = micStatusKey(state, shown, waitingForManager);
   const status = copy.connection[key];
   return (
-    <div className="mic-level" style={{ display: "grid", gap: "0.35rem", justifyItems: "center" }}>
+    <div className={`mic-level${capturing ? " on" : ""}`}>
+      <span className="mic-level-status" role="status">
+        <span className="mic-level-icon" aria-hidden="true">
+          <Icon name="mic" size={16} />
+        </span>
+        <span>{key === "hearing" || key === "waiting" ? status : ""}</span>
+      </span>
       <div
+        className="mic-level-bars"
         role="meter"
         aria-label={copy.micLevel}
         aria-valuemin={0}
         aria-valuemax={LEVEL_STEPS}
         aria-valuenow={shown}
         aria-valuetext={status}
-        style={{ display: "flex", gap: "0.25rem", alignItems: "flex-end", height: "2rem" }}
       >
         {Array.from({ length: LEVEL_STEPS }, (_, i) => (
           <span
             key={i}
             aria-hidden="true"
-            style={{
-              width: "0.6rem",
-              height: `${0.6 + i * 0.2}rem`,
-              borderRadius: "0.2rem",
-              background: i < shown ? "var(--go)" : "var(--line-soft)",
-              transition: "background 80ms linear",
-            }}
+            className={`mic-level-bar${i < shown ? " active" : ""}`}
+            style={{ height: `${6 + i * 3}px` }}
           />
         ))}
       </div>
-      {/* The header already names the plain states; this line adds what the bar shows. */}
-      <p className="muted" role="status" style={{ margin: 0, minHeight: "1.5rem" }}>
-        {key === "hearing" || key === "waiting" ? status : ""}
-      </p>
     </div>
   );
 }

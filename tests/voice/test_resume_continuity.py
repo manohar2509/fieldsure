@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 
+from services.core.domain.results import JobContext
 from services.core.voice.socket import resume_summary
 
 
@@ -62,3 +63,56 @@ def test_resume_summary_te_en_uses_telugu_examples_and_includes_recent_turns():
     assert "Stock dekh raha hoon." not in text
     assert "Recent conversation on this work order:" in text
     assert "user: 2 kg gas kavali" in text
+
+
+def test_resume_summary_reads_top_level_job_context_fields():
+    completed_ctx = JobContext(
+        work_order_id="WO-1",
+        status="completed",
+        client_id="C-1",
+        client_name="Acme",
+        serial_no="SN-1",
+        contract_id=None,
+        coverage=[],
+        tech_cap_paise=500_000,
+        client_preapproval_cap_paise=0,
+        stock=[],
+        draft_id="D-1",
+        draft_version=2,
+        phase="COMMITTED",
+        allowed_tools=[],
+        work_order_version=2,
+        source_operation_id=None,
+        reservation_lines=[],
+        estimate_paise=0,
+    ).model_dump_json()
+    completed_text = resume_summary(completed_ctx, "connect", "te-en")
+    assert "ALREADY COMPLETED" in completed_text
+    assert "New open job" not in completed_text
+
+    drafting_ctx = JobContext(
+        work_order_id="WO-2",
+        status="open",
+        client_id="C-1",
+        client_name="Acme",
+        serial_no="SN-2",
+        contract_id=None,
+        coverage=[],
+        tech_cap_paise=500_000,
+        client_preapproval_cap_paise=0,
+        stock=[],
+        draft_id="D-2",
+        draft_version=1,
+        phase="DRAFTING",
+        allowed_tools=["add_line", "validate_draft"],
+        work_order_version=1,
+        source_operation_id=None,
+        reservation_lines=[],
+        estimate_paise=0,
+    ).model_dump_json()
+    drafting_text = resume_summary(
+        drafting_ctx, "connect", "te-en", draft_summary="1000 g R410A Refrigerant"
+    )
+    assert "Resuming an existing draft (1000 g R410A Refrigerant)" in drafting_text
+    assert "Current draft items: 1000 g R410A Refrigerant." in drafting_text
+    assert "New open job" not in drafting_text

@@ -275,6 +275,84 @@ button.job-card:hover:not(:disabled) {
   animation: breathe 2.4s ease-in-out infinite;
 }
 
+.mic-level {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin: var(--s-2) var(--s-4) 0;
+  padding: var(--s-2) var(--s-3);
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+}
+
+.mic-level-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+.mic-level.on .mic-level-status {
+  color: var(--ink);
+}
+
+.mic-level.on .mic-level-icon {
+  color: var(--go);
+}
+
+.mic-level-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.mic-level-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transition:
+    height 80ms linear,
+    background-color 120ms linear;
+}
+
+.mic-level-bar.active {
+  background: var(--go);
+}
+
+.conversation-fold {
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  padding: var(--s-3) var(--s-4);
+}
+
+.conversation-fold > summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+}
+
+.conversation-list {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.conversation-list li {
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
 @keyframes breathe {
   50% {
     transform: scale(1.05);

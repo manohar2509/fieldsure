@@ -324,18 +324,6 @@ function JobScreen({
             : "This work order is cancelled."}
         </p>
       )}
-      {turns.data && turns.data.length > 0 && (
-        <details className="fold">
-          <summary>Recent conversation ({turns.data.length})</summary>
-          <ul className="job-cards">
-            {turns.data.slice(-6).map((t) => (
-              <li key={t.id} className="muted">
-                <strong>{t.speaker === "user" ? "You" : "Agent"}:</strong> {t.text}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
       <MicLevel
         state={state}
         copy={copy}
@@ -448,6 +436,18 @@ function JobScreen({
                   </li>
                 ))}
               </ol>
+            )}
+            {turns.data && turns.data.length > 0 && (
+              <details className="fold conversation-fold">
+                <summary>Recent conversation ({turns.data.length})</summary>
+                <ul className="conversation-list">
+                  {turns.data.slice(-6).map((t) => (
+                    <li key={t.id} className="muted">
+                      <strong>{t.speaker === "user" ? copy.you : copy.agent}:</strong> {t.text}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </div>
           <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />

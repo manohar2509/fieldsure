@@ -27,7 +27,7 @@ from services.core.voice import messages as m
 from services.core.voice.gateway import Gateway
 from services.core.voice.messages import Mode
 from services.core.voice.tools import SessionRuntime, make_before_tool_callback, make_tools
-from services.core.workflows import tools
+from services.core.workflows import tools, views
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -74,7 +74,7 @@ _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
 }
 
 
-def _state_opening(context_json: str, reason: str) -> str:
+def _state_opening(context_json: str, reason: str, draft_summary: str = "") -> str:
     try:
         ctx = json.loads(context_json)
     except Exception:
@@ -83,7 +83,7 @@ def _state_opening(context_json: str, reason: str) -> str:
         ctx = {}
     raw_wo = ctx.get("work_order")
     wo: dict[str, Any] = raw_wo if isinstance(raw_wo, dict) else {}
-    wo_status = wo.get("status")
+    wo_status = ctx.get("status") or wo.get("status")
     phase = ctx.get("phase")
     raw_draft = ctx.get("draft")
     draft: dict[str, Any] = raw_draft if isinstance(raw_draft, dict) else {}
@@ -130,10 +130,20 @@ def _state_opening(context_json: str, reason: str) -> str:
             "(propose_completion) or cancel unused parts (propose_cancellation). Do NOT ask to "
             "confirm the old authorisation again. "
         )
+    if draft_summary:
+        return (
+            f"[system] Resuming an existing draft ({draft_summary}). Summarize briefly "
+            "what is already in the draft and ask if they want to change anything or validate. "
+        )
     if lines:
         return (
             f"[system] Resuming an existing draft with {len(lines)} item(s). Summarize briefly "
             "what is already in the draft and ask if they want to change anything or validate. "
+        )
+    if ctx.get("draft_id") or phase == "DRAFTING":
+        return (
+            "[system] Resuming an existing draft. Summarize briefly what is already in the "
+            "draft and ask if they want to change anything or validate. "
         )
     return (
         "[system] New open job with no draft yet. Greet briefly in the selected language "
@@ -146,9 +156,10 @@ def resume_summary(
     reason: str = "reconnect",
     language: str = "en",
     recent_turns: list[dict[str, Any]] | None = None,
+    draft_summary: str = "",
 ) -> str:
     """The first turn of a new Live session: the job as Postgres holds it, plus how to resume."""
-    opening = _state_opening(context_json, reason)
+    opening = _state_opening(context_json, reason, draft_summary=draft_summary)
     selected, examples = _LANGUAGE_SPECS.get(language, _LANGUAGE_SPECS["en"])
     language_rule = (
         f"Server-selected profile language: {selected}. Use it for your greeting and every reply, "
@@ -164,10 +175,12 @@ def resume_summary(
             f"{t.get('speaker', 'user')}: {t.get('text', '')}" for t in recent_turns[-8:]
         )
         history = f"Recent conversation on this work order: {snippets}. "
+    draft_note = f"Current draft items: {draft_summary}. " if draft_summary else ""
     return (
         opening
         + language_rule
         + history
+        + draft_note
         + "A read-back that was open is closed: never call anything "
         "confirmed or approved unless this context says so. Authoritative job context: "
         + context_json
@@ -357,11 +370,20 @@ class SocketPorts:
                 if account is None:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
+                draft_summary = ""
+                draft_id = getattr(context, "draft_id", None)
+                if draft_id:
+                    dv = views.draft_view(conn, self.rt.actor_id, draft_id)
+                    if not isinstance(dv, ToolError) and dv.lines:
+                        draft_summary = ", ".join(
+                            f"{ln.qty} {ln.unit} {ln.name}" for ln in dv.lines
+                        )
                 return resume_summary(
                     context.model_dump_json(),
                     reason,
                     account["language"],
                     recent_turns=recent,
+                    draft_summary=draft_summary,
                 )
         summary = await asyncio.to_thread(run)
         await self.send({"type": "mode", "mode": mode.value})
