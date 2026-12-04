@@ -29,11 +29,13 @@ export function FirstRun({
   copy,
   onLanguage,
   onDone,
+  onSignOut,
 }: {
   name: string;
   copy: Copy;
   onLanguage(language: Lang): void;
   onDone(): void;
+  onSignOut?(): void;
 }) {
   const [step, setStep] = useState<Step>("language");
   const [practice, setPractice] = useState<0 | 1 | 2>(0);
@@ -144,6 +146,11 @@ export function FirstRun({
               </button>
             )}
           </>
+        )}
+        {onSignOut && (
+          <button type="button" onClick={onSignOut}>
+            {copy.signOut}
+          </button>
         )}
       </ActionBar>
     </>

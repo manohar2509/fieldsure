@@ -34,6 +34,18 @@ const view = (over: Partial<Parameters<typeof FirstRun>[0]> = {}) => {
 };
 
 describe("FirstRun", () => {
+  it("lets the person sign out on every step, before anything is chosen", async () => {
+    const onSignOut = vi.fn();
+    view({ onSignOut });
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no sign out when the screen cannot sign out", () => {
+    view();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
   it("offers the three languages in their own script and sets the one chosen", async () => {
     const props = view();
     expect(screen.getByText("Hello Ravi")).toBeInTheDocument();

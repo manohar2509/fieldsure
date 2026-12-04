@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "./Icon";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -48,6 +49,7 @@ export function UserMenu({
           {initials(name)}
         </span>
         <span className="user-name">{name}</span>
+        <Icon name="down" size={16} />
       </button>
       {open && (
         <div className="menu-pop" role="menu">

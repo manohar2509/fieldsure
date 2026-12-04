@@ -116,6 +116,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
           name={user.name}
           copy={copy}
           onLanguage={changeLanguage}
+          onSignOut={onSignOut}
           onDone={() => {
             markFirstRunDone(user.id);
             setWelcomed(true);
