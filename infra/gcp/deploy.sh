@@ -50,6 +50,8 @@ worker="fieldsure-worker${ENV_SUFFIX}"
 job="fieldsure-migrate${ENV_SUFFIX}"
 core_image="${REGISTRY}/core:${tag}"
 worker_image="${REGISTRY}/worker:${tag}"
+web="fieldsure-web${ENV_SUFFIX}"
+web_image="${REGISTRY}/web:${tag}"
 project_number="$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')"
 worker_url="https://${worker}-${project_number}.${REGION}.run.app"
 
@@ -102,9 +104,19 @@ gcloud run services add-iam-policy-binding "$worker" --project "$PROJECT" --regi
 
 core_url="$(gcloud run services describe "$core" --project "$PROJECT" --region "$REGION" \
   --format 'value(status.url)')"
+# The web service is nginx with the built app. It runs as the invoker account, which holds no data
+# access, and forwards /v1 to core so the browser has one origin.
+gcloud run deploy "$web" --project "$PROJECT" --region "$REGION" --image "$web_image" \
+  --service-account "$SA_INVOKER" --allow-unauthenticated \
+  --min-instances 0 --max-instances 3 --cpu 1 --memory 256Mi --timeout 3600 \
+  --set-env-vars "CORE_HOST=${core_url#https://}"
+web_url="$(gcloud run services describe "$web" --project "$PROJECT" --region "$REGION" \
+  --format 'value(status.url)')"
+curl --fail --silent --show-error --retry 5 --retry-delay 3 "${web_url}/v1/auth/config" >/dev/null
+
 # Cloud Run's front end reserves /healthz: a request from outside never reaches the app and gets
 # Google's own 404 page. So the probe uses a public route that also shows the new revision is
 # serving the auth routes. The worker is private; Cloud Run's own startup check covers it.
 curl --fail --silent --show-error --retry 5 --retry-delay 3 "${core_url}/v1/auth/config"
 echo
-echo "deployed ${tag} to ${1}: core ${core_url}, worker ${worker_url}"
+echo "deployed ${tag} to ${1}: web ${web_url}, core ${core_url}, worker ${worker_url}"

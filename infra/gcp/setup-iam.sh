@@ -39,7 +39,7 @@ grant "$SA_BUILD" roles/run.admin
 grant "$SA_BUILD" roles/artifactregistry.writer
 grant "$SA_BUILD" roles/logging.logWriter
 grant "$SA_BUILD" roles/storage.objectViewer
-for sa in "$SA_CORE" "$SA_WORKER"; do
+for sa in "$SA_CORE" "$SA_WORKER" "$SA_INVOKER"; do
   gcloud iam service-accounts add-iam-policy-binding "$sa" --project "$PROJECT" \
     --member "serviceAccount:$SA_BUILD" --role roles/iam.serviceAccountUser --quiet >/dev/null
 done

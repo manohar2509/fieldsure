@@ -47,6 +47,32 @@ from services.core.understanding.numbers import Clarify, Quantity, parse_quantit
 from services.core.workflows import tools
 
 
+def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
+                              quantities: dict[str, int]) -> str | None:
+    """Compare a quantity the model passes with what the technician just said.
+
+    Only a clear conflict stops the call: the phrase holds one quantity with a unit, exactly one
+    patched part is counted in that unit, and the numbers differ. A phrase with no quantity, or
+    with a unit that matches no patched part ("ek sensor aur 3 kilo gas" while patching the sensor),
+    is left to the read-back and the technician's confirmation. Returns the text for CLARIFY.
+    """
+    if not quantities or not rt.last_utterance.strip():
+        return None
+    parsed = parse_quantity(rt.last_utterance)
+    if not isinstance(parsed, Quantity):
+        return None
+    parts = store.load_parts(conn)
+    same_unit = {pid: qty for pid, qty in quantities.items()
+                 if pid in parts and parts[pid].unit == parsed.unit}
+    if len(same_unit) != 1:
+        return None
+    part_id, requested = next(iter(same_unit.items()))
+    if requested == parsed.qty:
+        return None
+    return (f"Spoken quantity ({parsed.qty} {parsed.unit}) disagrees with {requested} for "
+            f"{part_id}. Ask the technician for one part and one quantity.")
+
+
 @dataclass
 class SessionRuntime:
     """Server-held facts about one voice session. The model never sees or sets these."""
@@ -185,6 +211,12 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                spoken = {ln.part_id: ln.qty for ln in add or []} | (set_qty or {})
+                if (refused := _spoken_quantity_conflict(rt, conn, spoken)) is not None:
+                    return _json(
+                        ToolError(code=ErrorCode.CLARIFY, message=refused, phase=phase.value,
+                                  allowed_tools=allowed_tools(phase, draft_kind)),
+                        phase, draft_kind)
                 patch = ApplyDraftPatch(
                     ctx=ctx(draft_id, expected_version),
                     add=[DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)

@@ -15,12 +15,12 @@ State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and languag
 
 **M3 is in main.** Commit `6b8e666` ("complete Core, Voice, and Worker cancellation with T01-T24/E01-E06 audit") is merged: the cancellation ledger (migration `0004_cancellation_ledger.py`), `propose_cancellation`, the atomic compensation commit with `LINES_CANCELLED` receipts and the manager FYI, schema 2 `cancel` outbox snapshots, and the ERP adapters `release_quantity` and `amend_quotation` (fake and ERPNext). T12, T21, T22 and E01 to E06 map to tests in `docs/M2-M3-HANDOFF.md`. On 4 Dec 2026 the full suite passed on real Postgres: 934 tests (integrity, ERP, voice, unit). What remains for M3 is live acceptance (real ERPNext with the `fieldsure_last_event_id` marker field and permissions, see `erp/` and `docs/M3-CONTRACT.md`), not code.
 
-Optional hardening, not built: the contract asks Voice to verify every spoken quantity against server-captured current-turn speech. Main does this only for `propose_cancellation` (`last_utterance` and `parse_quantity` in `services/core/voice/tools.py`); `apply_draft_patch` quantities are not checked, and the check passes when no speech was captured. The read-back and the technician's confirmation still catch a wrong quantity. An unfinished stricter design (fail closed, also covers draft patches) is on branch `wip/codex-m3-voice` (a snapshot of the `fieldsure-codex-voice-m3` worktree, never reviewed); its prompt, tools and gateway edits conflict with the current main, so port the idea, not the diff. The older core and worker snapshots were superseded by `6b8e666` and removed.
+Spoken-quantity check: `propose_cancellation` and `apply_draft_patch` both compare the quantity the model passes with the technician's last finished utterance (`last_utterance`, `parse_quantity`) and answer CLARIFY on a clear conflict (`services/core/voice/tools.py`, `tests/voice/test_spoken_quantity.py`). It is deliberately fail open: with no captured speech, no quantity in the speech, or a unit that matches no patched part, the call goes on and the read-back plus the technician's confirmation decide. A stricter fail-closed design (per-turn evidence in the reducer) was drafted in the `fieldsure-codex-voice-m3` worktree and kept on branch `wip/codex-m3-voice`; it was not merged because it rewrites the gateway and reducer and could not be checked against live Gemini speech. Take it up only together with a live audio run.
 
 **Staging (`vaani-field-copilot-2026`, `asia-south1`)**
 - Core: https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app and worker: https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app. The earlier "404" was Cloud Run reserving `/healthz`; the deploy now probes `/v1/auth/config`.
 - Cloud Build `e3a75ec1-44c1-4701-bd0c-f05132cf9b34` deployed main at `73717ce` to staging (SUCCESS, 9 min 34 s). Staging was seeded with the synthetic demo data the same day (`make seed-staging`).
-- The web app (`fieldsure-web`) is not deployed on staging yet. Demo login is on in staging only (`DEMO_LOGIN_ENABLED`); the deploy script refuses it for prod.
+- The web service `fieldsure-web-staging` (nginx with the built app, proxying `/v1` to Core so the refresh cookie is first party) is built by Cloud Build and deployed by `deploy.sh`; see the runbook section "Web service on Cloud Run". Demo login is on in staging only (`DEMO_LOGIN_ENABLED`); the deploy script refuses it for prod.
 - Never run `make deploy-staging`, `make seed-staging` or `make promote` without the owner.
 
 ## What is still open
@@ -31,7 +31,7 @@ Owner decisions:
 3. Voice follow-ups, to be approved as change requests before any code: a reducer "hint" event for the near-confirm hint (the model cannot know if a window is armed), and the technician's language in the first-turn context (today the first greeting is Hinglish for everyone). See change request 18.
 4. UI choices: Approve and Reject stacked on a phone and side by side from 640 px; nav labels "Approvals" and "Operations"; dark theme is not built.
 5. Language claim for the submission: Hindi, Telugu and English; Tamil experimental or left out (`docs/ux/language-support.md`).
-6. Deploy the web service to staging and run a smoke test.
+6. Add the web service URL to the Google OAuth client's authorised JavaScript origins (console step, cannot be scripted), then test Google Sign-In in a browser.
 7. Staging has no Google client id (the deploy ran from a worktree without `.env`), so only demo login works there. Redeploy from the main checkout, or export `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` first. See the runbook section "Staging run of 4 Dec 2026".
 
 Known issues and gaps:

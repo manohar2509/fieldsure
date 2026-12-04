@@ -165,3 +165,13 @@ def test_seed_staging_cannot_be_pointed_at_prod():
     code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
     assert any(ln.strip() == "environment staging" for ln in code)
     assert not [ln for ln in code if "prod" in ln or '"$1"' in ln]
+
+
+def test_the_web_image_is_built_pushed_and_deployed_with_the_core_host():
+    root = Path(__file__).resolve().parents[2]
+    build = (root / "infra/gcp/cloudbuild.yaml").read_text()
+    deploy = (root / "infra/gcp/deploy.sh").read_text()
+    assert "apps/web/Dockerfile" in build and "push-web" in build
+    assert "fieldsure-web${ENV_SUFFIX}" in deploy and "CORE_HOST=" in deploy
+    template = (root / "apps/web/nginx.conf.template").read_text()
+    assert "${CORE_HOST}" in template and "$connection_upgrade" in template

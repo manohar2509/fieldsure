@@ -68,6 +68,11 @@ steps:
     waitFor: [lint, unit-tests, integrity-tests]
     args: [build, -f, services/worker/Dockerfile, -t, "${_REGISTRY}/worker:${BUILD_ID}", .]
 
+  - id: build-web
+    name: gcr.io/cloud-builders/docker
+    waitFor: [lint, unit-tests, integrity-tests]
+    args: [build, -f, apps/web/Dockerfile, -t, "${_REGISTRY}/web:${BUILD_ID}", .]
+
   # Pushed here rather than in an `images:` list, because that list is pushed after the last step
   # and the deploy step needs the images already in the registry.
   - id: push-core
@@ -80,10 +85,15 @@ steps:
     waitFor: [build-worker]
     args: [push, "${_REGISTRY}/worker:${BUILD_ID}"]
 
+  - id: push-web
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-web]
+    args: [push, "${_REGISTRY}/web:${BUILD_ID}"]
+
   - id: deploy-staging
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:567.0.0
     entrypoint: bash
-    waitFor: [push-core, push-worker]
+    waitFor: [push-core, push-worker, push-web]
     env:
       - GCP_PROJECT=$PROJECT_ID
       - GCP_REGION=$_REGION

@@ -601,3 +601,11 @@ What changed in `infra/gcp`:
 - Core staging: `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`. Worker staging: `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`. The web service is not deployed yet.
 - Checked after the deploy: `/v1/auth/config` answers, and a demo login (`POST /v1/auth/demo`, user `T-17`) returns 200. Not checked: the voice socket on staging.
 - **Google Sign-In is not configured on staging yet** (`/v1/auth/config` shows `google_client_id: null`). `submit.sh` reads `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory you run it from, and a git worktree has no `.env`. Run the deploy from the main checkout (it has `.env`) or export both variables first, then deploy again.
+
+## Web service on Cloud Run (4 Dec 2026)
+
+- `apps/web/Dockerfile` has three stages: Core's OpenAPI is written in a Python stage so the generated types match this tree, Node builds the app, and nginx serves it. Build from the repository root.
+- `apps/web/nginx.conf.template` serves the files (unknown paths return `index.html`) and forwards `/v1/` to `https://$CORE_HOST`, including SSE (no buffering) and the voice websocket (Upgrade headers, 3600 s timeouts). The browser therefore sees one origin and the `HttpOnly` refresh cookie is first party. Checked locally: page 200, SPA route 200, proxied `/v1/auth/config` 200, websocket upgrade 101.
+- `cloudbuild.yaml` builds and pushes `web:<build id>`; `deploy.sh` deploys `fieldsure-web[-staging]` as the invoker service account (no data access), min instances 0, with `CORE_HOST` set from the Core URL, and probes `/v1/auth/config` through it. `setup-iam.sh` now also lets the build account act as that service account.
+- Google Sign-In needs the web URL in the OAuth client's authorised JavaScript origins (Google Auth Platform, Clients). That cannot be scripted. Until it is added, the Google button fails and demo login still works.
+- A browser on a phone must reach the web URL over https for the microphone.
