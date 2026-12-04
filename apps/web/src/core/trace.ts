@@ -1,5 +1,6 @@
 // One row of the /ops timeline, from one event on the stream.
 
+import { sampleMs, seconds } from "./latency";
 import type { CoreEvent } from "./sse";
 
 export interface TraceRow {
@@ -71,8 +72,10 @@ export function sentence(event: CoreEvent): string {
     }
     case "report.ready":
       return "The service report is ready";
-    case "latency.sample":
-      return "A timing sample was recorded";
+    case "latency.sample": {
+      const ms = sampleMs(event);
+      return ms === null ? "A timing sample was recorded" : `The agent replied in ${seconds(ms)}`;
+    }
     case "cost.sample":
       return "A cost sample was recorded";
     default:

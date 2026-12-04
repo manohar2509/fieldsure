@@ -17,6 +17,8 @@ export interface VoiceState {
   modelSpeaking: boolean;
   interrupted: boolean;
   tapReason: string | null;
+  // Milliseconds from the end of the last spoken turn to the first agent audio.
+  latencyMs: number | null;
   transcript: TranscriptLine[];
   error: string | null;
   // Why the session failed, in a form the screen can put in the user's language.
@@ -36,6 +38,7 @@ export const initialVoiceState: VoiceState = {
   modelSpeaking: false,
   interrupted: false,
   tapReason: null,
+  latencyMs: null,
   transcript: [],
   error: null,
   errorCode: null,
@@ -131,6 +134,8 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
           return { ...state, mode: message.mode, pttHeld: false };
         case "flush":
           return { ...state, modelSpeaking: false, interrupted: true };
+        case "latency":
+          return { ...state, latencyMs: message.ms };
         case "show_tap":
           return { ...state, tapReason: message.reason };
         case "transcript":

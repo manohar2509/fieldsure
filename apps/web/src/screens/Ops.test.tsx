@@ -33,6 +33,28 @@ describe("Ops screen", () => {
     expect(rows[1]).not.toHaveTextContent("draft.patched");
   });
 
+  it("shows the last, median and slowest-tenth reply times, and nothing before a sample", async () => {
+    const fake = fakes();
+    renderWith(fake, <Ops />);
+    expect(await screen.findByText("No replies measured yet.")).toBeInTheDocument();
+    for (const ms of [1200, 1800, 2400, 1500, 6000]) {
+      fake.emit({ event: "latency.sample", work_order_id: "WO-4412", correlation_id: "c", ms });
+    }
+    const card = (await screen.findByRole("heading", { name: "Reply time" })).closest("section")!;
+    expect(within(card).getByText("Last").nextSibling).toHaveTextContent("6.0 s");
+    expect(within(card).getByText("Median").nextSibling).toHaveTextContent("1.8 s");
+    expect(within(card).getByText("Slowest 1 in 10").nextSibling).toHaveTextContent("6.0 s");
+    expect(within(card).getByText("Replies").nextSibling).toHaveTextContent("5");
+  });
+
+  it("ignores a latency sample without a number", async () => {
+    const fake = fakes();
+    renderWith(fake, <Ops />);
+    await screen.findByText("No replies measured yet.");
+    fake.emit({ event: "latency.sample", work_order_id: "WO-4412", correlation_id: "c" });
+    expect(screen.getByText("No replies measured yet.")).toBeInTheDocument();
+  });
+
   it("filters events by work order and by words", async () => {
     const fake = fakes();
     renderWith(fake, <Ops />);

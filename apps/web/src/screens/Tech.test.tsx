@@ -445,6 +445,16 @@ describe("Tech voice", () => {
     expect(screen.queryByRole("button", { name: "CONFIRM" })).not.toBeInTheDocument();
   });
 
+  it("shows how fast the agent replied, and nothing before the first reply", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    expect(screen.queryByText(/Replied in/)).not.toBeInTheDocument();
+    fake.voiceDispatch({ type: "server", message: { type: "latency", ms: 1840 } });
+    expect(await screen.findByText("Replied in 1.8 s")).toBeInTheDocument();
+  });
+
   it("stops the voice session when leaving the screen", async () => {
     const fake = fakes();
     const { unmount } = renderWith(fake, <Tech />);

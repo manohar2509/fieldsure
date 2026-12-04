@@ -74,3 +74,13 @@ describe("trace rows", () => {
     expect(sentence({ event: "something.new" })).toBe("something.new");
   });
 });
+
+describe("latency sample sentence", () => {
+  it("says how long the agent took", () => {
+    expect(sentence({ event: "latency.sample", ms: 1800 })).toBe("The agent replied in 1.8 s");
+  });
+
+  it("falls back when the sample has no usable number", () => {
+    expect(sentence({ event: "latency.sample", ms: "slow" })).toBe("A timing sample was recorded");
+  });
+});

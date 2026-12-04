@@ -25,6 +25,7 @@ export type ServerMessage =
   | { type: "flush" }
   | { type: "show_tap"; reason: string }
   | { type: "transcript"; role: "user" | "model"; text: string; finished: boolean }
+  | { type: "latency"; ms: number }
   | { type: "error"; code: string; message: string };
 
 const SERVER_TYPES = [
@@ -34,6 +35,7 @@ const SERVER_TYPES = [
   "playback",
   "show_tap",
   "transcript",
+  "latency",
   "error",
 ];
 const CLIENT_TYPES = [
@@ -68,6 +70,11 @@ export function parseServerMessage(text: string): ServerMessage | null {
   )
     return null;
   if (parsed?.type === "session_control" && parsed.action !== "pause" && parsed.action !== "end")
+    return null;
+  if (
+    parsed?.type === "latency" &&
+    (typeof parsed.ms !== "number" || !Number.isFinite(parsed.ms) || parsed.ms < 0)
+  )
     return null;
   return parsed;
 }

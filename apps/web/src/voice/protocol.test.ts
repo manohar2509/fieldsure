@@ -8,6 +8,12 @@ describe("voice protocol", () => {
       id: "nonce",
     });
     expect(parseServerMessage('{"type":"playback"}')).toBeNull();
+    expect(parseServerMessage('{"type":"latency","ms":1800}')).toEqual({
+      type: "latency",
+      ms: 1800,
+    });
+    expect(parseServerMessage('{"type":"latency","ms":"fast"}')).toBeNull();
+    expect(parseServerMessage('{"type":"latency","ms":-1}')).toBeNull();
     expect(parseClientMessage('{"type":"playback_done"}')).toBeNull();
     expect(parseClientMessage('{"type":"playback_done","id":null}')).toEqual({
       type: "playback_done",

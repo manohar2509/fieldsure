@@ -22,6 +22,7 @@ from typing import Literal, Protocol
 
 from services.core.voice import messages as m
 from services.core.voice.idle import IdlePolicy
+from services.core.voice.latency import LatencyMeter
 from services.core.voice.live import LiveConnection, LiveModelAdapter
 from services.core.voice.messages import Event, Mode
 from services.core.voice.reducer import VoiceState, on_event
@@ -55,6 +56,9 @@ class Ports(Protocol):
         ...
     async def session_control(self, action: Literal["pause", "end"]) -> None: ...
     async def session_ended(self, reason: str) -> None: ...
+    async def latency_sample(self, ms: int) -> None:
+        """One response time: end of the technician's speech to the first agent audio."""
+        ...
 
 
 @dataclass
@@ -84,6 +88,7 @@ class Gateway:
         self._submissions: set[asyncio.Task[None]] = set()
         self.usage = UsageTally(self.runtime.work_order_id, self.clock, self.usage_sink,
                                 trace=self.usage_trace)
+        self._latency = LatencyMeter()
 
     # ---- inputs from outside the model ------------------------------------------------
 
@@ -123,6 +128,9 @@ class Gateway:
                         "user" if isinstance(event, m.InputTranscript) else "model",
                         event.text, event.finished)
                 self.usage.observe(event)
+                ms = self._latency.observe(event)
+                if ms is not None:
+                    await self.ports.latency_sample(ms)
                 self.state, actions = on_event(self.state, event)
                 for action in actions:
                     self.actions_seen.append(action)

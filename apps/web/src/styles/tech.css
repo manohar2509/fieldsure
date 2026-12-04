@@ -703,3 +703,8 @@ button.job-card:hover:not(:disabled) {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
 }
+
+.reply-time {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

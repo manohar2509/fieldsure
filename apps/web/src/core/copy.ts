@@ -136,6 +136,7 @@ const en = {
   unusedQty: "unused",
   // Problems
   noNetwork: "No network. Your work is safe.",
+  replyTime: (t: string) => `Replied in ${t}`,
   reconnecting: "Reconnecting",
   reconnectFailed: "Could not reconnect.",
   tryAgain: "TRY AGAIN",
@@ -374,6 +375,7 @@ const hiEn: Copy = {
   stockLeft: "Is kaam mein bacha",
   unusedQty: "bacha hua",
   noNetwork: "Net nahi hai. Aapka kaam safe hai.",
+  replyTime: (t: string) => `${t} mein jawab diya`,
   reconnecting: "Dobara jod raha hoon",
   reconnectFailed: "Jud nahi paaya.",
   tryAgain: "PHIR KOSHISH",
@@ -587,6 +589,7 @@ const teEn: Copy = {
   stockLeft: "Ee pani lo migilindi",
   unusedQty: "migilindi",
   noNetwork: "Net ledu. Mee pani safe.",
+  replyTime: (t: string) => `${t} lo jawabu icchindi`,
   reconnecting: "Malli connect avuthunnanu",
   reconnectFailed: "Connect kaaledu.",
   tryAgain: "MALLI PRAYATNINCHU",

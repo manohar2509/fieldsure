@@ -10,6 +10,7 @@ import { TechHeader } from "../components/tech/TechHeader";
 import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
 import { MicLevel } from "../components/MicLevel";
+import { seconds } from "../core/latency";
 import { VoiceBar, voiceStatus } from "../components/VoicePanel";
 import { CopyProvider, useCopy, useLang } from "../copy";
 import type { DispatchWorkOrder, JobSummary, WorkOrderTurn } from "../core/api";
@@ -351,6 +352,11 @@ function JobScreen({
         waitingForManager={model?.phase === "AWAITING_APPROVAL"}
         statusText={state.sessionControl ? voiceStatus(voice, copy) : undefined}
       />
+      {state.latencyMs !== null && state.connection === "open" && (
+        <p className="muted reply-time" role="status">
+          {copy.replyTime(seconds(state.latencyMs))}
+        </p>
+      )}
       {voiceProblem && (
         <p className="error" role="alert">
           {voiceProblem}

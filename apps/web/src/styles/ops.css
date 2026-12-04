@@ -385,3 +385,22 @@ main.login-page {
     justify-self: start;
   }
 }
+
+/* Reply time: a short row of figures. */
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  margin: 0;
+}
+
+.stat-row dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.stat-row dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

@@ -28,6 +28,7 @@ class FakePorts:
         self.new_sessions: list[tuple[str, Mode]] = []
         self.ended: list[str] = []
         self.controls: list[str] = []
+        self.latencies: list[int] = []
         self.summary = "[system] Reconnected. Draft v3 holds R410A 3000 g."
 
     async def transcript(self, role: str, text: str, finished: bool) -> None:
@@ -68,6 +69,9 @@ class FakePorts:
 
     async def session_ended(self, reason: str) -> None:
         self.ended.append(reason)
+
+    async def latency_sample(self, ms: int) -> None:
+        self.latencies.append(ms)
 
 
 async def settle(n: int = 20) -> None:

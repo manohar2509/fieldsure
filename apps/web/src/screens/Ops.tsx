@@ -12,6 +12,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { useToasts, ToastRegion } from "../components/ui/Toasts";
 import type { ServiceReport, StressResult } from "../core/api";
 import { toDraftModel } from "../core/draftModel";
+import { addSample, sampleMs, seconds, summarise } from "../core/latency";
 import { shouldReload } from "../core/liveRefresh";
 import { formatRupees } from "../core/money";
 import { addRow, toTraceRow } from "../core/trace";
@@ -50,6 +51,41 @@ export function stressSentence(result: StressResult): string {
     : `Failed: "${name}" was not stopped. Tell the engineers.`;
 }
 
+function ReplyTimes({ samples }: { samples: number[] }) {
+  const summary = summarise(samples);
+  return (
+    <section className="card" aria-labelledby="latency-heading">
+      <h2 id="latency-heading">Reply time</h2>
+      <p className="muted">
+        From the end of the technician&apos;s speech to the first agent audio. Since this page was
+        opened.
+      </p>
+      {summary ? (
+        <dl className="stat-row">
+          <div>
+            <dt>Last</dt>
+            <dd>{seconds(summary.last)}</dd>
+          </div>
+          <div>
+            <dt>Median</dt>
+            <dd>{seconds(summary.median)}</dd>
+          </div>
+          <div>
+            <dt>Slowest 1 in 10</dt>
+            <dd>{seconds(summary.p90)}</dd>
+          </div>
+          <div>
+            <dt>Replies</dt>
+            <dd>{summary.count}</dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="muted">No replies measured yet.</p>
+      )}
+    </section>
+  );
+}
+
 type Tab = "live" | "dispatch" | "team";
 
 export function Ops() {
@@ -61,10 +97,13 @@ export function Ops() {
   const [report, setReport] = useState<ServiceReport | null>(null);
   const [tab, setTab] = useState<Tab>("live");
   const [confirmReset, setConfirmReset] = useState(false);
+  const [samples, setSamples] = useState<number[]>([]);
   const nextId = useRef(0);
   const status = useCoreEvents({
     onEvent: (event) => {
       setRows((old) => addRow(old, toTraceRow(nextId.current++, event)));
+      const ms = event.event === "latency.sample" ? sampleMs(event) : null;
+      if (ms !== null) setSamples((old) => addSample(old, ms));
       if (shouldReload(event)) bump();
     },
     onResync: bump,
@@ -216,6 +255,7 @@ export function Ops() {
               />
             )}
           </section>
+          <ReplyTimes samples={samples} />
           <section className="card" aria-labelledby="state-heading">
             <h2 id="state-heading">Job and draft</h2>
             {jobs.error && (

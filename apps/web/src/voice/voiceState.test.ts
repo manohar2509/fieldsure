@@ -66,6 +66,18 @@ describe("voiceReducer", () => {
     expect(state.transcript).toEqual([]);
   });
 
+  it("keeps the last reply time", () => {
+    expect(open.latencyMs).toBeNull();
+    const state = run(
+      [
+        { type: "server", message: { type: "latency", ms: 2100 } },
+        { type: "server", message: { type: "latency", ms: 1500 } },
+      ],
+      open,
+    );
+    expect(state.latencyMs).toBe(1500);
+  });
+
   it("asks for the tap button when the server says so", () => {
     const state = run(
       [{ type: "server", message: { type: "show_tap", reason: "readback_failed" } }],

@@ -20,8 +20,9 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from services.core.app.auth import decode_token
-from services.core.db.repo import auth, sessions, store, turns
+from services.core.db.repo import audit, auth, bus, sessions, store, turns
 from services.core.domain.contracts import ErrorCode, ToolError
+from services.core.domain.events import Event
 from services.core.domain.vocab import Role
 from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
@@ -402,6 +403,25 @@ class SocketPorts:
 
     async def session_control(self, action: Literal["pause", "end"]) -> None:
         await self.send({"type": "session_control", "action": action})
+
+    async def latency_sample(self, ms: int) -> None:
+        """Show the technician the reply time, tell the screens, and keep it in the audit trail."""
+        await self.send({"type": "latency", "ms": ms})
+        correlation = f"{self.rt.session_id}:latency:{uuid.uuid4().hex[:8]}"
+        detail = {"ms": ms, "work_order_id": self.rt.work_order_id,
+                  "session_id": self.rt.session_id}
+
+        def run() -> None:
+            with self.rt.begin() as conn:
+                audit.record(conn, correlation, self.rt.actor_id, Event.LATENCY_SAMPLE.value,
+                             detail)
+                bus.publish(conn, Event.LATENCY_SAMPLE, work_order_id=self.rt.work_order_id,
+                            correlation_id=correlation,
+                            data={"ms": ms, "session_id": self.rt.session_id})
+        try:
+            await asyncio.to_thread(run)
+        except Exception:
+            log.exception("latency sample could not be recorded")
 
     async def session_ended(self, reason: str) -> None:
         session_id = self.rt.session_id
