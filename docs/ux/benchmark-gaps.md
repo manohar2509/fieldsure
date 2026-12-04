@@ -49,3 +49,14 @@ Order is by what a judge sees in the first 90 seconds. Cause is one line.
 | Voice protocol partial or confidence messages | none | `voice/protocol.ts` |
 
 Measured on the manager screen at 375 with a pending request: Approve is 309 x 52 px and Reject 309 x 44 px (24 px apart), so both meet the 44 px target in WCAG 2.2 SC 2.5.5. The menu button is 66 x 36 px, which passes the 24 px minimum (SC 2.5.8) but not 44. The "Client's limit" legend line starts 18 px above the Approve button's top edge and is 20 px tall, so the fixed bar sits over it. The spec keeps 48 px or more for approve and reject at every width and moves the decision into a sheet.
+
+## Round 2 additions (5 Dec 2026)
+
+Owner feedback: the first page and cards should have words that stream or scroll and cards that arrive slowly, and the colour theme and font do not look good. Evidence and fixes are in `benchmark-round2.md`.
+
+| Rank | Gap | Where | Screenshot | Cause |
+|---|---|---|---|---|
+| 1 | The first page is static. Headline, card and text all appear at once, with no motion and no sign of the product working. The best voice sites open with a staged reveal and a live example. | Login | `login-375.png`, `login-1280.png` | `LoginView` has no entrance sequence and no example. |
+| 2 | Cards and sheets cut in with no arrival. The stylesheets have two keyframes and 0.12 to 0.15 s transitions, and no slower tier. | Manager sheet, technician cards | `manager-queue-375.png` | No arrival tokens. |
+| 3 | The palette has no identity: cool grey, corporate blue, navy header. Contrast passes, taste does not. | All | `tech-home-375.png`, `ops-live-1280.png` | One blue accent doing every job, no warm or dark counterpart. |
+| 4 | Type is flat: every heading is semibold with no letter spacing, system font. `letter-spacing` appears three times in all styles. | All | `tech-ready-375.png` | No type scale for weight and tracking. |

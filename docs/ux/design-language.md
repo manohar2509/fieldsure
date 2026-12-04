@@ -1,5 +1,7 @@
 # FieldSure design language (technician, manager, Ops)
 
+> **Revision 2 (5 Dec 2026).** `benchmark-round2.md` replaces parts of this spec after owner feedback on the first page, motion, colour and font. It supersedes: the dark navy header and the blue palette in sections 2 and 7 (now Paper and Indigo with a light header, and Ink Night for the first page and Ops), the system font and bold headings in section 3 (now Inter, weight 500 for large text, tight tracking), and the all-fast motion tokens in section 5 (a slower arrival tier is added, with the rule that arrival is slow to look at and never slow to use). Content fade rules (section 6), components (section 4) and tasks 1 to 16 (section 10) stand. Tasks 17 to 23 are in the round 2 file.
+
 Status: proposal from the `ui-benchmark` session, 5 Dec 2026. Evidence is in `benchmark-research.md`, gaps in `benchmark-gaps.md`, mockups in `mockups/`. It extends `design-system.md` (tokens, density, components); it does not replace it. Nothing here changes code. Where this document and `design-system.md` disagree, the owner decides; the intent is that the tokens stay and the shell, states and motion are added.
 
 ## 1. Principles
