@@ -72,39 +72,120 @@ interface Loaded<T> {
   key: string;
   data: T | null;
   error: string | null;
+  // True once a load made by this hook has answered; false for data seeded from the cache.
+  fresh: boolean;
+}
+
+export interface ResourceOptions<T> {
+  // Return false to keep what is on screen. Used so a draft never goes back to an older version.
+  accept?: (next: T, current: T) => boolean;
+  // Answers kept per key outside the component, so entering a screen again shows the last known
+  // state at once instead of an empty one.
+  cache?: Map<string, unknown>;
 }
 
 // Loads one thing for `key` and loads it again when `tick` changes. The previous data stays on
-// screen while the new data is on its way.
+// screen while the new data is on its way. Only one load runs at a time: ticks that arrive while
+// it runs collapse into one more load after it, so every answer that comes back is shown (a
+// burst of events can no longer cancel each answer before it lands) and answers arrive in the
+// order they were asked.
 export function useResource<T>(
   key: string | null,
   load: () => Promise<T>,
   tick: number,
-): { data: T | null; error: string | null } {
-  const [state, setState] = useState<Loaded<T> | null>(null);
+  options: ResourceOptions<T> = {},
+): { data: T | null; error: string | null; fresh: boolean } {
+  const [state, setState] = useState<Loaded<T> | null>(() => {
+    const cached = key === null ? undefined : options.cache?.get(key);
+    return cached === undefined
+      ? null
+      : { key: key as string, data: cached as T, error: null, fresh: false };
+  });
   const loadRef = useRef(load);
+  const optionsRef = useRef(options);
   useEffect(() => {
     loadRef.current = load;
+    optionsRef.current = options;
   });
+  const run = useRef({ busy: false, again: false, alive: false, key: null as string | null });
 
+  // The loader lives as long as the key does; a tick only asks it to run.
+  const request = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (key === null) return;
-    let cancelled = false;
-    loadRef
-      .current()
-      .then((data) => !cancelled && setState({ key, data, error: null }))
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        const message = error instanceof Error ? error.message : "Could not load this.";
-        setState((old) => ({ key, data: old?.key === key ? old.data : null, error: message }));
-      });
-    return () => {
-      cancelled = true;
+    const slot = run.current;
+    slot.alive = true;
+    slot.busy = false;
+    slot.again = false;
+    slot.key = key;
+    const cached = optionsRef.current.cache?.get(key);
+    if (cached !== undefined) {
+      setState((old) =>
+        old?.key === key ? old : { key, data: cached as T, error: null, fresh: false },
+      );
+    }
+    const once = (): void => {
+      slot.busy = true;
+      loadRef
+        .current()
+        .then((data) => {
+          if (!slot.alive || slot.key !== key) return;
+          setState((old) => {
+            const current = old?.key === key ? old.data : null;
+            const accept = optionsRef.current.accept;
+            if (current !== null && accept && !accept(data, current)) {
+              return { key, data: current, error: null, fresh: true };
+            }
+            optionsRef.current.cache?.set(key, data);
+            return { key, data, error: null, fresh: true };
+          });
+        })
+        .catch((error: unknown) => {
+          if (!slot.alive || slot.key !== key) return;
+          const message = error instanceof Error ? error.message : "Could not load this.";
+          setState((old) => ({
+            key,
+            data: old?.key === key ? old.data : null,
+            error: message,
+            fresh: false,
+          }));
+        })
+        .finally(() => {
+          if (!slot.alive || slot.key !== key) return;
+          if (slot.again) {
+            slot.again = false;
+            once();
+          } else {
+            slot.busy = false;
+          }
+        });
     };
-  }, [key, tick]);
+    request.current = () => {
+      if (slot.busy) slot.again = true;
+      else once();
+    };
+    once();
+    return () => {
+      slot.alive = false;
+      slot.busy = false;
+      slot.again = false;
+      request.current = () => undefined;
+    };
+  }, [key]);
+
+  const firstTick = useRef(tick);
+  useEffect(() => {
+    if (firstTick.current === tick) return;
+    firstTick.current = tick;
+    request.current();
+  }, [tick]);
 
   const current = state && state.key === key ? state : null;
-  return { data: current?.data ?? null, error: current?.error ?? null };
+  return {
+    data: current?.data ?? null,
+    error: current?.error ?? null,
+    fresh: current?.fresh ?? false,
+  };
 }
 
 export function useJobs(tick: number) {
@@ -116,12 +197,30 @@ export function useJobs(tick: number) {
   );
 }
 
+// Drafts shown by this signed-in session, by draft id. Held per services object, so signing out
+// or changing identity drops them.
+const draftCaches = new WeakMap<object, Map<string, unknown>>();
+
+function draftCache(services: object): Map<string, unknown> {
+  let cache = draftCaches.get(services);
+  if (!cache) {
+    cache = new Map();
+    draftCaches.set(services, cache);
+  }
+  return cache;
+}
+
+// A newer answer replaces an older one. The same version may carry a new phase (an approval does
+// not bump the version), so only a lower version is refused.
+const notOlder = (next: DraftView, current: DraftView): boolean => next.version >= current.version;
+
 export function useDraft(draftId: string | null | undefined, tick: number) {
   const services = useServices();
   return useResource<DraftView>(
     services && draftId ? draftId : null,
     () => (services as NonNullable<typeof services>).api.getDraft(draftId as string),
     tick,
+    { accept: notOlder, cache: services ? draftCache(services) : undefined },
   );
 }
 

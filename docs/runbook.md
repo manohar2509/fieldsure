@@ -873,3 +873,40 @@ Open:
 ## Live ablation arm (5 Dec 2026)
 
 `python -m eval.ablation --live [--live-reps N --live-cap 60 --only KEY ...] --json PATH`. Opt-in; `make test` never calls Gemini. Model `gemini-3.8-flash`, location `global`, Application Default Credentials. Calls are counted in `~/.fieldsure/ablation-live-budget.json` (outside the repo) and refused past the cap. The 5 Dec run used 54 of 60 calls. Results and limits: [ablation-results.md](ablation-results.md).
+
+## Technician screen sync races (5 Dec 2026)
+
+Owner report: after a manager decides, the technician screen does not show the answer, and it flips back and forth while the manager's timer runs or after the technician leaves and returns.
+
+Reproduced locally (Core on a throwaway Postgres, Vite, demo login Ravi, the manager playing through `POST /v1/drafts/{id}/approve`, a draft left waiting by a script):
+
+| Step | Before the fix | After the fix |
+|---|---|---|
+| Manager rejects while the technician is on the job | Screen stays on "The manager is looking" with the timer. Core still answered phase `AWAITING_APPROVAL`, because a rejection never changed the draft status and the phase only looked at approvals that said yes. The screen's "manager said no" branch waits for `DRAFTING`, which never came. | Core answers `DRAFTING`; the red "manager said no" banner shows within about a second. |
+| Manager approves while the technician is on the job | Worked on a fast local link. | Same. |
+| Technician leaves and returns | The job screen starts with no draft, so for the length of one request it shows "nothing written yet", then jumps to the real state. Every later event also cancelled the request in flight, so a burst of events (voice turns, window events) could keep the old state on screen. | Last known draft is shown at once only when it matches the job list (version and phase); otherwise one wait line. One load at a time, a newer tick queues one more load, every answer is shown. |
+| A confirmation window runs out | The server stops counting the window and publishes nothing. The screen kept the read-back card, expired, until some other event came. | The screen asks again just after `expires_at`. |
+
+Root causes:
+1. Server: `derive_phase` ignored a rejection while the draft status was `awaiting_approval` (`services/core/domain/state/phase.py`). A rejection of the current version and hash now ends the wait and the phase is `DRAFTING`. Not a frozen file. The voice reducer reads the same phase, so the agent now also hears "rejected" instead of "still waiting"; Voice should confirm that is what they want.
+2. Web: `useResource` cancelled the running load on every tick, kept no state across screens and had no version rule (`apps/web/src/hooks.ts`). It now serialises loads, coalesces ticks, can refuse an older answer (`useDraft` refuses a lower draft version; the same version with a new phase is accepted because an approval does not bump the version) and keeps drafts per signed-in session so re-entry is instant but never shows an older state than the job list.
+3. Web: the old "manager said no" banner kept showing for a rejection of an older version after a correction. It now needs a rejection of the current version.
+
+Scenario matrix. Web tests are `apps/web/src/screens/Tech.races.test.tsx` (S1 to S12) and `apps/web/src/hooks.races.test.tsx`; server tests are `tests/integrity/test_approval_sync.py` and `tests/unit/test_phase_gate.py`.
+
+| # | Scenario | Web test | Server test | Result |
+|---|---|---|---|---|
+| S1 | Approve while on the screen | S1 | S1 (list, context and draft agree, version unchanged) | pass |
+| S2 | Approve while the technician left and came back | S2, S2b, cache tests | S1 | pass |
+| S3 | Approve while the event stream reconnects (event lost, resync only) | S3 | S8 (event follows commit) | pass |
+| S4 | Reject | S4, S4b (old no hidden) | S4 (phase DRAFTING, cannot be flipped) | pass |
+| S5 | Correction voids an approval | S5 | S5 (superseded, old card is STALE_VERSION) | pass |
+| S6 | Two quick approvals | S6 (one load in flight) | S6 (two threads, one decision row) | pass |
+| S7 | Approval answer older than the draft shown | S7, `useDraft` older-version test | S7 (approval for an old version refused, nothing stored) | pass |
+| S8 | Duplicate and out of order events | S8 | S8 | pass |
+| S9 | Token refresh mid flow | S9 (new services resync) | S10 (renewed token's stream gets the event) | pass |
+| S10 | Two tabs, same job | S10 | S10 (two streams) | pass |
+| S11 | Window closes by the clock, no event | S11 | S11 (plain read shows APPROVED, no window) | pass |
+| S12 | New window after expiry replaces the closed one | S12 | none needed | pass |
+
+Not tested: a real phone, the real Gemini voice session (the agent's own reaction to approval and rejection is Voice's area), the Cloud Run proxy buffering SSE (nginx config sets no buffering; not re-measured on staging), and a manager screen timer (the manager card's "waiting since" timer only repaints; it changes no data).
