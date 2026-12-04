@@ -100,7 +100,8 @@ def rule_ids(draft: dict[str, Any]) -> set[str]:
 
 class Run:
     def __init__(self, world: World, *, disconnect_at: str = "drafting", key: str | None = None,
-                 log: Callable[[str], None] = print) -> None:
+                 log: Callable[[str], None] = print, expect_erp_sync: bool = False) -> None:
+        self.expect_erp_sync = expect_erp_sync
         self.w, self.api, self.log = world, world.api, log
         self.report = Report(disconnect_at=disconnect_at)
         self.key = key
@@ -468,12 +469,20 @@ class Run:
         r = self.api.receipt("T-17", self._op)
         erp = r.get("erp", {})
         b.detail["first_status"] = erp.get("status")
+        wait = 90 if self.expect_erp_sync else 8
         r = await poll(lambda: self.api.receipt("T-17", self._op),
-                       lambda x: x.get("erp", {}).get("status") == "SYNCED", timeout=90, every=2)
+                       lambda x: x.get("erp", {}).get("status") == "SYNCED", timeout=wait, every=2)
         erp = r.get("erp", {})
         b.detail.update(erp_status=erp.get("status"), attempts=erp.get("attempts"),
-                        erp_ref_set=bool(erp.get("erp_ref")), outcome=r.get("outcome"))
-        self._check(erp.get("status") == "SYNCED", f"ERP status {erp.get('status')}")
+                        erp_ref_set=bool(erp.get("erp_ref")), outcome=r.get("outcome"),
+                        event_id=erp.get("event_id"))
+        self._check(bool(erp.get("event_id")), "the receipt has no ERP event id")
+        if self.expect_erp_sync:
+            self._check(erp.get("status") == "SYNCED", f"ERP status {erp.get('status')}")
+        elif erp.get("status") != "SYNCED":
+            b.notes.append(f"ERP row is {erp.get('status')} after {wait} s with "
+                           f"{erp.get('attempts')} attempts: the worker is not delivering "
+                           "(background delivery is off)")
         # the manager sees the same receipt
         self._check(self.api.receipt("M-03", self._op).get("ok") is True, "manager cannot see it")
 
@@ -515,11 +524,17 @@ class Run:
     async def _cancel(self, line_id: str, b: Beat, *, expect_estimate: int,
                       part: str = GAS) -> None:
         assert self.v is not None
-        said = await self._say(line_id)
-        await self._agent_turn(said.speech_end)
-        d = await poll(self._draft, lambda x: x.get("kind") == "cancel" and
-                       bool(x.get("confirmation")) and x["confirmation"]["state"] == "armed",
-                       timeout=40)
+        await self._say_and_wait(line_id)
+
+        def armed(x: dict[str, Any]) -> bool:
+            return x.get("kind") == "cancel" and bool(x.get("confirmation")) and (
+                x["confirmation"]["state"] == "armed")
+        d = await poll(self._draft, armed, timeout=20)
+        if not armed(d):
+            b.notes.append("the agent asked for a quantity instead of cancelling the whole line; "
+                           "the technician said cancel all")
+            await self._say_and_wait("cancel_all")
+            d = await poll(self._draft, armed, timeout=30)
         conf = d.get("confirmation") or {}
         b.detail["cancel_window"] = conf.get("state")
         b.detail["readback"] = str(conf.get("readback_text"))[:300]
@@ -544,3 +559,26 @@ class Run:
             b.detail["manager_fyi"] = len(fyi)
             self._check(len(fyi) >= 1, "manager FYI missing")
         await self._agent_turn(said.speech_end)
+
+
+async def cleanup_work_order(world: World, wo: str, *, log: Callable[[str], None] = print) -> int:
+    """Cancel every remaining reservation on `wo` by voice, so a stuck demo job gives its stock
+    back. Returns how many cancellations are still open (0 is clean)."""
+    run = Run(world, log=log)
+    run.wo = wo
+    for part, line in ((GAS, "cancel_gas"), (SENSOR, "cancel_sensor")):
+        job = world.api.job(wo)
+        if not any(x["part_id"] == part and x["remaining_qty"] > 0
+                   for x in job.get("reservation_lines", [])):
+            continue
+        if run.v is None:
+            run.v = await world.open_voice(wo)
+            run.voices.append(run.v)
+            run.report.voice_sessions += 1
+            await run._agent_turn(run.v.opened_at)
+        await run.beat(f"cancel {part} on {wo}", lambda b, p=part, ln=line: run._cancel(  # type: ignore[misc]
+            ln, b, expect_estimate=0, part=p))
+    for v in run.voices:
+        await v.close()
+    job = world.api.job(wo)
+    return sum(1 for x in job.get("reservation_lines", []) if x["remaining_qty"] > 0)

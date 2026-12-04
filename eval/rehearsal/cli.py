@@ -57,17 +57,28 @@ def main(argv: list[str]) -> int:
     p.add_argument("--budget-file", required=True)
     p.add_argument("--cap", type=int, default=30)
     p.add_argument("--runs", type=int, default=1)
+    p.add_argument("--cleanup", metavar="WORK_ORDER",
+                   help="cancel what is still reserved on this work order by voice, then stop")
+    p.add_argument("--expect-erp-sync", action="store_true",
+                   help="fail the ERP beat unless the row reaches SYNCED (needs the worker)")
     p.add_argument("--disconnect-at", choices=["drafting", "awaiting"], default="drafting")
     a = p.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     world = LiveWorld(Api(a.base), Budget(a.budget_file, a.cap), a.clips or f"{a.out}/clips")
     for line in speech.LINES:
         world.pcm(line)
+    if a.cleanup:
+        from eval.rehearsal.scenario import cleanup_work_order
+        left = asyncio.run(cleanup_work_order(world, a.cleanup))
+        print(f"cleanup of {a.cleanup}: {left} reservation line(s) still open, "
+              f"budget {world.budget.summary()}")
+        return 1 if left else 0
     failed = 0
     for i in range(a.runs):
         stamp = time.strftime("%H%M%S")
         print(f"run {i + 1} of {a.runs}, disconnect at {a.disconnect_at}", flush=True)
-        run = Run(world, disconnect_at=a.disconnect_at, key=f"rehearsal-{stamp}-{i}")
+        run = Run(world, disconnect_at=a.disconnect_at, key=f"rehearsal-{stamp}-{i}",
+                  expect_erp_sync=a.expect_erp_sync)
         report = asyncio.run(run.go())
         with open(f"{a.out}/run-{stamp}-{i + 1}.json", "w") as fh:
             json.dump(to_json(report), fh, ensure_ascii=False, indent=1)

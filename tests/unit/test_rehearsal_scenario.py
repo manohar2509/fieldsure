@@ -50,7 +50,8 @@ class FakeServer:
     """The parts of Core the scenario reads, as a small state machine."""
 
     def __init__(self, *, stale_approval_stays_valid: bool = False, depot: int = 1,
-                 asks_first: bool = False) -> None:
+                 asks_first: bool = False, worker_off: bool = False) -> None:
+        self.worker_off = worker_off
         self.depot, self.void_broken = depot, stale_approval_stays_valid
         self.asks_first, self.validated = asks_first, not asks_first
         self.version, self.phase, self.kind = 0, "IDLE", "authorise"
@@ -61,6 +62,7 @@ class FakeServer:
         self.reserved: dict[str, int] = {}
         self.estimate = 0
         self.erp = "PENDING"
+        self.sync = True
         self.cancel_pending: str | None = None
         self.fyi = 0
         self.sessions = 0
@@ -96,7 +98,7 @@ class FakeServer:
             self.committed, self.phase = True, "COMMITTED"
             self.reserved = {"RF-410A": 2000, "PT-01": 1}
             self.estimate = 640000
-            self.erp = "SYNCED"
+            self.erp = "PENDING" if self.worker_off else "SYNCED"
         elif line == "confirm" and self.cancel_pending:
             self.reserved[self.cancel_pending] = 0
             if self.cancel_pending == "RF-410A":
@@ -182,7 +184,8 @@ class FakeApi:
 
     def receipt(self, user: str, op: str) -> dict[str, Any]:
         return {"ok": True, "outcome": "AUTHORISED",
-                "erp": {"status": self.s.erp, "attempts": 1, "erp_ref": "FAKE-1"}}
+                "erp": {"status": self.s.erp, "attempts": 1, "erp_ref": "FAKE-1",
+                        "event_id": "OP-D1:authorise"}}
 
     def stress(self, name: str) -> dict[str, Any]:
         return {"ok": True, "blocked": True, "code": "X"}
@@ -260,6 +263,14 @@ def test_missing_depot_stock_aborts_with_a_reset_request() -> None:
     assert not report.passed
     assert "RESET_NEEDED" in report.aborted
     assert not world.opened  # no live voice run was spent
+
+
+def test_a_worker_that_is_off_is_a_note_unless_sync_is_expected() -> None:
+    report, _ = run(FakeServer(worker_off=True))
+    erp = next(b for b in report.beats if b.name.startswith("12 "))
+    assert erp.ok and erp.notes and "not delivering" in erp.notes[0]
+    strict, _ = run(FakeServer(worker_off=True), expect_erp_sync=True)
+    assert not next(b for b in strict.beats if b.name.startswith("12 ")).ok
 
 
 def test_cleanup_failure_does_not_fail_the_run_but_is_recorded() -> None:
