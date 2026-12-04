@@ -5,15 +5,17 @@ from dataclasses import replace
 
 from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
+from services.core.voice.idle import DEFAULT_IDLE, IdlePolicy
 from services.core.voice.messages import Action, Event, Mode
 from services.core.voice.reducer import VoiceState, on_event
 
 
 class Sim:
     def __init__(self, mode: Mode = Mode.LISTENING, phase: Phase = Phase.DRAFTING,
-                 t0: float = 1000.0) -> None:
+                 t0: float = 1000.0, idle: IdlePolicy | None = None) -> None:
         self.t = t0
-        self.state = replace(VoiceState.start(t0, mode), phase=phase, version=3)
+        self.state = replace(VoiceState.start(t0, mode, idle or DEFAULT_IDLE), phase=phase,
+                             version=3)
         self.log: list[Action] = []
 
     def send(self, event: Event, dt: float = 0.0) -> list[Action]:
@@ -31,6 +33,20 @@ class Sim:
 
     def wait(self, seconds: float) -> list[Action]:
         return self.send(m.Tick(), dt=seconds)
+
+    def mic(self) -> list[Action]:
+        """One frame of microphone audio. A live phone sends these all the time."""
+        return self.send(m.MicAudio(b"\x00\x00"))
+
+    def wait_with_mic(self, seconds: float, step: float = 1.0) -> list[Action]:
+        """Wait with a microphone that keeps delivering frames (silence, but a live mic)."""
+        out: list[Action] = []
+        left = seconds
+        while left > 0:
+            out += self.mic()
+            out += self.send(m.Tick(), dt=min(step, left))
+            left -= step
+        return out
 
     # ---- common sequences ---------------------------------------------------------------
 

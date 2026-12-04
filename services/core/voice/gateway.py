@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from collections import deque
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
 from services.core.voice import messages as m
+from services.core.voice.idle import IdlePolicy
 from services.core.voice.live import LiveConnection, LiveModelAdapter
 from services.core.voice.messages import Event, Mode
 from services.core.voice.reducer import VoiceState, on_event
@@ -62,11 +64,14 @@ class Gateway:
     user_id: str
     clock: Callable[[], float] = time.monotonic
     mode: Mode = Mode.LISTENING
+    idle: IdlePolicy | None = None  # None reads FIELDSURE_IDLE_* from the environment
     state: VoiceState = field(init=False)
     actions_seen: deque[m.Action] = field(default_factory=lambda: deque(maxlen=256))
 
     def __post_init__(self) -> None:
-        self.state = VoiceState.start(self.clock(), self.mode)
+        if self.idle is None:
+            self.idle = IdlePolicy.from_env(os.environ)
+        self.state = VoiceState.start(self.clock(), self.mode, self.idle)
         self._inbox: asyncio.Queue[Event | None] = asyncio.Queue(maxsize=256)
         self._conn: LiveConnection | None = None
         self._pump: asyncio.Task[None] | None = None

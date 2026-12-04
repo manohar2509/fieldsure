@@ -4,7 +4,7 @@ from dataclasses import replace
 from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from services.core.voice.messages import Mode
-from services.core.voice.reducer import IDLE_TIMEOUT_S, RENEW_AFTER_S, WAITING_LIMIT_S
+from services.core.voice.reducer import RENEW_AFTER_S, WAITING_LIMIT_S
 from tests.voice.sim import Sim, of
 
 
@@ -13,7 +13,8 @@ def keep_alive(sim: Sim, total: float, step: float = 60.0) -> list:
     acts: list = []
     elapsed = 0.0
     while elapsed < total:
-        acts += sim.send(m.DomainSignal("erp.sync", "D1", 3, {"state": "acked"}), dt=step)
+        acts += sim.send(m.VoiceActivity(start=True), dt=step - 1.0)
+        acts += sim.send(m.VoiceActivity(start=False), dt=1.0)
         elapsed += step
     return acts
 
@@ -186,11 +187,6 @@ def test_asking_for_the_mode_it_already_has_does_nothing():
 
 # ---- idle time and usage -----------------------------------------------------------------
 
-def test_two_minutes_of_silence_ends_the_session():
-    sim = Sim()
-    assert of(sim.wait(IDLE_TIMEOUT_S - 5), m.CloseSession) == []
-    assert of(sim.wait(10), m.CloseSession) == [m.CloseSession("idle_timeout")]
-    assert sim.send(m.VoiceActivity(start=True)) == []  # a closed session ignores events
 
 
 def test_speaking_resets_the_idle_timer():
@@ -233,9 +229,6 @@ def test_a_draft_waiting_for_the_manager_is_not_closed_for_idleness():
     assert of(_wait_through(sim, 900), m.CloseSession) == []
 
 
-def test_drafting_still_closes_after_the_idle_timeout():
-    sim = Sim(phase=Phase.DRAFTING)
-    assert of(sim.wait(IDLE_TIMEOUT_S + 1), m.CloseSession) == [m.CloseSession("idle_timeout")]
 
 
 def test_a_waiting_session_closes_after_the_hard_limit():
@@ -253,13 +246,6 @@ def test_renewing_the_connection_does_not_restart_the_hard_limit():
     assert of(_wait_through(sim, 150), m.CloseSession) == [m.CloseSession("waiting_timeout")]
 
 
-def test_after_the_manager_decides_the_idle_timer_runs_again():
-    sim = _waiting_sim()
-    _wait_through(sim, 600)
-    sim.send(m.DomainSignal("approval.decided", "d1", 3, {"decision": "rejected"}))
-    assert sim.state.waiting_since is None
-    assert of(sim.wait(IDLE_TIMEOUT_S - 5), m.CloseSession) == []
-    assert of(sim.wait(10), m.CloseSession) == [m.CloseSession("idle_timeout")]
 
 
 def test_a_disconnect_while_waiting_reopens_the_session():

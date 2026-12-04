@@ -260,10 +260,14 @@ async def test_switching_modes_opens_a_new_session_in_the_new_mode():
         assert rig.live.opened[1]["mode"] is Mode.PTT and rig.gw.state.mode is Mode.PTT
 
 
-async def test_idle_timeout_ends_the_session():
+async def test_long_silence_ends_with_a_pause_the_browser_will_not_retry():
     async with Rig() as rig:
-        await rig.tick(130)
-        assert rig.ports.ended == ["idle_timeout"]
+        await rig.tick(130)  # the closing line is asked for
+        assert rig.ports.ended == [] and any("pausing" in t for t in rig.conn.texts())
+        await rig.model(m.ModelAudio(b"a"), m.TurnComplete())
+        rig.gw.feed(m.PlaybackDone(None))
+        await rig.tick(1)
+        assert rig.ports.controls == ["pause"] and rig.ports.ended == ["idle_pause"]
 
 
 async def test_a_late_transcript_replayed_after_arming_does_not_confirm():
