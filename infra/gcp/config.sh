@@ -28,4 +28,6 @@ environment() {
     *) echo "environment must be staging or prod, not '$1'" >&2; return 1 ;;
   esac
   SECRET_DB_URL="fieldsure-database-url-$1"
+  SECRET_SMTP_USER="fieldsure-smtp-user-$1"
+  SECRET_SMTP_PASSWORD="fieldsure-smtp-password-$1"
 }

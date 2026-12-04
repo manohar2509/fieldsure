@@ -6,6 +6,7 @@ real scripts and run in bash, so these tests exercise the actual code.
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 from pathlib import Path
@@ -90,7 +91,8 @@ def sandbox(tmp_path):
 
 def submit(sandbox, *args, env=None):
     clean = {k: v for k, v in os.environ.items()
-             if k not in ("GOOGLE_OAUTH_CLIENT_ID", "BOOTSTRAP_OPS_EMAILS")}
+             if k not in ("GOOGLE_OAUTH_CLIENT_ID", "BOOTSTRAP_OPS_EMAILS", "APP_PUBLIC_URL")
+             and not k.startswith("SMTP_")}
     clean["PATH"] = f"{sandbox / 'bin'}:{clean['PATH']}"
     result = subprocess.run([str(sandbox / "infra/gcp/submit.sh"), *args], capture_output=True,
                             text=True, env={**clean, **(env or {})}, check=False)
@@ -175,3 +177,102 @@ def test_the_web_image_is_built_pushed_and_deployed_with_the_core_host():
     assert "fieldsure-web${ENV_SUFFIX}" in deploy and "CORE_HOST=" in deploy
     template = (root / "apps/web/nginx.conf.template").read_text()
     assert "${CORE_HOST}" in template and "$connection_upgrade" in template
+
+
+resolve_mail = runpy.run_path(str(GCP / "mail_env.py"))["resolve"]
+WEB_ORIGIN = "https://fieldsure-web-staging-123.asia-south1.run.app"
+
+
+def existing_mail(**settings):
+    return {"spec": {"template": {"spec": {"containers": [{"env": [
+        {"name": key, "value": value} for key, value in settings.items()
+    ]}]}}}}
+
+
+def test_mail_config_uses_the_deployed_web_origin_and_preserves_previous_settings():
+    settings = {"SMTP_HOST": "smtp.example.com", "SMTP_PORT": "587",
+                "SMTP_FROM": "invites@example.com", "APP_PUBLIC_URL": "https://app.example.com"}
+    prior = existing_mail(**settings, SMTP_PASSWORD="must-never-copy", OTHER="also-not-copied")
+    assert resolve_mail([prior], {}, WEB_ORIGIN) == settings
+    assert resolve_mail([], {}, WEB_ORIGIN)["APP_PUBLIC_URL"] == WEB_ORIGIN
+    updated = resolve_mail(prior, {"SMTP_FROM": "new@example.com"}, WEB_ORIGIN)
+    assert updated["SMTP_FROM"] == "new@example.com" and updated["SMTP_HOST"] == "smtp.example.com"
+    disabled = resolve_mail(prior, {"SMTP_ENABLED": "false"}, WEB_ORIGIN)
+    assert disabled["SMTP_HOST"] == ""
+
+
+@pytest.mark.parametrize("settings", [
+    {"SMTP_ENABLED": "yes"}, {"SMTP_ENABLED": "true"},
+    {"APP_PUBLIC_URL": "http://localhost:5173"},
+    {"APP_PUBLIC_URL": "https://user:password@example.com"},
+    {"APP_PUBLIC_URL": "https://example.com/login?token=x"},
+    {"SMTP_HOST": "smtp.example.com", "SMTP_PORT": "25", "SMTP_FROM": "x@example.com"},
+    {"SMTP_HOST": "smtp.example.com", "SMTP_FROM": "not-an-address"},
+])
+def test_mail_config_rejects_invalid_configuration_before_deploy(settings):
+    with pytest.raises(ValueError):
+        resolve_mail({}, settings, WEB_ORIGIN)
+
+
+def test_submit_passes_only_nonsecret_mail_config_and_skips_local_url(sandbox):
+    (sandbox / ".env").write_text(
+        'SMTP_HOST=smtp.example.com\nSMTP_PORT=587\nSMTP_FROM=invites@example.com\n'
+        'SMTP_USER=private-user\nSMTP_PASSWORD=private-password\n'
+        'APP_PUBLIC_URL=http://localhost:5173\n')
+    result, args = submit(sandbox, "staging")
+    assert result.returncode == 0, result.stderr
+    values = " ".join(args)
+    assert "_SMTP_HOST=smtp.example.com" in values and "_SMTP_PORT=587" in values
+    assert "_SMTP_FROM=invites@example.com" in values
+    assert "APP_PUBLIC_URL" not in values
+    assert "private-user" not in values and "private-password" not in values
+    assert "_SMTP_PASSWORD" not in values and "_SMTP_USER" not in values
+
+
+def test_submit_refuses_mail_config_substitution_injection(sandbox):
+    result, args = submit(sandbox, "staging", env={"SMTP_HOST": "x|_TAG=other"})
+    assert result.returncode != 0 and args == []
+
+
+@pytest.mark.parametrize("name", ["cloudbuild.yaml", "promote.yaml"])
+def test_build_files_carry_mail_configuration_but_not_credentials(name):
+    text = (GCP / name).read_text()
+    for key in ("SMTP_ENABLED", "SMTP_HOST", "SMTP_PORT", "SMTP_FROM", "APP_PUBLIC_URL"):
+        assert f"_{key}:" in text and f"- {key}=$_{key}" in text
+    assert "SMTP_PASSWORD" not in text and "SMTP_USER" not in text
+
+
+def test_deploy_mail_binds_secrets_without_putting_values_in_env_file(sandbox):
+    log = sandbox / "deploy.jsonl"
+    stub = sandbox / "bin/gcloud"
+    stub.write_text('''#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+args=sys.argv[1:]
+record={"args":args}
+if "--env-vars-file" in args:
+    record["env"]=json.loads(Path(args[args.index("--env-vars-file")+1]).read_text())
+with open("''' + str(log) + '''", "a") as stream:
+    stream.write(json.dumps(record)+"\\n")
+if args[:2]==["projects","describe"]: print("123")
+elif args[:3]==["run","services","list"]: print("[]")
+elif args[:3]==["run","services","describe"]: print("https://service.example.com")
+''')
+    stub.chmod(0o755)
+    curl = sandbox / "bin/curl"
+    curl.write_text("#!/usr/bin/env bash\nexit 0\n")
+    curl.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SMTP_")
+           and k != "APP_PUBLIC_URL"}
+    env.update(PATH=f"{sandbox / 'bin'}:{env['PATH']}", SMTP_HOST="smtp.example.com",
+               SMTP_PORT="587", SMTP_FROM="invites@example.com")
+    result = subprocess.run([str(sandbox / "infra/gcp/deploy.sh"), "staging", "tag"],
+                            env=env, text=True, capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    core = next(call for call in calls if call["args"][:3] == ["run", "deploy", "fieldsure-core-staging"])
+    assert "SMTP_USER=fieldsure-smtp-user-staging:latest" in " ".join(core["args"])
+    assert "SMTP_PASSWORD=fieldsure-smtp-password-staging:latest" in " ".join(core["args"])
+    assert "SMTP_PASSWORD" not in core["env"] and "SMTP_USER" not in core["env"]
+    assert core["env"]["APP_PUBLIC_URL"] == WEB_ORIGIN
+    assert core["env"]["SMTP_HOST"] == "smtp.example.com"

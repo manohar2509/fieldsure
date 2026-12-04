@@ -58,11 +58,6 @@ worker_url="https://${worker}-${project_number}.${REGION}.run.app"
 run_args=(--project "$PROJECT" --region "$REGION" --set-cloudsql-instances "$SQL_CONNECTION")
 database_url="DATABASE_URL=${SECRET_DB_URL}:latest"
 
-gcloud run jobs deploy "$job" "${run_args[@]}" --image "$core_image" \
-  --service-account "$SA_CORE" --set-secrets "$database_url" \
-  --command python --args=-m,services.core.db.engine --max-retries 0 --task-timeout 300
-gcloud run jobs execute "$job" --project "$PROJECT" --region "$REGION" --wait
-
 core_env_file="$(mktemp)"
 worker_env_file="$(mktemp)"
 trap 'rm -f "$core_env_file" "$worker_env_file"' EXIT
@@ -73,10 +68,32 @@ write_env_file "$core_env_file" \
   "GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}" \
   "BOOTSTRAP_OPS_EMAILS=${BOOTSTRAP_OPS_EMAILS:-}" "DEMO_LOGIN_ENABLED=${demo_login}"
 
+# Preserve configured mail settings on later deploys; disabling mail is explicit.
+# Only the resolver's allow-list is merged, never credentials or unrelated values.
+existing_core="$(gcloud run services list --project "$PROJECT" --region "$REGION" \
+  --filter="metadata.name=${core}" --format=json)"
+printf '%s' "$existing_core" | python3 "$(dirname "$0")/mail_env.py" "$core_env_file" \
+  "https://${web}-${project_number}.${REGION}.run.app"
+unset existing_core
+smtp_host="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["SMTP_HOST"])' "$core_env_file")"
+core_secrets="${database_url},JWT_SIGNING_KEY=${SECRET_JWT_KEY}:latest"
+if [ -n "$smtp_host" ]; then
+  # Fail before migrations if the owner has not provisioned the mail secrets yet.
+  for secret in "$SECRET_SMTP_USER" "$SECRET_SMTP_PASSWORD"; do
+    gcloud secrets versions describe latest --secret "$secret" --project "$PROJECT" >/dev/null
+  done
+  core_secrets="${core_secrets},SMTP_USER=${SECRET_SMTP_USER}:latest,SMTP_PASSWORD=${SECRET_SMTP_PASSWORD}:latest"
+fi
+
+gcloud run jobs deploy "$job" "${run_args[@]}" --image "$core_image" \
+  --service-account "$SA_CORE" --set-secrets "$database_url" \
+  --command python --args=-m,services.core.db.engine --max-retries 0 --task-timeout 300
+gcloud run jobs execute "$job" --project "$PROJECT" --region "$REGION" --wait
+
 gcloud run deploy "$core" "${run_args[@]}" --image "$core_image" \
   --service-account "$SA_CORE" --allow-unauthenticated \
   --min-instances 0 --max-instances 5 --cpu 1 --memory 512Mi --timeout 3600 --session-affinity \
-  --set-secrets "${database_url},JWT_SIGNING_KEY=${SECRET_JWT_KEY}:latest" \
+  --set-secrets "$core_secrets" \
   --env-vars-file "$core_env_file"
 
 worker_env=("GCP_PROJECT=${PROJECT}" "ERP_MODE=${erp_mode}" "TASKS_OIDC_AUDIENCE=${worker_url}"

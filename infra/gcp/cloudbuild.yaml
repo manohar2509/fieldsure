@@ -15,6 +15,11 @@ substitutions:
   _ERP_RESERVATION_BINDINGS_JSON: "{}"
   _GOOGLE_OAUTH_CLIENT_ID: ""
   _BOOTSTRAP_OPS_EMAILS: ""
+  _SMTP_ENABLED: ""
+  _SMTP_HOST: ""
+  _SMTP_PORT: ""
+  _SMTP_FROM: ""
+  _APP_PUBLIC_URL: ""
   _DEMO_LOGIN_ENABLED: ""  # empty means the default: on in staging, off in prod
 
 steps:
@@ -104,4 +109,9 @@ steps:
       - GOOGLE_OAUTH_CLIENT_ID=$_GOOGLE_OAUTH_CLIENT_ID
       - BOOTSTRAP_OPS_EMAILS=$_BOOTSTRAP_OPS_EMAILS
       - DEMO_LOGIN_ENABLED=$_DEMO_LOGIN_ENABLED
+      - SMTP_ENABLED=$_SMTP_ENABLED
+      - SMTP_HOST=$_SMTP_HOST
+      - SMTP_PORT=$_SMTP_PORT
+      - SMTP_FROM=$_SMTP_FROM
+      - APP_PUBLIC_URL=$_APP_PUBLIC_URL
     args: [infra/gcp/deploy.sh, staging, "${BUILD_ID}"]

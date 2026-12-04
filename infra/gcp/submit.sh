@@ -20,6 +20,18 @@ env_value() {
 client_id="${GOOGLE_OAUTH_CLIENT_ID:-$(env_value GOOGLE_OAUTH_CLIENT_ID)}"
 emails="${BOOTSTRAP_OPS_EMAILS:-$(env_value BOOTSTRAP_OPS_EMAILS)}"
 substitutions="^|^_GOOGLE_OAUTH_CLIENT_ID=${client_id}|_BOOTSTRAP_OPS_EMAILS=${emails}"
+# Mail credentials never enter Cloud Build substitutions; deploy binds Secret Manager references.
+for key in SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_FROM APP_PUBLIC_URL; do
+  value="${!key:-$(env_value "$key")}"
+  # A developer's .env usually points at localhost; cloud links default to the deployed web URL.
+  if [ "$key" = APP_PUBLIC_URL ] && [ -z "${APP_PUBLIC_URL:-}" ]; then
+    case "$value" in http://localhost:*|http://127.0.0.1:*) value="" ;; esac
+  fi
+  case "$value" in
+    *'|'*|*$'\n'*|*$'\r'*) echo "Invalid configuration for $key" >&2; exit 1 ;;
+  esac
+  if [ -n "$value" ]; then substitutions="${substitutions}|_${key}=${value}"; fi
+done
 
 case "$target" in
   staging) config=infra/gcp/cloudbuild.yaml ;;
