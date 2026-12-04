@@ -679,3 +679,28 @@ Owner check: if it still happens on staging, send the work order id and the time
 ## Voice accuracy study (4 Dec 2026)
 
 Study, offline false-positive table, live noise matrix (229 runs) and settings tried: [voice-accuracy.md](voice-accuracy.md). One-page summary for the judges: [voice-accuracy-judges.md](voice-accuracy-judges.md). Run the offline table with `.venv/bin/python -m eval.voice_accuracy.cli modes --details`. The live commands (`mix`, `live`, `score`) need macOS `say`, `ffmpeg`, Application Default Credentials and a hard `--max-runs`; never point them at staging data (they send audio only).
+
+## Ablation result (4 Dec 2026)
+
+Governed system against ungoverned variants, on real Postgres 16, synthetic data, no Gemini, no ERPNext. Judge-readable page with the method, limits and what each arm did: [ablation-results.md](ablation-results.md).
+
+- Harness commit: `3dc451b`. Command: `make ablation ABLATION_ARGS="--n 50 --race-n 300"` (run here as `python -m eval.ablation --n 50 --race-n 300` against the local compose Postgres, about 8 minutes). It creates and drops its own database.
+- Cells are failures / runs. Deterministic scenarios: 50 runs. Last-unit race: 300 concurrent runs.
+
+| Scenario | Governed | No version/hash | No idempotency | No approval req. | No session fences | All four | Direct tool | Direct, no DB check |
+|---|---|---|---|---|---|---|---|---|
+| Correction after approval, 2.5 to 2 kg | 0/50 | 50/50 | 0/50 | 50/50 | 0/50 | 50/50 | 50/50 | n/a |
+| Correction after approval, 1.5 up to 2.5 kg | 0/50 | 50/50 | 0/50 | 50/50 | 0/50 | 50/50 | 50/50 | n/a |
+| Technician approves own draft, no request | 0/50 | 0/50 | 0/50 | 50/50 | 0/50 | 50/50 | 0/50 | n/a |
+| Duplicate retry, stock reserved once | 0/50 | 0/50 | 0/50 | 0/50 | 0/50 | 0/50 | 50/50 | n/a |
+| Duplicate retry, caller gets first receipt | 0/50 | 0/50 | 50/50 | 0/50 | 0/50 | 50/50 | 50/50 | n/a |
+| Late confirm from old session | 0/50 | 0/50 | 0/50 | 0/50 | 0/50 | 0/50 | 50/50 | n/a |
+| Read-back audio as confirmation | 0/50 | 0/50 | 0/50 | 0/50 | 0/50 | 0/50 | 50/50 | n/a |
+| Last unit race, two jobs | 0/300 | 0/300 | 0/300 | 0/300 | 0/300 | 0/300 | 0/300 | 300/300 |
+
+Findings to keep in mind before quoting it:
+- The old `eval/ablation.py` did not run a baseline: its baseline numbers were assigned in code. It now runs real arms, and failures are read from the database.
+- Removing one safeguard often changes nothing, because another layer catches it (idempotency off: the retry is refused as `ILLEGAL_STATE`, so no double reservation, but the caller sees an error instead of the receipt; session fences off: the reconnect already closed the window). Only the direct tool double-books.
+- The direct tool did not oversell on the race while the schema's `reserved <= on_hand` check existed (0/300). It oversold 300/300 with the check dropped. Do not claim FieldSure alone prevents overselling.
+- Limits: scripted model, baseline written by us, one machine, no ERP, no latency or cost data. The stress buttons on the Ops screen show governed refusals only, and `duplicate_retry` there tests a stale-version patch, not a repeated confirm.
+
