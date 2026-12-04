@@ -7,7 +7,7 @@ wizard has been completed once (company CoolServ, abbreviation CS, India, INR). 
 that is not on localhost. It writes the ERP_* environment lines (including the new API key and
 secret) to --env-out and never prints them. Keep that file outside git.
 
-It creates: custom fields (unique fieldsure_event_id, allow_on_submit fieldsure_last_event_id), the
+It creates: custom fields (unique fieldsure_event_id, allow_on_submit, deliberately NOT unique, fieldsure_last_event_id), the
 reserved_qty allow_on_submit property setter, stock reservation switched on, warehouses V-17 and
 DEPOT-MADHAPUR, items RF-410A (Gram), PT-01 and EV-01 (Nos), customer CL-01, serial VRF-02, opening
 stock, and one submitted Sales Order with reserve_stock off (FieldSure owns the reservations).

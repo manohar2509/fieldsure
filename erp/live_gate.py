@@ -390,7 +390,7 @@ class ErpNextProbe:
                      if fn == "fieldsure_event_id" and not f["unique"]]
             notes += [f"{dt}.fieldsure_last_event_id not allow_on_submit" for (dt, fn), f in have.items()
                       if fn == "fieldsure_last_event_id" and not f["allow_on_submit"]]
-            unique_last = [f"{dt}.fieldsure_last_event_id is not unique (M3 contract asks for unique)"
+            unique_last = [f"{dt}.fieldsure_last_event_id is not unique (by design: the marker is only read from a document fetched by name)"
                            for (dt, fn), f in have.items() if fn == "fieldsure_last_event_id" and not f["unique"]]
             out.append(Check("P2", "custom fields exist with the right flags", FAIL if missing or notes else PASS,
                              f"missing {missing or 'none'}; problems {notes or 'none'}"))

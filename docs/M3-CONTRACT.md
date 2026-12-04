@@ -153,7 +153,7 @@ Reject unexpected submitted/linked/edited quotation states. Stable lookup keys
 must resolve the intended original document, not an unrelated document of the same
 type.
 
-For native ERPNext v15, read the exact Stock Reservation Entry and validate
+For native ERPNext (v16 on the live site, v15 on the local fallback), read the exact Stock Reservation Entry and validate
 submitted, quantity-based, unused/undispatched state, item/warehouse/event identity
 and expected quantity. Partial release sets absolute `reserved_qty`; full release
 cancels the entry (`docstatus=2`) rather than setting an invalid zero quantity.
@@ -161,18 +161,23 @@ Quote amendment replaces the complete item list on the original draft quotation.
 Pass the read `modified` timestamp to native save to detect intervening ERP edits.
 
 Each update preserves the original `fieldsure_event_id` and writes an atomic
-`fieldsure_last_event_id` marker with its state change. This requires a unique
-custom Data field with `allow_on_submit` and suitable write permission on Stock
-Reservation Entry and Quotation. A retry succeeds only when its marker and exact
+`fieldsure_last_event_id` marker with its state change. This requires a custom
+Data field with `allow_on_submit` and suitable write permission on Stock
+Reservation Entry and Quotation. The marker is deliberately **not unique**: it
+holds only the latest event id of one document, and the adapter only ever reads it
+from the document it already fetched by name, never searches by it. Uniqueness
+belongs on `fieldsure_event_id` (the creation id), which is what lookup-before-create
+relies on. A unique marker would add nothing and could reject a valid write when two
+documents legitimately carry the same event id. A retry succeeds only when its marker and exact
 target state agree; unexpected state/marker is a visible conflict. Never decrement
 the current ERP quantity on retry. Lost replies are retried through lookup/state
 verification. Do not silently overwrite changes made directly in ERP.
 
 Native behavior was reviewed against
-[Frappe v15 REST updates](https://github.com/frappe/frappe/blob/version-15/frappe/api/v1.py),
+[Frappe v15 REST updates (reviewed source; v16 behaves the same in the live gate)](https://github.com/frappe/frappe/blob/version-15/frappe/api/v1.py),
 [Frappe document saving](https://github.com/frappe/frappe/blob/version-15/frappe/model/document.py)
 and [ERPNext v15 reservation code](https://github.com/frappe/erpnext/blob/version-15/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py).
-The actual deployed ERPNext version and permissions still need a live spike.
+The live gate (runbook, "Live ERP acceptance gate") has since run on ERPNext 16.60 (live) and 15.128 (local fallback); both pass.
 No custom field or live ERP record has been created by this design work.
 
 Explicit live limits: submitted/ordered quotations and removing every remaining

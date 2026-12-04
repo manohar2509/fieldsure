@@ -283,7 +283,7 @@ Customers and serial numbers must be seeded under the snapshot ids. Create a **u
 `fieldsure_event_id` custom field on Stock Reservation Entry, Quotation and Maintenance Visit;
 ERP uniqueness closes an overlapping timeout/retry race as well as lookup-before-create.
 
-ERPNext v15 Stock Reservation Entry requires a Sales Order and its child-row id. It cannot use a
+ERPNext (v15 source reviewed; v16 live site behaves the same) Stock Reservation Entry requires a Sales Order and its child-row id. It cannot use a
 FieldSure work order or Maintenance Visit as a voucher. Before real authorisation, create the
 matching ERP Sales Order items and set `ERP_RESERVATION_BINDINGS_JSON`, for example:
 
@@ -412,12 +412,12 @@ The Python run emits upstream FastAPI/httpx deprecation and ADK experimental-sto
 warnings. They did not fail validation. No Gemini or ERPNext network call is part
 of the automated tests recorded above.
 
-## Live ERPNext v15 & Local `frappe_docker` Backup (3 Dec 2026)
+## Live ERPNext v16 (first smoked as v15, see below) & Local `frappe_docker` Backup (3 Dec 2026)
 
-### Frappe Cloud ERPNext v15 (`https://erpnext-fieldsure.m.frappe.cloud`)
+### Frappe Cloud ERPNext (this is v16.60, not v15; 3 Dec notes first said v15) (`https://erpnext-fieldsure.m.frappe.cloud`)
 Live verification completed against Company `CoolServ` (`abbr: CS`) with `ERP_MODE=erpnext` and credentials in local `.env` (gitignored, no secrets in repo):
 - Stock Reservation enabled in `Stock Settings`.
-- Custom fields added: unique `fieldsure_event_id` on `Stock Reservation Entry`, `Quotation`, `Maintenance Visit`, `Stock Entry`, `Sales Invoice`; `fieldsure_last_event_id` (`allow_on_submit=1`) on `Stock Reservation Entry` and `Quotation`.
+- Custom fields added: unique `fieldsure_event_id` on `Stock Reservation Entry`, `Quotation`, `Maintenance Visit`, `Stock Entry`, `Sales Invoice`; `fieldsure_last_event_id` (`allow_on_submit=1`, not unique by design) on `Stock Reservation Entry` and `Quotation`.
 - Property Setter `Stock Reservation Entry-reserved_qty-allow_on_submit=1` added so M3 partial reservation releases (`PUT reserved_qty`) succeed after submission.
 - Seeded `CL-01`, warehouses `V-17 - CS` and `DEPOT-MADHAPUR - CS` (mapped via `ERP_WAREHOUSE_MAP_JSON`), items `RF-410A` (`Gram`, HSN 8-digit for `india_compliance`), `PT-01`/`EV-01`/`PT-S`/`PT-D` (`Nos`), serial nos `VRF-02`/`VRF-05`, opening stock `MAT-STE-00001` (`5000` g and `1` pc), and submitted Sales Order `SAL-ORD-2026-00002` with `reserve_stock=0` so FieldSure owns `Stock Reservation Entry` creation.
 - Live API smoke verified: `get_stock`, `reserve` + duplicate idempotency (`MAT-SRE-2026-00004`), partial `release_quantity` (2000 -> 500), full `release_quantity` (500 -> 0), `create_quotation` + `amend_quotation` (`SAL-QTN-2026-00001`), and `upsert_visit` (`MAT-MVS-2026-00001`, including mandatory `service_person` and `work_done` fields).
@@ -721,7 +721,7 @@ The owner approved writes in this session ("Yes, write"), both local and on the 
 ### Preflight (read-only, both sites)
 - Custom fields: unique `fieldsure_event_id` on Stock Reservation Entry, Quotation, Maintenance Visit (and Stock Entry, Sales Invoice on live); `fieldsure_last_event_id` with `allow_on_submit` on Stock Reservation Entry and Quotation. Both sites: PASS.
 - Property setter `Stock Reservation Entry.reserved_qty` `allow_on_submit=1`: PASS on both.
-- Deviation from `docs/M3-CONTRACT.md`: `fieldsure_last_event_id` is **not unique** on either site (the contract asks for unique). It did not break any check. A unique marker would also block a legitimate retry on a second record, so the contract wording needs a decision, not the sites.
+- Deviation from `docs/M3-CONTRACT.md`: `fieldsure_last_event_id` is **not unique** on either site (the contract asks for unique). It did not break any check. Decided 5 Dec 2026: not unique is correct. The adapter reads the marker only from the document it fetched by name and never searches by it, so uniqueness adds no safety; uniqueness of the creation id `fieldsure_event_id` is what makes lookup-before-create safe. `docs/M3-CONTRACT.md` now says so and `infra/erpnext/seed.py` stays as is. No change is needed on either site.
 - API user on live: read, write, create, submit, cancel and delete on all three doctypes (checked with `frappe.client.has_permission`). Its roles list is not readable by that user.
 - Live data: bin `RF-410A` at `V-17 - CS` 5000 g, `PT-01` at `DEPOT-MADHAPUR - CS` 1; sales order `SAL-ORD-2026-00002` lines match the bindings in `ERP_RESERVATION_BINDINGS_JSON`. `MAT-SRE-2026-00005` (from a FieldSure run on 3 Dec) still holds 500 g of the gas line. Old FieldSure records from 3 Dec (`MAT-SRE-2026-00003` to `00005`, `SAL-QTN-2026-00001` and `00002`, `MAT-MVS-2026-00001` and `00002`) were not touched.
 
@@ -761,8 +761,8 @@ Same method as above (throwaway Postgres, real worker process with a direct outb
 Staging stays `ERP_MODE=fake`. If the owner wants staging on the live site, the exact environment for `infra/gcp/deploy.sh` is `ERP_MODE=erpnext`, `ERP_BASE_URL=https://erpnext-fieldsure.m.frappe.cloud`, `WORKER_OUTBOX_MODE=direct` (or `tasks`), and `ERP_RESERVATION_BINDINGS_JSON` equal to the bindings in the local `.env` (not copied here). The key and secret are read from Secret Manager `fieldsure-erp-api-key` and `fieldsure-erp-api-secret`. Before that, free the gas line (cancel `MAT-SRE-2026-00005` and the old demo quotation and visit) or the first authorise may be refused by ERPNext for stock.
 
 ### Open points
-- Decided by the owner on 4 Dec 2026: ERPNext v16 is the target (the site runs 16.60). `docs/architecture.md`, `docs/M3-CONTRACT.md` and the 3 Dec Frappe Cloud notes still say v15 and need that edit. The local `frappe_docker` fallback is v15, so it is not the same version as the live site.
-- `fieldsure_last_event_id` uniqueness: the contract says unique, both sites have it non-unique. No decision yet.
+- Decided by the owner on 4 Dec 2026: ERPNext v16 is the target (the site runs 16.60). `docs/M3-CONTRACT.md` and the 3 Dec Frappe Cloud notes now say v16 for the live site. The local `frappe_docker` fallback is v15, so it is not the same version as the live site.
+- `fieldsure_last_event_id` uniqueness: closed. Decided not unique (see Preflight).
 - Not run: a real ERP outage on the live site (simulated by an unreachable URL), full release (`docstatus=2`) on the live site, staging pointed at a real ERP.
 
 ## Demo rehearsal on staging (4 to 5 Dec 2026)
