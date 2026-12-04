@@ -88,3 +88,16 @@ Live API tool calling and event injection (fallback: `await_event` tool). Model 
 
 ## How to run the agents
 Run at most three at once, each on its own branch or worktree. Merge order: core, voice, worker, web. Always start a session with: "Read AGENTS.md, docs/HANDOVER.md, docs/architecture.md, docs/design.md, docs/spec-v4.2.md and docs/milestones.md fully, then do only the task below." Claude Code reads `CLAUDE.md`, which imports `AGENTS.md`; Codex reads `AGENTS.md` directly. Nested `AGENTS.md` files (web, voice, worker) hold the rules for that folder.
+
+
+## Technician consistency planning review, 4 Dec 2026
+
+The owner requested a plan before implementation for selected-language voice,
+visible technician profile/sign-out, native language support and occupied-hands
+use. See [the findings and build plan](ux/technician-consistency-plan.md).
+Source tracing found a hardcoded Hinglish first greeting, no profile language in
+Live session context, asynchronous onboarding preference save without a visible
+failure state, and the technician excluded from the shared profile header.
+The plan proposes one language policy, a persistent profile header and separate
+noise/hands-free choices. Product code and frozen interfaces are unchanged;
+CR18 remains proposed. This review did not run live audio or deploy.
