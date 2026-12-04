@@ -400,3 +400,6 @@ Written by the voice accuracy study (`docs/voice-accuracy.md`). The number may n
 - Item 2 not done on purpose: it edits the reducer and gateway, which the session fixing the re-entry bug owns. Do it after that merges.
 - Item 3 not done: needs native review of the wording first.
 - Item 4 not done: `build_run_config(mode)` has no language today. The language is known only in `socket.py`, so passing it to the adapter changes `socket.py` and the `LiveModelAdapter.open` protocol in `live.py`. Measured benefit: `docs/voice-accuracy.md` section 6 (`language_codes`). Do it together with the same session.
+
+### Status note, demo rehearsal (5 Dec 2026)
+Item 2 of CR23 is partly done: the socket now sends a marker-only transcript as empty text and saves no turn for it, and the web client drops the empty line. The reducer and gateway user-transcript path is not changed.
