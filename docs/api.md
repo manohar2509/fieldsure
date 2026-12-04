@@ -27,6 +27,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/admin/users` | ops | List users, role profiles, and warehouses |
 | POST | `/v1/admin/users` | ops | Invite user and create role profile |
 | POST | `/v1/admin/users/{user_id}` | ops | Update invited user, role profile, or disable account |
+| POST | `/v1/admin/users/{user_id}/resend-invite` | ops | Retry invitation email for an invited account without provisioning it again |
 | POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign work order to an active technician |
 | GET | `/healthz` | none | Liveness |
 
@@ -66,3 +67,31 @@ while `remaining_total_paise` is the revised estimate. Neither is an invoice ref
 These have no approval action. Event `cancellation.fyi` contains operation IDs,
 reason, released value, remaining estimate and original `manager_id` if any,
 inside the usual job/draft/version envelope. Existing SSE role/assignment checks apply.
+
+## Invitation email outcomes (CR19)
+
+`POST /v1/admin/users` retains the account reply and `invite_email_sent` boolean,
+and adds `invite_email_status`: `disabled`, `accepted`, `failed` or `unknown`.
+Accepted means the SMTP server accepted the message; inbox delivery is not verified.
+Unknown means the send outcome could not be determined after transmission began.
+Account creation persists even if mail cannot be sent. The invited person's Google
+account and server-verified role still govern sign-in; email links grant no authority.
+
+`POST /v1/admin/users/{user_id}/resend-invite` has no body and replies
+`{user_id, invite_email_sent, invite_email_status}`. Only Ops may call it (403 for
+other roles). An unknown user returns 404; an account not in `invited` status
+returns 409. Attempts, including the initial invite, have a serialized per-user
+60-second cooldown; an early retry returns 429 with `Retry-After` in seconds.
+It writes an audit record without creating a second account. SMTP failure is a
+reported delivery outcome rather than an account-creation failure.
+
+## Voice session controls (CR20)
+
+The server can send `{type: "session_control", action: "pause" | "end"}` only
+after a fresh finished utterance matches an explicit supported-language session
+command. It closes the confirmation window and session. The browser releases the
+microphone, flushes playback and cancels automatic reconnect. Pause displays a
+paused state; end displays an ended state. Resume is an explicit new connection,
+with a new server session and read-back. These commands never cancel a repair or
+undo a transaction already committed. Generic "stop" and repair cancellation
+phrases are not session commands.
