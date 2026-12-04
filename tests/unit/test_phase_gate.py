@@ -46,6 +46,20 @@ def test_awaiting_approval_status():
     assert derive_phase(draft("awaiting_approval")) is Phase.AWAITING_APPROVAL
 
 
+def test_manager_no_on_the_current_version_ends_the_wait():
+    # The draft status stays awaiting_approval after a rejection; the phase must not.
+    assert derive_phase(draft("awaiting_approval"), [approval(decision="rejected")]) is Phase.DRAFTING
+
+
+@pytest.mark.parametrize("old", [
+    approval(decision="rejected", version=3),
+    approval(decision="rejected", h="other"),
+    approval(decision="rejected", superseded=True),
+])
+def test_a_no_for_another_version_does_not_end_the_wait(old):
+    assert derive_phase(draft("awaiting_approval"), [old]) is Phase.AWAITING_APPROVAL
+
+
 def test_valid_approval_moves_to_approved():
     assert derive_phase(draft(), [approval()]) is Phase.APPROVED
 

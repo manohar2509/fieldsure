@@ -60,6 +60,17 @@ def has_valid_approval(draft: DraftState, approvals: Sequence[ApprovalState]) ->
     )
 
 
+def has_current_rejection(draft: DraftState, approvals: Sequence[ApprovalState]) -> bool:
+    """A manager said no to this exact version and hash. The request is answered, not pending."""
+    return any(
+        a.decision == "rejected"
+        and not a.superseded
+        and a.version == draft.version
+        and a.canonical_hash == draft.canonical_hash
+        for a in approvals
+    )
+
+
 def active_confirmation(
     draft: DraftState, confirmations: Sequence[ConfirmationState]
 ) -> ConfirmationState | None:
@@ -90,6 +101,8 @@ def derive_phase(
         return Phase.READING_BACK if window.armed_at is None else Phase.AWAITING_CONFIRMATION
     if has_valid_approval(draft, approvals):
         return Phase.APPROVED
-    if draft.status == DraftStatus.AWAITING_APPROVAL:
+    if draft.status == DraftStatus.AWAITING_APPROVAL and not has_current_rejection(
+        draft, approvals
+    ):
         return Phase.AWAITING_APPROVAL
     return Phase.DRAFTING
