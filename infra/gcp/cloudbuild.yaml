@@ -65,35 +65,56 @@ steps:
 
   - id: build-core
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     waitFor: [lint, unit-tests, integrity-tests]
-    args: [build, -f, services/core/Dockerfile, -t, "${_REGISTRY}/core:${BUILD_ID}", .]
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - -c
+      - |
+        docker pull "${_REGISTRY}/core:latest" || true
+        docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${_REGISTRY}/core:latest" \
+          -f services/core/Dockerfile -t "${_REGISTRY}/core:${BUILD_ID}" -t "${_REGISTRY}/core:latest" .
 
   - id: build-worker
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     waitFor: [lint, unit-tests, integrity-tests]
-    args: [build, -f, services/worker/Dockerfile, -t, "${_REGISTRY}/worker:${BUILD_ID}", .]
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - -c
+      - |
+        docker pull "${_REGISTRY}/worker:latest" || true
+        docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${_REGISTRY}/worker:latest" \
+          -f services/worker/Dockerfile -t "${_REGISTRY}/worker:${BUILD_ID}" -t "${_REGISTRY}/worker:latest" .
 
   - id: build-web
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     waitFor: [lint, unit-tests, integrity-tests]
-    args: [build, -f, apps/web/Dockerfile, -t, "${_REGISTRY}/web:${BUILD_ID}", .]
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - -c
+      - |
+        docker pull "${_REGISTRY}/web:latest" || true
+        docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${_REGISTRY}/web:latest" \
+          -f apps/web/Dockerfile -t "${_REGISTRY}/web:${BUILD_ID}" -t "${_REGISTRY}/web:latest" .
 
   # Pushed here rather than in an `images:` list, because that list is pushed after the last step
   # and the deploy step needs the images already in the registry.
   - id: push-core
     name: gcr.io/cloud-builders/docker
     waitFor: [build-core]
-    args: [push, "${_REGISTRY}/core:${BUILD_ID}"]
+    args: [push, "--all-tags", "${_REGISTRY}/core"]
 
   - id: push-worker
     name: gcr.io/cloud-builders/docker
     waitFor: [build-worker]
-    args: [push, "${_REGISTRY}/worker:${BUILD_ID}"]
+    args: [push, "--all-tags", "${_REGISTRY}/worker"]
 
   - id: push-web
     name: gcr.io/cloud-builders/docker
     waitFor: [build-web]
-    args: [push, "${_REGISTRY}/web:${BUILD_ID}"]
+    args: [push, "--all-tags", "${_REGISTRY}/web"]
 
   - id: deploy-staging
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:567.0.0
