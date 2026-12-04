@@ -299,3 +299,48 @@ performed or authorized by this contract approval.
 
 **Status:** proposed on 4 December 2026 by the UX Release 1 Voice work. No code written.
 
+
+
+## 18b. Preferred language session context, implementation authorization
+
+On 4 Dec 2026 the owner instructed implementation of the reviewed technician
+consistency plan end to end. The language part of CR18 is included: read the
+saved language server-side for every Live session and remove the hardcoded
+Hinglish greeting. This uses the internal resume summary, not a public
+JobContext/frozen contract change. The separate near-confirm event of CR18
+remains outside this change; remove unsupported prompt claims instead.
+
+## 19. Invitation outcome and resend API, written before frozen API edits
+
+Authorized scope: the owner's 4 Dec instruction to implement the reviewed plan,
+including section 10 invitation reliability. No cloud deployment or test email
+is included in that authorization.
+
+**What:** document the additive `invite_email_status` on `POST /v1/admin/users`
+and add Ops-only `POST /v1/admin/users/{user_id}/resend-invite` (no body).
+The status is `disabled`, `accepted`, `failed` or `unknown`; accepted means SMTP
+acceptance, never inbox delivery. Preserve the `invite_email_sent` boolean for
+compatibility, true only for accepted. Resend replies with `user_id`,
+`invite_email_sent`, `invite_email_status`. It reuses an invited account, rejects
+unknown users (404), non-invited users (409), and wrong roles (403). A serialized
+60-second per-user cooldown applies to attempts and returns 429 with Retry-After.
+Durable audit records coordinate attempts; no schema baseline change is planned.
+
+**Why:** SMTP is not configured on staging; the UI currently discards failure and
+has no retry. The plan calls for truthful states and retry without reprovisioning.
+Changes to frozen `docs/api.md` will be limited to this route and reply contract.
+
+## 20. Deterministic voice pause/end, written before frozen API edits
+
+Authorized scope: the same owner instruction to implement the reviewed hands-free
+plan. Add server WebSocket control `session_control` with `action: pause | end`.
+Only a complete, current-turn exact command in a supported language may trigger
+it. Close confirmation windows, flush playback and close the server session; the
+browser stops capture and playback and disables reconnect. Resume requires an
+explicit start and a new session. Neither action edits or cancels a repair.
+
+**Why:** generic “stop” is ambiguous between speech, listening and business
+cancellation. A prompt-only acknowledgement cannot stop the microphone. Use the
+existing reducer/CloseSession path. No new model tool, commit route, domain event
+or schema change. Frozen `docs/api.md` documents the additive server message;
+Web protocol and fake server change together.
