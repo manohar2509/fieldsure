@@ -11,7 +11,7 @@ Plain CSS with tokens, no UI framework and no icon library. Source: `apps/web/sr
 
 ## Palette
 
-Cool neutral greys (`--bg`, `--card`, `--surface-2`, `--surface-3`, `--line-soft`), one brand blue (`--accent`), and semantic colours: green `--go` (approve, start, confirm), red `--stop` (reject, cancel, reset), amber for warnings, blue tint for information. Text is 7:1 or better on the page; every text pair is 4.5:1 or better, and every pair is 7:1 or better in the bright-sun theme (`:root.bright-sun`: black on white, 2 px borders). Control borders and the focus ring are 3:1 against the page. A dark theme was left out; the tokens make it a small change when someone asks.
+Paper and Indigo (owner decision, 5 Dec 2026). Warm neutrals (`--bg` `#f7f5f0`, `--card`, `--surface-2`, `--surface-3`, `--line-soft`), ink text, one indigo accent (`--accent` `#3b36c9`, it means voice and brand, never safe or danger), a teal pair for the agent speaking (`--speak`, `--speak-bg`), and semantic colours: green `--go` (approve, start, confirm), red `--stop` (reject, cancel, reset), amber for warnings, indigo tint for information. Text is 7:1 or better on the page; every text pair is 4.5:1 or better, and every pair is 7:1 or better in the bright-sun theme (`:root.bright-sun`: black on white, 2 px borders). Control borders and the focus ring are 3:1 against the page and the card. Ink Night (`.ink-night`: page `#0e0e13`, cream text, soft indigo accent) is a scope class for the first page and, later, the Ops board; every other screen stays light. `src/core/contrast.test.ts` checks all of these pairs.
 
 ## Type
 

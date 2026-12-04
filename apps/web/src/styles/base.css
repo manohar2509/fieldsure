@@ -179,7 +179,7 @@ button.brand,
 button.go,
 button.stop {
   border-color: transparent;
-  color: #fff;
+  color: var(--on-stop);
   box-shadow: var(--shadow-1);
 }
 

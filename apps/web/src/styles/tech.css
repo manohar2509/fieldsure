@@ -96,7 +96,7 @@ main.tech {
   padding-bottom: max(var(--s-3), env(safe-area-inset-bottom));
   background: var(--card);
   border-top: 1px solid var(--line-soft);
-  box-shadow: 0 -4px 12px rgb(16 24 40 / 0.05);
+  box-shadow: 0 -4px 12px rgb(21 21 26 / 0.05);
 }
 
 button.outlined {
@@ -714,7 +714,7 @@ button.job-card:hover:not(:disabled) {
 }
 
 .not-sure .heard b {
-  background: var(--warn-bg, #fff3cd);
+  background: var(--warn-bg);
   padding: 0 0.15em;
   border-radius: var(--radius-sm, 4px);
 }

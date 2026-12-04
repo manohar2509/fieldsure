@@ -4,44 +4,46 @@
  * the contrast ratios. Documented in docs/ux/design-system.md.
  */
 :root {
-  /* Neutrals, cool grey */
-  --bg: #f4f5f7;
+  /* Neutrals: warm paper and ink (Paper and Indigo, docs/ux/benchmark-round2.md section 4) */
+  --bg: #f7f5f0;
   --card: #ffffff;
-  --surface-2: #eef0f3;
-  --surface-3: #e3e6eb;
-  --text: #14181f;
-  --muted: #4a5565;
-  --line: #7a8494;
-  --line-soft: #dcdfe5;
-  --line-strong: #c3c8d1;
+  --surface-2: #efede6;
+  --surface-3: #e5e2d9;
+  --text: #15151a;
+  --muted: #55535c;
+  --line: #8a8794;
+  --line-soft: #dcd9d0;
+  --line-strong: #c9c5b9;
 
-  /* Brand: one blue */
-  --accent: #174ea6;
-  --accent-hover: #123f86;
-  --accent-tint: #e8effb;
+  /* Brand: one indigo. It means "voice and brand", never "safe" or "danger". */
+  --accent: #3b36c9;
+  --accent-hover: #3632b9;
+  --accent-tint: #ecebfb;
   --on-accent: #ffffff;
-  --focus: #0b57d0;
+  --focus: #3b36c9;
   --brand-deep: #0e2a5c;
   --on-brand-deep: #ffffff;
   --brand-soft: #c2d3f2;
 
   /* Semantic */
-  --go: #0b5d2a;
-  --go-hover: #08481f;
+  --go: #0f6b34;
+  --go-hover: #0e6230;
   --on-go: #ffffff;
-  --ok-bg: #e5f4ea;
-  --ok-text: #0b5d2a;
-  --stop: #a8201a;
-  --stop-hover: #861712;
+  --ok-bg: #e3f3e8;
+  --ok-text: #0f6b34;
+  --stop: #b42318;
+  --stop-hover: #a62016;
   --on-stop: #ffffff;
-  --error: #a8201a;
-  --stop-bg: #fceceb;
-  --stop-text: #6e100c;
-  --warn-bg: #fff3d1;
-  --warn-text: #5a3a00;
+  --error: #b42318;
+  --stop-bg: #fdeceb;
+  --stop-text: #8a1a12;
+  --warn-bg: #fff1cc;
+  --warn-text: #5c3b00;
   --warn-line: #e0b84a;
-  --info-bg: #e8effb;
-  --info-text: #123f86;
+  --info-bg: #ecebfb;
+  --info-text: #2d2aa0;
+  --speak: #0b6b6b;
+  --speak-bg: #dff1ef;
 
   /* Type */
   --font:
@@ -78,10 +80,11 @@
   --radius-lg: 10px;
   --radius-pill: 999px;
   --border: 1px;
-  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
-  --shadow-2: 0 2px 8px rgb(16 24 40 / 0.1), 0 1px 2px rgb(16 24 40 / 0.06);
-  --shadow-3: 0 12px 32px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.08);
-  --scrim: rgb(16 24 40 / 0.5);
+  --shadow-1: 0 1px 2px rgb(21 21 26 / 0.06);
+  --shadow-2: 0 2px 8px rgb(21 21 26 / 0.1), 0 1px 2px rgb(21 21 26 / 0.06);
+  --shadow-3: 0 12px 32px rgb(21 21 26 / 0.18), 0 2px 6px rgb(21 21 26 / 0.08);
+  --shadow-up: 0 -4px 12px rgb(21 21 26 / 0.05);
+  --scrim: rgb(21 21 26 / 0.5);
 
   /* Density. Compact is the default (manager, ops, sign in). */
   --fs-base: var(--fs-md);
@@ -124,16 +127,62 @@
   --line: #000000;
   --line-soft: #000000;
   --line-strong: #000000;
-  --accent: #00346a;
-  --accent-hover: #00244a;
-  --accent-tint: #e6eefa;
+  --accent: #1c1870;
+  --accent-hover: #12104f;
+  --accent-tint: #eceafa;
+  --info-text: #1c1870;
+  --info-bg: #eceafa;
   --go: #004515;
+  --ok-text: #004515;
   --go-hover: #003010;
   --stop: #7c0000;
   --stop-hover: #5c0000;
   --error: #7c0000;
   --stop-text: #4a0000;
   --warn-text: #3d2700;
-  --focus: #00346a;
+  --speak: #003d3d;
+  --speak-bg: #e3f2f0;
+  --focus: #1c1870;
   --border: 2px;
+}
+
+/* Ink Night: the first page and the Ops board. Apply the class to the page root of those
+   screens only; every other screen stays on Paper and Indigo. */
+.ink-night {
+  --bg: #0e0e13;
+  --card: #17171e;
+  --surface-2: #1d1d26;
+  --surface-3: #262631;
+  --text: #fffaea;
+  --muted: #b4b0a4;
+  --line: #6f6c78;
+  --line-soft: #2f2f3a;
+  --line-strong: #3d3d4a;
+  --accent: #9aa0ff;
+  --accent-hover: #b4b9ff;
+  --accent-tint: #1d1f3d;
+  --on-accent: #0e0e13;
+  --focus: #9aa0ff;
+  --go: #6fd08c;
+  --go-hover: #8ae0a3;
+  --on-go: #0e0e13;
+  --ok-bg: #14301f;
+  --ok-text: #6fd08c;
+  --stop: #ff9b94;
+  --stop-hover: #ffb4af;
+  --on-stop: #0e0e13;
+  --error: #ff9b94;
+  --stop-bg: #3a1b19;
+  --stop-text: #ff9b94;
+  --warn-bg: #3a2e12;
+  --warn-text: #f3c969;
+  --warn-line: #7a6320;
+  --info-bg: #1d1f3d;
+  --info-text: #9aa0ff;
+  --speak: #7fd6d0;
+  --speak-bg: #10312f;
+  --scrim: rgb(0 0 0 / 0.62);
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--bg);
 }

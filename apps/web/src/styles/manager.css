@@ -258,7 +258,7 @@ button.queue-item[aria-current="true"] {
   background: var(--card);
   border-top: 1px solid var(--line-soft);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  box-shadow: 0 -6px 16px rgb(16 24 40 / 0.06);
+  box-shadow: 0 -6px 16px rgb(21 21 26 / 0.06);
 }
 
 .decision {
