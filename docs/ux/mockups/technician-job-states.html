@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure technician job states mockup</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #14181f; --muted: #4a5565; --line: #e3e6eb; --strong: #98a2b3;
+    --accent: #174ea6; --info-bg: #e8effb;
+    --go: #0b5d2a; --ok-bg: #e4f3e9; --on-go: #fff;
+    --warn-bg: #fff1d6; --warn-text: #6b4700; --warn: #b26a00;
+    --stop: #a8201a; --stop-bg: #fceceb; --stop-text: #6e100c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 56px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 32px 0 4px; }
+  p.note { margin: 0 0 12px; color: var(--muted); max-width: 72ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  .label { font-size: 13px; font-weight: 600; color: var(--muted); max-width: 375px; }
+  .phone { width: 375px; max-width: 100%; height: 700px; background: var(--bg); border: 1px solid #c8ced8; border-radius: 18px;
+    overflow: hidden; display: flex; flex-direction: column; position: relative; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 8px 0 4px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
+  .back { width: 48px; height: 48px; display: grid; place-items: center; font-size: 24px; }
+  .title { flex: 1; min-width: 0; line-height: 1.2; } .title strong { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title span { font-size: 13px; color: var(--muted); }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: #e3e6eb; display: grid; place-items: center; font-size: 12px; font-weight: 700; margin: 0 8px; }
+  .scroll { flex: 1; overflow: hidden; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .action { flex: none; padding: 12px 14px 16px; background: var(--card); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  button.big { height: 72px; border-radius: 10px; border: 0; font: 700 20px system-ui; letter-spacing: .02em; color: #fff; background: var(--go); }
+  button.big.stop { background: var(--stop); }
+  button.big.alt { background: var(--card); color: var(--text); border: 2px solid var(--strong); }
+  button.sm { height: 56px; border-radius: 10px; border: 1px solid var(--strong); background: #fff; font: 600 16px system-ui; padding: 0 16px; }
+  /* chips */
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; border-radius: 99px; padding: 4px 10px; background: var(--ok-bg); color: var(--go); white-space: nowrap; }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-text); } .chip.stop { background: var(--stop-bg); color: var(--stop-text); } .chip.info { background: var(--info-bg); color: var(--accent); } .chip.off { background: #e9ecf1; color: var(--muted); }
+  .mini { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--go); flex: none; }
+  .mini svg { width: 18px; height: 18px; }
+  .mini.warn { background: var(--warn-bg); color: var(--warn-text); } .mini.stop { background: var(--stop-bg); color: var(--stop); } .mini.info { background: var(--info-bg); color: var(--accent); } .mini.off { background: #e9ecf1; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  /* voice chip */
+  .voice { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px 8px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .badge { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; position: relative; background: #e9ecf1; color: var(--muted); }
+  .badge svg { width: 24px; height: 24px; }
+  .voice .word { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.2; }
+  .voice .sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
+  .bars i { width: 4px; border-radius: 2px; background: var(--strong); height: 6px; }
+  .voice[data-s="listening"] .badge { background: var(--ok-bg); color: var(--go); }
+  .voice[data-s="hearing"] .badge { background: var(--go); color: #fff; }
+  .voice[data-s="speaking"] .badge { background: var(--info-bg); color: var(--accent); }
+  .voice[data-s="working"] .badge { background: var(--warn-bg); color: var(--warn-text); }
+  .voice[data-s="blocked"] .badge { background: var(--stop-bg); color: var(--stop); }
+  .voice[data-s="listening"] .badge::after, .voice[data-s="hearing"] .badge::after, .voice[data-s="speaking"] .badge::after {
+    content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; animation: pulse 1.8s ease-out infinite; }
+  .voice[data-s="hearing"] .bars i { background: var(--go); animation: bar 0.5s ease-in-out infinite alternate; }
+  .voice[data-s="speaking"] .bars i { background: var(--accent); animation: bar 0.7s ease-in-out infinite alternate; }
+  .voice[data-s="hearing"] .bars i:nth-child(2n), .voice[data-s="speaking"] .bars i:nth-child(2n) { animation-delay: .15s; }
+  .voice[data-s="working"] .badge svg { animation: spin 1.2s linear infinite; }
+  @keyframes pulse { 0% { transform: scale(.9); opacity: .6; } 100% { transform: scale(1.35); opacity: 0; } }
+  @keyframes bar { from { height: 6px; } to { height: 26px; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* heard */
+  .heard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
+  .heard small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .heard b { background: var(--info-bg); border-radius: 4px; padding: 0 3px; }
+  .heard.check { background: var(--warn-bg); border-color: var(--warn); } .heard.check small { color: var(--warn-text); }
+  /* brief */
+  .brief { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; transition: all .25s; }
+  .brief .line { font-size: 15px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .brief .k { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; min-width: 62px; }
+  .brief.pinned { border-color: var(--warn); border-width: 2px; background: #fffaf0; }
+  /* draft card */
+  .draft { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 10px; }
+  .draft h3 { font-size: 13px; margin: 8px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .li { display: flex; gap: 12px; align-items: center; padding: 10px 0 10px 8px; border-top: 1px solid var(--line); border-left: 4px solid transparent; }
+  .li .qty { min-width: 56px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .li .name { font-size: 17px; font-weight: 600; line-height: 1.2; } .li .sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+  .li.changed { animation: hl 2.4s ease-out; border-left-color: var(--warn); }
+  .li.added { animation: hl 2.4s ease-out, rise .25s ease-out; border-left-color: var(--go); }
+  .li.removed { border-left-color: var(--stop); color: var(--muted); text-decoration: line-through; animation: shrink .2s ease-in forwards; animation-delay: 1.2s; overflow: hidden; }
+  @keyframes hl { 0% { background: var(--warn-bg); } 80% { background: var(--warn-bg); } 100% { background: transparent; } }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes shrink { to { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } }
+  .li.removed { max-height: 80px; }
+  .total { display: flex; justify-content: space-between; border-top: 2px solid var(--line); padding-top: 8px; font-size: 17px; font-weight: 700; }
+  .total .num { font-variant-numeric: tabular-nums; }
+  .newmark { font-size: 12px; font-weight: 700; color: var(--warn-text); background: var(--warn-bg); border-radius: 4px; padding: 0 6px; margin-left: 6px; }
+  /* manager */
+  .stages { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .stages h3 { margin: 0 0 8px; font-size: 20px; line-height: 1.2; }
+  .st { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 16px; color: var(--muted); }
+  .st .n { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--strong); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+  .st.done { color: var(--text); } .st.done .n { background: var(--go); border-color: var(--go); color: #fff; }
+  .st.now { color: var(--text); font-weight: 700; } .st.now .n { border-color: var(--warn); background: var(--warn-bg); color: var(--warn-text); animation: pulse2 1.6s ease-in-out infinite; }
+  @keyframes pulse2 { 50% { box-shadow: 0 0 0 5px rgba(178,106,0,.2); } }
+  .timer { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  .reasons { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+  /* readback */
+  .rb { background: var(--card); border: 2px solid var(--accent); border-radius: 12px; padding: 12px; }
+  .rb h3 { margin: 0 0 6px; font-size: 20px; }
+  .say { background: var(--ok-bg); color: var(--go); border-radius: 10px; font-size: 22px; font-weight: 800; text-align: center; padding: 10px; letter-spacing: .03em; margin-top: 8px; }
+  .ring { width: 56px; height: 56px; flex: none; }
+  .rbhead { display: flex; align-items: center; gap: 12px; }
+  /* recovery */
+  .rec { background: var(--stop-bg); border: 1px solid var(--stop); border-radius: 12px; padding: 12px; }
+  .rec h3 { margin: 0 0 4px; font-size: 18px; color: var(--stop-text); } .rec p { margin: 0 0 8px; }
+  .safe { font-weight: 700; }
+  .toast { position: absolute; left: 14px; right: 14px; top: 64px; background: #14181f; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 14px; animation: rise .25s ease-out; }
+  /* controls */
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; max-width: 375px; }
+  .ctl button { min-height: 44px; border: 1px solid var(--strong); background: #fff; border-radius: 8px; padding: 0 12px; font: 600 14px system-ui; }
+  .ctl button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; border: 6px solid transparent; border-radius: 18px; }
+  .flash.on { animation: flash .3s ease-out; }
+  @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .li.removed { max-height: 80px; } .li.changed, .li.added { background: var(--warn-bg); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g></symbol>
+  <symbol id="spin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></g></symbol>
+</svg>
+
+<h1>Technician job states</h1>
+<p class="note">Mockup for <code>docs/ux/technician-ui-research.md</code> sections 3 and 6. Part A is six fixed states. Part B is one phone you can drive with the buttons. The states are the proposal, not data the app has today. Reduced motion turns every animation off and leaves a static highlight.</p>
+
+<h2>A. Six states</h2>
+<div class="row" id="fixed"></div>
+
+<h2>B. Try it</h2>
+<p class="note">Step the voice chip, change the draft, and move the manager stages. "Flag" pins the brief card until "Got it". Turn on reduced motion in your system settings to see the static version.</p>
+<div class="row">
+  <div class="col"><div class="phone" id="live"><div class="flash" id="flash"></div></div></div>
+  <div class="col">
+    <div class="label">Voice chip</div>
+    <div class="ctl" data-group="voice">
+      <button data-v="idle">Offline</button><button data-v="listening" aria-pressed="true">Listening</button><button data-v="hearing">Hearing</button>
+      <button data-v="speaking">Agent speaking</button><button data-v="working">Working on it</button><button data-v="blocked">Mic blocked</button>
+    </div>
+    <div class="label">Draft</div>
+    <div class="ctl" data-group="draft">
+      <button data-d="add">Add valve</button><button data-d="change">Change gas to 2 kg</button><button data-d="remove">Remove valve</button><button data-d="reset">Reset</button>
+    </div>
+    <div class="label">Manager</div>
+    <div class="ctl" data-group="mgr">
+      <button data-m="none" aria-pressed="true">Not sent</button><button data-m="sent">Sent</button><button data-m="seen">Seen</button><button data-m="deciding">Deciding</button><button data-m="approved">Approved</button><button data-m="readback">Read-back</button>
+    </div>
+    <div class="label">Brief</div>
+    <div class="ctl" data-group="brief"><button data-b="flag">Flag repeat repair</button><button data-b="gotit">Got it</button></div>
+    <div class="label">Cue flash (visual twin of the sound and vibration)</div>
+    <div class="ctl"><button id="cue">Play cue flash</button></div>
+  </div>
+</div>
+
+<script>
+const MIC = '<svg><use href="#mic"/></svg>', SPIN = '<svg><use href="#spin"/></svg>';
+const VOICE = {
+  idle: ['Microphone off', 'Press START', 0], listening: ['Listening', 'Say what to change', 1], hearing: ['Hearing you', '', 2],
+  speaking: ['Agent speaking', 'Talk to cut in', 3], working: ['Working on it', 'Checking the rules', 4], blocked: ['Microphone blocked', 'See steps below', 5]
+};
+const CHIP = { idle: ['off', 'Mic off'], listening: ['', 'Listening'], hearing: ['', 'Hearing you'], speaking: ['info', 'Speaking'], working: ['warn', 'Working'], blocked: ['stop', 'Mic blocked'] };
+
+function bars(n) { return Array.from({ length: 8 }, (_, i) => `<i style="${n ? '' : ''}"></i>`).join(''); }
+function shell(v, sub) {
+  const c = CHIP[v];
+  return `<div class="bar"><span class="back">&#8249;</span><div class="title"><strong>Sunrise Hospital (demo)</strong><span>VRF-02 &middot; Job WO-4412</span></div>
+    <span class="mini ${c[0]}" role="img" aria-label="${c[1]}"><svg><use href="#mic"/></svg></span><span class="avatar">R</span></div>`;
+}
+function voice(v) {
+  const [w, s] = VOICE[v];
+  const icon = v === 'working' ? SPIN : MIC;
+  return `<div class="voice" data-s="${v}" role="status"><span class="badge" aria-hidden="true">${icon}</span>
+    <span class="word">${w}${s ? `<span class="sub">${s}</span>` : ''}</span>${v === 'hearing' || v === 'speaking' ? `<span class="bars" aria-hidden="true">${bars(1)}</span>` : ''}</div>`;
+}
+function brief(opts = {}) {
+  const flag = opts.flag ? `<div class="line"><span class="k">Flag</span><span class="chip warn">Same part replaced 19 days ago</span></div>` : '';
+  const got = opts.flag ? `<div><button class="sm" style="height:48px" data-act="gotit">Got it</button></div>` : '';
+  return `<div class="brief ${opts.flag ? 'pinned' : ''}" role="region" aria-label="This job">
+    <div class="line"><span class="k">Contract</span><b>C7</b></div>
+    <div class="line"><span class="k">Covered</span>4 of 5 parts. <b>Not covered: R410A gas</b></div>
+    <div class="line"><span class="k">Stock</span>Van V-17: 5 kg gas. Transducer: depot only</div>${flag}${got}</div>`;
+}
+function draftCard(lines, total, mark) {
+  if (!lines.length) return '';
+  const rows = lines.map(l => `<div class="li ${l.cls || ''}"><span class="qty">${l.qty}</span><span class="name">${l.name}<span class="sub">${l.sub}</span></span>${l.cls === 'changed' ? '<span class="newmark">changed</span>' : ''}${l.cls === 'added' ? '<span class="newmark" style="color:var(--go);background:var(--ok-bg)">new</span>' : ''}</div>`).join('');
+  return `<div class="draft"><h3>On the order</h3>${rows}<div class="total"><span>Customer pays</span><span class="num">${total}</span></div></div>`;
+}
+function heard(check) {
+  return check
+    ? `<div class="heard check"><small>Check this number</small>I heard <b>25 kg</b> of R410A. Did you mean <b>2.5 kg</b>?</div>`
+    : `<div class="heard"><small>I heard</small><b>2 kg</b> of R410A and the <b>pressure transducer</b></div>`;
+}
+function stages(step, secs) {
+  const names = ['Sent to Priya', 'Priya has seen it', 'Priya is deciding'];
+  const idx = { sent: 0, seen: 1, deciding: 2 }[step];
+  const rows = names.map((n, i) => `<div class="st ${i < idx ? 'done' : i === idx ? 'now' : ''}"><span class="n">${i < idx ? '&#10003;' : i + 1}</span>${n}</div>`).join('');
+  const mm = String(Math.floor(secs / 60)).padStart(1, '0') + ':' + String(secs % 60).padStart(2, '0');
+  return `<div class="stages"><h3>Waiting for manager</h3><div class="timer" aria-hidden="true">${mm}</div>${rows}
+    <ul class="reasons"><li>Same part replaced 19 days ago</li><li>Over your limit by Rs 1,200</li></ul>
+    ${secs >= 120 ? '<p style="margin:8px 0 0;color:var(--warn-text);font-weight:600">Still waiting. Remind Priya or call the office.</p>' : ''}</div>`;
+}
+function readback() {
+  return `<div class="rb"><div class="rbhead"><svg class="ring" viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="#e3e6eb" stroke-width="6"/><circle cx="28" cy="28" r="24" fill="none" stroke="#174ea6" stroke-width="6" stroke-dasharray="150" stroke-dashoffset="45" transform="rotate(-90 28 28)"/><text x="28" y="33" text-anchor="middle" font-size="15" font-weight="700">21</text></svg>
+    <h3>Confirm what I read out</h3></div>
+    <p style="margin:6px 0 0">1 pressure transducer, covered, from the depot. 2 kg R410A gas, you charge Rs 6,400.</p>
+    <div class="say">Say: YES CONFIRM</div></div>`;
+}
+function recovery() {
+  return `<div class="rec" role="alert"><h3>The microphone is blocked</h3><p><span class="safe">Your draft is safe.</span> Allow the microphone: tap the lock next to the address, choose Allow, then press START.</p>
+    <button class="sm" style="width:100%">Use the buttons instead</button></div>`;
+}
+function phone(o) {
+  const lines = o.lines || [];
+  const screen = `${shell(o.v)}<div class="scroll">${o.brief === false ? '' : brief({ flag: o.flag })}${voice(o.v)}${o.heard ? heard(o.check) : ''}${o.rec ? recovery() : ''}${draftCard(lines, o.total || 'Rs 6,400')}${o.stages ? stages(o.stages, o.secs || 0) : ''}${o.rb ? readback() : ''}</div>`;
+  const action = o.action || `<button class="big">START</button>`;
+  return `${screen}<div class="action">${action}</div>`;
+}
+const L = {
+  transducer: { qty: '1', name: 'Pressure transducer', sub: 'Covered &middot; from depot' },
+  gas: { qty: '2 kg', name: 'R410A gas', sub: 'You charge Rs 6,400 &middot; from van' },
+  gas3: { qty: '3 kg', name: 'R410A gas', sub: 'You charge Rs 9,600 &middot; from van' }
+};
+const fixed = [
+  ['1. Job opened, before speaking: the brief fills the screen', { v: 'idle' }],
+  ['2. Hearing: heard-as line with the numbers marked', { v: 'hearing', heard: true, lines: [L.transducer], total: 'Rs 0', action: '<button class="big stop">STOP</button>' }],
+  ['3. A correction: the gas line changed and is marked, total ticks', { v: 'listening', lines: [L.transducer, { ...L.gas, cls: 'changed' }], action: '<button class="big stop">STOP</button>' }],
+  ['4. Waiting for the manager: stages, name, real elapsed time', { v: 'listening', brief: false, stages: 'deciding', secs: 135, lines: [], action: '<button class="big stop">STOP</button>' }],
+  ['5. Read-back: pinned, nothing fades, tap confirm always present', { v: 'speaking', brief: false, rb: true, action: '<button class="big">TAP TO CONFIRM</button><button class="sm">Read it again</button>' }],
+  ['6. Mic blocked: cause, draft is safe, one primary button, one fallback', { v: 'blocked', rec: true, lines: [L.transducer, L.gas], action: '<button class="big">START</button>' }]
+];
+document.getElementById('fixed').innerHTML = fixed.map(([t, o]) => `<div class="col"><div class="label">${t}</div><div class="phone">${phone(o)}</div></div>`).join('');
+
+/* interactive */
+const S = { v: 'listening', lines: [], mgr: 'none', flag: false, secs: 0 };
+let timer = null;
+function live() {
+  const o = { v: S.v, flag: S.flag, lines: S.lines, total: S.lines.length ? (S.lines.some(l => l.qty === '2 kg') ? 'Rs 6,400' : 'Rs 9,600') : 'Rs 0' };
+  if (S.v === 'hearing') o.heard = true;
+  o.action = S.v === 'idle' || S.v === 'blocked' ? '<button class="big">START</button>' : '<button class="big stop">STOP</button>';
+  if (['sent', 'seen', 'deciding'].includes(S.mgr)) { o.stages = S.mgr; o.secs = S.secs; o.brief = false; o.lines = []; }
+  if (S.mgr === 'approved') { o.lines = S.lines; o.action = '<button class="big stop">STOP</button>'; }
+  if (S.mgr === 'readback') { o.rb = true; o.brief = false; o.lines = []; o.action = '<button class="big">TAP TO CONFIRM</button><button class="sm">Read it again</button>'; }
+  if (S.v === 'blocked') o.rec = true;
+  const el = document.getElementById('live');
+  el.innerHTML = '<div class="flash" id="flash"></div>' + phone(o) + (S.mgr === 'approved' ? '<div class="toast" role="status">Priya said yes</div>' : '');
+  el.querySelectorAll('[data-act="gotit"]').forEach(b => b.onclick = () => { S.flag = false; live(); });
+}
+function press(group, attr, val) { document.querySelectorAll(`[data-group="${group}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === val))); }
+document.querySelector('[data-group="voice"]').onclick = e => { const v = e.target.dataset.v; if (!v) return; S.v = v; press('voice', 'v', v); live(); };
+document.querySelector('[data-group="draft"]').onclick = e => {
+  const d = e.target.dataset.d; if (!d) return;
+  const base = S.lines.map(l => ({ ...l, cls: '' }));
+  if (d === 'reset') S.lines = [];
+  if (d === 'add') { S.lines = [{ ...L.transducer, cls: 'added' }, ...(base.filter(l => l.name !== L.transducer.name))]; if (!S.lines.some(l => l.name === 'R410A gas')) S.lines.push({ ...L.gas3, cls: 'added' }); }
+  if (d === 'change') { S.lines = base.map(l => l.name === 'R410A gas' ? { ...L.gas, cls: 'changed' } : l); if (!S.lines.some(l => l.name === 'R410A gas')) S.lines.push({ ...L.gas, cls: 'added' }); }
+  if (d === 'remove') S.lines = base.map(l => l.name === L.transducer.name ? { ...l, cls: 'removed' } : l);
+  if (S.mgr !== 'none' && S.mgr !== 'approved') S.mgr = 'none', press('mgr', 'm', 'none');
+  live();
+  if (d === 'remove') setTimeout(() => { S.lines = S.lines.filter(l => l.cls !== 'removed'); live(); }, 1600);
+};
+document.querySelector('[data-group="mgr"]').onclick = e => {
+  const m = e.target.dataset.m; if (!m) return; S.mgr = m; press('mgr', 'm', m); S.secs = 0; clearInterval(timer);
+  if (['sent', 'seen', 'deciding'].includes(m)) timer = setInterval(() => { S.secs += 1; live(); }, 1000);
+  if (m === 'approved') setTimeout(() => { if (S.mgr === 'approved') { S.mgr = 'readback'; press('mgr', 'm', 'readback'); live(); } }, 2500);
+  live();
+};
+document.querySelector('[data-group="brief"]').onclick = e => { const b = e.target.dataset.b; if (!b) return; S.flag = b === 'flag'; live(); };
+document.getElementById('cue').onclick = () => { const f = document.getElementById('flash'); f.style.borderColor = 'var(--go)'; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); };
+live();
+</script>
+</body>
+</html>

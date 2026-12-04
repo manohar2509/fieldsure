@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure shared shell mockup</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #14181f; --muted: #4a5565; --line: #e3e6eb;
+    --accent: #174ea6; --go: #0b5d2a; --ok-bg: #e4f3e9; --warn-bg: #fff1d6; --warn-text: #6b4700;
+    --info-bg: #e8effb; --brand-bg: #0d2a52;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 4px; }
+  p.note { margin: 0 0 12px; color: var(--muted); max-width: 70ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  .label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .phone { width: 375px; max-width: 100%; height: 360px; background: var(--bg); border: 1px solid #c8ced8;
+    border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+  .wide { width: 1000px; max-width: 100%; height: 190px; background: var(--bg); border: 1px solid #c8ced8;
+    border-radius: 8px; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; background: var(--card); border-bottom: 1px solid var(--line);
+    padding: 0 12px; flex: none; }
+  .h52 { height: 52px; } .h56 { height: 56px; } .h69 { height: 69px; padding: 10px 16px; }
+  .h50 { height: 50px; }
+  .glyph { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; flex: none; }
+  .glyph svg { width: 18px; height: 18px; }
+  .wordmark { font-weight: 700; font-size: 17px; }
+  .plain { font-weight: 700; font-size: 17px; }
+  .spacer { flex: 1; }
+  .tab { font-size: 15px; font-weight: 600; color: var(--accent); border-bottom: 3px solid var(--accent); padding: 14px 4px 11px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: #e3e6eb; display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; flex: none; }
+  .who { display: flex; align-items: center; gap: 6px; min-height: 48px; }
+  .chev { font-size: 11px; color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; border-radius: 99px;
+    padding: 4px 10px; background: var(--ok-bg); color: var(--go); white-space: nowrap; }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .chip.info { background: var(--info-bg); color: var(--accent); }
+  .mini { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--go); flex: none; }
+  .mini svg { width: 18px; height: 18px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .back { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; flex: none; }
+  .title { flex: 1; min-width: 0; line-height: 1.2; }
+  .title strong { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title span { font-size: 13px; color: var(--muted); }
+  .body { padding: 14px; flex: 1; }
+  .ghost { height: 56px; background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px;
+    padding: 8px 12px; font-size: 13px; color: var(--muted); }
+  .menu { position: relative; margin: 8px 12px 0 auto; width: 280px; background: #fff; border: 1px solid #c8ced8;
+    border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 14px; }
+  .menu .badge { background: var(--info-bg); color: var(--accent); font-size: 11px; font-weight: 700; border-radius: 99px; padding: 2px 8px; margin-left: 6px; }
+  .seg { display: flex; gap: 6px; margin: 6px 0 8px; }
+  .seg span { flex: 1; text-align: center; border: 1px solid #98a2b3; border-radius: 8px; padding: 8px 4px; font-size: 13px; }
+  .seg .on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .menu .item { padding: 11px 0; border-top: 1px solid var(--line); }
+  .bad { outline: 2px dashed #a8201a; outline-offset: 2px; }
+  .good { outline: 2px dashed var(--go); outline-offset: 2px; }
+  table { border-collapse: collapse; background: #fff; font-size: 14px; max-width: 100%; }
+  td, th { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef1f5; }
+  .tablewrap { overflow-x: auto; max-width: 100%; }
+  .gain { font-size: 13px; color: var(--go); font-weight: 600; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="m" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g></symbol>
+  <symbol id="g" viewBox="0 0 32 32"><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 14v4M11.5 10.5v11M16 7.5v17"/><path d="M20.5 16.5l3 3 5-6.5"/></g></symbol>
+</svg>
+
+<h1>One shell, role content in slots</h1>
+<p class="note">Mockup for <code>docs/ux/technician-ui-research.md</code> section 2. Left: what runs today (measured at 375 px). Right: the proposal. Dashed red marks what differs between roles today, dashed green is the shared part in the proposal. Static HTML, no data.</p>
+
+<h2>Today at 375 px</h2>
+<div class="row">
+  <div class="col"><div class="label">Technician home: 69 + 50 = 119 px of header</div>
+    <div class="phone">
+      <div class="bar h69 bad"><span class="plain">FieldSure</span><span class="spacer"></span><span class="who"><span class="avatar">R</span><span class="chev">v</span></span></div>
+      <div class="bar h50 bad"><div class="title"><strong style="font-size:24px">Hello Ravi</strong></div></div>
+      <div class="body"><div class="ghost">Job card, 90 px</div><div class="ghost">Job card, 90 px</div></div>
+    </div></div>
+  <div class="col"><div class="label">Technician in a job</div>
+    <div class="phone">
+      <div class="bar h69 bad"><span class="plain">FieldSure</span><span class="spacer"></span><span class="who"><span class="avatar">R</span><span class="chev">v</span></span></div>
+      <div class="bar h50 bad"><span class="back">&#8249;</span><div class="title"><strong>Sunrise Hospital (demo)</strong><span>VRF-02 &middot; Job WO-4412</span></div></div>
+      <div class="body"><div class="ghost">Microphone card</div><div class="ghost">"Change the valve"</div></div>
+    </div></div>
+  <div class="col"><div class="label">Manager and Ops: 52 px, brand glyph, nav tab, name</div>
+    <div class="phone">
+      <div class="bar h52 bad"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span>
+        <span class="tab">Approvals</span><span class="spacer"></span><span class="who"><span class="avatar">P</span><span class="chev">v</span></span></div>
+      <div class="body"><div class="ghost">Needs your OK (0)</div></div>
+    </div></div>
+</div>
+
+<h2>Proposal at 375 px: one bar, 52 px (56 px for the technician)</h2>
+<div class="row">
+  <div class="col"><div class="label">Technician home</div>
+    <div class="phone">
+      <div class="bar h56 good"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span><span class="spacer"></span>
+        <span class="chip info"><span class="dot"></span>Mic off</span><span class="who"><span class="avatar">R</span><span class="chev">v</span></span></div>
+      <div class="body"><div style="font-size:20px;font-weight:700;margin-bottom:8px">Hello Ravi</div>
+        <div class="ghost">Job card with coverage and priority chips</div><div class="ghost">Job card</div></div>
+    </div></div>
+  <div class="col"><div class="label">Technician in a job: back and job identity replace the wordmark, the chip is icon only <span class="gain">(63 px gained)</span></div>
+    <div class="phone">
+      <div class="bar h56 good"><span class="back">&#8249;</span><div class="title"><strong>Sunrise Hospital (demo)</strong><span>VRF-02 &middot; Job WO-4412</span></div>
+        <span class="mini" role="img" aria-label="Listening"><svg><use href="#m"/></svg></span><span class="who"><span class="avatar">R</span></span></div>
+      <div class="body"><div class="ghost">Job brief: contract, coverage, stock</div><div class="ghost">Voice chip and example phrase</div></div>
+    </div></div>
+  <div class="col"><div class="label">Manager: same bar, count in the status slot</div>
+    <div class="phone">
+      <div class="bar h52 good"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span>
+        <span class="tab">Approvals</span><span class="spacer"></span><span class="chip warn"><span class="dot"></span>2 waiting</span><span class="who"><span class="avatar">P</span></span></div>
+      <div class="body"><div class="ghost">Needs your OK (2)</div></div>
+    </div></div>
+</div>
+
+<h2>The profile menu is one component</h2>
+<p class="note">Same menu for every role. Language is a control for technicians. For manager and Ops it is read-only text until their screens have translated copy, because a switch that changes nothing is the same fault as the noisy toggle. Device settings exist for technicians only.</p>
+<div class="row">
+  <div class="col"><div class="label">Technician</div>
+    <div class="phone" style="height:330px"><div class="bar h56"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span><span class="spacer"></span><span class="who"><span class="avatar">R</span></span></div>
+      <div class="menu"><strong>Ravi</strong><span class="badge">TECHNICIAN</span>
+        <div style="margin-top:8px;font-size:13px;color:var(--muted)">Language (follows your account)</div>
+        <div class="seg"><span>Hindi + English</span><span>Telugu + English</span><span class="on">English</span></div>
+        <div class="item">Device settings (this phone)</div><div class="item">Sign out</div></div></div></div>
+  <div class="col"><div class="label">Manager and Ops</div>
+    <div class="phone" style="height:330px"><div class="bar h52"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span><span class="spacer"></span><span class="who"><span class="avatar">P</span></span></div>
+      <div class="menu"><strong>Priya</strong><span class="badge">MANAGER</span>
+        <div style="margin-top:8px;font-size:13px;color:var(--muted)">Language: English (set by Ops)</div>
+        <div class="item">Sign out</div></div></div></div>
+</div>
+
+<h2>At 1280 px</h2>
+<p class="note">The shell is full width for every role. The technician column stays about 34 rem and is centred under it.</p>
+<div class="col"><div class="label">Technician</div>
+  <div class="wide"><div class="bar h56 good"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span><span class="spacer"></span>
+    <span class="chip"><span class="dot"></span>Listening</span><span class="who"><span class="avatar">R</span><span>Ravi</span><span class="chev">v</span></span></div>
+    <div style="width:420px;margin:12px auto;" class="ghost">Job column, centred</div></div>
+  <div class="label">Manager</div>
+  <div class="wide"><div class="bar h52 good"><span class="glyph"><svg><use href="#g"/></svg></span><span class="wordmark">FieldSure</span><span class="tab">Approvals</span><span class="spacer"></span>
+    <span class="chip warn"><span class="dot"></span>2 waiting</span><span class="who"><span class="avatar">P</span><span>Priya</span><span class="chev">v</span></span></div></div></div>
+
+<h2>What changes, by slot</h2>
+<div class="tablewrap"><table>
+  <tr><th>Slot</th><th>Technician</th><th>Manager</th><th>Ops</th></tr>
+  <tr><td>Leading</td><td>Glyph on home, back in a job</td><td>Glyph</td><td>Glyph</td></tr>
+  <tr><td>Title</td><td>Wordmark, or client and serial in a job</td><td>Wordmark</td><td>Wordmark</td></tr>
+  <tr><td>Nav</td><td>None on a phone</td><td>Approvals</td><td>Operations</td></tr>
+  <tr><td>Status chip</td><td>Voice state</td><td>N waiting</td><td>Live or offline</td></tr>
+  <tr><td>Account</td><td colspan="3">Avatar, name from 640 px, one profile menu, safe area top inset</td></tr>
+</table></div>
+</body>
+</html>
