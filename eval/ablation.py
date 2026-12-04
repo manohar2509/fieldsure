@@ -663,9 +663,19 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("FIELDSURE_TEST_PG_ADMIN_URL"),
         help="server to create the throwaway database on (default FIELDSURE_TEST_PG_ADMIN_URL)",
     )
+    parser.add_argument("--live", action="store_true",
+                        help="run the live Gemini arm instead (opt-in, capped, see ablation_live)")
+    parser.add_argument("--live-cap", type=int, default=60, help="hard cap on live model calls")
+    parser.add_argument("--live-reps", type=int, default=3, help="repeats per live cell")
+    parser.add_argument("--live-model", help="text model id (default GEMINI_TEXT_MODEL)")
+    parser.add_argument("--live-budget-file", help="call counter file, kept outside the repo")
     args = parser.parse_args(argv)
     if not args.admin_url:
         sys.exit("Set FIELDSURE_TEST_PG_ADMIN_URL or pass --admin-url (a Postgres server).")
+    if args.live:
+        from eval.ablation_live import run_cli
+
+        return run_cli(args.admin_url, args)
     with throwaway_database(args.admin_url) as engine:
         results = run_matrix(engine, args.n, args.race_n, tuple(args.only or ()))
     print(f"Ablation: failures / runs per cell. n={args.n} per deterministic cell, "
