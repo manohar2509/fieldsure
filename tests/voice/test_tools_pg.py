@@ -184,3 +184,27 @@ async def test_in_memory_fences_work_in_the_same_wrappers(conn):
     assert stale["code"] == "STALE_TURN"  # the old response's call
     rt.model_event()  # a new response starts under the new turn
     assert await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None) is None
+
+
+# ---- the repeat-repair sentence (say_aloud) ------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_validate_draft_carries_the_server_sentence_for_a_repeat_repair(rt, conn):
+    from sqlalchemy import text
+    conn.execute(text("UPDATE users SET language='hi-en' WHERE id='T-17'"))
+    tools = {fn.__name__: fn for fn in make_tools(rt)}
+    patched = await tools["apply_draft_patch"](0, add=[
+        LineIn(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR")])
+    reply = await tools["validate_draft"](patched["version"])
+    assert reply["say_aloud"].startswith("Pressure transducer 19 din pehle badla tha. Manager dekhega.")
+    assert "WO-4301" not in reply["say_aloud"] and "R06" not in reply["say_aloud"]
+
+
+@pytest.mark.asyncio
+async def test_validate_draft_has_no_sentence_without_a_flag(rt):
+    tools = {fn.__name__: fn for fn in make_tools(rt)}
+    patched = await tools["apply_draft_patch"](0, add=[
+        LineIn(part_id="RF-410A", qty=500, warehouse_id="V-17")])
+    reply = await tools["validate_draft"](patched["version"])
+    assert reply["ok"] and not any(f["rule"] == "R06" for f in reply["findings"])
+    assert "say_aloud" not in reply

@@ -23,7 +23,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
-from services.core.db.repo import store
+from services.core.db.repo import auth, store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     ChooseOption,
@@ -46,6 +46,7 @@ from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import DraftKind
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
+from services.core.voice import spoken_notes
 from services.core.workflows import tools, views
 
 
@@ -287,8 +288,21 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             return _json(result, phase, draft_kind)
 
     async def validate_draft(expected_version: int) -> dict[str, Any]:
-        """Check coverage, stock, repeat repairs and spending caps for this draft version."""
-        return await asyncio.to_thread(execute, ValidateDraft, "validate_draft", expected_version)
+        """Check coverage, stock, repeat repairs and spending caps for this draft version.
+        If the reply has say_aloud, speak it word for word."""
+        def run() -> dict[str, Any]:
+            reply = execute(ValidateDraft, "validate_draft", expected_version)
+            if reply.get("ok") and reply.get("findings"):
+                with rt.begin() as conn:
+                    account = auth.get_user_account(conn, rt.actor_id)
+                    names = {pid: part.name for pid, part in store.load_parts(conn).items()}
+                note = spoken_notes.say_aloud(
+                    reply["findings"], names, account["language"] if account else None)
+                if note:
+                    reply["say_aloud"] = note
+            return reply
+
+        return await asyncio.to_thread(run)
 
     async def choose_option(expected_version: int, part_id: str,
                             warehouse_id: str) -> dict[str, Any]:
