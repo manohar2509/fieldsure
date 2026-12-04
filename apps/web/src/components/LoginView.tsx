@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { copyFor } from "../core/copy";
+import { BrandMark } from "./ui/BrandMark";
 import { loginDemo, loginWithGoogle, type AuthConfig, type AuthSession } from "../core/auth";
 
 declare global {
@@ -27,6 +28,12 @@ const DEMO_USERS = [
 ];
 
 const copy = copyFor("en");
+
+const POINTS = [
+  "Coverage, repeat repairs and stock are checked while you talk.",
+  "Anything over a limit goes to a manager before it is saved.",
+  "You hear the order read back and say one confirm. Then it is saved once.",
+];
 
 export function LoginView({
   config,
@@ -145,8 +152,20 @@ export function LoginView({
   }
 
   return (
-    <main className="login-panel">
-      <section className="card">
+    <main className="login-page">
+      <div className="login-brand">
+        <span className="login-wordmark">
+          <BrandMark size={40} />
+          FieldSure
+        </span>
+        <p className="login-tagline">Say the repair. We check it, you confirm it.</p>
+        <ul className="login-points">
+          {POINTS.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </div>
+      <section className="card login-panel">
         <div className="stack">
           <h1>{copy.signIn}</h1>
           <p className="muted">{copy.signInHelp}</p>

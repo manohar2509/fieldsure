@@ -5,7 +5,6 @@ import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { Basket } from "../components/tech/Basket";
 import { UserMenu } from "../components/ui/UserMenu";
-import { Icon } from "../components/ui/Icon";
 import { SavedView } from "../components/tech/SavedView";
 import { TechHeader } from "../components/tech/TechHeader";
 import { WaitingView } from "../components/tech/WaitingView";
@@ -299,8 +298,6 @@ function JobScreen({
       <TechHeader
         title={job.client_name}
         subtitle={`${job.serial_no} · ${copy.jobNumber(job.work_order_id)}`}
-        status={voiceStatus(voice, copy)}
-        statusOn={state.connection === "open"}
         backLabel={copy.backToJobs}
         onBack={onBack}
         menuLabel={copy.menu}
@@ -328,6 +325,7 @@ function JobScreen({
         state={state}
         copy={copy}
         waitingForManager={model?.phase === "AWAITING_APPROVAL"}
+        statusText={state.sessionControl ? voiceStatus(voice, copy) : undefined}
       />
       {voiceProblem && (
         <p className="error" role="alert">
@@ -416,12 +414,6 @@ function JobScreen({
               </>
             ) : (
               <div className="listening">
-                <div
-                  className={`mic-ring ${voice.state.connection === "open" ? "on" : ""}`}
-                  aria-hidden="true"
-                >
-                  <Icon name="mic" size={36} />
-                </div>
                 <h2>{copy.ready}</h2>
                 <p className="example">{copy.example}</p>
                 <p className="muted">{copy.nothingYet}</p>
@@ -430,8 +422,10 @@ function JobScreen({
             {state.transcript.length > 0 && (
               <ol className="transcript" aria-label={copy.conversation}>
                 {state.transcript.slice(-2).map((line, index) => (
-                  <li key={index} className={line.role}>
-                    <span className="muted">{line.role === "user" ? copy.you : copy.agent}: </span>
+                  <li key={index} className={`bubble ${line.role === "user" ? "user" : "agent"}`}>
+                    <span className="bubble-who">
+                      {line.role === "user" ? copy.you : copy.agent}
+                    </span>
                     {line.text}
                   </li>
                 ))}
@@ -442,8 +436,11 @@ function JobScreen({
                 <summary>Recent conversation ({turns.data.length})</summary>
                 <ul className="conversation-list">
                   {turns.data.slice(-6).map((t) => (
-                    <li key={t.id} className="muted">
-                      <strong>{t.speaker === "user" ? copy.you : copy.agent}:</strong> {t.text}
+                    <li key={t.id} className={`bubble ${t.speaker === "user" ? "user" : "agent"}`}>
+                      <span className="bubble-who">
+                        {t.speaker === "user" ? copy.you : copy.agent}
+                      </span>
+                      {t.text}
                     </li>
                   ))}
                 </ul>

@@ -25,17 +25,20 @@
   text-decoration: none;
 }
 
-.brand-mark::before {
-  content: "F";
-  display: inline-grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
+.brand-glyph-bg {
+  fill: var(--accent);
+}
+
+.brand-glyph-fg {
+  stroke: var(--on-accent);
+}
+
+.boot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--s-4);
+  min-height: 60dvh;
 }
 
 .shell-spacer {
@@ -110,8 +113,21 @@
   margin-bottom: var(--s-1);
 }
 
+.menu-pop .who .role-badge {
+  justify-self: start;
+}
+
+.menu-pop > p {
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
 .menu-pop button {
   justify-content: flex-start;
+  min-height: max(var(--control-h), 2.75rem);
+  padding: 0 var(--s-3);
+  text-align: left;
   border-color: transparent;
   background: transparent;
   width: 100%;

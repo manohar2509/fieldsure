@@ -4,10 +4,9 @@ import { LEVEL_STEPS, micLevel } from "../voice/micLevel";
 import { micKey, type VoiceState } from "../voice/voiceState";
 import { Icon } from "./ui/Icon";
 
-// A calm microphone level bar and one state line, so a technician sees at once that the phone
-// hears them. It only reads the level the capture already measures: it never sends or plays
-// anything. The header names the plain states (listening, speaking, blocked); this adds
-// "hearing you" and "waiting for the manager". Styles are inline so the bar does not depend on the shared stylesheet.
+// The one voice indicator on the job screen: a mic badge whose colour and motion say the state,
+// the state in words, and a level meter. It only reads the level the capture already measures:
+// it never sends or plays anything. Styles are in tech.css.
 
 // Bars at or above this step mean the technician is speaking, not just room noise.
 const HEARING_STEP = 3;
@@ -29,23 +28,25 @@ export function MicLevel({
   state,
   copy,
   waitingForManager = false,
+  statusText,
 }: {
   state: VoiceState;
   copy: Copy;
   waitingForManager?: boolean;
+  statusText?: string;
 }) {
   const level = useSyncExternalStore(micLevel.subscribe, micLevel.get);
   const capturing = state.connection === "open";
   const shown = capturing ? level : 0;
   const key = micStatusKey(state, shown, waitingForManager);
-  const status = copy.connection[key];
+  const status = statusText ?? copy.connection[key];
   return (
-    <div className={`mic-level${capturing ? " on" : ""}`}>
+    <div className={`mic-level${capturing ? " on" : ""}`} data-state={key}>
+      <span className="mic-level-badge" aria-hidden="true">
+        <Icon name="mic" size={24} />
+      </span>
       <span className="mic-level-status" role="status">
-        <span className="mic-level-icon" aria-hidden="true">
-          <Icon name="mic" size={16} />
-        </span>
-        <span>{key === "hearing" || key === "waiting" ? status : ""}</span>
+        {status}
       </span>
       <div
         className="mic-level-bars"

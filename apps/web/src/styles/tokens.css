@@ -21,6 +21,9 @@
   --accent-tint: #e8effb;
   --on-accent: #ffffff;
   --focus: #0b57d0;
+  --brand-deep: #0e2a5c;
+  --on-brand-deep: #ffffff;
+  --brand-soft: #c2d3f2;
 
   /* Semantic */
   --go: #0b5d2a;

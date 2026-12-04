@@ -13,6 +13,18 @@ body {
   font-size: var(--fs-base);
 }
 
+/* Devanagari and Telugu carry marks above and below the line. Give them room so nothing is clipped
+   in buttons, chips and headings, and keep the Latin fallback from setting the metrics. */
+:lang(hi),
+:lang(te) {
+  line-height: 1.6;
+}
+
+:lang(hi) :is(h1, h2, h3, h4, button, .chip, summary),
+:lang(te) :is(h1, h2, h3, h4, button, .chip, summary) {
+  line-height: 1.5;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

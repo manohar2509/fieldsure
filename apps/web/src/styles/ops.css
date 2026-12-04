@@ -215,23 +215,126 @@ li:last-child > .job {
   overflow-wrap: anywhere;
 }
 
-/* ---- Sign in ---- */
-.login-panel {
+/* ---- Sign in ----
+   One column on a phone: brand, then the card. From 56rem a deep blue brand panel sits beside the
+   card. */
+main.login-page {
+  padding: 0;
+  max-width: none;
+  margin: 0;
   display: grid;
-  justify-items: center;
-  padding-top: clamp(var(--s-6), 12vh, 6rem);
-  max-width: 28rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 100dvh;
+  background: var(--bg);
 }
 
-.login-panel .card {
-  width: 100%;
+.login-brand {
+  display: grid;
+  align-content: center;
+  min-height: 38dvh;
+  gap: var(--s-4);
+  padding: var(--s-8) var(--s-6) var(--s-10);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+
+.login-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
+}
+
+.login-wordmark .brand-glyph-bg {
+  fill: var(--on-brand-deep);
+}
+
+.login-wordmark .brand-glyph-fg {
+  stroke: var(--brand-deep);
+}
+
+.login-tagline {
+  max-width: 22ch;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.015em;
+}
+
+.login-points {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: var(--s-3);
+  color: var(--brand-soft);
+}
+
+.login-points li {
+  position: relative;
+  padding-left: var(--s-6);
+  max-width: 34ch;
+}
+
+.login-points li::before {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  top: 0.45em;
+  width: 0.5rem;
+  height: 0.8rem;
+  border-right: 2px solid var(--on-brand-deep);
+  border-bottom: 2px solid var(--on-brand-deep);
+  transform: rotate(40deg);
+}
+
+.login-panel {
+  width: min(100% - 2 * var(--s-4), 26rem);
+  margin: calc(-1 * var(--s-6)) auto var(--s-8);
   padding: var(--s-6);
   display: grid;
   gap: var(--s-4);
+  box-shadow: var(--shadow-2);
 }
 
-.login-panel .brand-mark {
-  font-size: var(--fs-xl);
+.login-panel h1 {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.015em;
+}
+
+@media (min-width: 40rem) {
+  .login-points {
+    display: grid;
+  }
+}
+
+@media (min-width: 56rem) {
+  main.login-page {
+    align-content: stretch;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .login-brand {
+    padding: var(--s-10) clamp(var(--s-8), 6vw, 5rem);
+    gap: var(--s-6);
+  }
+
+  .login-wordmark {
+    font-size: var(--fs-2xl);
+  }
+
+  .login-tagline {
+    font-size: var(--fs-3xl);
+    max-width: 16ch;
+  }
+
+  .login-panel {
+    align-self: center;
+    margin: var(--s-8) auto;
+  }
 }
 
 .demo-login-list {

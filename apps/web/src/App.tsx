@@ -4,6 +4,7 @@ import { usePrefs } from "./core/prefs";
 import { useSessionRefresh } from "./core/useSessionRefresh";
 import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
+import { BrandMark } from "./components/ui/BrandMark";
 import { UserMenu } from "./components/ui/UserMenu";
 import {
   fetchAuthConfig,
@@ -106,9 +107,12 @@ export function App() {
           {copyFor(asLang(user?.language)).sessionRetrying}
         </p>
       )}
-      {user?.role !== "technician" && (
+      {user && user.role !== "technician" && (
         <header className="shell-header">
-          <span className="brand-mark">FieldSure</span>
+          <span className="brand-mark">
+            <BrandMark size={26} />
+            FieldSure
+          </span>
           {user && navItem && (
             <nav aria-label="Screens" className="shell-nav">
               <NavLink to={navItem.to}>{navItem.label}</NavLink>
@@ -156,7 +160,8 @@ export function App() {
           </button>
         </main>
       ) : booting ? (
-        <main>
+        <main className="boot">
+          <BrandMark size={44} />
           <p className="muted" role="status">
             {copyFor("en").restoring}
           </p>
