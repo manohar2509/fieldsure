@@ -94,6 +94,8 @@ Status: **Met** has evidence in `docs/`. **Partly** is built, with a stated gap.
 ### Bonus
 Classify or summarise spoken contributions into content for other audiences or channels: **Open**, not built. Cheap candidate: a manager summary of a day's spoken jobs in the manager's language.
 
+The detailed audit of the exception, latency and action-view requirements, with the build plan, is in [output-requirements-audit.md](output-requirements-audit.md).
+
 ## 3. What this means for the next work
 In order of how much each gap costs us with the judges:
 1. Cost per transaction and a time-saved estimate (Open, and it is a stated judging criterion).
