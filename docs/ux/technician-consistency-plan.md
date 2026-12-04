@@ -187,3 +187,98 @@ language accuracy, background capture reliability or successful hands-free use.
 725 tests, 221 deselected under the target's non-integrity/non-ERP selection.
 Existing dependency deprecation/experimental warnings remain. Product code was
 not changed, so no new Web build, database suite or live audio result is claimed.
+
+
+## 10. Invitation email reliability, added 4 Dec 2026
+
+The owner reports invited people do not receive email despite SMTP credentials
+being supplied. This belongs in the same consistency plan: Ops must see the
+actual outcome, and the invited person must reach the same deployed login app.
+
+### Verified configuration and code path
+
+- Read-only check of the local gitignored `.env`: all six keys are present:
+  `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`,
+  `APP_PUBLIC_URL`. Values and credentials were not printed or copied here.
+- Read-only `gcloud run services describe` for `fieldsure-core-staging` in
+  `vaani-field-copilot-2026`, `asia-south1`: none of those six environment keys
+  is configured on the service template at review time. This establishes the
+  staging configuration gap; it does not test credential validity or an inbox.
+- `platform/email.py:make_email_notifier` returns `NoopEmailNotifier` without
+  `SMTP_HOST`. That implementation returns false and sends nothing. Credentials
+  on a developer's machine are not automatically available in Cloud Run.
+- `infra/gcp/submit.sh` and `deploy.sh` do not wire SMTP settings or the public
+  app URL into Core. Configuring them manually alone would leave future deploys
+  capable of removing the configuration.
+- `build_invite_login_url` defaults to `http://localhost:5173`. Without
+  `APP_PUBLIC_URL`, a future staging email would send an unusable local URL.
+  The browser's copy-link action independently uses the current web origin.
+- `admin.py:invite_admin_user` commits the account first, then calls SMTP
+  synchronously and returns `invite_email_sent`. SMTP exceptions are caught,
+  logged and reduced to false. Account provisioning can succeed while mail fails.
+- `OpsTeamPanel.tsx:handleInvite` discards `invite_email_sent`; its outcome card
+  says the account can sign in and offers a link, without showing whether the
+  email was attempted or accepted. An account status of Invited is not delivery
+  status. There is a copy-link action but no resend endpoint/action.
+- The sender always uses STARTTLS, despite the adapter docstring mentioning SSL.
+  Validate configured transport explicitly; port 465 needs a different transport
+  from the current port-587 path.
+
+For staging, absent SMTP configuration explains why the current app sends no
+invitation email. Local non-delivery remains unverified: a `.env` file existing
+on disk does not establish that the running Core process loaded it. The notifier
+is created at application startup. No email was sent, no SMTP login attempted,
+no cloud configuration changed and no inbox access was claimed in this review.
+
+### Proposed implementation
+
+1. Worker/platform owner: wire SMTP host/port/from and the environment's public
+   web URL into Core deployment configuration. Bind SMTP credentials through
+   Secret Manager; do not copy passwords into build substitutions, logs or git.
+   Set staging links to the deployed web origin and validate https outside local
+   development. Preserve these settings on every deployment. Provisioning or
+   deploying remains a separate owner-authorized action.
+2. Core owner: validate configuration and expose a sanitized Ops-visible state
+   distinguishing disabled, attempted, accepted by SMTP, and failed. Acceptance
+   by SMTP is not proof of delivery to an inbox. Keep account creation successful
+   if email fails, with a clear outcome; do not ask Ops to create the user again.
+3. Web owner: show “Account created; email accepted by the mail server” or
+   “Account created; email could not be sent” with copy-link and recovery actions.
+   Include the invited address, use consistent language naming, and preserve the
+   normal Google Sign-In/role-isolation flow. Never display raw SMTP errors.
+4. Core owner: add an Ops-only resend action for an eligible invited account,
+   with throttling and audit. Reuse the same account, sender and canonical public
+   login link. Do not resend to disabled users or recreate an existing identity.
+   Add a concrete change request for the frozen `docs/api.md` request/reply shapes
+   before implementation. Any durable attempt storage needs an additive migration
+   and review, rather than changing the schema baseline silently.
+5. Handle SMTP timeout/unknown outcomes explicitly. A retry can send a duplicate
+   email even though account creation is unique; do not promise exactly-once mail.
+   Start with clear manual retry and bounded transport timeouts. If automated
+   retries are needed, design a separate notification delivery record/queue path;
+   do not repurpose the business-operation ERP outbox.
+6. Use one invitation template with a clear subject, sender, role, correct link
+   and instruction to sign in with the invited Google address. Localize against
+   the saved supported language after reviewed copy is ready. Never email tokens,
+   SMTP passwords or generated account passwords.
+
+Prioritize the deployment gap, correct link and visible outcome alongside the
+language/profile fixes. Resend/retry follows the reviewed API contract. This
+addition is a proposal, not authorization to deploy or send test messages.
+
+### Acceptance evidence required
+
+- Configuration tests distinguish local and staging URL, configured SMTP,
+  disabled SMTP, incomplete credentials, TLS/auth failure, rejected recipient,
+  timeout and SMTP acceptance; secrets never appear in output.
+- API/UI tests prove account creation survives email failure, surfaces the result,
+  and offers copy-link/resend without duplicate provisioning. Resend requires Ops,
+  preserves account identity, rate-limits and rejects disabled/unknown recipients.
+- Verify the deployed Core revision has secret bindings and the correct public
+  app URL after a separately authorized deploy. Check running local Core has
+  loaded configuration if the reported failure also occurs locally.
+- With an explicitly chosen recipient and authorization to send, create one
+  synthetic invite and record SMTP acceptance separately from recipient-confirmed
+  receipt (including spam folder). Open the link and complete invited Google
+  Sign-In in the correct role. Inspect sanitized service logs if it fails.
+- Existing notifier tests use fake SMTP and do not demonstrate live mail delivery.

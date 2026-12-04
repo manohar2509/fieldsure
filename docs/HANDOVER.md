@@ -101,3 +101,12 @@ failure state, and the technician excluded from the shared profile header.
 The plan proposes one language policy, a persistent profile header and separate
 noise/hands-free choices. Product code and frozen interfaces are unchanged;
 CR18 remains proposed. This review did not run live audio or deploy.
+
+
+Invitation-email follow-up: the same planning review now includes missing invite
+mail (section 10). Read-only verification found all six SMTP/public-URL keys in
+local `.env` but none configured on the Core staging service template. Core
+therefore chooses the no-op notifier; the Ops UI also ignores the email-send
+result. The plan covers deployment secret bindings, correct public links,
+truthful send status and reviewed resend behavior. No messages or deployments
+were performed.
