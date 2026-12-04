@@ -598,9 +598,9 @@ What changed in `infra/gcp`:
 
 - Seeded with `make seed-staging` (migration job execution `fieldsure-migrate-staging-f8lrn`).
 - Deployed main at `73717ce` with `make deploy-staging`: Cloud Build `e3a75ec1-44c1-4701-bd0c-f05132cf9b34`, SUCCESS in 9 min 34 s, including lint, unit tests, integrity tests, image builds and the probe of `/v1/auth/config`.
-- Core staging: `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`. Worker staging: `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`. The web service is not deployed yet.
+- Core staging: `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`. Worker staging: `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`. The web service was added in a later build (see "Web service on Cloud Run").
 - Checked after the deploy: `/v1/auth/config` answers, and a demo login (`POST /v1/auth/demo`, user `T-17`) returns 200. Not checked: the voice socket on staging.
-- **Google Sign-In is not configured on staging yet** (`/v1/auth/config` shows `google_client_id: null`). `submit.sh` reads `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory you run it from, and a git worktree has no `.env`. Run the deploy from the main checkout (it has `.env`) or export both variables first, then deploy again.
+- Google Sign-In was missing in that first build (`google_client_id: null`) because `submit.sh` reads `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory you run it from, and a git worktree has no `.env`. Build `eefc4a83` was run with those values copied in and `/v1/auth/config` then returned the client id.
 
 ## Web service on Cloud Run (4 Dec 2026)
 
