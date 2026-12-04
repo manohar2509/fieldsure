@@ -2,6 +2,8 @@
 
 State on 4 Dec 2026, main after the four-session merge. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
 
+The hackathon problem statement and our scorecard against it are in [problem-statement.md](problem-statement.md). Check it before choosing what to build next.
+
 ## How to start a task
 
 1. Run `git fetch origin` and start from `origin/main`, on your own branch or worktree:

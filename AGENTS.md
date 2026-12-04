@@ -10,6 +10,8 @@ FieldSure is a Gemini Live voice agent for commercial HVAC AMC technicians (Hing
 3. `docs/design.md` (flows and plan) and `docs/spec-v4.2.md` (safety model, data model, rules, tests). If documents disagree: `docs/spec-v4.2.md` wins on safety and data, `docs/architecture.md` wins on stack and implementation, `docs/design.md` wins on plan.
 4. `docs/change-requests.md` (changes to frozen files and their status), `docs/runbook.md` (how to run things, measured results), `docs/milestones.md`, `docs/api.md`.
 
+5. `docs/problem-statement.md`: the hackathon problem statement and our scorecard against it. Build to it and keep section 2 honest.
+
 Nothing important lives only in a chat or in a tool's memory. A decision is not made until it is in `docs/`.
 
 ## Non-negotiables
