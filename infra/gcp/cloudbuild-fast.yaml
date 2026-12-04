@@ -1,0 +1,90 @@
+# Fast staging build and deploy (skips re-running CI tests; run `make lint test test-integrity`
+# locally or via `make deploy-staging` for full Cloud Build verification).
+substitutions:
+  _REGION: asia-south1
+  _REGISTRY: asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images
+  _ERP_MODE: fake
+  _ERP_BASE_URL: ""
+  _WORKER_OUTBOX_MODE: "off"
+  _ERP_RESERVATION_BINDINGS_JSON: "{}"
+  _GOOGLE_OAUTH_CLIENT_ID: ""
+  _BOOTSTRAP_OPS_EMAILS: ""
+  _SMTP_ENABLED: ""
+  _SMTP_HOST: ""
+  _SMTP_PORT: ""
+  _SMTP_FROM: ""
+  _APP_PUBLIC_URL: ""
+  _DEMO_LOGIN_ENABLED: ""
+
+steps:
+  - id: build-core
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    waitFor: ["-"]
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - -c
+      - |
+        docker pull "${_REGISTRY}/core:latest" || true
+        docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${_REGISTRY}/core:latest" \
+          -f services/core/Dockerfile -t "${_REGISTRY}/core:${BUILD_ID}" -t "${_REGISTRY}/core:latest" .
+
+  - id: build-worker
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    waitFor: ["-"]
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - -c
+      - |
+        docker pull "${_REGISTRY}/worker:latest" || true
+        docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${_REGISTRY}/worker:latest" \
+          -f services/worker/Dockerfile -t "${_REGISTRY}/worker:${BUILD_ID}" -t "${_REGISTRY}/worker:latest" .
+
+  - id: build-web
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    waitFor: ["-"]
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - -c
+      - |
+        docker pull "${_REGISTRY}/web:latest" || true
+        docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${_REGISTRY}/web:latest" \
+          -f apps/web/Dockerfile -t "${_REGISTRY}/web:${BUILD_ID}" -t "${_REGISTRY}/web:latest" .
+
+  - id: push-core
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-core]
+    args: [push, "--all-tags", "${_REGISTRY}/core"]
+
+  - id: push-worker
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-worker]
+    args: [push, "--all-tags", "${_REGISTRY}/worker"]
+
+  - id: push-web
+    name: gcr.io/cloud-builders/docker
+    waitFor: [build-web]
+    args: [push, "--all-tags", "${_REGISTRY}/web"]
+
+  - id: deploy-staging
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:567.0.0
+    entrypoint: bash
+    waitFor: [push-core, push-worker, push-web]
+    env:
+      - GCP_PROJECT=$PROJECT_ID
+      - GCP_REGION=$_REGION
+      - ERP_MODE=$_ERP_MODE
+      - ERP_BASE_URL=$_ERP_BASE_URL
+      - WORKER_OUTBOX_MODE=$_WORKER_OUTBOX_MODE
+      - ERP_RESERVATION_BINDINGS_JSON=$_ERP_RESERVATION_BINDINGS_JSON
+      - GOOGLE_OAUTH_CLIENT_ID=$_GOOGLE_OAUTH_CLIENT_ID
+      - BOOTSTRAP_OPS_EMAILS=$_BOOTSTRAP_OPS_EMAILS
+      - DEMO_LOGIN_ENABLED=$_DEMO_LOGIN_ENABLED
+      - SMTP_ENABLED=$_SMTP_ENABLED
+      - SMTP_HOST=$_SMTP_HOST
+      - SMTP_PORT=$_SMTP_PORT
+      - SMTP_FROM=$_SMTP_FROM
+      - APP_PUBLIC_URL=$_APP_PUBLIC_URL
+    args: [infra/gcp/deploy.sh, staging, "${BUILD_ID}"]

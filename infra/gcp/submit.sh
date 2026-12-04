@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 . infra/gcp/config.sh
 
-usage="usage: submit.sh staging | submit.sh prod <image tag>"
+usage="usage: submit.sh staging | submit.sh staging-fast | submit.sh prod <image tag>"
 target="${1:?$usage}"
 
 env_value() {
@@ -35,6 +35,7 @@ done
 
 case "$target" in
   staging) config=infra/gcp/cloudbuild.yaml ;;
+  staging-fast) config=infra/gcp/cloudbuild-fast.yaml ;;
   prod)
     tag="${2:?$usage}"
     config=infra/gcp/promote.yaml

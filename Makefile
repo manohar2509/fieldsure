@@ -24,6 +24,8 @@ lint:
 	mypy
 deploy-staging:  ## tests, builds and deploys to staging; prints the image tag (the build id)
 	infra/gcp/submit.sh staging
+deploy-staging-fast:  ## builds with cache and deploys to staging without re-running Cloud Build tests
+	infra/gcp/submit.sh staging-fast
 seed-staging:  ## loads the synthetic demo data into the staging database (empties its demo tables)
 	infra/gcp/seed-staging.sh
 promote:  ## usage: make promote TAG=<build id of a staging deploy>
