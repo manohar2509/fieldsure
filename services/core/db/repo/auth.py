@@ -453,3 +453,32 @@ def assign_work_order(
         .values(assigned_to=technician_id)
     )
     return {"id": work_order_id, "assigned_to": technician_id}
+
+
+def lock_invitation_account(conn: Connection, user_id: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        select(t.users).where(t.users.c.id == user_id).with_for_update()
+    ).mappings().first()
+    return dict(row) if row is not None else None
+
+
+def last_invitation_attempt(conn: Connection, user_id: str) -> datetime | None:
+    return conn.execute(
+        select(func.max(t.audit_log.c.at)).where(
+            t.audit_log.c.action == "invite_email_attempt",
+            t.audit_log.c.detail["user_id"].astext == user_id,
+        )
+    ).scalar_one_or_none()
+
+
+def invitation_clock(conn: Connection) -> datetime:
+    return conn.execute(select(func.clock_timestamp())).scalar_one()
+
+
+def record_invitation_attempt(
+    conn: Connection, attempt_id: str, actor: str, user_id: str
+) -> None:
+    conn.execute(insert(t.audit_log).values(
+        correlation_id=attempt_id, actor=actor, action="invite_email_attempt",
+        detail={"user_id": user_id}, at=func.clock_timestamp(),
+    ))

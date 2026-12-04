@@ -73,3 +73,10 @@ class AuthProvider(StrEnum):
 class OrgStatus(StrEnum):
     ACTIVE = "active"
     SUSPENDED = "suspended"
+
+
+class InviteEmailStatus(StrEnum):
+    DISABLED = "disabled"
+    ACCEPTED = "accepted"
+    FAILED = "failed"
+    UNKNOWN = "unknown"

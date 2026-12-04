@@ -281,3 +281,31 @@ def assign_work_order(
     if assigned is None:
         raise AuthError(404, f"Work order {work_order_id} not found")
     return assigned
+
+
+class InvitationCooldown(AuthError):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__(429, "Please wait before resending this invitation")
+        self.retry_after = retry_after
+
+
+def reserve_invitation_email(
+    conn: Connection, *, user_id: str, actor: str
+) -> tuple[dict[str, Any], str]:
+    """Serialize the durable manual-email cooldown; never hold a lock during SMTP."""
+    import math
+    import uuid
+
+    account = auth_repo.lock_invitation_account(conn, user_id)
+    if account is None:
+        raise AuthError(404, "User account not found")
+    if account["status"] != UserStatus.INVITED.value:
+        raise AuthError(409, "Only invited accounts can receive an invitation")
+    last = auth_repo.last_invitation_attempt(conn, user_id)
+    if last is not None:
+        remaining = 60 - (auth_repo.invitation_clock(conn) - last).total_seconds()
+        if remaining > 0:
+            raise InvitationCooldown(max(1, math.ceil(remaining)))
+    attempt_id = uuid.uuid4().hex
+    auth_repo.record_invitation_attempt(conn, attempt_id, actor, user_id)
+    return account, attempt_id

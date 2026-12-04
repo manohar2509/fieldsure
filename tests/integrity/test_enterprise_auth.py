@@ -167,3 +167,142 @@ def test_manager_cannot_access_ops_routes(client):
     mgr_token = issue_token("M-03", Role.MANAGER.value)
     res = client.get("/v1/admin/users", headers={"Authorization": f"Bearer {mgr_token}"})
     assert res.status_code == 403
+
+
+class _FakeMailer:
+    def __init__(self, result=True):
+        self.calls = []
+        self.result = result
+
+    def send_invite(self, **kwargs):
+        self.calls.append(kwargs)
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def _invite(client, mailer):
+    client.app.state.email_notifier = mailer
+    headers = {"Authorization": f"Bearer {issue_token('O-01', Role.OPS.value)}"}
+    response = client.post("/v1/admin/users", headers=headers, json={
+        "email": "invited@example.com", "name": "Kiran", "role": "technician",
+    })
+    assert response.status_code == 200, response.text
+    return headers, response.json()
+
+
+@pytest.mark.parametrize("result,status", [(True, "accepted"), (False, "failed"),
+                                            (TimeoutError(), "unknown")])
+def test_invite_outcome_and_manual_resend(client, engine, result, status, monkeypatch):
+    from datetime import timedelta
+
+    from sqlalchemy import update
+
+    from services.core.db import tables as t
+    from services.core.db.repo.auth import invitation_clock
+
+    monkeypatch.setenv("APP_PUBLIC_URL", "https://app.example.com")
+    mailer = _FakeMailer(result)
+    headers, invited = _invite(client, mailer)
+    assert invited["invite_email_status"] == status
+    assert invited["invite_email_sent"] is (status == "accepted")
+    assert mailer.calls[0]["login_url"] == "https://app.example.com/login?email=invited%40example.com"
+    endpoint = f"/v1/admin/users/{invited['id']}/resend-invite"
+    throttled = client.post(endpoint, headers=headers)
+    assert throttled.status_code == 429
+    assert 1 <= int(throttled.headers["Retry-After"]) <= 60
+    assert len(mailer.calls) == 1
+    with engine.begin() as conn:
+        conn.execute(update(t.audit_log).where(t.audit_log.c.action == "invite_email_attempt")
+                     .values(at=invitation_clock(conn) - timedelta(seconds=61)))
+    resent = client.post(endpoint, headers=headers)
+    assert resent.status_code == 200
+    assert resent.json() == {"user_id": invited["id"], "invite_email_sent": status == "accepted",
+                             "invite_email_status": status}
+    assert len(mailer.calls) == 2
+    accounts = client.get("/v1/admin/users", headers=headers).json()["users"]
+    assert [u["id"] for u in accounts if u["email"] == "invited@example.com"] == [invited["id"]]
+
+
+def test_resend_role_and_eligibility_checks(client, engine):
+    from sqlalchemy import update
+
+    from services.core.db import tables as t
+
+    mailer = _FakeMailer()
+    headers, invited = _invite(client, mailer)
+    endpoint = f"/v1/admin/users/{invited['id']}/resend-invite"
+    for uid, role in [("T-17", Role.TECHNICIAN), ("M-03", Role.MANAGER)]:
+        assert client.post(endpoint, headers={
+            "Authorization": f"Bearer {issue_token(uid, role.value)}"
+        }).status_code == 403
+    assert client.post(endpoint).status_code == 401
+    assert client.post("/v1/admin/users/missing/resend-invite", headers=headers).status_code == 404
+    for status in ["disabled", "active"]:
+        with engine.begin() as conn:
+            conn.execute(update(t.users).where(t.users.c.id == invited["id"]).values(status=status))
+        assert client.post(endpoint, headers=headers).status_code == 409
+    assert len(mailer.calls) == 1
+
+
+def test_disabled_mailer_account_is_preserved(client):
+    from services.core.platform.email import NoopEmailNotifier
+    headers, invited = _invite(client, NoopEmailNotifier())
+    assert invited["invite_email_status"] == "disabled"
+    assert invited["invite_email_sent"] is False
+    assert invited["status"] == "invited"
+    duplicate = client.post("/v1/admin/users", headers=headers, json={
+        "email": "invited@example.com", "name": "Kiran", "role": "technician",
+    })
+    assert duplicate.status_code == 409
+
+
+def test_concurrent_resend_reservations_serialize(engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from sqlalchemy import func, select
+
+    from services.core.db import tables as t
+    from services.core.workflows.auth import (
+        InvitationCooldown,
+        invite_user,
+        reserve_invitation_email,
+    )
+
+    with engine.begin() as conn:
+        seed.reset(conn)
+        account = invite_user(conn, invited_by="O-01", email="parallel@example.com",
+                              name="Parallel", role="technician")
+    barrier = Barrier(2)
+
+    def reserve():
+        barrier.wait(timeout=5)
+        try:
+            with engine.begin() as conn:
+                reserve_invitation_email(conn, user_id=account["id"], actor="O-01")
+            return "reserved"
+        except InvitationCooldown:
+            return "throttled"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: reserve(), range(2)))
+    assert sorted(results) == ["reserved", "throttled"]
+    with engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(t.audit_log).where(
+            t.audit_log.c.action == "invite_email_attempt"
+        )).scalar_one() == 1
+
+
+def test_result_audit_failure_does_not_hide_created_account(client, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from services.core.db.repo import audit
+
+    def fail_result(*args, **kwargs):
+        raise SQLAlchemyError("database temporarily unavailable")
+    monkeypatch.setattr(audit, "record", fail_result)
+    headers, invited = _invite(client, _FakeMailer())
+    assert invited["invite_email_status"] == "accepted"
+    assert client.post(f"/v1/admin/users/{invited['id']}/resend-invite",
+                       headers=headers).status_code == 429

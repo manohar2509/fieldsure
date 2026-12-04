@@ -1,14 +1,16 @@
 """Admin routes: POST /v1/admin/reset and POST /v1/admin/stress/{name}."""
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
 from services.core.app.deps import Conn, CurrentUser
 from services.core.db import seed
+from services.core.db.repo import audit, sessions
 from services.core.db.repo import auth as auth_repo
-from services.core.db.repo import sessions
 from services.core.db.repo.sessions import PgFences
 from services.core.domain.contracts import (
     ApplyDraftPatch,
@@ -20,10 +22,12 @@ from services.core.domain.contracts import (
     ToolError,
 )
 from services.core.domain.results import ApprovalDecisionRequest
-from services.core.domain.vocab import Role
-from services.core.platform.email import build_invite_login_url
+from services.core.domain.vocab import InviteEmailStatus, Role
+from services.core.platform.email import send_invitation
 from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -260,18 +264,51 @@ def invite_admin_user(body: InviteUserRequest, request: Request, user: CurrentUs
                 region=body.region,
                 notify_email=body.notify_email,
             )
+            _, attempt_id = auth_wf.reserve_invitation_email(
+                write_conn, user_id=str(created["id"]), actor=user.id
+            )
     except auth_wf.AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
-    notifier = getattr(request.app.state, "email_notifier", None)
-    if notifier is not None and created.get("email"):
-        sent = notifier.send_invite(
-            to_email=str(created["email"]),
-            name=str(created["name"]),
-            role=str(created["role"]),
-            login_url=build_invite_login_url(str(created["email"])),
-        )
-        created["invite_email_sent"] = sent
-    return created
+    outcome = _send_invitation(request, created, attempt_id, user.id)
+    return {**created, **outcome}
+
+
+def _send_invitation(
+    request: Request, account: dict[str, Any], attempt_id: str, actor: str
+) -> dict[str, Any]:
+    status = send_invitation(getattr(request.app.state, "email_notifier", None), account)
+    try:
+        with request.app.state.engine.begin() as conn:
+            audit.record(conn, attempt_id, actor, "invite_email_result", {
+                "user_id": str(account["id"]), "status": status.value,
+            })
+    except SQLAlchemyError:
+        # The durable attempt still enforces the cooldown. Do not suggest that
+        # Ops should create the already-committed account again.
+        log.warning("Invitation result audit unavailable; durable attempt was reserved")
+    return {
+        "invite_email_sent": status == InviteEmailStatus.ACCEPTED,
+        "invite_email_status": status.value,
+    }
+
+
+@router.post("/users/{user_id}/resend-invite")
+def resend_admin_invitation(user_id: str, request: Request, user: CurrentUser):
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        with engine.begin() as conn:
+            account, attempt_id = auth_wf.reserve_invitation_email(
+                conn, user_id=user_id, actor=user.id
+            )
+    except auth_wf.InvitationCooldown as exc:
+        raise HTTPException(status_code=429, detail=exc.detail,
+                            headers={"Retry-After": str(exc.retry_after)}) from None
+    except auth_wf.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+    return {"user_id": user_id, **_send_invitation(request, account, attempt_id, user.id)}
 
 
 @router.post("/users/{user_id}")
