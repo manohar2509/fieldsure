@@ -279,3 +279,110 @@ elif args[:3]==["run","services","describe"]: print("https://service.example.com
     assert "SMTP_PASSWORD" not in core["env"] and "SMTP_USER" not in core["env"]
     assert core["env"]["APP_PUBLIC_URL"] == WEB_ORIGIN
     assert core["env"]["SMTP_HOST"] == "smtp.example.com"
+
+
+# ---- background delivery: the staging Scheduler sweep ----------------------------
+
+def run_deploy(sandbox, target, mode, job_exists):
+    """Run deploy.sh with a stub gcloud; returns (result, recorded gcloud calls, worker env)."""
+    log = sandbox / "outbox.jsonl"
+    log.unlink(missing_ok=True)
+    stub = sandbox / "bin/gcloud"
+    stub.write_text('''#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+args=sys.argv[1:]
+record={"args":args}
+if "--env-vars-file" in args:
+    record["env"]=json.loads(Path(args[args.index("--env-vars-file")+1]).read_text())
+with open("''' + str(log) + '''", "a") as stream:
+    stream.write(json.dumps(record)+"\\n")
+if args[:2]==["projects","describe"]: print("123")
+elif args[:3]==["run","services","list"]: print("[]")
+elif args[:3]==["run","services","describe"]: print("https://service.example.com")
+elif args[:3]==["scheduler","jobs","describe"]: sys.exit(0 if ''' + repr(job_exists) + ''' else 1)
+''')
+    stub.chmod(0o755)
+    curl = sandbox / "bin/curl"
+    curl.write_text("#!/usr/bin/env bash\nexit 0\n")
+    curl.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SMTP_")
+           and k != "WORKER_OUTBOX_MODE"}
+    env.update(PATH=f"{sandbox / 'bin'}:{env['PATH']}")
+    if mode:
+        env["WORKER_OUTBOX_MODE"] = mode
+    result = subprocess.run([str(sandbox / "infra/gcp/deploy.sh"), target, "tag"], env=env,
+                            text=True, capture_output=True, check=False)
+    calls = ([json.loads(line) for line in log.read_text().splitlines()]
+             if log.exists() else [])
+    return result, calls
+
+
+def scheduler_calls(calls):
+    return [c["args"][1:3] for c in calls if c["args"][:1] == ["scheduler"]]
+
+
+def worker_call(calls):
+    return next(c for c in calls if c["args"][:3] == ["run", "deploy", "fieldsure-worker-staging"])
+
+
+def test_scheduler_mode_creates_the_sweep_and_keeps_the_worker_cheap(sandbox):
+    result, calls = run_deploy(sandbox, "staging", "scheduler", job_exists=False)
+    assert result.returncode == 0, result.stderr
+    worker = worker_call(calls)
+    assert worker["env"]["OUTBOX_POLLER_ENABLED"] == "false"
+    assert "TASKS_QUEUE_PATH" not in worker["env"]
+    assert worker["args"][worker["args"].index("--min-instances") + 1] == "0"
+    assert "--cpu-throttling" in worker["args"]
+    create = next(c["args"] for c in calls if c["args"][:3] == ["scheduler", "jobs", "create"])
+    assert create[3:5] == ["http", "fieldsure-outbox-sweep-staging"]
+    assert create[create.index("--uri") + 1] == "https://fieldsure-worker-staging-123.asia-south1.run.app/tasks/reconcile"
+    assert create[create.index("--schedule") + 1] == "* * * * *"
+    assert create[create.index("--oidc-service-account-email") + 1].startswith(
+        "fieldsure-tasks-invoker@")
+    assert create[create.index("--oidc-token-audience") + 1] == (
+        "https://fieldsure-worker-staging-123.asia-south1.run.app")
+
+
+def test_scheduler_mode_updates_and_resumes_an_existing_sweep(sandbox):
+    result, calls = run_deploy(sandbox, "staging", "scheduler", job_exists=True)
+    assert result.returncode == 0, result.stderr
+    assert ["jobs", "update"] in scheduler_calls(calls)
+    assert ["jobs", "resume"] in scheduler_calls(calls)
+    assert ["jobs", "create"] not in scheduler_calls(calls)
+
+
+def test_off_mode_pauses_an_existing_sweep_and_creates_nothing(sandbox):
+    result, calls = run_deploy(sandbox, "staging", None, job_exists=True)
+    assert result.returncode == 0, result.stderr
+    assert ["jobs", "pause"] in scheduler_calls(calls)
+    assert ["jobs", "create"] not in scheduler_calls(calls)
+    assert worker_call(calls)["env"]["OUTBOX_POLLER_ENABLED"] == "false"
+
+
+def test_off_mode_without_a_sweep_touches_no_scheduler_job(sandbox):
+    result, calls = run_deploy(sandbox, "staging", None, job_exists=False)
+    assert result.returncode == 0, result.stderr
+    assert scheduler_calls(calls) == [["jobs", "describe"]]
+
+
+def test_prod_never_touches_scheduler_and_refuses_scheduler_mode(sandbox):
+    result, calls = run_deploy(sandbox, "prod", None, job_exists=True)
+    assert result.returncode == 0, result.stderr
+    assert scheduler_calls(calls) == []
+    refused, calls = run_deploy(sandbox, "prod", "scheduler", job_exists=False)
+    assert refused.returncode == 1
+    assert "staging only" in refused.stderr
+    assert not any(c["args"][:2] == ["run", "deploy"] for c in calls)
+
+
+def test_submit_passes_the_outbox_mode_for_staging_only(sandbox):
+    result, args = submit(sandbox, "staging", env={"WORKER_OUTBOX_MODE": "scheduler"})
+    assert result.returncode == 0, result.stderr
+    assert args[args.index("--substitutions") + 1].endswith("|_WORKER_OUTBOX_MODE=scheduler")
+    unset, args = submit(sandbox, "staging")
+    assert "_WORKER_OUTBOX_MODE" not in args[args.index("--substitutions") + 1]
+    for target in (("prod", "build-7"), ("staging", )):
+        bad_env = {"WORKER_OUTBOX_MODE": "bogus" if target[0] == "staging" else "tasks"}
+        refused, _ = submit(sandbox, *target, env=bad_env)
+        assert refused.returncode == 1

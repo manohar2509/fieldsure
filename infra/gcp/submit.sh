@@ -33,6 +33,16 @@ for key in SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_FROM APP_PUBLIC_URL; do
   if [ -n "$value" ]; then substitutions="${substitutions}|_${key}=${value}"; fi
 done
 
+# Background delivery is opt in and staging only: prod keeps what promote.yaml says.
+outbox_mode="${WORKER_OUTBOX_MODE:-}"
+case "$outbox_mode:$target" in
+  :*) ;;
+  off:staging*|direct:staging*|tasks:staging*|scheduler:staging*)
+    substitutions="${substitutions}|_WORKER_OUTBOX_MODE=${outbox_mode}" ;;
+  *) echo "WORKER_OUTBOX_MODE must be off, direct, tasks or scheduler, and applies to staging only" >&2
+     exit 1 ;;
+esac
+
 case "$target" in
   staging) config=infra/gcp/cloudbuild.yaml ;;
   staging-fast) config=infra/gcp/cloudbuild-fast.yaml ;;

@@ -28,7 +28,13 @@ case "$outbox_mode" in
     poller_enabled=true
     worker_runtime=(--min-instances 1 --no-cpu-throttling)
     ;;
-  *) echo "WORKER_OUTBOX_MODE must be off, direct or tasks" >&2; exit 1 ;;
+  # Staging only: Cloud Scheduler calls /tasks/reconcile each minute. The worker stays at zero
+  # minimum instances with request CPU, so it costs close to nothing (docs/runbook.md).
+  scheduler)
+    if [ "$1" != staging ]; then echo "WORKER_OUTBOX_MODE=scheduler is for staging only" >&2; exit 1; fi
+    poller_enabled=false
+    ;;
+  *) echo "WORKER_OUTBOX_MODE must be off, direct, tasks or scheduler" >&2; exit 1 ;;
 esac
 
 # Writes KEY=VALUE arguments as a JSON env file (JSON is valid YAML). It splits on the first "="
@@ -118,6 +124,29 @@ gcloud run deploy "$worker" "${run_args[@]}" --image "$worker_image" \
 
 gcloud run services add-iam-policy-binding "$worker" --project "$PROJECT" --region "$REGION" \
   --member "serviceAccount:${SA_INVOKER}" --role roles/run.invoker --quiet >/dev/null
+
+# The sweep job exists only in staging. scheduler mode creates or updates it; any other mode pauses
+# a job that is already there, so redeploying with off is the way to switch delivery off.
+if [ "$1" = staging ]; then
+  sweep="fieldsure-outbox-sweep${ENV_SUFFIX}"
+  sweep_exists=false
+  gcloud scheduler jobs describe "$sweep" --project "$PROJECT" --location "$REGION" \
+    >/dev/null 2>&1 && sweep_exists=true
+  if [ "$outbox_mode" = scheduler ]; then
+    sweep_args=(--project "$PROJECT" --location "$REGION" --schedule "* * * * *"
+      --uri "${worker_url}/tasks/reconcile" --http-method POST
+      --oidc-service-account-email "$SA_INVOKER" --oidc-token-audience "$worker_url"
+      --attempt-deadline 180s --max-retry-attempts 0)
+    if [ "$sweep_exists" = true ]; then
+      gcloud scheduler jobs update http "$sweep" "${sweep_args[@]}"
+      gcloud scheduler jobs resume "$sweep" --project "$PROJECT" --location "$REGION"
+    else
+      gcloud scheduler jobs create http "$sweep" "${sweep_args[@]}"
+    fi
+  elif [ "$sweep_exists" = true ]; then
+    gcloud scheduler jobs pause "$sweep" --project "$PROJECT" --location "$REGION"
+  fi
+fi
 
 core_url="$(gcloud run services describe "$core" --project "$PROJECT" --region "$REGION" \
   --format 'value(status.url)')"
