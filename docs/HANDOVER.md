@@ -10,8 +10,11 @@
   - Latest local verification on `main`: `ruff`, `mypy`, **1,125 Python tests**, **323 Web tests** (`42` files), Web lint/typecheck, and `vite build` all passed.
 - **Voice continuity, state-aware opening & Telugu-English fix (CR22, 4 Dec 2026)**:
   - Migration `0007_work_order_turns.py` (`work_order_turns` with `seq` identity ordering), `services/core/db/repo/turns.py`, `GET /v1/jobs/{work_order_id}/turns`.
-  - `services/core/voice/socket.py`: `resume_summary` branches on `work_order.status` and `phase` (never asks to edit `completed`/`cancelled` jobs, guides `AWAITING_APPROVAL`/`APPROVED`/`AUTHORISED`/`DRAFTING` accurately), injects language-specific examples (fixing `te-en` Hindi drift), and injects the last 8 saved turns. `SocketPorts.transcript` persists finished turns fail-open.
-  - `apps/web/src/screens/Tech.tsx`: shows `completed`/`cancelled` banner and collapsible `Recent conversation` turns.
+  - `services/core/voice/socket.py`: `resume_summary` reads top-level `JobContext.status` / `draft_id` (plus `draft_summary` lines from `views.draft_view`) as well as nested `work_order.status` (never asks to edit `completed`/`cancelled` jobs, guides `AWAITING_APPROVAL`/`APPROVED`/`AUTHORISED`/`DRAFTING` accurately), injects language-specific examples (fixing `te-en` Hindi drift), and injects the last 8 saved turns. `SocketPorts.transcript` persists finished turns fail-open.
+  - `apps/web/src/screens/Tech.tsx`, `MicLevel.tsx`, `tech.css`: shows `completed`/`cancelled` banner, compact `.mic-level` status pill, and bottom `.conversation-fold` for `Recent conversation` turns.
+- **Ops & Fast Staging Deploy (`5472133`, `bf8f074`, `2d780a3`, `04f753e`, 4 Dec 2026)**:
+  - `apps/web/src/screens/Ops.tsx`: collapsed `Demo & safety checks` and `Reset demo` into `<details className="ops-fold">` for clean Ops layout while keeping demo verification accessible.
+  - `infra/gcp/cloudbuild-fast.yaml` + `make deploy-staging-fast`: fast Cloud Build staging deploy (~3m40s). Latest staging deploy ran at `c4a9e98`; commits `5472133` and `04f753e` are on `origin/main` awaiting next staging deploy.
 
 The technician consistency implementation and its docs are now integrated into
 `origin/main` under the owner's explicit request to put everything in main.
