@@ -44,7 +44,7 @@ from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import DraftKind
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
-from services.core.workflows import tools
+from services.core.workflows import tools, views
 
 
 def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
@@ -139,6 +139,22 @@ def _phase_and_version(
     )
 
 
+def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> dict[str, Any] | None:
+    """What the model may know about the current draft: kind, phase, version and the lines in
+    plain words (no money). `JobContext` carries only the id and version, so the model reads
+    the content from here. None means there is no draft (the only case where "empty" is true)."""
+    if not draft_id:
+        return None
+    view = views.draft_view(conn, actor_id, draft_id)
+    if isinstance(view, ToolError):
+        return None
+    return {
+        "draft_id": view.draft_id, "kind": view.kind, "status": view.status,
+        "phase": view.phase, "version": view.version, "notes": view.notes,
+        "lines": [{"name": ln.name, "qty": ln.qty, "unit": ln.unit} for ln in view.lines],
+    }
+
+
 def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     """The gate. Runs before every tool call and returns a reply instead of running the tool when
     the call is not legal now. It never edits a call to make it pass (non-negotiable 4)."""
@@ -180,12 +196,15 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                            draft_id=draft_id, expected_version=expected_version)
 
     async def get_job_context(expected_version: int | None = None) -> dict[str, Any]:
-        """Read this job: contract coverage, stock, spending caps and the current draft."""
+        """Read this job: coverage, stock, spending caps and the current draft with its lines."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 result = tools.get_job_context(conn, rt.actor_id, rt.work_order_id)
-                phase, _, _, draft_kind = _phase_and_version(rt, conn)
-                return _json(result, phase, draft_kind)
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                reply = _json(result, phase, draft_kind)
+                if not isinstance(result, ToolError):
+                    reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
+                return reply
 
         return await asyncio.to_thread(run)
 

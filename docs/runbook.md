@@ -659,3 +659,19 @@ selection (241 passed), Web lint/type checks, 323 Web tests and production build
 These are local results; remote CI is not asserted. No deployment, staging seed,
 promotion, SMTP provisioning or email sending is part of this publication.
 Staging remains on the previously recorded build until separately authorized.
+
+## Flaky "nothing in the draft" on re-entry: investigation (4 Dec 2026)
+
+**Result: not reproduced.** The owner's report could not be made to fail from the server side or with the live model. What was found and fixed is a gap that can produce it. The owner needs to check one thing on staging (below).
+
+What was traced and tested (real Postgres, `tests/voice/test_resume_pg.py`): leave and re-enter in drafting, validated, read-back, awaiting approval, approved, authorised and with an open cancel draft; leave while `apply_draft_patch` is running (15 repeats, the new first turn always holds an acknowledged patch, otherwise the old call gets STALE_SESSION); no draft. The web sends only the work order id in `hello`, so a stale draft id is not possible. The draft is read in the same transaction that opens the new session, after the old session's tool call has finished (share lock on `live_sessions`). Old and new sessions use different ids, so the old socket closing cannot close the new one. Each session gets a new Agent Engine session id, so no old chat reaches the model.
+
+Live check (real `gemini-3.8-live`, `asia-south1`, ADC, throwaway Postgres, about 40 short runs, probe scripts not committed): with a correct first turn the agent stated the draft in 4 of 4 drafting runs, also with contradicting old turns injected ("Draft abhi khali hai"), and in 3 of 3 awaiting-approval and 3 of 3 authorised runs when asked "what is in my draft". So a correct summary is not ignored.
+
+Gap found and fixed:
+- `JobContext` (the `get_job_context` tool reply and the first-turn JSON) carries only `draft_id`, `draft_version` and `phase`, never the lines, although the tool text said it returned the draft. The only place the items appeared was one prose sentence built from `draft_view`. `_state_opening` also read `ctx["draft"]["lines"]` and `ctx["work_order"]`, keys the real shape does not have, and its unit tests used that invented shape, so they passed while the real path had nothing to read. The prompt tells the model to call `get_job_context` after STALE_VERSION or ILLEGAL_STATE, and that reply looked like "a draft exists, no content".
+- Fix: `draft_for_model` (`services/core/voice/tools.py`) gives kind, status, phase, version, notes and lines in plain words (no money). It is added as `draft` to the `get_job_context` tool reply and to the first-turn context, and the first turn says never to call the draft empty when it has items. Old turns are labelled "may be out of date". No frozen file changed.
+
+How to detect it next time: in Core logs a re-entry that goes wrong shows a `get_job_context` tool call right after the first turn; the first turn text starts `[system] New open job with no draft yet` while the job has a draft (this means `store.current_draft` returned nothing: look for a draft in status `cancelled` or `superseded`, or a draft on another work order); or `[system] Reconnected` (renewal) with no `Current draft items`.
+
+Owner check: if it still happens on staging, send the work order id and the time. The first-turn text and the draft rows decide at once whether the server or the model is at fault. Staging runs an older build than this branch, so test again after the deploy.

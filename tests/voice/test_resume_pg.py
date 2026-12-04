@@ -1,0 +1,171 @@
+"""Leave and re-enter a job on real Postgres: what the first turn of the new session says."""
+import asyncio
+import json
+
+import pytest
+
+from services.core.db import seed
+from services.core.db.repo import sessions
+from services.core.domain.contracts import (
+    DraftLine,
+    PrepareConfirmation,
+    RequestApproval,
+    ToolError,
+    ValidateDraft,
+)
+from services.core.domain.results import ApprovalDecisionRequest
+from services.core.voice.messages import Mode
+from services.core.voice.socket import SocketPorts
+from services.core.voice.tools import LineIn, SessionRuntime, make_tools
+from services.core.workflows import approvals
+from services.core.workflows import tools as wf
+from tests.integrity.helpers import ctx, patch
+
+pytestmark = [pytest.mark.integrity, pytest.mark.asyncio]
+
+
+class Browser:
+    async def send_json(self, message):
+        pass
+
+
+@pytest.fixture()
+def rt(engine):
+    with engine.begin() as conn:
+        seed.reset(conn)
+        sessions.open_session(conn, "T-17", "s1")
+    return SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", engine.begin, sessions.PgFences)
+
+
+async def reenter(engine, reason="connect"):
+    """What a fresh socket does after the old one is gone."""
+    fresh = SessionRuntime("T-17", "WO-4412", "VRF-02", "", engine.begin, sessions.PgFences)
+    _, summary = await SocketPorts(Browser(), fresh).new_live_session(reason, Mode.LISTENING)
+    return summary
+
+
+async def make_draft(rt):
+    tools = {fn.__name__: fn for fn in make_tools(rt)}
+    patched = await tools["apply_draft_patch"](
+        0, add=[LineIn(part_id="RF-410A", qty=500, warehouse_id="V-17")])
+    assert patched["ok"]
+    return tools, patched
+
+
+async def test_drafting_reentry_names_the_parts(rt, engine):
+    await make_draft(rt)
+    summary = await reenter(engine)
+    assert "Current draft items" in summary and "RF-410A" in summary or "500" in summary
+    ctx = json.loads(summary.split("Authoritative job context: ", 1)[1])
+    assert ctx["draft_id"] and ctx["phase"] == "DRAFTING"
+
+
+async def test_validated_reentry_names_the_parts(rt, engine):
+    tools, patched = await make_draft(rt)
+    await tools["validate_draft"](patched["version"])
+    assert "Current draft items" in await reenter(engine)
+
+
+async def test_readback_reentry_names_the_parts(rt, engine):
+    tools, patched = await make_draft(rt)
+    await tools["validate_draft"](patched["version"])
+    prompt = await tools["prepare_confirmation"](patched["version"])
+    assert prompt["phase"] == "READING_BACK"
+    summary = await reenter(engine)
+    assert "Current draft items" in summary
+    assert "NEW open job" not in summary
+
+
+async def test_race_leave_during_patch_never_tells_the_model_the_draft_is_empty(rt, engine):
+    """If the old session's patch was acknowledged, the new first turn must contain it."""
+    for _ in range(15):
+        with engine.begin() as conn:
+            seed.reset(conn)
+            sessions.open_session(conn, "T-17", "s1")
+        tools = {fn.__name__: fn for fn in make_tools(rt)}
+        patch = asyncio.create_task(tools["apply_draft_patch"](
+            0, add=[LineIn(part_id="RF-410A", qty=500, warehouse_id="V-17")]))
+        summary = await reenter(engine)
+        result = await patch
+        if result["ok"]:
+            assert "Current draft items" in summary, summary[:300]
+        else:
+            assert result["code"] == "STALE_SESSION"
+
+
+# ---- the states after validate: approval, read-back, authorised, cancel draft -------------
+
+
+def _hero_until(engine, stage):
+    """The 2 kg gas plus sensor job, stopped at `stage` (awaiting, approved, readback)."""
+    with engine.begin() as conn:
+        seed.reset(conn)
+        sessions.open_session(conn, "T-17", "s1")
+        d = patch(conn, sessions.PgFences(conn), add=[
+            DraftLine(part_id="RF-410A", qty=2000, warehouse_id="V-17"),
+            DraftLine(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR")])
+        assert d.ok
+        assert wf.validate_draft(conn, "T-17", "WO-4412", ValidateDraft(
+            ctx=ctx(d.draft_id, d.version)), sessions.PgFences(conn)).needs_manager
+        assert wf.request_approval(conn, "T-17", "WO-4412", RequestApproval(
+            ctx=ctx(d.draft_id, d.version)), sessions.PgFences(conn)).ok
+        if stage == "awaiting":
+            return
+        dec = approvals.decide(conn, "M-03", d.draft_id, ApprovalDecisionRequest(
+            version=d.version, hash=d.canonical_hash, decision="approved"))
+        assert not isinstance(dec, ToolError), dec
+        if stage == "readback":
+            assert wf.prepare_confirmation(conn, "T-17", "WO-4412", PrepareConfirmation(
+                ctx=ctx(d.draft_id, d.version)), sessions.PgFences(conn)).ok
+
+
+@pytest.mark.parametrize("stage", ["awaiting", "approved", "readback"])
+async def test_every_phase_reentry_still_carries_the_draft_items(engine, stage):
+    _hero_until(engine, stage)
+    summary = await reenter(engine)
+    assert "Current draft items: 2000 g R410A" in summary or "2000" in summary.split(
+        "Authoritative")[0], summary[:700]
+
+
+async def test_open_cancel_draft_reentry_says_what_is_being_cancelled(engine):
+    from tests.voice.test_m3_cancellation_voice import _authorise_hero
+    op_id, auth_version, turn = _authorise_hero(engine)
+    rt = SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", engine.begin, sessions.PgFences,
+                        turn=turn, response_turn=turn, response_open=True)
+    rt.last_utterance = "dedh kilo"
+    made = await {f.__name__: f for f in make_tools(rt)}["propose_cancellation"](
+        expected_version=auth_version, original_operation_id=op_id,
+        expected_work_order_version=2, part_ids=["RF-410A"], quantities={"RF-410A": 1500})
+    assert made["ok"], made
+    summary = await reenter(engine)
+    head = summary.split("Authoritative job context: ")[0]
+    assert "RF-410A" in head or "R410A" in head, head
+
+
+async def test_get_job_context_tool_returns_the_draft_lines(rt):
+    tools, _ = await make_draft(rt)
+    reply = await tools["get_job_context"]()
+    assert reply["draft"]["lines"] == [{"name": "R410A refrigerant gas", "qty": 500, "unit": "g"}]
+    assert reply["draft"]["phase"] == "DRAFTING" and reply["draft"]["version"] == 1
+
+
+async def test_get_job_context_tool_says_no_draft_only_when_there_is_none(rt):
+    tools = {fn.__name__: fn for fn in make_tools(rt)}
+    assert (await tools["get_job_context"]())["draft"] is None
+
+
+async def test_first_turn_context_has_the_draft_object_and_tells_the_model_not_to_say_empty(
+        rt, engine):
+    await make_draft(rt)
+    summary = await reenter(engine)
+    ctx = json.loads(summary.split("Authoritative job context: ", 1)[1])
+    assert ctx["draft"]["lines"][0]["qty"] == 500
+    assert "never say the draft is empty" in summary
+
+
+async def test_first_turn_without_a_draft_has_no_draft_note(engine):
+    with engine.begin() as conn:
+        seed.reset(conn)
+    summary = await reenter(engine)
+    assert "never say the draft is empty" not in summary
+    assert "New open job with no draft yet" in summary

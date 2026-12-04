@@ -61,7 +61,7 @@ def test_resume_summary_te_en_uses_telugu_examples_and_includes_recent_turns():
     assert "Telugu with English technical terms" in text
     assert "Sare, valve theesesa." in text
     assert "Stock dekh raha hoon." not in text
-    assert "Recent conversation on this work order:" in text
+    assert "Earlier conversation on this work order" in text
     assert "user: 2 kg gas kavali" in text
 
 

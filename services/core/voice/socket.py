@@ -26,8 +26,13 @@ from services.core.domain.vocab import Role
 from services.core.voice import messages as m
 from services.core.voice.gateway import Gateway
 from services.core.voice.messages import Mode
-from services.core.voice.tools import SessionRuntime, make_before_tool_callback, make_tools
-from services.core.workflows import tools, views
+from services.core.voice.tools import (
+    SessionRuntime,
+    draft_for_model,
+    make_before_tool_callback,
+    make_tools,
+)
+from services.core.workflows import tools
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -174,8 +179,16 @@ def resume_summary(
         snippets = " | ".join(
             f"{t.get('speaker', 'user')}: {t.get('text', '')}" for t in recent_turns[-8:]
         )
-        history = f"Recent conversation on this work order: {snippets}. "
-    draft_note = f"Current draft items: {draft_summary}. " if draft_summary else ""
+        history = (
+            f"Earlier conversation on this work order (it may be out of date; the job context "
+            f"below is current): {snippets}. "
+        )
+    draft_note = (
+        f"Current draft items: {draft_summary}. If asked what is in the draft, answer from "
+        "these items, and never say the draft is empty. "
+        if draft_summary
+        else ""
+    )
     return (
         opening
         + language_rule
@@ -370,16 +383,13 @@ class SocketPorts:
                 if account is None:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
-                draft_summary = ""
-                draft_id = getattr(context, "draft_id", None)
-                if draft_id:
-                    dv = views.draft_view(conn, self.rt.actor_id, draft_id)
-                    if not isinstance(dv, ToolError) and dv.lines:
-                        draft_summary = ", ".join(
-                            f"{ln.qty} {ln.unit} {ln.name}" for ln in dv.lines
-                        )
+                ctx = json.loads(context.model_dump_json())
+                draft = draft_for_model(conn, self.rt.actor_id, ctx.get("draft_id"))
+                ctx["draft"] = draft
+                items = (draft or {}).get("lines", [])
+                draft_summary = ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in items)
                 return resume_summary(
-                    context.model_dump_json(),
+                    json.dumps(ctx),
                     reason,
                     account["language"],
                     recent_turns=recent,
