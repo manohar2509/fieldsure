@@ -530,10 +530,17 @@ class Run:
             return x.get("kind") == "cancel" and bool(x.get("confirmation")) and (
                 x["confirmation"]["state"] == "armed")
         d = await poll(self._draft, armed, timeout=20)
-        if not armed(d):
-            b.notes.append("the agent asked for a quantity instead of cancelling the whole line; "
-                           "the technician said cancel all")
-            await self._say_and_wait("cancel_all")
+        for nudge in ("cancel_all", "readback_again"):
+            if armed(d):
+                break
+            if d.get("kind") == "cancel":
+                nudge = "readback_again"
+                b.notes.append("a cancel draft exists but no read-back window is open; the "
+                               "technician had to ask for the read-back again")
+            else:
+                b.notes.append("the agent asked for a quantity instead of cancelling the whole "
+                               "line; the technician said cancel all")
+            await self._say_and_wait(nudge)
             d = await poll(self._draft, armed, timeout=30)
         conf = d.get("confirmation") or {}
         b.detail["cancel_window"] = conf.get("state")

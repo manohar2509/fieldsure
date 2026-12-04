@@ -40,6 +40,7 @@ LINES: dict[str, Line] = {x.id: x for x in (
     Line("confirm", AMAN, "haan confirm"),
     Line("cancel_gas", LEKHA, "क्लाइंट ने गैस मना कर दिया, गैस कैंसल करो।"),
     Line("cancel_sensor", LEKHA, "सेंसर भी कैंसल करो।"),
+    Line("readback_again", LEKHA, "फिर से पढ़कर सुनाओ।"),
     Line("cancel_all", LEKHA, "पूरा कैंसल करो।"),
 )}
 
