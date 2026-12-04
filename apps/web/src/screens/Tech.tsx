@@ -263,6 +263,25 @@ function JobScreen({
   const [details, setDetails] = useState(false);
   const model = draft.data ? toDraftModel(draft.data) : null;
   const stage = stageOf(model, !!draft.data?.confirmation);
+  // A draft kept from an earlier visit is shown at once only when it is the one the job list
+  // describes. Otherwise it is older than the server, and showing it first would flip the screen.
+  // Until the answer comes, say so instead of showing "nothing written" or an old state.
+  const trusted =
+    !!draft.data &&
+    (draft.fresh || (draft.data.version === job.draft_version && draft.data.phase === job.phase));
+  const draftLoading = !!job.draft_id && !trusted && !draft.error;
+
+  // The server closes a confirmation window by the clock and publishes nothing when it does.
+  // Ask again just after the time, so the screen follows the server instead of staying on a
+  // window that is already shut.
+  const windowEnds = draft.data?.confirmation?.expires_at;
+  useEffect(() => {
+    if (!windowEnds) return;
+    const wait = Date.parse(windowEnds) - Date.now() + 500;
+    if (!Number.isFinite(wait)) return;
+    const timer = setTimeout(reload, Math.max(wait, 500));
+    return () => clearTimeout(timer);
+  }, [windowEnds, reload]);
   const kinds = warehouseKinds(context.data);
   const operationId = draft.data ? `OP-${draft.data.draft_id}` : null;
   const receipt = useResource(
@@ -286,7 +305,12 @@ function JobScreen({
     state.modelSpeaking,
   );
 
-  const rejected = model?.phase === "DRAFTING" && model.lastDecision === "rejected";
+  // A no counts for the version it answered. After a correction the banner goes.
+  const rejected =
+    model?.phase === "DRAFTING" &&
+    !!draft.data?.approvals.some(
+      (a) => a.decision === "rejected" && !a.superseded && a.version === draft.data?.version,
+    );
   const needsTap = state.tapReason !== null && !!model;
   const voiceProblem =
     state.errorCode !== null && !state.reconnecting && !state.gaveUp
@@ -343,7 +367,13 @@ function JobScreen({
         </p>
       )}
 
-      {stage === "decide" && draft.data && (
+      {draftLoading && (
+        <p className="banner" role="status">
+          {copy.restoring}
+        </p>
+      )}
+
+      {!draftLoading && stage === "decide" && draft.data && (
         <ReadbackCard
           key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}
           draft={draft.data}
@@ -354,7 +384,7 @@ function JobScreen({
         />
       )}
 
-      {stage === "saved" && model && (
+      {!draftLoading && stage === "saved" && model && (
         <SavedView
           draft={model}
           context={context.data}
@@ -368,14 +398,14 @@ function JobScreen({
         />
       )}
 
-      {stage === "waiting" && model && (
+      {!draftLoading && stage === "waiting" && model && (
         <>
           <WaitingView draft={model} copy={copy} />
           <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
         </>
       )}
 
-      {stage === "approved" && (
+      {!draftLoading && stage === "approved" && (
         <>
           <div className="tech-scroll">
             <h2 aria-live="polite">{copy.managerYes}</h2>
@@ -385,7 +415,7 @@ function JobScreen({
         </>
       )}
 
-      {(stage === "basket" || stage === "ready") && (
+      {!draftLoading && (stage === "basket" || stage === "ready") && (
         <>
           <div className="tech-scroll">
             {rejected && (
