@@ -54,6 +54,13 @@ server.on("connection", (socket: WebSocket) => {
 
   function reply() {
     heard = 0;
+    // Explicit development scenario; no speech recognition is claimed by this fake.
+    const control = process.env.VOICE_SESSION_CONTROL;
+    if (control === "pause" || control === "end") {
+      stopSpeaking();
+      say({ type: "session_control", action: control });
+      return;
+    }
     say({ type: "transcript", role: "user", text: "do pressure sensor badlo", finished: true });
     say({
       type: "transcript",

@@ -339,3 +339,14 @@ describe("VoiceSession", () => {
     expect(micLevel.get()).toBe(0);
   });
 });
+
+it("releases the microphone and playback on server pause", async () => {
+  const { socket, engine, actions } = await setup();
+  socket.receive('{"type":"session_control","action":"pause"}');
+  expect(engine.stop).toHaveBeenCalled();
+  expect(socket.close).toHaveBeenCalled();
+  expect(actions).toContainEqual({
+    type: "server",
+    message: { type: "session_control", action: "pause" },
+  });
+});

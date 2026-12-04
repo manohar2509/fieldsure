@@ -9,6 +9,8 @@ import { ActionBar } from "./tech/ActionBar";
 export const TAP_MS = 350;
 
 export function voiceStatus(voice: VoiceHandle, copy: Copy): string {
+  if (voice.state.sessionControl)
+    return voice.state.sessionControl === "pause" ? copy.paused : copy.ended;
   return copy.connection[micKey(voice.state)];
 }
 

@@ -6,6 +6,13 @@
 
 export type Lang = "en" | "hi-en" | "te-en";
 
+export const LANGUAGE_LABELS = {
+  "hi-en": "हिन्दी + English",
+  "te-en": "తెలుగు + English",
+  en: "English",
+};
+export const LANGUAGE_TAGS = { "hi-en": "hi", "te-en": "te", en: "en" };
+
 export const LANGUAGES: readonly Lang[] = ["hi-en", "te-en", "en"];
 
 export function asLang(value: string | null | undefined): Lang {
@@ -136,8 +143,8 @@ const en = {
   // Menu
   menu: "Menu",
   language: "Language",
-  languageName: { "hi-en": "Hindi + English", "te-en": "Telugu + English", en: "English" },
-  noisyPlace: "Noisy place (hold to talk)",
+  languageName: LANGUAGE_LABELS,
+  noisyPlace: "Noisy place (headset recommended)",
   sound: "Sounds",
   vibration: "Vibration",
   brightSun: "Bright sun",
@@ -146,6 +153,20 @@ const en = {
   signOutYes: "Sign out",
   keep: "Stay",
   close: "Close",
+  profile: "Profile",
+  settings: "Language and device settings",
+  technician: "Technician",
+  savingLanguage: "Saving language…",
+  savedLanguage: "Language saved",
+  languageFailed: "Language could not be saved. Choose it again to retry.",
+  languageRenew: "Changing language stops voice and opens a fresh session if it was active.",
+  microphoneMode: "Microphone mode",
+  handsFree: "Hands-free listening",
+  pushToTalk: "Push to talk",
+  handsFreeHint:
+    "Start once before working. Keep this page open. Say “pause listening” or “end voice session”. After pausing, tap Start to listen again.",
+  paused: "Listening paused. Microphone off. Tap Start to resume.",
+  ended: "Voice session ended. Your draft is kept.",
   // First run
   welcome: (name: string) => `Hello ${name}`,
   chooseLanguage: "Choose your language",
@@ -226,6 +247,20 @@ const en = {
 export type Copy = typeof en;
 
 const hiEn: Copy = {
+  profile: "Profile",
+  settings: "Language and device settings",
+  technician: "Technician",
+  savingLanguage: "Bhasha save ho rahi hai…",
+  savedLanguage: "Bhasha save ho gayi",
+  languageFailed: "Bhasha save nahi hui. Dobara chuniye.",
+  languageRenew: "Bhasha badalne par voice rukegi aur naya session khulega.",
+  microphoneMode: "Mic ka mode",
+  handsFree: "Bina dabaye sunna",
+  pushToTalk: "Dabake bolo",
+  handsFreeHint:
+    "Kaam se pehle ek baar shuru karein. Page khula rakhein. Bolein: “sunna band karo” ya “voice session band karo”. Pause ke baad shuru dabayein.",
+  paused: "Sunna ruk gaya. Mic band hai. Shuru dabayein.",
+  ended: "Voice session band hai. Draft safe hai.",
   appName: "FieldSure",
   greeting: (name) => `Namaste ${name}`,
   homeTitle: "Aaj ka kaam",
@@ -338,8 +373,8 @@ const hiEn: Copy = {
   liveUpdatesOff: "Live update band hai. Phir koshish ho rahi hai.",
   menu: "Menu",
   language: "Bhasha",
-  languageName: { "hi-en": "Hindi + English", "te-en": "Telugu + English", en: "English" },
-  noisyPlace: "Shor wali jagah (dabake bolo)",
+  languageName: LANGUAGE_LABELS,
+  noisyPlace: "Shor wali jagah",
   sound: "Awaaz",
   vibration: "Vibration",
   brightSun: "Tez dhoop",
@@ -422,6 +457,20 @@ const hiEn: Copy = {
 };
 
 const teEn: Copy = {
+  profile: "Profile",
+  settings: "Bhasha mariyu phone settings",
+  technician: "Technician",
+  savingLanguage: "Bhasha save avutondi…",
+  savedLanguage: "Bhasha save ayyindi",
+  languageFailed: "Bhasha save avvaledu. Malli enchukondi.",
+  languageRenew: "Bhasha maaristhe voice aagi kotta session modalavutundi.",
+  microphoneMode: "Mic mode",
+  handsFree: "Dabakunda vinadam",
+  pushToTalk: "Dabbi maatladandi",
+  handsFreeHint:
+    "Pani mundu okasari start cheyyandi. Page terichi unchandi. “vinadam aapu” leda “voice session aapey” ani cheppandi. Pause taruvatha start nokkandi.",
+  paused: "Vinadam aagindi. Mic off. Malli start nokkandi.",
+  ended: "Voice session mugisindi. Draft safe ga undi.",
   appName: "FieldSure",
   greeting: (name) => `Namaskaram ${name}`,
   homeTitle: "Ee roju pani",
@@ -534,8 +583,8 @@ const teEn: Copy = {
   liveUpdatesOff: "Live update aagindi. Malli prayatnisthunnam.",
   menu: "Menu",
   language: "Bhasha",
-  languageName: { "hi-en": "Hindi + English", "te-en": "Telugu + English", en: "English" },
-  noisyPlace: "Gola unna chota (nokki cheppandi)",
+  languageName: LANGUAGE_LABELS,
+  noisyPlace: "Gola unna chota",
   sound: "Sound",
   vibration: "Vibration",
   brightSun: "Gattiga endha",

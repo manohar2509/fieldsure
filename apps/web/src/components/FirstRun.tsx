@@ -1,15 +1,8 @@
 import { useState } from "react";
-import { LANGUAGES, type Copy, type Lang } from "../core/copy";
+import { LANGUAGES, LANGUAGE_LABELS, LANGUAGE_TAGS, type Copy, type Lang } from "../core/copy";
 import { ActionBar } from "./tech/ActionBar";
 
 type Step = "language" | "mic" | "micRefused" | "practice";
-
-// What the language buttons say, in their own script.
-const OWN_SCRIPT: Record<Lang, { text: string; lang: string }> = {
-  "hi-en": { text: "हिन्दी + English", lang: "hi" },
-  "te-en": { text: "తెలుగు + English", lang: "te" },
-  en: { text: "English", lang: "en" },
-};
 
 async function askForMicrophone(): Promise<boolean> {
   try {
@@ -29,15 +22,15 @@ export function FirstRun({
   copy,
   onLanguage,
   onDone,
-  onSignOut,
 }: {
   name: string;
   copy: Copy;
-  onLanguage(language: Lang): void;
+  onLanguage(language: Lang): void | Promise<void>;
   onDone(): void;
-  onSignOut?(): void;
 }) {
   const [step, setStep] = useState<Step>("language");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
   const [practice, setPractice] = useState<0 | 1 | 2>(0);
 
   async function allow() {
@@ -57,16 +50,27 @@ export function FirstRun({
                   key={lang}
                   type="button"
                   className="primary"
-                  lang={OWN_SCRIPT[lang].lang}
-                  onClick={() => {
-                    onLanguage(lang);
-                    setStep("mic");
+                  lang={LANGUAGE_TAGS[lang]}
+                  disabled={saving}
+                  onClick={async () => {
+                    setSaving(true);
+                    setError(false);
+                    try {
+                      await onLanguage(lang);
+                      setStep("mic");
+                    } catch {
+                      setError(true);
+                    } finally {
+                      setSaving(false);
+                    }
                   }}
                 >
-                  {OWN_SCRIPT[lang].text}
+                  {LANGUAGE_LABELS[lang]}
                 </button>
               ))}
             </div>
+            {saving && <p role="status">{copy.savingLanguage}</p>}
+            {error && <p role="alert">{copy.languageFailed}</p>}
           </>
         )}
         {step === "mic" && (
@@ -146,11 +150,6 @@ export function FirstRun({
               </button>
             )}
           </>
-        )}
-        {onSignOut && (
-          <button type="button" onClick={onSignOut}>
-            {copy.signOut}
-          </button>
         )}
       </ActionBar>
     </>

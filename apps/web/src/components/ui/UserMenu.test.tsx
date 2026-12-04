@@ -10,7 +10,7 @@ describe("UserMenu", () => {
     const onSignOut = vi.fn();
     render(<UserMenu name="Priya Rao" roleLabel="Manager" onSignOut={onSignOut} />);
     expect(screen.queryByRole("menuitem", { name: "Sign out" })).not.toBeInTheDocument();
-    const trigger = screen.getByRole("button", { name: "Priya Rao, Manager" });
+    const trigger = screen.getByRole("button", { name: "Profile: Priya Rao, Manager" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");

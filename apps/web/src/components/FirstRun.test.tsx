@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyFor } from "../core/copy";
@@ -34,16 +34,24 @@ const view = (over: Partial<Parameters<typeof FirstRun>[0]> = {}) => {
 };
 
 describe("FirstRun", () => {
-  it("lets the person sign out on every step, before anything is chosen", async () => {
-    const onSignOut = vi.fn();
-    view({ onSignOut });
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(onSignOut).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows no sign out when the screen cannot sign out", () => {
-    view();
-    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  it("waits for saving and keeps a failed language selection retryable", async () => {
+    let reject!: (reason?: unknown) => void;
+    const save = vi.fn(
+      () =>
+        new Promise<void>((_resolve, no) => {
+          reject = no;
+        }),
+    );
+    view({ onLanguage: save });
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Saving language");
+    expect(screen.getByRole("button", { name: "English" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "TURN ON MIC" })).not.toBeInTheDocument();
+    await act(async () => reject(new Error("network")));
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be saved");
+    save.mockImplementationOnce(async () => undefined);
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
   });
 
   it("offers the three languages in their own script and sets the one chosen", async () => {

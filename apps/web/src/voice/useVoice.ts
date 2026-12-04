@@ -26,6 +26,7 @@ export interface VoiceHandle {
   active: boolean;
   start(workOrderId: string): void;
   stop(): void;
+  refreshAfter(update: () => Promise<void>): Promise<void>;
   pttDown(): void;
   pttUp(): void;
   setMode(mode: "listening" | "ptt"): void;
@@ -38,12 +39,17 @@ export function useVoice(): VoiceHandle {
   const job = useRef<string | null>(null);
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const visibilityListener = useRef<(() => void) | null>(null);
   const wanted = useRef(false);
+  const generation = useRef(0);
   const dead = useRef(false);
 
   const clearTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    if (visibilityListener.current)
+      document.removeEventListener("visibilitychange", visibilityListener.current);
+    visibilityListener.current = null;
   }, []);
 
   const connectRef = useRef<() => void>(() => undefined);
@@ -63,8 +69,10 @@ export function useVoice(): VoiceHandle {
       if (document.visibilityState === "hidden") {
         const onVisible = () => {
           document.removeEventListener("visibilitychange", onVisible);
+          visibilityListener.current = null;
           run();
         };
+        visibilityListener.current = onVisible;
         document.addEventListener("visibilitychange", onVisible);
         return;
       }
@@ -78,11 +86,21 @@ export function useVoice(): VoiceHandle {
     controller.current?.stop();
     const next = services.createVoice(job.current, (action: VoiceAction) => {
       if (dead.current || controller.current !== next) return;
+      if (action.type === "server" && action.message.type === "session_control") {
+        wanted.current = false;
+        generation.current += 1;
+        clearTimer();
+        next.stop();
+        controller.current = null;
+        dispatch(action);
+        return;
+      }
       dispatch(action);
       if (action.type === "open") {
         attempt.current = 0;
-        if (getPrefs().noisyPlace) next.setMode("ptt");
       }
+      if (action.type === "closed" && action.code && NO_RETRY.includes(action.code))
+        wanted.current = false;
       if (
         action.type === "closed" &&
         wanted.current &&
@@ -91,14 +109,16 @@ export function useVoice(): VoiceHandle {
         schedule();
     });
     controller.current = next;
+    next.setMode(getPrefs().micMode);
     void next.start();
-  }, [services, schedule]);
+  }, [services, schedule, clearTimer]);
 
   useEffect(() => {
     connectRef.current = connect;
   }, [connect]);
 
   const stop = useCallback(() => {
+    generation.current += 1;
     wanted.current = false;
     attempt.current = 0;
     clearTimer();
@@ -109,6 +129,7 @@ export function useVoice(): VoiceHandle {
 
   const start = useCallback(
     (workOrderId: string) => {
+      generation.current += 1;
       clearTimer();
       job.current = workOrderId;
       wanted.current = true;
@@ -133,6 +154,13 @@ export function useVoice(): VoiceHandle {
     active: state.reconnecting || state.connection === "connecting" || state.connection === "open",
     start,
     stop,
+    refreshAfter: async (update) => {
+      const resumeJob = wanted.current ? job.current : null;
+      stop();
+      const before = generation.current;
+      await update();
+      if (!dead.current && generation.current === before && resumeJob) start(resumeJob);
+    },
     pttDown: () => controller.current?.pttDown(),
     pttUp: () => controller.current?.pttUp(),
     setMode: (mode) => controller.current?.setMode(mode),

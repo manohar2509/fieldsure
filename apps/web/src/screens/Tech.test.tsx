@@ -382,7 +382,7 @@ describe("Tech voice", () => {
   });
 
   it("holds to talk in a noisy place with one ptt_start and one ptt_stop", async () => {
-    localStorage.setItem("fieldsure.prefs", JSON.stringify({ noisyPlace: true }));
+    localStorage.setItem("fieldsure.prefs", JSON.stringify({ noisyPlace: true, micMode: "ptt" }));
     resetPrefsCache();
     const fake = fakes();
     renderWith(fake, <Tech />);
@@ -415,16 +415,19 @@ describe("Tech voice", () => {
     expect(await screen.findByRole("button", { name: "HOLD AND SPEAK" })).toBeInTheDocument();
   });
 
-  it("moves a running session to push to talk when the noisy switch is turned on", async () => {
+  it("changes mode only when the technician selects push to talk", async () => {
     const fake = fakes();
     renderWith(fake, <Tech user={ravi()} />);
     await startJob(fake);
     fake.voiceDispatch({ type: "open" });
-    await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+    await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
     await userEvent.click(screen.getByRole("switch", { name: /Noisy place/ }));
-    expect(fake.voice.setMode).toHaveBeenCalledWith("ptt");
+    expect(fake.voice.setMode).not.toHaveBeenCalledWith("ptt");
+    await userEvent.click(screen.getByRole("button", { name: "Push to talk" }));
+    expect(fake.voice.setMode).toHaveBeenLastCalledWith("ptt");
     expect(JSON.parse(localStorage.getItem("fieldsure.prefs") ?? "{}").noisyPlace).toBe(true);
-    await userEvent.click(screen.getByRole("switch", { name: /Noisy place/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Hands-free listening" }));
     expect(fake.voice.setMode).toHaveBeenLastCalledWith("listening");
   });
 
@@ -522,8 +525,9 @@ describe("Tech languages and menu", () => {
     const onUserUpdated = vi.fn();
     fake.api.updatePreferences = vi.fn().mockResolvedValue(ravi({ language: "hi-en" }));
     renderWith(fake, <Tech user={ravi()} onUserUpdated={onUserUpdated} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
-    await userEvent.click(screen.getByRole("button", { name: "Hindi + English" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "हिन्दी + English" }));
     expect(fake.api.updatePreferences).toHaveBeenCalledWith({ language: "hi-en" });
     expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ language: "hi-en" }));
   });
@@ -531,7 +535,8 @@ describe("Tech languages and menu", () => {
   it("asks before signing out", async () => {
     const onSignOut = vi.fn();
     renderWith(fakes(), <Tech user={ravi()} onSignOut={onSignOut} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(onSignOut).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Stay" }));
@@ -545,8 +550,11 @@ describe("Tech languages and menu", () => {
 
   it("closes the menu with Escape", async () => {
     renderWith(fakes(), <Tech user={ravi()} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Menu" }));
-    expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+    expect(
+      screen.getByRole("dialog", { name: "Language and device settings" }),
+    ).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

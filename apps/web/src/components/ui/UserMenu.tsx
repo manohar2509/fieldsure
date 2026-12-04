@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { copyFor, type Copy } from "../../core/copy";
 import { Icon } from "./Icon";
 
 function initials(name: string): string {
@@ -14,17 +15,29 @@ export function UserMenu({
   name,
   roleLabel,
   onSignOut,
+  copy = copyFor("en"),
+  languageLabel,
+  onSettings,
 }: {
   name: string;
   roleLabel: string;
   onSignOut(): void;
+  copy?: Copy;
+  languageLabel?: string;
+  onSettings?(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    popup.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
     };
     const onDown = (event: MouseEvent) => {
       if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
@@ -40,9 +53,10 @@ export function UserMenu({
     <div className="user-menu" ref={box}>
       <button
         type="button"
+        ref={trigger}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${name}, ${roleLabel}`}
+        aria-label={`${copy.profile}: ${name}, ${roleLabel}`}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="avatar" aria-hidden="true">
@@ -52,13 +66,46 @@ export function UserMenu({
         <Icon name="down" size={16} />
       </button>
       {open && (
-        <div className="menu-pop" role="menu">
+        <div
+          className="menu-pop"
+          role="menu"
+          ref={popup}
+          onKeyDown={(event) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            const items = Array.from(
+              popup.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+            );
+            if (!items.length) return;
+            event.preventDefault();
+            const current = items.indexOf(document.activeElement as HTMLButtonElement);
+            const index =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? items.length - 1
+                  : (current + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+            items[index]?.focus();
+          }}
+        >
           <div className="who">
             <strong>{name}</strong>
             <span className="role-badge">{roleLabel}</span>
           </div>
+          {languageLabel && <p>{languageLabel}</p>}
+          {onSettings && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onSettings();
+              }}
+            >
+              {copy.settings}
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={onSignOut}>
-            Sign out
+            {copy.signOut}
           </button>
         </div>
       )}

@@ -19,6 +19,7 @@ export type ClientMessage =
   | { type: "set_mode"; mode: VoiceMode };
 
 export type ServerMessage =
+  | { type: "session_control"; action: "pause" | "end" }
   | { type: "playback"; id: string }
   | { type: "mode"; mode: VoiceMode }
   | { type: "flush" }
@@ -26,7 +27,15 @@ export type ServerMessage =
   | { type: "transcript"; role: "user" | "model"; text: string; finished: boolean }
   | { type: "error"; code: string; message: string };
 
-const SERVER_TYPES = ["mode", "flush", "playback", "show_tap", "transcript", "error"];
+const SERVER_TYPES = [
+  "session_control",
+  "mode",
+  "flush",
+  "playback",
+  "show_tap",
+  "transcript",
+  "error",
+];
 const CLIENT_TYPES = [
   "hello",
   "ptt_start",
@@ -57,6 +66,8 @@ export function parseServerMessage(text: string): ServerMessage | null {
     parsed?.type === "playback" &&
     (typeof parsed.id !== "string" || !parsed.id || parsed.id.length > 128)
   )
+    return null;
+  if (parsed?.type === "session_control" && parsed.action !== "pause" && parsed.action !== "end")
     return null;
   return parsed;
 }

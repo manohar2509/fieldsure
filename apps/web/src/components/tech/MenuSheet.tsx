@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LANGUAGES, type Copy, type Lang } from "../../core/copy";
+import { LANGUAGES, LANGUAGE_TAGS, type Copy, type Lang } from "../../core/copy";
 import { setPrefs, type Prefs } from "../../core/prefs";
 import { Sheet } from "../ui/Sheet";
 
@@ -40,13 +40,15 @@ export function MenuSheet({
   language: Lang;
   prefs: Prefs;
   canChangeLanguage: boolean;
-  onLanguage(language: Lang): void;
+  onLanguage(language: Lang): Promise<void>;
   onSignOut?(): void;
   onClose(): void;
 }) {
+  const [saving, setSaving] = useState(false);
+  const [outcome, setOutcome] = useState<"saved" | "failed" | null>(null);
   const [asking, setAsking] = useState(false);
   return (
-    <Sheet title={copy.menu} closeLabel={copy.close} onClose={onClose}>
+    <Sheet title={copy.settings} closeLabel={copy.close} onClose={onClose}>
       {canChangeLanguage && (
         <fieldset>
           <legend>{copy.language}</legend>
@@ -57,14 +59,51 @@ export function MenuSheet({
                 type="button"
                 className={lang === language ? "primary-choice" : undefined}
                 aria-pressed={lang === language}
-                onClick={() => onLanguage(lang)}
+                lang={LANGUAGE_TAGS[lang]}
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  setOutcome(null);
+                  try {
+                    await onLanguage(lang);
+                    setOutcome("saved");
+                  } catch {
+                    setOutcome("failed");
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
               >
                 {copy.languageName[lang]}
               </button>
             ))}
           </div>
+          <p className="muted">{copy.languageRenew}</p>
+          {saving && <p role="status">{copy.savingLanguage}</p>}
+          {outcome === "saved" && <p role="status">{copy.savedLanguage}</p>}
+          {outcome === "failed" && <p role="alert">{copy.languageFailed}</p>}
         </fieldset>
       )}
+      <fieldset>
+        <legend>{copy.microphoneMode}</legend>
+        <div className="choice-row">
+          <button
+            type="button"
+            aria-pressed={prefs.micMode === "listening"}
+            onClick={() => setPrefs({ micMode: "listening" })}
+          >
+            {copy.handsFree}
+          </button>
+          <button
+            type="button"
+            aria-pressed={prefs.micMode === "ptt"}
+            onClick={() => setPrefs({ micMode: "ptt" })}
+          >
+            {copy.pushToTalk}
+          </button>
+        </div>
+        <p className="muted">{copy.handsFreeHint}</p>
+      </fieldset>
       <Switch
         label={copy.noisyPlace}
         checked={prefs.noisyPlace}

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,7 @@ describe("App", () => {
             ),
           );
         }
+        if (url === "/v1/auth/logout") return new Promise(() => {});
         if (url === "/v1/events") return new Promise(() => {});
         if (url === "/v1/jobs") {
           return Promise.resolve(
@@ -100,6 +101,10 @@ describe("App", () => {
     expect(screen.queryByRole("navigation", { name: "Screens" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Namaste Ravi")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByText("Sign in to FieldSure")).toBeInTheDocument();
+    expect(screen.queryByText("Namaste Ravi")).not.toBeInTheDocument();
   });
 
   it("restores ops session on reload and isolates ops from manager screen", async () => {
@@ -182,6 +187,6 @@ describe("App", () => {
       </MemoryRouter>,
     );
     await screen.findByText("Namaste Ravi");
-    expect(document.documentElement.lang).toBe("hi-Latn");
+    await waitFor(() => expect(document.documentElement.lang).toBe("hi-Latn"));
   });
 });

@@ -450,3 +450,33 @@ button.job-card:hover:not(:disabled) {
   padding: 0 var(--s-2);
   font-size: var(--fs-md);
 }
+
+.tech-account-header {
+  flex: none;
+  background: var(--card);
+  padding-top: max(10px, env(safe-area-inset-top));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: var(--border) solid var(--line-soft);
+  position: relative;
+  z-index: 20;
+}
+.tech-account-header .user-name {
+  max-width: min(35vw, 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tech-account-header .menu-pop {
+  max-width: calc(100vw - 32px);
+}
+
+.tech-account-header + .tech-header {
+  padding-top: var(--s-2);
+}
+.tech-account-header .menu-pop .who {
+  overflow-wrap: anywhere;
+}

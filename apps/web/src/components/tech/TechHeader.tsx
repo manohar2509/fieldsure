@@ -17,8 +17,8 @@ export function TechHeader({
   statusOn?: boolean;
   backLabel?: string;
   onBack?(): void;
-  menuLabel: string;
-  onMenu(): void;
+  menuLabel?: string;
+  onMenu?(): void;
 }): ReactNode {
   return (
     <header className="tech-header">
@@ -36,9 +36,11 @@ export function TechHeader({
           </p>
         )}
       </div>
-      <button type="button" className="icon" aria-label={menuLabel} onClick={onMenu}>
-        <Icon name="menu" />
-      </button>
+      {onMenu && (
+        <button type="button" className="icon" aria-label={menuLabel} onClick={onMenu}>
+          <Icon name="menu" />
+        </button>
+      )}
     </header>
   );
 }

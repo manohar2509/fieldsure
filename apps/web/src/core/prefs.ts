@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 
 export interface Prefs {
+  micMode: "listening" | "ptt";
   sound: boolean;
   vibration: boolean;
   noisyPlace: boolean;
@@ -11,6 +12,7 @@ export interface Prefs {
 }
 
 export const DEFAULT_PREFS: Prefs = {
+  micMode: "listening",
   sound: true,
   vibration: true,
   noisyPlace: false,
@@ -27,6 +29,7 @@ function read(): Prefs {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<Prefs>;
       return {
+        micMode: parsed.micMode === "ptt" ? "ptt" : "listening",
         sound: parsed.sound ?? DEFAULT_PREFS.sound,
         vibration: parsed.vibration ?? DEFAULT_PREFS.vibration,
         noisyPlace: parsed.noisyPlace ?? DEFAULT_PREFS.noisyPlace,

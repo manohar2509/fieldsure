@@ -34,3 +34,15 @@ describe("voice protocol", () => {
     expect(parseServerMessage('{"type":"ptt_start"}')).toBeNull();
   });
 });
+
+it("accepts only the reviewed session control actions", () => {
+  expect(parseServerMessage('{"type":"session_control","action":"pause"}')).toEqual({
+    type: "session_control",
+    action: "pause",
+  });
+  expect(parseServerMessage('{"type":"session_control","action":"end"}')).toEqual({
+    type: "session_control",
+    action: "end",
+  });
+  expect(parseServerMessage('{"type":"session_control","action":"cancel"}')).toBeNull();
+});

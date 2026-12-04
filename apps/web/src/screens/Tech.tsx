@@ -4,6 +4,7 @@ import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { Basket } from "../components/tech/Basket";
+import { UserMenu } from "../components/ui/UserMenu";
 import { Icon } from "../components/ui/Icon";
 import { SavedView } from "../components/tech/SavedView";
 import { TechHeader } from "../components/tech/TechHeader";
@@ -55,6 +56,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   const [refresh, reload] = useReducer((n: number) => n + 1, 0);
   const jobs = useJobs(tick + refresh);
   const voice = useVoice();
+  const [languageSaving, setLanguageSaving] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [autoOpened, setAutoOpened] = useState(false);
@@ -62,13 +64,13 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
 
   useWakeLock(voice.active);
 
-  // The mic mode follows the noisy place switch while a session is open.
-  const lastNoisy = useRef(prefs.noisyPlace);
+  // Noise and interaction mode are independent device choices.
+  const lastMode = useRef(prefs.micMode);
   useEffect(() => {
-    if (lastNoisy.current === prefs.noisyPlace) return;
-    lastNoisy.current = prefs.noisyPlace;
-    if (voice.state.connection === "open") voice.setMode(prefs.noisyPlace ? "ptt" : "listening");
-  }, [prefs.noisyPlace, voice]);
+    if (lastMode.current === prefs.micMode) return;
+    lastMode.current = prefs.micMode;
+    if (voice.state.connection === "open") voice.setMode(prefs.micMode);
+  }, [prefs.micMode, voice]);
 
   // One open job that needs the technician (a decision, an answer) opens by itself, once.
   const list = jobs.data;
@@ -93,9 +95,37 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
     setChosen(null);
   }
 
-  function changeLanguage(language: Lang) {
-    void api?.updatePreferences?.({ language }).then((updated) => onUserUpdated?.(updated));
+  async function changeLanguage(language: Lang) {
+    if (!api?.updatePreferences) throw new Error("Preferences unavailable");
+    setLanguageSaving(true);
+    try {
+      await voice.refreshAfter(async () => {
+        const updated = await api.updatePreferences!({ language });
+        onUserUpdated?.(updated);
+      });
+    } finally {
+      setLanguageSaving(false);
+    }
   }
+
+  function signOut() {
+    voice.stop();
+    onSignOut?.();
+  }
+
+  const profileHeader = user && (
+    <header className="tech-account-header">
+      <strong>FieldSure</strong>
+      <UserMenu
+        name={user.name}
+        roleLabel={copy.technician}
+        copy={copy}
+        languageLabel={copy.languageName[lang]}
+        onSettings={() => setMenu(true)}
+        onSignOut={signOut}
+      />
+    </header>
+  );
 
   const menuSheet = menu && (
     <MenuSheet
@@ -104,7 +134,7 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
       prefs={prefs}
       canChangeLanguage={!!user && !!api?.updatePreferences}
       onLanguage={changeLanguage}
-      onSignOut={onSignOut}
+      onSignOut={signOut}
       onClose={() => setMenu(false)}
     />
   );
@@ -112,22 +142,24 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   if (!welcomed && user) {
     return (
       <main className="tech density-comfortable">
+        {profileHeader}
         <FirstRun
           name={user.name}
           copy={copy}
           onLanguage={changeLanguage}
-          onSignOut={onSignOut}
           onDone={() => {
             markFirstRunDone(user.id);
             setWelcomed(true);
           }}
         />
+        {menuSheet}
       </main>
     );
   }
 
   return (
     <main className="tech density-comfortable">
+      {profileHeader}
       {job ? (
         <JobScreen
           key={job.work_order_id}
@@ -135,16 +167,17 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
           voice={voice}
           tick={tick + refresh}
           live={status === "open"}
+          confirmAllowed={!languageSaving}
           reload={reload}
           onBack={back}
-          onMenu={() => setMenu(true)}
+          onMenu={user ? undefined : () => setMenu(true)}
         />
       ) : (
         <>
           <TechHeader
             title={user ? copy.greeting(user.name) : copy.appName}
             menuLabel={copy.menu}
-            onMenu={() => setMenu(true)}
+            onMenu={user ? undefined : () => setMenu(true)}
           />
           {jobs.error && (
             <p className="error" role="alert">
@@ -175,6 +208,7 @@ function JobScreen({
   voice,
   tick,
   live,
+  confirmAllowed,
   reload,
   onBack,
   onMenu,
@@ -183,9 +217,10 @@ function JobScreen({
   voice: VoiceHandle;
   tick: number;
   live: boolean;
+  confirmAllowed: boolean;
   reload(): void;
   onBack(): void;
-  onMenu(): void;
+  onMenu?(): void;
 }) {
   const services = useServices();
   const copy = useCopy();
@@ -273,7 +308,7 @@ function JobScreen({
         <ReadbackCard
           key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}
           draft={draft.data}
-          connected={live && !draft.error}
+          connected={live && confirmAllowed && !draft.error}
           context={context.data}
           onConfirmed={reload}
           onTick={() => cues.play("tick", { speaking: state.modelSpeaking })}

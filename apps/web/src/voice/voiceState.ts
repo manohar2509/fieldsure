@@ -10,6 +10,7 @@ export interface TranscriptLine {
 }
 
 export interface VoiceState {
+  sessionControl: "pause" | "end" | null;
   connection: "idle" | "connecting" | "open" | "closed";
   mode: VoiceMode;
   pttHeld: boolean;
@@ -28,6 +29,7 @@ export interface VoiceState {
 export type ErrorKind = MicKind | "network" | "server";
 
 export const initialVoiceState: VoiceState = {
+  sessionControl: null,
   connection: "idle",
   mode: "listening",
   pttHeld: false,
@@ -83,6 +85,8 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
       return {
         ...state,
         connection: "closed",
+        reconnecting: false,
+        gaveUp: false,
         pttHeld: false,
         modelSpeaking: false,
         error: action.error ?? state.error,
@@ -101,6 +105,17 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
     case "server": {
       const message = action.message;
       switch (message.type) {
+        case "session_control":
+          return {
+            ...state,
+            connection: "closed",
+            sessionControl: message.action,
+            reconnecting: false,
+            gaveUp: false,
+            pttHeld: false,
+            modelSpeaking: false,
+            tapReason: null,
+          };
         case "playback":
           return {
             ...state,

@@ -63,12 +63,14 @@ export function App() {
   }, [signedInLanguage]);
 
   async function handleSignOut() {
-    await logoutSession().catch(() => undefined);
     setSession(null);
+    await logoutSession().catch(() => undefined);
   }
 
   function handleUserUpdated(user: UserAccount) {
-    setSession((prev) => (prev ? { ...prev, user } : prev));
+    setSession((prev) =>
+      prev?.user.id === user.id && prev.user.org_id === user.org_id ? { ...prev, user } : prev,
+    );
   }
 
   const user = session?.user ?? null;
@@ -88,6 +90,7 @@ export function App() {
           <span className="shell-spacer" />
           {user && (
             <UserMenu
+              copy={copyFor(asLang(user.language))}
               name={user.name}
               roleLabel={ROLE_BADGE[user.role]}
               onSignOut={() => void handleSignOut()}

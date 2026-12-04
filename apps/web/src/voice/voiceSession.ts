@@ -185,7 +185,9 @@ export class VoiceSession {
     }
     const message = typeof event.data === "string" ? parseServerMessage(event.data) : null;
     if (!message) return;
-    if (message.type === "flush") {
+    if (message.type === "session_control") {
+      this.stop();
+    } else if (message.type === "flush") {
       this.engine?.flush();
       this.speaking = false;
       this.playbackId = null;
