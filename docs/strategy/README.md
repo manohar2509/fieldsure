@@ -54,3 +54,11 @@ Items I would not do before the deadline: shared multi-tenant, SAML, SAP or Orac
 - Whether CI is green on main (HANDOVER says remote CI is not asserted).
 - Anything about ERPNext beyond the adapter tests and the earlier runbook notes.
 - The hackathon deadline and judging rubric (`HANDOVER.md` says unconfirmed).
+
+## Decisions recorded (4 Dec 2026)
+
+Approved by the owner in chat:
+1. The single USP headline is "a voice agent that is allowed to touch money", with data and integration as supporting points.
+2. Claim policy: do not claim first audio under 1 second, plant-room noise performance, cost per workflow, or live ERP sync until each is measured or run.
+
+Still open: decisions 3 to 8 above.
