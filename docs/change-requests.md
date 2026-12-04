@@ -22,7 +22,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 15 | Cancellation references/hash, proposal fields, compensation receipt and manager FYI event | Approved explicitly by owner 3 Dec 2026; implemented in `6b8e666`; live ERP acceptance open; see M3-CONTRACT.md |
 | 16 | Quantity-aware ERP reservation release and draft quotation amendment | Approved explicitly by owner 3 Dec 2026; implemented in `6b8e666`; live ERP acceptance open; see M3-CONTRACT.md |
 | 17 | Enterprise auth, refresh sessions, role profiles and user management (`schema.sql`, `docs/api.md`) | Approved by owner 4 Dec 2026; applied in migration `0005` |
-| 21 | Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (`schema.sql`, `docs/api.md`, `events.py`) | Approved by owner 4 Dec 2026; implementation in progress (`0006`) |
+| 21 | Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (`schema.sql`, `docs/api.md`, `events.py`) | Approved by owner 4 Dec 2026; applied in migration `0006` |
+| 22 | Work-order conversation continuity (`work_order_turns` and `GET /v1/jobs/{work_order_id}/turns`) | Approved by owner 4 Dec 2026; implementation in progress (`0007`) |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -373,5 +374,13 @@ remains proposed. No additional frozen-interface change was needed to publish.
 - Routes: `GET /v1/jobs/available`, `POST /v1/jobs/{work_order_id}/claim`, `GET /v1/admin/work-orders`, `POST /v1/admin/work-orders`, `POST /v1/admin/work-orders/{work_order_id}/assign` (with `expected_version` and optional `supersede_draft`).
 
 **Why:** enterprises need Ops to post new work orders (either directly assigned or into an open dispatch pool for technicians to claim atomically), map technicians to reporting managers so approvals route cleanly, and prevent mid-flight draft or committed-stock races during reassignment.
+
+**Approved by owner:** 4 December 2026.
+
+## 22. Work-order conversation continuity (schema.sql, docs/api.md) - approved
+
+**What:** additive migration (`0007_work_order_turns.py`) adding `work_order_turns` (`id`, `work_order_id`, `actor_id`, `speaker`, `text`, `created_at`) and `GET /v1/jobs/{work_order_id}/turns` in `docs/api.md`.
+
+**Why:** technicians reopening a work order lost spoken continuity, and the voice agent defaulted to Hindi examples and generic "what to change" greetings even on completed or awaiting-approval jobs. Saving finished turns per work order and making `resume_summary` state- and language-aware keeps continuity without touching frozen `JobContext` or safety fences.
 
 **Approved by owner:** 4 December 2026.

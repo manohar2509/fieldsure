@@ -10,6 +10,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/jobs/available` | technician | Unassigned open pool jobs available to claim |
 | POST | `/v1/jobs/{work_order_id}/claim` | technician | Atomically claim an unassigned open job |
 | GET | `/v1/jobs/{wo}` | any | Job context with live stock |
+| GET | `/v1/jobs/{work_order_id}/turns` | any | Recent voice conversation turns for this work order |
 | GET | `/v1/drafts/{id}` | any | Draft, findings, version, hash |
 | GET | `/v1/approvals` | manager | Pending approvals routed to this manager, oldest first |
 | POST | `/v1/drafts/{id}/approve` | manager | Body: version, hash, decision |

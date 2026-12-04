@@ -8,6 +8,10 @@
   - Web UI: Ops 3-tab layout (`Live | Dispatch | Team`) with `OpsDispatchPanel` (Post Work Order sheet, Open Pool vs Assigned table, Assign/Reassign sheet), `OpsTeamPanel` (role filter pills + grouped Reporting Teams cards + `manager_id` assignment), and Tech `HomeView` ("Available to claim" pool).
   - GCP staging SMTP secrets provisioned via `infra/gcp/setup-mail.sh staging` (`fieldsure-smtp-user-staging`, `fieldsure-smtp-password-staging`).
   - Latest local verification on `main`: `ruff`, `mypy`, **1,125 Python tests**, **323 Web tests** (`42` files), Web lint/typecheck, and `vite build` all passed.
+- **Voice continuity, state-aware opening & Telugu-English fix (CR22, 4 Dec 2026)**:
+  - Migration `0007_work_order_turns.py` (`work_order_turns` with `seq` identity ordering), `services/core/db/repo/turns.py`, `GET /v1/jobs/{work_order_id}/turns`.
+  - `services/core/voice/socket.py`: `resume_summary` branches on `work_order.status` and `phase` (never asks to edit `completed`/`cancelled` jobs, guides `AWAITING_APPROVAL`/`APPROVED`/`AUTHORISED`/`DRAFTING` accurately), injects language-specific examples (fixing `te-en` Hindi drift), and injects the last 8 saved turns. `SocketPorts.transcript` persists finished turns fail-open.
+  - `apps/web/src/screens/Tech.tsx`: shows `completed`/`cancelled` banner and collapsible `Recent conversation` turns.
 
 The technician consistency implementation and its docs are now integrated into
 `origin/main` under the owner's explicit request to put everything in main.

@@ -20,7 +20,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from services.core.app.auth import decode_token
-from services.core.db.repo import auth, sessions, store
+from services.core.db.repo import auth, sessions, store, turns
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.vocab import Role
 from services.core.voice import messages as m
@@ -53,26 +53,125 @@ class Tap(BaseModel):
     hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-def resume_summary(context_json: str, reason: str = "reconnect", language: str = "en") -> str:
-    """The first turn of a new Live session: the job as Postgres holds it, plus how to resume.
-    Chat history is never replayed, so the model learns the state only from this text."""
-    if reason == "connect":
-        opening = "[system] New session. Greet briefly and ask what to change. "
-    else:
-        opening = ("[system] Reconnected. Say one short line that you are back, then continue "
-                   "from this state. Do not list the draft again. ")
-    selected = {"en": "English", "hi-en": "Hindi with English technical terms",
-                "te-en": "Telugu with English technical terms"}.get(language, "English")
+_LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
+    "en": (
+        "English",
+        'Examples: "Okay, valve removed.", "Checking stock.", "Sent to manager.", '
+        '"Say that again." ',
+    ),
+    "hi-en": (
+        "Hindi with English technical terms",
+        'Examples: "Theek hai, valve hata diya.", "Stock dekh raha hoon.", '
+        '"Manager ko bhej diya.", "Phir se bolo." ',
+    ),
+    "te-en": (
+        "Telugu with English technical terms",
+        'Examples: "Sare, valve theesesa.", "Stock chustunna.", '
+        '"Manager ki pampincha.", "Malli cheppandi." '
+        "NEVER use Hindi words like 'Theek hai' or 'Phir se bolo' when Telugu-English "
+        "is selected. ",
+    ),
+}
+
+
+def _state_opening(context_json: str, reason: str) -> str:
+    try:
+        ctx = json.loads(context_json)
+    except Exception:
+        ctx = {}
+    if not isinstance(ctx, dict):
+        ctx = {}
+    raw_wo = ctx.get("work_order")
+    wo: dict[str, Any] = raw_wo if isinstance(raw_wo, dict) else {}
+    wo_status = wo.get("status")
+    phase = ctx.get("phase")
+    raw_draft = ctx.get("draft")
+    draft: dict[str, Any] = raw_draft if isinstance(raw_draft, dict) else {}
+    lines = draft.get("lines") if isinstance(draft.get("lines"), list) else []
+
+    if reason != "connect":
+        prefix = (
+            "[system] Reconnected. Say one short line that you are back, then continue "
+            "from this state. Do not list the draft again. "
+        )
+        if wo_status == "completed":
+            return prefix + "Note: this work order is ALREADY COMPLETED; do not offer draft edits. "
+        if wo_status == "cancelled":
+            return prefix + "Note: this work order is CANCELLED; no edits are allowed. "
+        return prefix
+
+    if wo_status == "completed":
+        return (
+            "[system] This work order is ALREADY COMPLETED. Greet briefly in 1 short sentence, "
+            "state that it is already completed, and ask if they need a post-completion credit "
+            "note or service report. NEVER ask to add parts or update a repair draft. "
+        )
+    if wo_status == "cancelled":
+        return (
+            "[system] This work order is CANCELLED. State clearly in 1 sentence that it is "
+            "cancelled and no edits are allowed. "
+        )
+    if phase == "AWAITING_APPROVAL":
+        return (
+            "[system] Draft is ALREADY waiting for manager approval. Tell the technician in 1 "
+            "short sentence that it is waiting for manager approval, and wait silently unless "
+            "they ask to modify it (which voids approval). "
+        )
+    if phase == "APPROVED":
+        return (
+            "[system] Manager has ALREADY APPROVED this draft. Tell the technician in 1 short "
+            "sentence that it is approved, and immediately call prepare_confirmation so the "
+            "server can read it back. Do NOT ask what to change. "
+        )
+    if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
+        return (
+            "[system] Repair is ALREADY AUTHORISED and parts are reserved. Tell the technician "
+            "briefly that it is authorised, and ask if they want to mark it complete "
+            "(propose_completion) or cancel unused parts (propose_cancellation). Do NOT ask to "
+            "confirm the old authorisation again. "
+        )
+    if lines:
+        return (
+            f"[system] Resuming an existing draft with {len(lines)} item(s). Summarize briefly "
+            "what is already in the draft and ask if they want to change anything or validate. "
+        )
+    return (
+        "[system] New open job with no draft yet. Greet briefly in the selected language "
+        "and ask what to change or add. "
+    )
+
+
+def resume_summary(
+    context_json: str,
+    reason: str = "reconnect",
+    language: str = "en",
+    recent_turns: list[dict[str, Any]] | None = None,
+) -> str:
+    """The first turn of a new Live session: the job as Postgres holds it, plus how to resume."""
+    opening = _state_opening(context_json, reason)
+    selected, examples = _LANGUAGE_SPECS.get(language, _LANGUAGE_SPECS["en"])
     language_rule = (
         f"Server-selected profile language: {selected}. Use it for your greeting and every reply, "
         "including clarification and recovery. English part names or code-mixing never change "
-        "this default. Examples in other languages are examples only. Speak the server read-back "
-        "verbatim. A spoken language-switch request must direct the technician to Profile; it "
-        "does not change this preference. "
+        "this default. "
+        + examples
+        + "Speak the server read-back verbatim. A spoken language-switch request must direct the "
+        "technician to Profile; it does not change this preference. "
     )
-    return (opening + language_rule + "A read-back that was open is closed: never call anything "
-            "confirmed or approved unless this context says so. Authoritative job context: "
-            + context_json)
+    history = ""
+    if recent_turns:
+        snippets = " | ".join(
+            f"{t.get('speaker', 'user')}: {t.get('text', '')}" for t in recent_turns[-8:]
+        )
+        history = f"Recent conversation on this work order: {snippets}. "
+    return (
+        opening
+        + language_rule
+        + history
+        + "A read-back that was open is closed: never call anything "
+        "confirmed or approved unless this context says so. Authoritative job context: "
+        + context_json
+    )
 
 
 class SocketPorts:
@@ -100,6 +199,26 @@ class SocketPorts:
 
     async def transcript(self, role: str, text: str, finished: bool) -> None:
         await self.send({"type": "transcript", "role": role, "text": text, "finished": finished})
+        cleaned = text.strip()
+        if (
+            finished
+            and cleaned
+            and cleaned not in {"{pause}", "<no speech>", "<no speech>{pause}"}
+        ):
+            def _save() -> None:
+                try:
+                    with self.rt.begin() as conn:
+                        turns.record_turn(
+                            conn,
+                            work_order_id=self.rt.work_order_id,
+                            actor_id=self.rt.actor_id,
+                            speaker=role,
+                            text=cleaned,
+                        )
+                except Exception:
+                    log.warning("Failed to persist transcript turn", exc_info=True)
+
+            await asyncio.to_thread(_save)
 
     async def play(self, data: bytes) -> None:
         async with self._send_lock:
@@ -237,7 +356,13 @@ class SocketPorts:
                 account = auth.get_user_account(conn, self.rt.actor_id)
                 if account is None:
                     raise PermissionError("Account no longer exists")
-                return resume_summary(context.model_dump_json(), reason, account["language"])
+                recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
+                return resume_summary(
+                    context.model_dump_json(),
+                    reason,
+                    account["language"],
+                    recent_turns=recent,
+                )
         summary = await asyncio.to_thread(run)
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary

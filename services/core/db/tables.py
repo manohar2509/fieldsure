@@ -279,3 +279,14 @@ cancellation_fyis = _table(
     _text("original_manager_id"),
     _ts("committed_at", nullable=False, server_default=_NOW),
 )
+
+work_order_turns = _table(
+    "work_order_turns",
+    _uuid("id", primary_key=True, server_default=sa.text("gen_random_uuid()")),
+    sa.Column("seq", sa.BigInteger, sa.Identity(always=True)),
+    _text("work_order_id", nullable=False),
+    _text("actor_id"),
+    _text("speaker", nullable=False),
+    _text("text", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+)

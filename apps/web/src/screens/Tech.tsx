@@ -13,7 +13,7 @@ import { ReadbackCard } from "../components/ReadbackCard";
 import { MicLevel } from "../components/MicLevel";
 import { VoiceBar, voiceStatus } from "../components/VoicePanel";
 import { CopyProvider, useCopy, useLang } from "../copy";
-import type { DispatchWorkOrder, JobSummary } from "../core/api";
+import type { DispatchWorkOrder, JobSummary, WorkOrderTurn } from "../core/api";
 import type { UserAccount } from "../core/auth";
 import type { Lang } from "../core/copy";
 import { toDraftModel } from "../core/draftModel";
@@ -255,6 +255,12 @@ function JobScreen({
   const online = useOnline();
   const draft = useDraft(job.draft_id, tick);
   const context = useJobContext(job.work_order_id, tick);
+  const api = services?.api;
+  const turns = useResource<WorkOrderTurn[]>(
+    api?.getJobTurns ? `turns:${job.work_order_id}` : null,
+    () => (api?.getJobTurns ? api.getJobTurns(job.work_order_id) : Promise.resolve([])),
+    tick,
+  );
   const [details, setDetails] = useState(false);
   const model = draft.data ? toDraftModel(draft.data) : null;
   const stage = stageOf(model, !!draft.data?.confirmation);
@@ -311,6 +317,25 @@ function JobScreen({
         </p>
       )}
       {online && !live && <p className="banner">{copy.liveUpdatesOff}</p>}
+      {(job.status === "completed" || job.status === "cancelled") && stage !== "saved" && (
+        <p className="banner" role="status">
+          {job.status === "completed"
+            ? "This work order is already completed."
+            : "This work order is cancelled."}
+        </p>
+      )}
+      {turns.data && turns.data.length > 0 && (
+        <details className="fold">
+          <summary>Recent conversation ({turns.data.length})</summary>
+          <ul className="job-cards">
+            {turns.data.slice(-6).map((t) => (
+              <li key={t.id} className="muted">
+                <strong>{t.speaker === "user" ? "You" : "Agent"}:</strong> {t.text}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <MicLevel
         state={state}
         copy={copy}

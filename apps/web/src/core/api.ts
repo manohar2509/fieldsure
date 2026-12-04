@@ -101,6 +101,13 @@ export interface AssignWorkOrderPayload {
   supersede_draft?: boolean;
 }
 
+export interface WorkOrderTurn {
+  id: string;
+  speaker: "user" | "model";
+  text: string;
+  created_at: string;
+}
+
 export interface Api {
   listJobs(): Promise<JobSummary[]>;
   getJob(workOrderId: string): Promise<JobContext>;
@@ -129,6 +136,7 @@ export interface Api {
   claimJob?(workOrderId: string): Promise<DispatchWorkOrder>;
   listAdminWorkOrders?(): Promise<AdminWorkOrdersResponse>;
   createWorkOrder?(body: CreateWorkOrderPayload): Promise<DispatchWorkOrder>;
+  getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -189,5 +197,6 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     claimJob: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/claim`, {}),
     listAdminWorkOrders: () => request("/admin/work-orders"),
     createWorkOrder: (body) => request("/admin/work-orders", body),
+    getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
   };
 }

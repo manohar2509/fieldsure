@@ -188,6 +188,7 @@ Instances stay stateless. Cloud Run session affinity is best effort, so a reconn
 - **Hybrid assignment**: Ops posts work orders (`POST /v1/admin/work-orders` with `idempotency_key`) either directly to a technician or to the **open dispatch pool** (`assigned_to IS NULL`). Unclaimed jobs are read-only previews (`GET /v1/jobs/available`); a technician must atomically claim one (`POST /v1/jobs/{wo}/claim`) before opening a voice session or draft.
 - **Version-fenced reassignment**: `POST /v1/admin/work-orders/{wo}/assign` requires `expected_version`, refuses `completed`/`cancelled`/`authorised`/`completion_review` work orders, and refuses active drafts unless `supersede_draft=true` (which atomically supersedes the open draft, closes confirmation windows and emits `work_order.assigned`).
 - **Manager-to-technician hierarchy**: `technician_profiles.manager_id` routes `GET /v1/approvals` and `POST /v1/drafts/{id}/approve` to that technician's reporting manager (with `NULL` fallback for unmapped technicians) and enforces `manager_profiles.approval_limit_paise`. `GET /v1/approvals` is restricted to `Role.MANAGER`.
+- **Voice continuity & state-aware opening**: `work_order_turns` (migration `0007`) persists finished `InputTranscript` / `OutputTranscript` turns per work order (fail-open). `resume_summary` branches on `work_order.status` and `phase`, supplies language-specific examples (fixing `te-en` Hindi drift), and injects the last 8 saved turns. `GET /v1/jobs/{wo}/turns` exposes recent turns to `/tech`.
 
 ## 12. Scale and limits
 
