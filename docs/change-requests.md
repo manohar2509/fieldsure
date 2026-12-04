@@ -344,3 +344,12 @@ cancellation. A prompt-only acknowledgement cannot stop the microphone. Use the
 existing reducer/CloseSession path. No new model tool, commit route, domain event
 or schema change. Frozen `docs/api.md` documents the additive server message;
 Web protocol and fake server change together.
+
+
+### CR18b/19/20 implementation checkpoint, 4 Dec 2026
+
+Implemented on `codex/technician-consistency` under the owner's instruction to
+build the reviewed plan. See `docs/ux/technician-consistency-implementation.md`
+for verification and limits. CR18's optional near-confirm hint event remains
+unimplemented; no such frozen event was added. Cloud provisioning/deployment,
+actual invitation delivery and native-language review remain separate gates.

@@ -110,3 +110,17 @@ therefore chooses the no-op notifier; the Ops UI also ignores the email-send
 result. The plan covers deployment secret bindings, correct public links,
 truthful send status and reviewed resend behavior. No messages or deployments
 were performed.
+
+
+## Technician consistency implementation, 4 Dec 2026 (not deployed)
+
+Read [the implementation checkpoint](ux/technician-consistency-implementation.md)
+for the current branch `codex/technician-consistency`, behavior, checks and rollout.
+It implements the reviewed language/profile/hands-free/invitation plan, atomic
+language-change fencing, and long-session auth/event-stream recovery. Lint,
+1,034 Python tests and 323 Web tests/build passed. Real Gemini greetings and
+session controls were exercised with synthetic audio in English/Hindi/Telugu;
+see the measured limits, including a misrecognized Telugu command. Supplied SMTP
+credentials passed TLS authentication, but no email was sent. No cloud deployment,
+seed or promotion was run. Native-script catalogues/additional languages still
+need review and end-to-end safety/audio readiness before adding picker entries.

@@ -609,3 +609,37 @@ What changed in `infra/gcp`:
 - `cloudbuild.yaml` builds and pushes `web:<build id>`; `deploy.sh` deploys `fieldsure-web[-staging]` as the invoker service account (no data access), min instances 0, with `CORE_HOST` set from the Core URL, and probes `/v1/auth/config` through it. `setup-iam.sh` now also lets the build account act as that service account.
 - Google Sign-In needs the web URL in the OAuth client's authorised JavaScript origins (Google Auth Platform, Clients). That cannot be scripted. Until it is added, the Google button fails and demo login still works.
 - A browser on a phone must reach the web URL over https for the microphone.
+
+
+## Technician consistency branch, 4 Dec 2026
+
+Implementation: [checkpoint and measured evidence](ux/technician-consistency-implementation.md).
+Branch `codex/technician-consistency`; main/staging were not updated by this task.
+
+SMTP deployment preparation, owner only (not run here): export the chosen
+staging SMTP_USER/SMTP_PASSWORD securely, then run
+`infra/gcp/setup-mail.sh staging`. It creates environment-specific
+`fieldsure-smtp-user-staging` and `fieldsure-smtp-password-staging` only if needed
+and grants Core access. Existing secret versions are retained; deliberate
+rotation is separate. Production uses the equivalent `-prod` names. Never pass
+credentials as Cloud Build substitutions or commit `.env`.
+
+The deployment submission reads only non-secret SMTP_HOST/SMTP_PORT/SMTP_FROM,
+APP_PUBLIC_URL and SMTP_ENABLED from the environment or local `.env`. A local
+HTTP localhost URL from `.env` is skipped; cloud links default to the deployed
+Web service origin. A custom public origin can be set explicitly. Missing mail
+settings preserve the deployed settings; SMTP_ENABLED=false deliberately disables
+mail. The deploy preflight rejects unusable hosted links and missing credential
+secret versions before migrations. No new service or background mail worker is
+required. The owner must separately authorize any resource provisioning/deploy.
+
+Local mail requires exporting or loading the local `.env` into Core at startup;
+a file existing on disk alone is insufficient. Invalid config is reported as
+failed mail, absent SMTP_HOST as disabled. Ops invitation outcome/resend and
+copy-link recovery use the same account. Accepted is mail-server acceptance,
+not inbox delivery. Resend attempts have a durable 60-second cooldown.
+
+Checks on this branch: Ruff/mypy passed (115 source files), make test 793 passed,
+Postgres/fake-ERP selection 241 passed, Web lint/type checks and build passed,
+323 Web tests passed. Real Gemini audio and SMTP credential checks, including
+limitations and synthetic speech conditions, are in the implementation checkpoint.

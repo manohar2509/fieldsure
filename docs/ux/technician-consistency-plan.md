@@ -1,5 +1,8 @@
 # Technician language, profile and hands-free consistency
 
+Historical planning review. Implementation status and measured limits are in
+[the implementation checkpoint](technician-consistency-implementation.md).
+
 4 December 2026. Planning review against `origin/main` at `ead28ae`.
 Branch: `codex/technician-consistency-plan`. Product code is unchanged.
 

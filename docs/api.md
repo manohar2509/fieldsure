@@ -95,3 +95,11 @@ paused state; end displays an ended state. Resume is an explicit new connection,
 with a new server session and read-back. These commands never cancel a repair or
 undo a transaction already committed. Generic "stop" and repair cancellation
 phrases are not session commands.
+
+
+Language preference lifecycle (CR18b): changing a technician's saved language
+closes their active live session and open confirmation windows atomically before
+the preference write. An already-fenced commit may finish first and retains its
+receipt. Same-language or phone-only changes do not close sessions. The browser
+starts a fresh session only if voice was active and the person has not stopped,
+signed out or left the job while saving. No old window is reused.
