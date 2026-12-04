@@ -204,6 +204,9 @@ def test_mail_config_uses_the_deployed_web_origin_and_preserves_previous_setting
 @pytest.mark.parametrize("settings", [
     {"SMTP_ENABLED": "yes"}, {"SMTP_ENABLED": "true"},
     {"APP_PUBLIC_URL": "http://localhost:5173"},
+    {"APP_PUBLIC_URL": "https://localhost:5173"},
+    {"APP_PUBLIC_URL": "https://app.example.com:notaport"},
+    {"APP_PUBLIC_URL": "https://app.example.com:99999"},
     {"APP_PUBLIC_URL": "https://user:password@example.com"},
     {"APP_PUBLIC_URL": "https://example.com/login?token=x"},
     {"SMTP_HOST": "smtp.example.com", "SMTP_PORT": "25", "SMTP_FROM": "x@example.com"},

@@ -35,7 +35,10 @@ def resolve(existing: dict | list, settings: dict[str, str], default_url: str) -
     if enabled == "true" and not result["SMTP_HOST"]:
         raise ValueError("SMTP_HOST is required when SMTP_ENABLED=true")
     url = urlsplit(result["APP_PUBLIC_URL"])
-    if (url.scheme != "https" or not url.hostname or url.username or url.password
+    _ = url.port  # Reject malformed and out-of-range ports before any cloud mutation.
+    if (url.scheme != "https" or not url.hostname
+            or url.hostname in {"localhost", "127.0.0.1", "::1"}
+            or url.username or url.password
             or url.path not in {"", "/"} or url.query or url.fragment):
         raise ValueError("APP_PUBLIC_URL must be an HTTPS web origin")
     result["APP_PUBLIC_URL"] = result["APP_PUBLIC_URL"].rstrip("/")
