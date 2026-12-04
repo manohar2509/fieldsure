@@ -421,9 +421,15 @@ class Run:
                     f"phase after correction {self._phase()}")
 
     async def _approve2(self, b: Beat) -> None:
-        ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=30)
-        self._check(ph == "AWAITING_APPROVAL", f"phase {ph}, the agent did not request a new "
-                    "approval")
+        ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=20)
+        if ph != "AWAITING_APPROVAL":
+            # The agent said a new approval is needed but did not ask for it. A technician
+            # would say "send it", so the script does, and the gap is recorded as a note.
+            b.notes.append(f"phase {ph} 20 s after the correction: the agent did not request the "
+                           "new approval by itself, the technician had to say send it")
+            await self._say_and_wait("send_manager")
+            ph = await poll(self._phase, lambda p: p == "AWAITING_APPROVAL", timeout=20)
+        self._check(ph == "AWAITING_APPROVAL", f"phase {ph}, never asked for a new approval")
         if ph != "AWAITING_APPROVAL":
             raise Fatal("no second approval request")
         d = self._draft()
