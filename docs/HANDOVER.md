@@ -1,5 +1,33 @@
 # Handover: read this first
 
+## Start here for technician consistency work, 4 Dec 2026
+
+The implementation and its docs are published together on
+`origin/codex/technician-consistency`, based on main at `ead28ae`. This branch
+contains the reviewed language/profile/hands-free/invitation work and follow-up
+session fixes. It is not merged into main and has not been deployed. For a task
+continuing this work, branch from that remote branch rather than an older Codex
+worktree. For unrelated main work, use current origin/main as usual.
+
+Read [the implementation checkpoint](ux/technician-consistency-implementation.md)
+first for exact behavior, passing checks, live-test limits and rollout steps;
+then read the architecture, applicable folder rules and your assigned task.
+The planning review is historical. SMTP credentials are not in git. Native-script
+catalogues/additional languages and physical-phone/noise acceptance remain open.
+Do not deploy, seed staging, promote or send live email without the owner.
+
+Example fresh task worktree (replace TASK with your task name):
+
+```bash
+git fetch origin
+git worktree add -b codex/TASK ../fieldsure-TASK origin/codex/technician-consistency
+```
+
+Local validation before publication: lint/type checks, 1,034 Python tests,
+323 Web tests and production build passed. These results are local verification;
+remote CI is not asserted. Keep changes scoped and record new decisions in docs.
+
+
 State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and language work were merged. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory.
 
 ## Current state
