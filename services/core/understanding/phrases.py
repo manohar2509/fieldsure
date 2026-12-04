@@ -17,6 +17,7 @@ from services.core.understanding.numbers import (
     NUMBER_WORDS,
     canonical_integer_tokens,
 )
+from services.core.understanding.transcript import strip_non_speech
 
 CONFIRM_PHRASES = (
     "haan confirm", "han confirm", "haa confirm", "avunu confirm", "avnu confirm", "yes confirm",
@@ -77,7 +78,7 @@ def matches_confirmation(text: str) -> bool:
     "haan confirm" passes. "haan" alone, "haan confirm nahi", "haan confirm kar do" and
     "do kilo haan confirm" do not.
     """
-    tokens = canonical_text(text).split()
+    tokens = canonical_text(strip_non_speech(text)).split()
     if any(t in NEGATIONS for t in tokens):
         return False
     return " ".join(tokens) in {canonical_text(p) for p in CONFIRM_PHRASES}

@@ -1,0 +1,60 @@
+{
+ "confirm": {
+  "ASK": 0,
+  "CORRECT": 16,
+  "WRONG_ACCEPT": 0
+ },
+ "layers": "with_magnitude",
+ "parts": {
+  "ASK": 9,
+  "CORRECT": 6,
+  "WRONG_ACCEPT": 0
+ },
+ "quantity": {
+  "correction": {
+   "ASK": 3,
+   "CORRECT": 5,
+   "WRONG_ACCEPT": 0
+  },
+  "decimal_in_words": {
+   "ASK": 1,
+   "CORRECT": 7,
+   "WRONG_ACCEPT": 0
+  },
+  "decimal_lost": {
+   "ASK": 7,
+   "CORRECT": 2,
+   "WRONG_ACCEPT": 0
+  },
+  "gram_for_kilo": {
+   "ASK": 6,
+   "CORRECT": 2,
+   "WRONG_ACCEPT": 0
+  },
+  "homophone_number": {
+   "ASK": 5,
+   "CORRECT": 0,
+   "WRONG_ACCEPT": 2
+  },
+  "id_number": {
+   "ASK": 3,
+   "CORRECT": 5,
+   "WRONG_ACCEPT": 0
+  },
+  "imperative_do": {
+   "ASK": 0,
+   "CORRECT": 3,
+   "WRONG_ACCEPT": 0
+  },
+  "non_speech_marker": {
+   "ASK": 2,
+   "CORRECT": 4,
+   "WRONG_ACCEPT": 0
+  },
+  "two_quantities": {
+   "ASK": 6,
+   "CORRECT": 0,
+   "WRONG_ACCEPT": 0
+  }
+ }
+}
