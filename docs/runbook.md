@@ -704,3 +704,63 @@ Findings to keep in mind before quoting it:
 - The direct tool did not oversell on the race while the schema's `reserved <= on_hand` check existed (0/300). It oversold 300/300 with the check dropped. Do not claim FieldSure alone prevents overselling.
 - Limits: scripted model, baseline written by us, one machine, no ERP, no latency or cost data. The stress buttons on the Ops screen show governed refusals only, and `duplicate_retry` there tests a stale-version patch, not a repeated confirm.
 
+
+## Live ERP acceptance gate (4 Dec 2026)
+
+Tool: `python -m erp.live_gate` ([erp/live_gate.py](../erp/live_gate.py), tests in `tests/erp/test_live_gate.py`, no network). It defaults to a read-only preflight. Writes need `--write` and a `--label` that names the site. Every record it creates has a `fieldsure_event_id` starting `LIVEGATE-<run id>:`, and cleanup removes only those and then counts what is left. Credentials come from the environment (`ERP_BASE_URL`, `ERP_API_KEY`, `ERP_API_SECRET`, `ERP_RESERVATION_BINDINGS_JSON`, `ERP_WAREHOUSE_MAP_JSON`), for example `set -a; . ./.env; set +a`. The local site is seeded by `infra/erpnext/seed.py` after `docker compose -f infra/erpnext/docker-compose.yml up -d` and one setup-wizard run (company CoolServ, CS, India, INR).
+
+The owner approved writes in this session ("Yes, write"), both local and on the Frappe Cloud site.
+
+### Targets and versions
+
+| Target | Version | Notes |
+|---|---|---|
+| `local-docker-v15` (`localhost:8080`) | Frappe 15.129.0, ERPNext 15.128.0 | Fresh site, seeded 4 Dec. Thrown away after the run (`docker compose down`, volumes kept). |
+| `live-frappe-cloud-v16` (`erpnext-fieldsure.m.frappe.cloud`, company CoolServ) | Frappe 16.61.0, ERPNext 16.60.0 | **Not v15.** Earlier docs say v15. The adapter was written against v15 source; it passed every check on v16 as well. The docs and the 3 Dec smoke notes should say v16 for this site. |
+
+### Preflight (read-only, both sites)
+- Custom fields: unique `fieldsure_event_id` on Stock Reservation Entry, Quotation, Maintenance Visit (and Stock Entry, Sales Invoice on live); `fieldsure_last_event_id` with `allow_on_submit` on Stock Reservation Entry and Quotation. Both sites: PASS.
+- Property setter `Stock Reservation Entry.reserved_qty` `allow_on_submit=1`: PASS on both.
+- Deviation from `docs/M3-CONTRACT.md`: `fieldsure_last_event_id` is **not unique** on either site (the contract asks for unique). It did not break any check. A unique marker would also block a legitimate retry on a second record, so the contract wording needs a decision, not the sites.
+- API user on live: read, write, create, submit, cancel and delete on all three doctypes (checked with `frappe.client.has_permission`). Its roles list is not readable by that user.
+- Live data: bin `RF-410A` at `V-17 - CS` 5000 g, `PT-01` at `DEPOT-MADHAPUR - CS` 1; sales order `SAL-ORD-2026-00002` lines match the bindings in `ERP_RESERVATION_BINDINGS_JSON`. `MAT-SRE-2026-00005` (from a FieldSure run on 3 Dec) still holds 500 g of the gas line. Old FieldSure records from 3 Dec (`MAT-SRE-2026-00003` to `00005`, `SAL-QTN-2026-00001` and `00002`, `MAT-MVS-2026-00001` and `00002`) were not touched.
+
+### Checklist results (script, `--write`)
+
+| Check | Meaning | local v15 | live v16 |
+|---|---|---|---|
+| A1 | authorise creates 2 reservations, 1 quotation, 1 visit once | PASS | PASS |
+| A2 | same events delivered twice: same refs, still one record per event id | PASS | PASS |
+| E03 | reply lost after the ERP saved (real HTTP timeout after the POST), retry finds the record, one record | PASS | PASS |
+| E06a | release and amend against refs that do not exist are refused, nothing created | PASS | PASS |
+| A3 | cancel: gas 1000 g to 400 g (absolute `reserved_qty`), quotation amended to 400 g, sensor reservation unchanged | PASS | PASS |
+| A4 | the same cancel events delivered again change nothing | PASS | PASS |
+| E05 | after direct edits in the ERP (reservation 450 g, quotation gas 450), release and amend are both refused and the edits are kept | PASS | PASS |
+| CLEAN | cleanup removed 5 records, 0 left | PASS | PASS |
+
+Record names, local run `LIVEGATE-1becf564`: `MAT-SRE-2026-00001`, `00002`, `00003` (lost-reply record, event id suffix `B`), `SAL-QTN-2026-00001`, `MAT-MVS-2026-00001`.
+Record names, live run `LIVEGATE-04bccdcc`: `MAT-SRE-2026-00006` (gas, 1000 g), `MAT-SRE-2026-00007` (sensor), `MAT-SRE-2026-00008` (lost-reply record, 100 g), `SAL-QTN-2026-00003`, `MAT-MVS-2026-00003`. All five were cancelled and deleted by the script. A separate read afterwards showed 5 reservations, 2 quotations and 2 visits on live, none with a `LIVEGATE` id, and `MAT-SRE-2026-00005` unchanged (submitted, 500 g). The only live side effect is that the document number series moved on.
+
+Not covered by the script: queue ordering for E06 (a cancel never overtakes a non-SYNCED authorise). That is the outbox's job; it was observed on the live site in the end-to-end run below. Full release (`docstatus=2`), the quotation limits listed in `docs/M3-CONTRACT.md` and consumed or picked reservations were not exercised.
+
+### End to end through FieldSure (local ERP v15 only)
+Method: throwaway Postgres `fieldsure_e2e` (migrated and seeded), the real worker process (`uvicorn services.worker.main:app`, `ERP_MODE=erpnext`, no `TASKS_QUEUE_PATH`, so the poller delivers itself), and the real Core workflow functions in one script: patch a draft (PT-01 x1, RF-410A 2000 g), request approval, manager approval, read-back, tap confirm through `confirm_and_commit`. Core has no REST route that patches a draft, so the draft step is the same tool function the voice route calls, not a REST call. The probe script is not committed.
+- Authorise on a running ERP: receipt `erp_status` PENDING, outbox row PENDING with 0 attempts, then SYNCED after 1 attempt within 8 s, with 2 Stock Reservation Entries, 1 Quotation and 1 Maintenance Visit in the ERP, all with the operation's event ids.
+- ERP stopped (frontend and backend containers), new authorise: committed, receipt PENDING, outbox PENDING with attempts 3, 4, 4 at 10, 20 and 30 s ("Connection refused"). ERP started again: the row went SYNCED (5 attempts) with exactly one set of records (2, 1, 1).
+- A first outage attempt showed `FAILED` with "refused with 417". Cause: the earlier run's sensor reservation still held the only `PT-01` unit, so ERPNext rejected the second reservation ("Cannot reserve more than Allowed Qty 0.0"). That is the intended permanent rejection and a test-setup mistake, not an adapter fault; the local records were cleaned and the run repeated.
+- Staging was not touched.
+
+### End to end through FieldSure on the live site (v16, 4 Dec 2026, owner approved "v16, run live")
+Same method as above (throwaway Postgres, real worker process with a direct outbox, Core tool and commit functions), with these differences. The authorise draft was RF-410A 2000 g and PT-01 x1; the cancel proposal released 1500 g of gas. Frappe Cloud cannot be stopped, so the outage was simulated: worker A ran with `ERP_BASE_URL` pointing at a closed local port while both operations were committed, then worker B was started against the live site. The ERP never went down; only the worker could not reach it.
+- Worker A: authorise `OP-afc1d01b-3d0c-4a7d-b0ae-6ab43dcbb112` stayed PENDING with attempts rising 3, 4, 4 ("Connection refused"). The cancel `OP-810094b0-3da6-4ca3-90ef-8b2adf2c2328` stayed PENDING with 0 attempts the whole time: it did not run before its authorise was SYNCED.
+- Worker B on the live site: authorise SYNCED (attempt 6), then cancel SYNCED (attempt 1), 1.5 s apart.
+- ERP state read back from the live site: gas reservation `MAT-SRE-2026-00008` submitted, `reserved_qty` 500 (absolute, 2000 to 500), `fieldsure_last_event_id` = the cancel's release event; sensor reservation `MAT-SRE-2026-00009` submitted, 1, unchanged; quotation `SAL-QTN-2026-00003` still a draft, only RF-410A with qty 500 (the sensor is covered, so it was never a billable line), marker = the cancel's quotation event; visit `MAT-MVS-2026-00003`. The cancel also created its own visit note `MAT-MVS-2026-00004` (event id `...:cancel:visit`).
+- Cleanup: records with those two operation ids were cancelled and deleted (5 for the authorise operation incl. the sensor and visit, 1 visit for the cancel). A separate read afterwards: 5 reservations, 2 quotations, 2 visits, none from this run, and `MAT-SRE-2026-00005` still 500 g. The first cleanup call missed the cancel's visit note, and I found that by checking leftovers by the cancel's prefix. Cleanup code in `erp/live_gate.py` is by prefix, so any later tool that cleans up an outbox run must clean both operation prefixes.
+
+### Proposed staging settings (not applied)
+Staging stays `ERP_MODE=fake`. If the owner wants staging on the live site, the exact environment for `infra/gcp/deploy.sh` is `ERP_MODE=erpnext`, `ERP_BASE_URL=https://erpnext-fieldsure.m.frappe.cloud`, `WORKER_OUTBOX_MODE=direct` (or `tasks`), and `ERP_RESERVATION_BINDINGS_JSON` equal to the bindings in the local `.env` (not copied here). The key and secret are read from Secret Manager `fieldsure-erp-api-key` and `fieldsure-erp-api-secret`. Before that, free the gas line (cancel `MAT-SRE-2026-00005` and the old demo quotation and visit) or the first authorise may be refused by ERPNext for stock.
+
+### Open points
+- Decided by the owner on 4 Dec 2026: ERPNext v16 is the target (the site runs 16.60). `docs/architecture.md`, `docs/M3-CONTRACT.md` and the 3 Dec Frappe Cloud notes still say v15 and need that edit. The local `frappe_docker` fallback is v15, so it is not the same version as the live site.
+- `fieldsure_last_event_id` uniqueness: the contract says unique, both sites have it non-unique. No decision yet.
+- Not run: a real ERP outage on the live site (simulated by an unreachable URL), full release (`docstatus=2`) on the live site, staging pointed at a real ERP.

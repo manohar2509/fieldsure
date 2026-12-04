@@ -1,0 +1,521 @@
+"""Live ERP acceptance script: E01 to E06 and the three M2/M3 claims against one ERP site.
+
+Rerunnable. It reports PASS, FAIL, SKIP or INFO per check and exits non-zero on any FAIL.
+
+    python -m erp.live_gate                            # fake target, in memory (default)
+    python -m erp.live_gate --target erpnext --label local-v15            # read-only preflight
+    python -m erp.live_gate --target erpnext --label live-cloud --write   # creates records, then cleans up
+
+Rules it keeps:
+- Default is dry-run. On an ERPNext target nothing is written without `--write`.
+- Credentials come only from the environment (ERP_BASE_URL, ERP_API_KEY, ERP_API_SECRET,
+  ERP_RESERVATION_BINDINGS_JSON, ERP_WAREHOUSE_MAP_JSON) and are never printed.
+- Every record it creates has a `fieldsure_event_id` starting with `LIVEGATE-<run id>:`. Cleanup
+  touches only records with that prefix, then checks that none is left.
+- The report names its target (`--label`), so a local result is never mistaken for a live one.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Protocol
+from urllib.parse import quote, urlparse
+
+import httpx
+
+from services.worker.erp.base import (
+    ErpAdapter,
+    ErpError,
+    ErpRef,
+    ErpRejected,
+    ErpUnavailable,
+)
+from services.worker.erp.erpnext import ErpNextAdapter
+from services.worker.erp.fake import FakeErpAdapter
+
+DOCTYPES = ("Stock Reservation Entry", "Quotation", "Maintenance Visit")
+PASS, FAIL, SKIP, INFO = "PASS", "FAIL", "SKIP", "INFO"
+GAS, SENSOR = "RF-410A", "PT-01"
+GAS_WAREHOUSE, SENSOR_WAREHOUSE = "V-17", "DEPOT-MADHAPUR"
+GAS_QTY, GAS_KEEP = 1000, 400  # grams reserved, grams still reserved after the cancel
+GAS_RATE_PAISE, SENSOR_RATE_PAISE = 320, 120000
+
+
+@dataclass
+class Check:
+    id: str
+    title: str
+    status: str
+    detail: str = ""
+    records: list[str] = field(default_factory=list)
+
+
+class Probe(Protocol):
+    """What the script needs beyond the adapter: raw reads, direct edits and cleanup."""
+
+    def preflight(self, bindings: Mapping[str, dict]) -> list[Check]: ...
+    def count(self, event_id: str) -> int: ...
+    def reservation(self, ref: ErpRef) -> tuple[int, int]: ...  # (docstatus, reserved_qty)
+    def quotation(self, ref: ErpRef) -> dict[str, int]: ...  # part_id to qty
+    def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None: ...
+    def edit_quotation_directly(self, ref: ErpRef, part_id: str, qty: int) -> None: ...
+    def cleanup(self, prefix: str) -> int: ...
+    def leftovers(self, prefix: str) -> int: ...
+
+
+class LostReply(ErpUnavailable):
+    pass
+
+
+@dataclass
+class Target:
+    label: str
+    kind: str  # "fake" or "erpnext"
+    adapter: ErpAdapter
+    probe: Probe
+    # Returns an adapter whose next write is saved by the ERP but whose reply is lost, plus a
+    # function that arms it.
+    lossy: Callable[[], tuple[ErpAdapter, Callable[[], None]]]
+    bindings: Mapping[str, dict]
+    work_order_id: str = "WO-4412"
+
+
+# ----------------------------------------------------------------------------------------------
+# The checks
+
+
+def _lines(gas_qty: int) -> list[dict]:
+    return [
+        {"part_id": GAS, "qty": gas_qty, "rate_paise": GAS_RATE_PAISE,
+         "amount_paise": gas_qty * GAS_RATE_PAISE, "client_id": "CL-01"},
+        {"part_id": SENSOR, "qty": 1, "rate_paise": SENSOR_RATE_PAISE,
+         "amount_paise": SENSOR_RATE_PAISE, "client_id": "CL-01"},
+    ]
+
+
+def _visit_data(op: str) -> dict:
+    return {"work_order": {"client_id": "CL-01", "serial_no": "VRF-02",
+                           "service_person": "Sales Team"},
+            "committed_at": "2026-12-04T10:00:00+00:00", "operation_id": op,
+            "outcome": "Authorised", "lines": [{"part_id": GAS}, {"part_id": SENSOR}]}
+
+
+def _expect_reject(fn: Callable[[], object]) -> str | None:
+    """Return None when the call was refused with ErpRejected, else a description of what happened."""
+    try:
+        fn()
+    except ErpRejected:
+        return None
+    except ErpError as err:
+        return f"raised {type(err).__name__} instead of ErpRejected"
+    return "was accepted"
+
+
+def run_write_checks(t: Target, run_id: str) -> list[Check]:
+    op = f"LIVEGATE-{run_id}"
+    wo = t.work_order_id
+    ev = {
+        "gas": f"{op}:authorise:reservation:1", "sensor": f"{op}:authorise:reservation:2",
+        "quote": f"{op}:authorise:quotation", "visit": f"{op}:authorise:visit",
+        "gas_lost": f"{op}B:authorise:reservation:1",
+    }
+    out: list[Check] = []
+    a, p = t.adapter, t.probe
+
+    def add(cid: str, title: str, ok: bool, detail: str = "", records: list[str] | None = None):
+        out.append(Check(cid, title, PASS if ok else FAIL, detail, records or []))
+
+    # E00 authorise creates the reservations, the quotation and the visit once.
+    try:
+        gas = a.reserve(ev["gas"], wo, GAS, GAS_WAREHOUSE, GAS_QTY)
+        sensor = a.reserve(ev["sensor"], wo, SENSOR, SENSOR_WAREHOUSE, 1)
+        quote_ref = a.create_quotation(ev["quote"], wo, _lines(GAS_QTY))
+        visit = a.upsert_visit(ev["visit"], wo, _visit_data(op))
+    except ErpError as err:
+        out.append(Check("A1", "authorise creates reservations, quotation and visit once", FAIL,
+                         f"{type(err).__name__}: {err}"))
+        return out
+    refs = [gas, sensor, quote_ref, visit]
+    names = [f"{r.doctype} {r.name} <- {k}" for r, k in zip(refs, (ev["gas"], ev["sensor"],
+                                                                     ev["quote"], ev["visit"]), strict=True)]
+    counts = [p.count(ev[k]) for k in ("gas", "sensor", "quote", "visit")]
+    add("A1", "authorise creates reservations, quotation and visit once",
+        counts == [1, 1, 1, 1] and p.reservation(gas) == (1, GAS_QTY), f"counts per event id {counts}", names)
+
+    # E-duplicate: the same event delivered twice finds the existing record.
+    try:
+        again = [a.reserve(ev["gas"], wo, GAS, GAS_WAREHOUSE, GAS_QTY),
+                 a.reserve(ev["sensor"], wo, SENSOR, SENSOR_WAREHOUSE, 1),
+                 a.create_quotation(ev["quote"], wo, _lines(GAS_QTY)),
+                 a.upsert_visit(ev["visit"], wo, _visit_data(op))]
+        counts2 = [p.count(ev[k]) for k in ("gas", "sensor", "quote", "visit")]
+        add("A2", "same event delivered twice creates nothing new (lookup by fieldsure_event_id)",
+            again == refs and counts2 == [1, 1, 1, 1], f"same refs {again == refs}, counts {counts2}")
+    except ErpError as err:
+        out.append(Check("A2", "same event delivered twice creates nothing new", FAIL, f"{type(err).__name__}: {err}"))
+
+    # E03 lost reply after save: ERP saved, caller saw a timeout, the retry finds the record.
+    lossy, arm = t.lossy()
+    arm()
+    try:
+        lossy.reserve(ev["gas_lost"], wo, GAS, GAS_WAREHOUSE, 100)
+        first = "no error raised"
+    except ErpUnavailable:
+        first = "ErpUnavailable"
+    except ErpError as err:
+        first = f"{type(err).__name__}: {err}"
+    try:
+        retry = a.reserve(ev["gas_lost"], wo, GAS, GAS_WAREHOUSE, 100)
+        n = p.count(ev["gas_lost"])
+        add("E03", "lost reply after save recovers by lookup, one record", first == "ErpUnavailable" and n == 1,
+            f"first call: {first}; records with the event id: {n}", [f"{retry.doctype} {retry.name} <- {ev['gas_lost']}"])
+    except ErpError as err:
+        out.append(Check("E03", "lost reply after save recovers by lookup", FAIL, f"first call: {first}; retry {type(err).__name__}: {err}"))
+
+    # E06 a cancellation can never run before the authorisation exists: unknown refs are refused.
+    ghost_res = ErpRef("Stock Reservation Entry", f"LIVEGATE-NOPE-{run_id}")
+    ghost_quote = ErpRef("Quotation", f"LIVEGATE-NOPE-{run_id}")
+    before = [p.count(f"{op}Z:cancel:release:1"), p.count(f"{op}Z:cancel:quotation")]
+    bad1 = _expect_reject(lambda: a.release_quantity(
+        f"{op}Z:cancel:release:1", ghost_res, GAS_QTY, GAS_KEEP, part_id=GAS,
+        warehouse_id=GAS_WAREHOUSE, original_event_id=f"{op}Z:authorise:reservation:1"))
+    bad2 = _expect_reject(lambda: a.amend_quotation(
+        f"{op}Z:cancel:quotation", ghost_quote, wo, _lines(GAS_KEEP), client_id="CL-01",
+        original_event_id=f"{op}Z:authorise:quotation", expected_lines=_lines(GAS_QTY)))
+    after = [p.count(f"{op}Z:cancel:release:1"), p.count(f"{op}Z:cancel:quotation")]
+    add("E06a", "cancel before authorise is refused and creates nothing (adapter level)",
+        bad1 is None and bad2 is None and before == after,
+        f"release {bad1 or 'refused'}; amend {bad2 or 'refused'}. Queue ordering (PENDING predecessor "
+        "blocks the cancel) is checked in the outbox end-to-end run, not here.")
+
+    # Cancel: gas partly released (absolute reserved_qty), quotation amended, sensor stays.
+    cancel_ev = {"release": f"{op}:cancel:release:1", "quote": f"{op}:cancel:quotation"}
+    try:
+        a.release_quantity(cancel_ev["release"], gas, GAS_QTY, GAS_KEEP, part_id=GAS,
+                           warehouse_id=GAS_WAREHOUSE, original_event_id=ev["gas"])
+        a.amend_quotation(cancel_ev["quote"], quote_ref, wo, _lines(GAS_KEEP), client_id="CL-01",
+                          original_event_id=ev["quote"], expected_lines=_lines(GAS_QTY))
+        res_state, sensor_state, qstate = p.reservation(gas), p.reservation(sensor), p.quotation(quote_ref)
+        add("A3", "cancel releases unused gas to an absolute quantity, amends the quotation, sensor stays",
+            res_state == (1, GAS_KEEP) and sensor_state == (1, 1) and qstate == {GAS: GAS_KEEP, SENSOR: 1},
+            f"gas reservation (docstatus, qty) {res_state}; sensor {sensor_state}; quotation {qstate}")
+        # Retry of the same cancel events must not release again.
+        a.release_quantity(cancel_ev["release"], gas, GAS_QTY, GAS_KEEP, part_id=GAS,
+                           warehouse_id=GAS_WAREHOUSE, original_event_id=ev["gas"])
+        a.amend_quotation(cancel_ev["quote"], quote_ref, wo, _lines(GAS_KEEP), client_id="CL-01",
+                          original_event_id=ev["quote"], expected_lines=_lines(GAS_QTY))
+        add("A4", "duplicate cancel delivery changes nothing (no second release)",
+            p.reservation(gas) == (1, GAS_KEEP) and p.quotation(quote_ref) == {GAS: GAS_KEEP, SENSOR: 1},
+            f"gas {p.reservation(gas)}, quotation {p.quotation(quote_ref)}")
+    except ErpError as err:
+        out.append(Check("A3", "cancel releases gas partially and amends the quotation", FAIL, f"{type(err).__name__}: {err}"))
+        return out
+
+    # E05 a direct edit in the ERP is refused as a visible conflict.
+    p.edit_reservation_directly(gas, GAS_KEEP + 50)
+    p.edit_quotation_directly(quote_ref, GAS, GAS_KEEP + 50)
+    r1 = _expect_reject(lambda: a.release_quantity(
+        f"{op}:cancel2:release:1", gas, GAS_KEEP, 100, part_id=GAS, warehouse_id=GAS_WAREHOUSE,
+        original_event_id=ev["gas"]))
+    r2 = _expect_reject(lambda: a.amend_quotation(
+        f"{op}:cancel2:quotation", quote_ref, wo, _lines(100), client_id="CL-01",
+        original_event_id=ev["quote"], expected_lines=_lines(GAS_KEEP)))
+    add("E05", "direct ERP edit is detected and refused, nothing overwritten",
+        r1 is None and r2 is None and p.reservation(gas) == (1, GAS_KEEP + 50)
+        and p.quotation(quote_ref).get(GAS) == GAS_KEEP + 50,
+        f"release {r1 or 'refused'}; amend {r2 or 'refused'}; edited values kept: "
+        f"{p.reservation(gas)}, {p.quotation(quote_ref)}")
+    return out
+
+
+def run_cleanup(t: Target, run_id: str) -> Check:
+    prefix = f"LIVEGATE-{run_id}"
+    removed = t.probe.cleanup(prefix)
+    left = t.probe.leftovers(prefix)
+    return Check("CLEAN", "cleanup removed every record this run created", PASS if left == 0 else FAIL,
+                 f"removed {removed}, left {left}")
+
+
+def run(t: Target, *, write: bool, run_id: str) -> list[Check]:
+    checks = t.probe.preflight(t.bindings)
+    if t.kind == "erpnext" and not write:
+        checks.append(Check("WRITE", "write checks A1 to E05, cleanup", SKIP, "dry run: pass --write (needs the owner's go-ahead)"))
+        return checks
+    try:
+        checks += run_write_checks(t, run_id)
+    finally:
+        checks.append(run_cleanup(t, run_id))
+    return checks
+
+
+def render(checks: list[Check], target: str, run_id: str) -> str:
+    lines = [f"target: {target}   run: LIVEGATE-{run_id}"]
+    for c in checks:
+        lines.append(f"[{c.status}] {c.id}: {c.title}" + (f" | {c.detail}" if c.detail else ""))
+        lines += [f"        {r}" for r in c.records]
+    bad = sum(c.status == FAIL for c in checks)
+    lines.append(f"result: {'FAIL' if bad else 'OK'} ({sum(c.status == PASS for c in checks)} pass, {bad} fail, "
+                 f"{sum(c.status == SKIP for c in checks)} skipped)")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------------------------
+# Fake target
+
+
+class _LossyFake(FakeErpAdapter):
+    armed = False
+
+    def reserve(self, *args, **kwargs):
+        ref = super().reserve(*args, **kwargs)
+        if self.armed:
+            self.armed = False
+            raise LostReply("reply lost after save")
+        return ref
+
+
+class FakeProbe:
+    def __init__(self, fake: FakeErpAdapter) -> None:
+        self.f = fake
+
+    def preflight(self, bindings: Mapping[str, dict]) -> list[Check]:
+        return [Check("P0", "fake adapter in memory", INFO, "no network, no ERP site")]
+
+    def count(self, event_id: str) -> int:
+        return 1 if event_id in self.f.records else 0
+
+    def reservation(self, ref: ErpRef) -> tuple[int, int]:
+        s = self.f.reservations[ref.name]
+        return s["docstatus"], s["qty"]
+
+    def quotation(self, ref: ErpRef) -> dict[str, int]:
+        return {line["part_id"]: int(line["qty"]) for line in self.f.quotations[ref.name]["lines"]}
+
+    def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None:
+        self.f.reservations[ref.name]["qty"] = qty
+
+    def edit_quotation_directly(self, ref: ErpRef, part_id: str, qty: int) -> None:
+        for line in self.f.quotations[ref.name]["lines"]:
+            if line["part_id"] == part_id:
+                line["qty"] = qty
+
+    def cleanup(self, prefix: str) -> int:
+        gone = [k for k in self.f.records if k.startswith(prefix)]
+        for k in gone:
+            ref = self.f.records.pop(k)
+            self.f.reservations.pop(ref.name, None)
+            self.f.quotations.pop(ref.name, None)
+        return len(gone)
+
+    def leftovers(self, prefix: str) -> int:
+        return sum(k.startswith(prefix) for k in self.f.records)
+
+
+def fake_target() -> Target:
+    fake = _LossyFake()
+    lossy = _LossyFake()
+    # One shared store so the lossy adapter's records are visible to the main adapter.
+    lossy.records, lossy.payloads = fake.records, fake.payloads
+    lossy.reservations, lossy.quotations, lossy.stock = fake.reservations, fake.quotations, fake.stock
+
+    def make() -> tuple[ErpAdapter, Callable[[], None]]:
+        def arm() -> None:
+            lossy.armed = True
+        return lossy, arm
+
+    return Target("fake", "fake", fake, FakeProbe(fake), make, {})
+
+
+# ----------------------------------------------------------------------------------------------
+# ERPNext target
+
+
+class LostReplyTransport(httpx.BaseTransport):
+    """Sends the request through, then raises a timeout instead of returning the reply."""
+
+    def __init__(self, inner: httpx.BaseTransport) -> None:
+        self.inner = inner
+        self.armed = False
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        response = self.inner.handle_request(request)
+        if self.armed and request.method in ("POST", "PUT"):
+            self.armed = False
+            response.close()
+            raise httpx.ReadTimeout("reply lost after save", request=request)
+        return response
+
+
+class ErpNextProbe:
+    def __init__(self, base_url: str, key: str, secret: str,
+                 transport: httpx.BaseTransport | None = None) -> None:
+        self.c = httpx.Client(base_url=base_url, timeout=30, transport=transport, headers={
+            "Authorization": f"token {key}:{secret}", "Accept": "application/json"})
+
+    def _get(self, path: str, **params: object) -> dict:
+        r = self.c.get(path, params={k: v if isinstance(v, str) else json.dumps(v) for k, v in params.items()})
+        r.raise_for_status()
+        return r.json()
+
+    def _doc(self, ref: ErpRef) -> dict:
+        return self._get(f"/api/resource/{quote(ref.doctype, safe='')}/{quote(ref.name, safe='')}")["data"]
+
+    def _list(self, doctype: str, event_filter: list) -> list[dict]:
+        return self._get(f"/api/resource/{quote(doctype, safe='')}", fields=["name", "docstatus"],
+                         filters=[event_filter], limit_page_length=0)["data"]
+
+    def preflight(self, bindings: Mapping[str, dict]) -> list[Check]:
+        out: list[Check] = []
+        try:
+            versions = self._get("/api/method/frappe.utils.change_log.get_versions")["message"]
+            ver = {k: v.get("version") for k, v in versions.items() if k in ("frappe", "erpnext")}
+            major = str(ver.get("erpnext", "")).split(".")[0]
+            out.append(Check("P1", "ERPNext version", INFO,
+                             f"{ver}. The adapter was written and unit-tested against v15 source."
+                             + ("" if major == "15" else " This site is not v15: results below are for that version.")))
+            fields = self._get("/api/resource/Custom Field",
+                               fields=["dt", "fieldname", "unique", "allow_on_submit"],
+                               filters=[["fieldname", "like", "fieldsure%"]], limit_page_length=0)["data"]
+            have = {(f["dt"], f["fieldname"]): f for f in fields}
+            missing = [f"{dt}.{fn}" for dt in DOCTYPES[:2] for fn in ("fieldsure_event_id", "fieldsure_last_event_id")
+                       if (dt, fn) not in have]
+            if ("Maintenance Visit", "fieldsure_event_id") not in have:
+                missing.append("Maintenance Visit.fieldsure_event_id")
+            notes = [f"{dt}.{fn} not unique" for (dt, fn), f in have.items()
+                     if fn == "fieldsure_event_id" and not f["unique"]]
+            notes += [f"{dt}.fieldsure_last_event_id not allow_on_submit" for (dt, fn), f in have.items()
+                      if fn == "fieldsure_last_event_id" and not f["allow_on_submit"]]
+            unique_last = [f"{dt}.fieldsure_last_event_id is not unique (M3 contract asks for unique)"
+                           for (dt, fn), f in have.items() if fn == "fieldsure_last_event_id" and not f["unique"]]
+            out.append(Check("P2", "custom fields exist with the right flags", FAIL if missing or notes else PASS,
+                             f"missing {missing or 'none'}; problems {notes or 'none'}"))
+            if unique_last:
+                out.append(Check("P2b", "fieldsure_last_event_id uniqueness", INFO, "; ".join(unique_last)))
+            ps = self._get("/api/resource/Property Setter", fields=["value"], filters=[
+                ["doc_type", "=", "Stock Reservation Entry"], ["field_name", "=", "reserved_qty"],
+                ["property", "=", "allow_on_submit"]], limit_page_length=0)["data"]
+            out.append(Check("P3", "Stock Reservation Entry.reserved_qty is editable after submit",
+                             PASS if ps and str(ps[0]["value"]) == "1" else FAIL, "property setter allow_on_submit"))
+            for key, b in bindings.items():
+                wh, item = b.get("warehouse", ""), key.split(":")[1]
+                bins = self._get("/api/resource/Bin", fields=["actual_qty", "reserved_qty"],
+                                 filters=[["item_code", "=", item], ["warehouse", "=", wh]], limit_page_length=0)["data"]
+                active = self._get("/api/resource/Stock Reservation Entry", fields=["name", "reserved_qty"], filters=[
+                    ["voucher_detail_no", "=", b["voucher_detail_no"]], ["docstatus", "=", 1]], limit_page_length=0)["data"]
+                held = sum(int(r["reserved_qty"]) for r in active)
+                out.append(Check("P4", f"binding {key}", INFO,
+                                 f"warehouse {wh}; bin {bins}; active reservations on the sales order line: "
+                                 f"{[r['name'] for r in active]} holding {held}; binding says available {b.get('available_qty')}"))
+        except (httpx.HTTPError, KeyError, ValueError) as err:
+            out.append(Check("P0", "preflight read", FAIL, f"{type(err).__name__}: {err}"))
+        return out
+
+    def count(self, event_id: str) -> int:
+        return sum(len(self._list(dt, ["fieldsure_event_id", "=", event_id])) for dt in DOCTYPES)
+
+    def reservation(self, ref: ErpRef) -> tuple[int, int]:
+        d = self._doc(ref)
+        return int(d["docstatus"]), int(d["reserved_qty"])
+
+    def quotation(self, ref: ErpRef) -> dict[str, int]:
+        return {i["item_code"]: int(i["qty"]) for i in self._doc(ref)["items"]}
+
+    def _put(self, ref: ErpRef, patch: dict) -> None:
+        d = self._doc(ref)
+        r = self.c.put(f"/api/resource/{quote(ref.doctype, safe='')}/{quote(ref.name, safe='')}",
+                       json={**patch, "modified": d["modified"]})
+        r.raise_for_status()
+
+    def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None:
+        self._put(ref, {"reserved_qty": qty})
+
+    def edit_quotation_directly(self, ref: ErpRef, part_id: str, qty: int) -> None:
+        items = self._doc(ref)["items"]
+        for i in items:
+            if i["item_code"] == part_id:
+                i["qty"] = qty
+        self._put(ref, {"items": items})
+
+    def _owned(self, prefix: str) -> list[tuple[str, dict]]:
+        found = []
+        for dt in DOCTYPES:
+            for row in self._list(dt, ["fieldsure_event_id", "like", f"{prefix}%"]):
+                found.append((dt, row))
+        return found
+
+    def cleanup(self, prefix: str) -> int:
+        n = 0
+        for dt, row in self._owned(prefix):
+            path = f"/api/resource/{quote(dt, safe='')}/{quote(row['name'], safe='')}"
+            if dt == "Stock Reservation Entry" and row["docstatus"] == 1:
+                cur = self._get(path)["data"]
+                self.c.put(path, json={"docstatus": 2, "modified": cur["modified"]}).raise_for_status()
+            self.c.delete(path).raise_for_status()
+            n += 1
+        return n
+
+    def leftovers(self, prefix: str) -> int:
+        return len(self._owned(prefix))
+
+
+def erpnext_target(label: str, env: Mapping[str, str],
+                   transport: httpx.BaseTransport | None = None) -> Target:
+    missing = [n for n in ("ERP_BASE_URL", "ERP_API_KEY", "ERP_API_SECRET") if not env.get(n)]
+    if missing:
+        raise SystemExit(f"missing environment variables: {', '.join(missing)}")
+    bindings = json.loads(env.get("ERP_RESERVATION_BINDINGS_JSON", "{}"))
+    wh_map = json.loads(env.get("ERP_WAREHOUSE_MAP_JSON", "{}"))
+    base, key, secret = env["ERP_BASE_URL"], env["ERP_API_KEY"], env["ERP_API_SECRET"]
+
+    def adapter(wrap: Callable[[httpx.BaseTransport], httpx.BaseTransport] | None = None) -> ErpNextAdapter:
+        inner = transport or httpx.HTTPTransport()
+        return ErpNextAdapter(base, key, secret, transport=wrap(inner) if wrap else transport,
+                              reservation_bindings=bindings, warehouse_map=wh_map)
+
+    def lossy() -> tuple[ErpAdapter, Callable[[], None]]:
+        holder: list[LostReplyTransport] = []
+
+        def wrap(inner: httpx.BaseTransport) -> httpx.BaseTransport:
+            holder.append(LostReplyTransport(inner))
+            return holder[0]
+
+        def arm() -> None:
+            holder[0].armed = True
+        return adapter(wrap), arm
+
+    work_order = next(iter(bindings)).split(":")[0] if bindings else "WO-4412"
+    return Target(label, "erpnext", adapter(), ErpNextProbe(base, key, secret, transport), lossy, bindings, work_order)
+
+
+def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--target", choices=("fake", "erpnext"), default="fake")
+    ap.add_argument("--label", default="", help="names the site in the report, for example local-v15 or live-cloud")
+    ap.add_argument("--write", action="store_true", help="create records on an ERPNext target (owner go-ahead needed)")
+    ap.add_argument("--json", dest="json_path", help="also write the result as JSON to this path")
+    args = ap.parse_args(argv)
+    env = os.environ if env is None else env
+    run_id = uuid.uuid4().hex[:8]
+    if args.target == "erpnext":
+        if not args.label:
+            raise SystemExit("--label is required with --target erpnext (say which site this is)")
+        target = erpnext_target(args.label, env)
+        host = urlparse(env["ERP_BASE_URL"]).netloc
+        label = f"{args.label} ({host}){' WRITE' if args.write else ' dry-run'}"
+    else:
+        target, label = fake_target(), "fake (in memory)"
+    checks = run(target, write=args.write, run_id=run_id)
+    print(render(checks, label, run_id))
+    if args.json_path:
+        with open(args.json_path, "w") as fh:
+            json.dump({"target": label, "run": run_id, "checks": [c.__dict__ for c in checks]}, fh, indent=2)
+    return 1 if any(c.status == FAIL for c in checks) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
