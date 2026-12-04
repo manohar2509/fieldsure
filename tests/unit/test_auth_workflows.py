@@ -8,7 +8,7 @@ from services.core.workflows.auth import bootstrap_ops_emails, demo_login_enable
 
 
 def test_normalize_email_lowercases_and_trims():
-    assert normalize_email("  ChunduriManohar2509@GMAIL.COM ") == "chundurimanohar2509@gmail.com"
+    assert normalize_email("  Ops.Owner@EXAMPLE.COM ") == "ops.owner@example.com"
 
 
 def test_bootstrap_ops_emails_parses_comma_list(monkeypatch):

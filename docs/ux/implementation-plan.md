@@ -1,6 +1,6 @@
 # UX implementation plan
 
-Date: 4 Dec 2026. Source: `technician-ux-review.md` and `manager-and-ops-ux.md`. Nothing here is built yet. Each item says which files change, whether it touches a frozen interface (listed in `AGENTS.md`: `schema.sql`, `contracts.py`, `events.py`, `erp/base.py`, `docs/api.md`), effort (S under a day, M one to three days, L more), risk, and how to test it.
+Date: 4 Dec 2026. Source: `technician-ux-review.md` and `manager-and-ops-ux.md`. Status on 4 Dec 2026: Release 1 is built and merged except T-8 and T-9, which wait for the owner (see `HANDOVER.md`). Release 2 is not started. Each item says which files change, whether it touches a frozen interface (listed in `AGENTS.md`: `schema.sql`, `contracts.py`, `events.py`, `erp/base.py`, `docs/api.md`), effort (S under a day, M one to three days, L more), risk, and how to test it.
 
 Ownership follows `AGENTS.md`: Web and evidence owns `apps/web`; Voice owns `services/core/voice` and `understanding`; Core owns `domain`, `workflows`, `app`. A change in another owner's folder needs that owner, and anything frozen needs an entry in `docs/change-requests.md` first. Merge order is core, voice, worker, web.
 

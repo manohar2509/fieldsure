@@ -48,7 +48,7 @@ def test_smtp_email_notifier_sends_and_fails_open(monkeypatch):
             pass
 
         def login(self, user, password):
-            assert user == "chundurimanohar2509@gmail.com"
+            assert user == "ops.owner@example.com"
             assert password == "app-pw"
 
         def send_message(self, msg):
@@ -59,9 +59,9 @@ def test_smtp_email_notifier_sends_and_fails_open(monkeypatch):
         SmtpConfig(
             host="smtp.gmail.com",
             port=587,
-            username="chundurimanohar2509@gmail.com",
+            username="ops.owner@example.com",
             password="app-pw",
-            sender="chundurimanohar2509@gmail.com",
+            sender="ops.owner@example.com",
         )
     )
     ok = notifier.send_invite(

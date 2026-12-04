@@ -290,3 +290,12 @@ performed or authorized by this contract approval.
 **Why:** FieldSure needs enterprise-grade onboarding (Ops-invited users verified via Google Sign-In, `BOOTSTRAP_OPS_EMAILS` for initial Ops bootstrap), strict 3-way Segregation of Duties (`technician` / `manager` / `ops` isolated), persistent browser sessions without storing long-lived JWTs in `localStorage`, and role-specific operational profiles (`van_warehouse_id`, `preferred_language`, `approval_limit_paise`).
 
 **Approved by owner:** 4 December 2026 (`schema.sql` stays the v1 baseline; changes apply via Alembic migration `0005`).
+
+## 18. Voice hint event and technician language in the first turn - proposed, not approved
+
+**What:** (a) a new server-to-model event from the reducer, sent when the technician says only "haan" or "ok" while a confirmation window is armed or not, so the agent can give the near-confirm hint only when it is true (`events.py`, and `docs/api.md` if it reaches the browser). (b) The technician's preferred language in the first-turn context (`get_job_context` or the `resume_summary`), so the first greeting is not Hinglish for everyone.
+
+**Why:** the live run in the runbook section "Voice UX release 1" showed the model giving the hint when no read-back had been played, because it cannot tell whether a window is armed. Both items touch frozen files, so nothing is built until the owner approves.
+
+**Status:** proposed on 4 December 2026 by the UX Release 1 Voice work. No code written.
+

@@ -168,7 +168,7 @@ Instances stay stateless. Cloud Run session affinity is best effort, so a reconn
 ## 11. Security and identity
 
 - **Enterprise Invite + Google Sign-In**: no open self-signup. Ops provisions accounts (`name`, `email`, `role`, `phone`, role profile) with `status='invited'`. On first Google Sign-In (`POST /v1/auth/google`), Core verifies the Google ID token (`aud` + `email_verified=true`) via an auth adapter under `services/core/platform/gcp/`, matches normalized `lower(email)`, binds `google_sub` in `auth_identities`, and flips `status` to `'active'`. Unknown or `'disabled'` emails receive `403`.
-- **Bootstrap & Demo**: `BOOTSTRAP_OPS_EMAILS` (e.g. `chundurimanohar2509@gmail.com`) provisions initial `ops` accounts on first Google Sign-In. `POST /v1/auth/demo` is gated behind `DEMO_LOGIN_ENABLED=true` (local/demo only, never enabled in prod).
+- **Bootstrap & Demo**: `BOOTSTRAP_OPS_EMAILS` (e.g. `ops.owner@example.com`) provisions initial `ops` accounts on first Google Sign-In. `POST /v1/auth/demo` is gated behind `DEMO_LOGIN_ENABLED=true` (local/demo only, never enabled in prod).
 - **Schema structure**:
   - `organizations` (`id`, `name`, `slug`, `allowed_domains`, `status`, `created_at`; seeded with `ORG-DEFAULT` / `CoolServ`).
   - `users` (core actor table keeping existing FK references: `id`, `org_id`, `email` unique lower, `name`, `phone`, `role`, `status`, `language`, `invited_by`, `created_at`, `last_login_at`).

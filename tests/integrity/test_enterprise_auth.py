@@ -24,7 +24,7 @@ class _FakeVerifier:
 @pytest.fixture
 def client(engine, monkeypatch):
     monkeypatch.setenv("JWT_SIGNING_KEY", "test-signing-key-with-at-least-32-bytes")
-    monkeypatch.setenv("BOOTSTRAP_OPS_EMAILS", "chundurimanohar2509@gmail.com")
+    monkeypatch.setenv("BOOTSTRAP_OPS_EMAILS", "ops.owner@example.com")
     monkeypatch.setenv("DEMO_LOGIN_ENABLED", "true")
     with engine.begin() as conn:
         seed.reset(conn)
@@ -36,7 +36,7 @@ def client(engine, monkeypatch):
             "tok-ops": VerifiedIdentity(
                 provider=AuthProvider.GOOGLE.value,
                 subject="google-sub-ops",
-                email="chundurimanohar2509@gmail.com",
+                email="ops.owner@example.com",
                 email_verified=True,
                 name="Manohar",
             ),
@@ -69,7 +69,7 @@ def test_bootstrap_ops_invite_tech_google_signin_and_session_rotation(client):
     assert res.status_code == 200
     ops_data = res.json()
     assert ops_data["user"]["role"] == Role.OPS.value
-    assert ops_data["user"]["email"] == "chundurimanohar2509@gmail.com"
+    assert ops_data["user"]["email"] == "ops.owner@example.com"
     ops_token = ops_data["access_token"]
 
     # Ops invites a new technician with van V-17 and te-en language

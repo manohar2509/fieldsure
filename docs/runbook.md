@@ -435,7 +435,7 @@ Live verification completed against Company `CoolServ` (`abbr: CS`) with `ERP_MO
 ### Local `.env` keys (gitignored, never commit secrets)
 - `DATABASE_URL`, `JWT_SIGNING_KEY` (>= 32 bytes)
 - `GOOGLE_OAUTH_CLIENT_ID=323103140527-7s5achplherhpgbf4hpjtpftv3lved3t.apps.googleusercontent.com`
-- `BOOTSTRAP_OPS_EMAILS=chundurimanohar2509@gmail.com`
+- `BOOTSTRAP_OPS_EMAILS=ops.owner@example.com`
 - `DEMO_LOGIN_ENABLED=true` (local/staging only; never `true` in prod)
 - Optional invite emails: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD` (Google App Password), `SMTP_FROM`, `APP_PUBLIC_URL=http://localhost:5173`
 
@@ -593,3 +593,11 @@ What changed in `infra/gcp`:
   running the migration job's image with the seed command. A deploy migrates but never seeds, so
   invited users survive a deploy. It empties the demo tables first and cannot be pointed at prod.
 
+
+### Staging run of 4 Dec 2026
+
+- Seeded with `make seed-staging` (migration job execution `fieldsure-migrate-staging-f8lrn`).
+- Deployed main at `73717ce` with `make deploy-staging`: Cloud Build `e3a75ec1-44c1-4701-bd0c-f05132cf9b34`, SUCCESS in 9 min 34 s, including lint, unit tests, integrity tests, image builds and the probe of `/v1/auth/config`.
+- Core staging: `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`. Worker staging: `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`. The web service is not deployed yet.
+- Checked after the deploy: `/v1/auth/config` answers, and a demo login (`POST /v1/auth/demo`, user `T-17`) returns 200. Not checked: the voice socket on staging.
+- **Google Sign-In is not configured on staging yet** (`/v1/auth/config` shows `google_client_id: null`). `submit.sh` reads `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory you run it from, and a git worktree has no `.env`. Run the deploy from the main checkout (it has `.env`) or export both variables first, then deploy again.

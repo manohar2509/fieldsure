@@ -1,58 +1,60 @@
 # Handover: read this first
 
-## Enterprise Auth & Staging Checkpoint, 4 Dec 2026
+State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and language work were merged. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory.
 
-- **Completed on `codex/m3-integration`**:
-  - **Enterprise Auth, Role Isolation & User Onboarding** (`9087c62`, `2f9616a`, `f96ef6d`, `b492056`):
-    - Migration `0005_enterprise_auth.py`: `organizations` (`ORG-DEFAULT` / `CoolServ`), extended `users` (`org_id`, unique `lower(email)`, `phone`, `status`, `invited_by`, `created_at`, `last_login_at`), `auth_identities`, `refresh_sessions`, `technician_profiles`, `manager_profiles`.
-    - Google ID token verification (`services/core/platform/gcp/google_auth.py`), portable SMTP invite notifier (`services/core/platform/email.py`, fail-open), rotating `HttpOnly` refresh cookies + 15-min in-memory access JWT, `POST /v1/auth/demo` (`DEMO_LOGIN_ENABLED=true` only), `POST /v1/me/preferences`, and Ops-only `/v1/admin/users*` + `/v1/admin/work-orders/{id}/assign`.
-    - Web UI (`/login`, role-locked `/tech`, `/manager`, `/ops`, Tech voice language selector, Ops Team & Onboarding panel).
-  - **Google OAuth & Local Stack**: created `FieldSure Web` OAuth Client ID (`323103140527-7s5achplherhpgbf4hpjtpftv3lved3t.apps.googleusercontent.com`), configured `BOOTSTRAP_OPS_EMAILS=chundurimanohar2509@gmail.com` and Gmail SMTP (`smtp.gmail.com:587`) in local gitignored `.env`, migrated & seeded local Postgres.
-- **GCP Staging (`vaani-field-copilot-2026`, `asia-south1`)**: Cloud Build `a25fa7fb-9f19-49aa-abb6-80b6f1cb8623` passed lint, unit tests, real-Postgres integrity tests, Docker image builds/pushes, and Cloud SQL migration job `fieldsure-migrate-staging-9r7pc`. Both `fieldsure-core-staging` and `fieldsure-worker-staging` deployed (`Ready=True`, `RoutesReady=True`, Uvicorn listening on `8080`), but `*.run.app` / `*.a.run.app` requests currently return a Google Front End `404` before reaching the containers (investigate Cloud Run routing/networking in GCP console).
-- **Remaining before next deploy**:
-  1. Resolve the GFE `404` on `fieldsure-core-staging` in GCP Cloud Run console.
-  2. Wire `GOOGLE_OAUTH_CLIENT_ID`, `BOOTSTRAP_OPS_EMAILS`, and staging-only `DEMO_LOGIN_ENABLED=true` into `infra/gcp/deploy.sh`, then re-run Cloud Build staging deploy so staging has migration `0005` and the new auth UI/API.
-  3. Optionally click **Publish App** in Google Cloud Console -> Google Auth Platform -> Audience so judges can also test Google Sign-In with arbitrary Gmail accounts once invited in `/ops`.
+## Current state
 
-## M3 started, 3 Dec 2026
+**Code (all on `origin/main`)**
+- M1 to M4 code is merged: deterministic rules R01 to R11, revision-bound manager approval, server-written read-back and voice or tap confirmation, one-transaction commit with receipts, ordered outbox and ERP adapters, cancellation (M3, `services/core/workflows/cancellation.py`), and the three screens.
+- Enterprise auth: Ops-invited users, Google Sign-In verified server side, role-isolated `/tech`, `/manager`, `/ops`, refresh cookie plus in-memory access token, migrations up to `0005`. See change request 17.
+- UX Release 1 (Web and Voice): one-screen technician job view with a pinned action bar, plain copy in en, hi-en and te-en, cues (vibration, tones, wake lock), manager card on a phone, ops Live and Team tabs, speech rules for short turns, waiting for the manager keeps the session open. Details in `docs/ux/` and the runbook sections "Web UX Release 1" and "Voice UX release 1".
+- Enterprise UI pass: design tokens and shared components, tables that stack below 640 px, rebuilt manager, ops and sign-in screens. `docs/ux/design-system.md` and `docs/ux/ui-retrospective.md` (measured defects before and after).
+- Microphone path: the mic starts before the socket, no audio is sent before hello, each mic problem is named, and a live level bar is on the technician screen. The "beep" the owner heard was the fake voice server's 440 Hz reply tone, not a broken mic. See "Testing voice locally and on a phone" in the runbook.
+- Language support study: `docs/ux/language-support.md` (coverage, measured table, recommendation).
+- Checks at the merge: ruff and mypy clean, 911 Python tests, 286 web tests, web lint, type check and build green.
 
-M2 is merged and pushed to main at `dcd8912`. Local checks were rerun: 807 Python
-tests, 101 Web tests, lint/type checks and Web build passed. GitHub CLI was signed
-out, so remote CI was not verified. Cloud Build trigger lists returned no triggers
-globally or in `asia-south1`; no cloud deployment was performed.
+**Staging (`vaani-field-copilot-2026`, `asia-south1`)**
+- Core: https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app and worker: https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app. The earlier "404" was Cloud Run reserving `/healthz`; the deploy now probes `/v1/auth/config`.
+- Cloud Build `e3a75ec1-44c1-4701-bd0c-f05132cf9b34` deployed main at `73717ce` to staging (SUCCESS, 9 min 34 s). Staging was seeded with the synthetic demo data the same day (`make seed-staging`).
+- The web app (`fieldsure-web`) is not deployed on staging yet. Demo login is on in staging only (`DEMO_LOGIN_ENABLED`); the deploy script refuses it for prod.
+- Never run `make deploy-staging`, `make seed-staging` or `make promote` without the owner.
 
-M3 work starts on `codex/m3-integration`. Read
-[the concrete cancellation contract](M3-CONTRACT.md), requests 15/16 and
-[the transition handoff](M2-M3-HANDOFF.md). The owner explicitly approved frozen
-requests 15/16; cancellation implementation and numeric speech fixes are starting in new
-isolated worktrees. M2 live acceptance remains open. Do not mark M3 complete or
-start completion/invoicing based on this checkpoint.
+## What is still open
 
-## Current implementation checkpoint, 3 Dec 2026
+Owner decisions:
+1. **T-8** (default the only in-stock source for a line; changes R07): approve or reject. Plan in `docs/ux/implementation-plan.md`.
+2. **T-9** (shorter single-language read-back): needs native review of the wording (`docs/ux/native-review-list.md`) and an audio replay first. Risk high; do not ship before that.
+3. Voice follow-ups, to be approved as change requests before any code: a reducer "hint" event for the near-confirm hint (the model cannot know if a window is armed), and the technician's language in the first-turn context (today the first greeting is Hinglish for everyone). See change request 18.
+4. UI choices: Approve and Reject stacked on a phone and side by side from 640 px; nav labels "Approvals" and "Operations"; dark theme is not built.
+5. Language claim for the submission: Hindi, Telugu and English; Tamil experimental or left out (`docs/ux/language-support.md`).
+6. Deploy the web service to staging and run a smoke test.
+7. Staging has no Google client id (the deploy ran from a worktree without `.env`), so only demo login works there. Redeploy from the main checkout, or export `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` first. See the runbook section "Staging run of 4 Dec 2026".
 
-Read [the M2 to M3 transition handoff](M2-M3-HANDOFF.md) for the merge
-recommendation, verified checkpoint, outstanding live acceptance, cancellation
-contract gaps and next-session instructions. It supersedes the historical starter
-tasks below for deciding what to build next.
+Known issues and gaps:
+- The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced or fixed. Investigate in Voice and Core (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
+- M2 live gate is open: a real Gemini audio run of the full flow, Telugu wording review by a native speaker, speaker and plant-room noise measurements, live ERPNext acceptance.
+- Change request 8 (live stock refresh) is open.
+- Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered yet.
+- Release 2 UX items (T-13 to T-15, T-18, M-3) need one protocol change request first.
+- Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and M6 submission.
 
-The historical M0 sections below are retained for context. M1 is merged on main at
-`3bdd169`; Core, Voice, Worker and Web M2 are integrated locally on
-`codex/m2-integration`. Main and the existing Claude worktrees were not changed.
-M2 includes deterministic rules, revision-bound manager approval, localized
-read-back, bound playback acknowledgments, voice/tap confirmation, atomic commit,
-receipts, ordered outbox delivery, ERP adapters and the three connected screens.
-The runbook's final integration section records the combined checks and limits.
+Housekeeping:
+- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`, and the `codex/*` worktrees next to the repository.
+- The owner's personal email was in older commits. Docs and tests now use `ops.owner@example.com`; the real value lives only in the git-ignored `.env` (`BOOTSTRAP_OPS_EMAILS`). Git history still has it, so check before making the repository public.
 
-This is a local implementation checkpoint, not a passed staging milestone. No new
-cloud resource or live ERP record was created. Live Gemini/ERPNext acceptance,
-Telugu wording review, real speaker/noise measurements and the submission deadline
-still need verification. Worker background delivery is an explicit deployment
-option; real ERP reservations require the documented Sales Order bindings.
-Cancellation is M3; completion, credit notes and reports remain later milestones.
-Change request 8 (live stock refresh) remains open. Do not treat the earlier
-"only stubs" statements or the old starter tasks below as the current code state.
+## How to run it locally
 
-## Where things stand
+```
+make db-up && make migrate && make reset-demo
+.venv/bin/uvicorn services.core.app.main:app --port 8000      # DEMO_LOGIN_ENABLED=true for demo logins
+make web-install && cd apps/web && npm run dev                # CORE_URL=http://localhost:8000 by default
+```
+Log in as Ravi (technician), Suresh or Priya (manager) or Ops Desk. Use `localhost`, not a LAN address, for the microphone. The runbook has the full recipe, the fake voice server and the phone test.
+
+## Documents, in reading order
+`AGENTS.md`, this file, `docs/architecture.md`, `docs/design.md`, `docs/spec-v4.2.md`, `docs/milestones.md`, `docs/api.md`, `docs/change-requests.md`, `docs/runbook.md`, `docs/M2-M3-HANDOFF.md` and `docs/M3-CONTRACT.md` (cancellation), and `docs/ux/` (technician, manager and ops UX reviews, implementation plan, design system, retrospective, language support, native review list, static prototype).
+
+## Background
 Hackathon: Build with Google Gemini (Hack2Skill, YourStory, Google), Track 2, Voice-Driven Agentic Workflow. Team Vaani, one developer (Chunduri Manohar, Hyderabad, IST). Idea round passed; shortlisted on 2 Dec 2026. The weekend build deadline is not confirmed yet (check the hackathon page).
 
 Judges asked for two things, both in scope:
@@ -60,17 +62,6 @@ Judges asked for two things, both in scope:
 2. The workflow connected to a live field-service ERP (ERPNext).
 
 Product: FieldSure, a Gemini Live voice agent for commercial HVAC AMC technicians (Hinglish and Telugu-English). Spoken repair request becomes an authorised business transaction. Positioning: safe enough to let a voice agent touch money.
-
-## What is in this repo (M0, done)
-CLAUDE.md rules, `design.md` (condensed), `spec-v4.2.md` (DIGEST only), `milestones.md`, `api.md`, frozen interfaces (`schema.sql`, `contracts.py`, `events.py`, `erp/base.py`), stubs for core and worker, tests, Docker Compose, Makefile, CI.
-
-## What is NOT in this repo yet (do these first)
-1. The full spec and full design live in Claude Docs. Export both as Markdown (Export menu) and overwrite `docs/spec-v4.2.md` and `docs/design.md`:
-   - FieldSure v4.2 Final Implementation Spec: https://claude.ai/artifact/Wehs8vnQwk9c9h2uhArHQu
-   - FieldSure Full Build, System Design and Plan: https://claude.ai/artifact/QX2mTBdzS2QePLmeQgwz1e
-   Until then, treat the digest as incomplete. Rule numbers R01 to R11 in `contracts.py` now follow spec section 8 (checked 3 Dec 2026).
-2. Implementation. Only stubs exist. No rules, no commit, no voice, no web screens, no ERP code.
-3. Not verified: `tests/integrity/test_schema.py` (needs Docker; run `make test-integrity`).
 
 ## Decisions already made (do not reopen without asking)
 - Browser web app, not a mobile app: `/tech`, `/manager`, `/ops`.
@@ -92,9 +83,3 @@ Live API tool calling and event injection (fallback: `await_event` tool). Model 
 
 ## How to run the agents
 Run at most three at once, each on its own branch or worktree. Merge order: core, voice, worker, web. Always start a session with: "Read AGENTS.md, docs/HANDOVER.md, docs/architecture.md, docs/design.md, docs/spec-v4.2.md and docs/milestones.md fully, then do only the task below." Claude Code reads `CLAUDE.md`, which imports `AGENTS.md`; Codex reads `AGENTS.md` directly. Nested `AGENTS.md` files (web, voice, worker) hold the rules for that folder.
-
-Starter tasks for M1 (see `milestones.md`):
-- Core: "Implement Alembic migrations and seed data from schema.sql, the draft state machine, get_job_context, resolve_part and apply_draft_patch, and the event bus with SSE. Only touch services/core/domain, services/core/db, tests/integrity. Every rule or behaviour gets positive and negative tests."
-- Voice: "Implement the number-word normaliser and part alias matching with tests, then the Gemini Live session gateway with barge-in flush, dispatching to the core tools through contracts.py. Only touch services/core/voice, services/core/understanding, tests/voice. Use fakes; no real Gemini calls in unit tests."
-- Worker: "Implement the fake ERP adapter and the ERPNext read path (get_stock) and stock mirror, then the Cloud Build pipeline. Only touch services/worker, erp, infra, tests/erp. Do not create paid cloud resources without asking."
-- Web: "Build /tech, /manager and /ops against a fake API using docs/api.md. Only touch apps/web and eval."

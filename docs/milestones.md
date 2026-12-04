@@ -2,25 +2,11 @@
 
 Each milestone ends with a working deploy on staging and a passing smoke test. Agents: Core, Voice, Worker (worker and platform), Web (web and evidence). Times are targets for the weekend and move with the real deadline.
 
-## Current checkpoint, 3 December 2026
+## Current checkpoint, 4 December 2026
 
-Update: M2 was merged and pushed to main at `dcd8912`; M3 has started on
-`codex/m3-integration`. The owner explicitly approved requests 15/16 in
-[the M3 contract](M3-CONTRACT.md). Cancellation implementation and speech fixes
-are in progress in isolated worktrees. Live M2 acceptance is still open.
+Main (`73717ce` or later) holds M1 to M4 code, enterprise auth, cancellation, UX Release 1 and the enterprise UI. Staging runs it (Cloud Build `e3a75ec1`), seeded with demo data; the web service is not deployed there yet. See `HANDOVER.md` for the open decisions and known gaps.
 
-M1 is merged on remote main. M2 is implemented and verified locally on
-`codex/m2-integration`; staging, spoken Gemini and live ERPNext acceptance remain
-open. See [the M2 to M3 handoff](M2-M3-HANDOFF.md) for the publication/merge
-recommendation, verification limits, live gate and concrete M3 work split.
-
-The lists below retain the original plan, not a declaration that every listed
-test or deployment has passed. Several M3 voice safeguards and approval
-supersession are already implemented in M2 and should be extended, not rebuilt.
-T12 and T21 need the pending cancellation path. T23 was dropped under approved
-single-tenant scope (change request 6); all other named cases need an explicit
-test/evidence mapping. The M3 ERP contract must address partial reservation release
-and quotation amendment before parallel implementation changes frozen interfaces.
+Not done: the M2 live gate (real Gemini audio run, native Telugu wording review, noise measurements, live ERPNext acceptance), change request 8, T-8 and T-9 of the UX plan, M5 evidence (noise matrix, scorecard, demo video) and M6 submission. T12 and T21 depend on the cancellation path; T23 was dropped under change request 6. The lists below keep the original plan; they do not declare that every listed test or deployment has passed.
 
 ## M0 Foundations (this PR)
 Repo, CLAUDE.md, docs, frozen interfaces, stubs, CI. Human setup: GCP project and credits, budget alerts, APIs on, ERPNext trial, local tools.
