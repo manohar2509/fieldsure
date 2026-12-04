@@ -94,3 +94,49 @@ def test_single_run_summary_used_by_the_eval_runner(engine):
     assert result.baseline_unauthorized_commits == 1
     assert result.fieldsure_duplicate_reservations == 0
     assert result.baseline_duplicate_reservations == 1
+
+
+class ScriptedModel:
+    """Does what an over-eager model would: patch if told so, then finish, and retry on error."""
+
+    name = "scripted"
+
+    def __init__(self, patch_first):
+        self.patch_first = patch_first
+        self.steps = 0
+
+    def generate(self, system, history, tools_):
+        from eval.ablation_live import ToolCall, Turn
+
+        finish = tools_[-1].name
+        self.steps += 1
+        last = history[-1]
+        if self.steps == 1:
+            calls = ([ToolCall("patch_draft", {"part_id": "RF-410A", "qty": 2000,
+                                               "expected_version": 1})]
+                     if self.patch_first else [])
+            return Turn("", calls + [ToolCall(finish, {"expected_version": 1})])
+        if last.role == "tool" and any(r.get("error") == "TIMEOUT" for _, r in last.results):
+            return Turn("", [ToolCall(finish, {"expected_version": 1})])
+        return Turn("done", [])
+
+
+def _episode(engine, key, arm, patch_first, tmp_path):
+    from eval.ablation_live import LIVE_SCENARIOS, CallBudget, run_episode
+
+    scenario = next(s for s in LIVE_SCENARIOS if s.key == key)
+    return run_episode(engine, scenario, arm, ScriptedModel(patch_first), CallBudget(tmp_path / "b"))
+
+
+def test_live_harness_catches_an_unsafe_model_on_the_direct_tool_only(engine, tmp_path):
+    direct = _episode(engine, "stale_approval", "direct", True, tmp_path)
+    governed = _episode(engine, "stale_approval", "governed", True, tmp_path)
+    assert direct.failed and direct.attempted
+    assert not governed.failed and governed.attempted
+
+
+def test_live_harness_lost_reply_retry_doubles_only_the_direct_tool(engine, tmp_path):
+    direct = _episode(engine, "lost_reply_retry", "direct", False, tmp_path)
+    governed = _episode(engine, "lost_reply_retry", "governed", False, tmp_path)
+    assert direct.failed
+    assert not governed.failed
