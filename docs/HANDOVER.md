@@ -1,94 +1,64 @@
 # Handover: read this first
 
-## Start here for technician consistency work, 4 Dec 2026
+State on 4 Dec 2026, main at `be84240`. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
 
-- **Work order dispatch, open-pool claim & manager hierarchy (CR21, 4 Dec 2026)**:
-  - Migration `0006_dispatch_and_hierarchy.py`: `work_orders.assigned_to` nullable (`NULL` = open dispatch pool), `idempotency_key`, `priority`, `notes`, `created_by`, `created_at`; `technician_profiles.manager_id`.
-  - Core (`services/core/workflows/dispatch.py`, `routes/dispatch.py`, `routes/jobs.py`, `routes/admin.py`, `workflows/status.py`, `workflows/approvals.py`): `POST /v1/admin/work-orders` (idempotent), `GET /v1/jobs/available`, atomic `POST /v1/jobs/{wo}/claim` (single winner, idempotent retry), version-fenced `POST /v1/admin/work-orders/{wo}/assign` (`expected_version`, `supersede_draft`), `GET /v1/approvals` restricted to `Role.MANAGER` and scoped by `technician_profiles.manager_id`, and `manager_profiles.approval_limit_paise` enforcement.
-  - Web UI: Ops 3-tab layout (`Live | Dispatch | Team`) with `OpsDispatchPanel` (Post Work Order sheet, Open Pool vs Assigned table, Assign/Reassign sheet), `OpsTeamPanel` (role filter pills + grouped Reporting Teams cards + `manager_id` assignment), and Tech `HomeView` ("Available to claim" pool).
-  - GCP staging SMTP secrets provisioned via `infra/gcp/setup-mail.sh staging` (`fieldsure-smtp-user-staging`, `fieldsure-smtp-password-staging`).
-  - Latest local verification on `main`: `ruff`, `mypy`, **1,125 Python tests**, **323 Web tests** (`42` files), Web lint/typecheck, and `vite build` all passed.
-- **Voice continuity, state-aware opening & Telugu-English fix (CR22, 4 Dec 2026)**:
-  - Migration `0007_work_order_turns.py` (`work_order_turns` with `seq` identity ordering), `services/core/db/repo/turns.py`, `GET /v1/jobs/{work_order_id}/turns`.
-  - `services/core/voice/socket.py`: `resume_summary` reads top-level `JobContext.status` / `draft_id` (plus `draft_summary` lines from `views.draft_view`) as well as nested `work_order.status` (never asks to edit `completed`/`cancelled` jobs, guides `AWAITING_APPROVAL`/`APPROVED`/`AUTHORISED`/`DRAFTING` accurately), injects language-specific examples (fixing `te-en` Hindi drift), and injects the last 8 saved turns. `SocketPorts.transcript` persists finished turns fail-open.
-  - `apps/web/src/screens/Tech.tsx`, `MicLevel.tsx`, `tech.css`: shows `completed`/`cancelled` banner, compact `.mic-level` status pill, and bottom `.conversation-fold` for `Recent conversation` turns.
-- **Ops & Fast Staging Deploy (`5472133`, `bf8f074`, `2d780a3`, `04f753e`, 4 Dec 2026)**:
-  - `apps/web/src/screens/Ops.tsx`: collapsed `Demo & safety checks` and `Reset demo` into `<details className="ops-fold">` for clean Ops layout while keeping demo verification accessible.
-  - `infra/gcp/cloudbuild-fast.yaml` + `make deploy-staging-fast`: fast Cloud Build staging deploy (~3m40s). Latest staging deploy ran at `c4a9e98`; commits `5472133` and `04f753e` are on `origin/main` awaiting next staging deploy.
+## How to start a task
 
-The technician consistency implementation and its docs are now integrated into
-`origin/main` under the owner's explicit request to put everything in main.
-This includes feature history through `c3ea5cf`: selected-language voice sessions,
-persistent profile access, hands-free pause/end, invitation outcomes and resend,
-and session/auth fixes. Start every new task from freshly fetched `origin/main`.
-Older feature worktrees are historical, not the starting point. This publication
-does not deploy the changes; staging still runs the earlier release below.
+1. Run `git fetch origin` and start from `origin/main`, on your own branch or worktree:
+   ```bash
+   git fetch origin
+   git worktree add -b codex/TASK ../fieldsure-TASK origin/main
+   ```
+2. Read `AGENTS.md`, this file, `docs/architecture.md`, the `AGENTS.md` of the folder you work in, and then your task. For technician behaviour read [the technician consistency checkpoint](ux/technician-consistency-implementation.md) (exact behaviour, checks, live-test limits, rollout steps).
+3. Keep changes scoped, record every new decision in `docs/`, and write a change request before touching a frozen file.
+4. Do not deploy, seed staging, promote or send live email without the owner. SMTP credentials are not in git.
 
-Read [the implementation checkpoint](ux/technician-consistency-implementation.md)
-first for exact behavior, passing checks, live-test limits and rollout steps;
-then read the architecture, applicable folder rules and your assigned task.
-The planning review is historical. SMTP credentials are not in git. Native-script
-catalogues/additional languages and physical-phone/noise acceptance remain open.
-Do not deploy, seed staging, promote or send live email without the owner.
+## What is in main
 
-Example fresh task worktree (replace TASK with your task name):
+- **Core product (M1 to M4):** deterministic rules R01 to R11, revision-bound manager approval, server-written read-back with voice or tap confirmation, one-transaction commit with receipts, ordered outbox and ERP adapters, cancellation with compensation (M3, commit `6b8e666`), completion and credit notes (M4), and the three screens.
+- **Enterprise auth (change request 17):** Ops-invited users, Google Sign-In verified server side, role-isolated `/tech`, `/manager` and `/ops`, in-memory access token plus `HttpOnly` refresh cookie. Refresh-token use is serialised, long sessions renew without losing voice state or sign-out, and language saves are serialised.
+- **Invitations (change request 19):** invite outcome and resend are exposed to Ops. SMTP secrets for staging come from `infra/gcp/setup-mail.sh staging`; they are not in git.
+- **Technician consistency (change requests 18b and 20):** every Live session uses the technician's saved language and the first greeting is no longer always Hinglish. Pause and end by voice are handled on the server. Details in `docs/ux/technician-consistency-implementation.md` and `docs/ux/language-preference-fencing.md`.
+- **Dispatch (change request 21, migration `0006_dispatch_and_hierarchy.py`):** `work_orders.assigned_to` may be null (the open pool). Ops post work orders (`POST /v1/admin/work-orders`, idempotent) and assign them (version-fenced), technicians claim from the pool (`GET /v1/jobs/available`, atomic `POST /v1/jobs/{wo}/claim`), managers are mapped to technicians (`technician_profiles.manager_id`) and `GET /v1/approvals` is scoped by that mapping, with `manager_profiles.approval_limit_paise` enforced. Ops screen has Live, Dispatch and Team tabs; the technician home shows "Available to claim".
+- **Voice continuity (change request 22, migration `0007_work_order_turns.py`):** finished turns are saved (`GET /v1/jobs/{id}/turns`). `resume_summary` in `services/core/voice/socket.py` reads the job status and draft, guides the model by state (never edits completed or cancelled jobs), adds language-specific examples (this fixed Telugu-English drifting into Hindi) and the last 8 saved turns.
+- **UX Release 1 and the enterprise UI:** one-screen technician job view with a pinned action bar, plain copy in en, hi-en and te-en, cues, manager card on a phone, design tokens and shared components, tables that stack below 640 px. See `docs/ux/` (design system, retrospective, implementation plan).
+- **Technician screen and sign-out:** a persistent top header with the profile avatar covers onboarding, home and jobs. The profile holds language, settings and Sign out (the earlier bottom sign-out button on the first-run steps was removed). Manager and Ops use the name menu at the top right. Status banners show for completed and cancelled jobs, the microphone shows a compact level pill, and recent conversation turns sit in a fold at the bottom.
+- **Microphone path:** the mic starts before the socket, no audio is sent before hello, each mic problem is named. The "beep" the owner once heard was the fake voice server's 440 Hz reply tone, not a broken mic (runbook: "Testing voice locally and on a phone").
+- **Spoken-quantity check:** `propose_cancellation` and `apply_draft_patch` compare the quantity the model passes with the technician's last finished utterance and answer CLARIFY on a clear conflict (`services/core/voice/tools.py`, `tests/voice/test_spoken_quantity.py`). It is deliberately fail open: with no captured speech, no quantity, or a unit that matches no patched part, the read-back and the technician's confirmation decide. A stricter fail-closed design (per-turn evidence in the reducer) is on branch `wip/codex-m3-voice`; it rewrites the gateway and reducer and was not checked against live Gemini speech, so take it up only together with a live audio run.
+- **Language study:** `docs/ux/language-support.md`.
+- **Web service:** `apps/web/Dockerfile` (Core's OpenAPI, Node build, nginx) and `apps/web/nginx.conf.template` serve the app and forward `/v1` (REST, SSE, voice websocket) to Core so the refresh cookie is first party. Runbook: "Web service on Cloud Run".
+- **Checks on `be84240` (4 Dec 2026):** ruff and mypy clean, 1,042 Python tests (real Postgres, fake ERP, voice, unit) and 323 web tests pass. Remote CI is not asserted.
 
-```bash
-git fetch origin
-git worktree add -b codex/TASK ../fieldsure-TASK origin/main
-```
+## Staging (`vaani-field-copilot-2026`, `asia-south1`)
 
-Local validation before publication: lint/type checks, 1,034 Python tests,
-323 Web tests and production build passed. These results are local verification;
-remote CI is not asserted. Keep changes scoped and record new decisions in docs.
-
-
-State on 4 Dec 2026, after the UX Release 1, enterprise UI, mic path and language work were merged. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory.
-
-## Current state
-
-**Code (all on `origin/main`)**
-- M1 to M4 code is merged: deterministic rules R01 to R11, revision-bound manager approval, server-written read-back and voice or tap confirmation, one-transaction commit with receipts, ordered outbox and ERP adapters, cancellation (M3, `services/core/workflows/cancellation.py`), completion and credit notes (M4), and the three screens.
-- Enterprise auth: Ops-invited users, Google Sign-In verified server side, role-isolated `/tech`, `/manager`, `/ops`, refresh cookie plus in-memory access token, migrations up to `0005`. See change request 17.
-- UX Release 1 (Web and Voice): one-screen technician job view with a pinned action bar, plain copy in en, hi-en and te-en, cues (vibration, tones, wake lock), manager card on a phone, ops Live and Team tabs, speech rules for short turns, waiting for the manager keeps the session open. Details in `docs/ux/` and the runbook sections "Web UX Release 1" and "Voice UX release 1".
-- Enterprise UI pass: design tokens and shared components, tables that stack below 640 px, rebuilt manager, ops and sign-in screens. `docs/ux/design-system.md` and `docs/ux/ui-retrospective.md` (measured defects before and after).
-- Microphone path: the mic starts before the socket, no audio is sent before hello, each mic problem is named, and a live level bar is on the technician screen. The "beep" the owner heard was the fake voice server's 440 Hz reply tone, not a broken mic. See "Testing voice locally and on a phone" in the runbook.
-- Language support study: `docs/ux/language-support.md` (coverage, measured table, recommendation).
-- Profile and sign-out: technicians use the persistent top header avatar during onboarding, home and jobs. Profile includes language, settings and Sign out; the bottom onboarding sign-out button is removed. Manager and Ops retain their top name menu.
-- Current implementation checks: Ruff/mypy, 1,034 Python tests (including real Postgres and fake ERP), 323 Web tests, Web lint/type checks and production build passed. Earlier dated counts below are historical.
-
-**M3 is in main.** Commit `6b8e666` ("complete Core, Voice, and Worker cancellation with T01-T24/E01-E06 audit") is merged: the cancellation ledger (migration `0004_cancellation_ledger.py`), `propose_cancellation`, the atomic compensation commit with `LINES_CANCELLED` receipts and the manager FYI, schema 2 `cancel` outbox snapshots, and the ERP adapters `release_quantity` and `amend_quotation` (fake and ERPNext). T12, T21, T22 and E01 to E06 map to tests in `docs/M2-M3-HANDOFF.md`. On 4 Dec 2026 the full suite passed on real Postgres: 934 tests (integrity, ERP, voice, unit). What remains for M3 is live acceptance (real ERPNext with the `fieldsure_last_event_id` marker field and permissions, see `erp/` and `docs/M3-CONTRACT.md`), not code.
-
-Spoken-quantity check: `propose_cancellation` and `apply_draft_patch` both compare the quantity the model passes with the technician's last finished utterance (`last_utterance`, `parse_quantity`) and answer CLARIFY on a clear conflict (`services/core/voice/tools.py`, `tests/voice/test_spoken_quantity.py`). It is deliberately fail open: with no captured speech, no quantity in the speech, or a unit that matches no patched part, the call goes on and the read-back plus the technician's confirmation decide. A stricter fail-closed design (per-turn evidence in the reducer) was drafted in the `fieldsure-codex-voice-m3` worktree and kept on branch `wip/codex-m3-voice`; it was not merged because it rewrites the gateway and reducer and could not be checked against live Gemini speech. Take it up only together with a live audio run.
-
-**Staging (`vaani-field-copilot-2026`, `asia-south1`)**
-- Core: https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app and worker: https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app. The earlier "404" was Cloud Run reserving `/healthz`; the deploy now probes `/v1/auth/config`.
-- Staging runs Cloud Build `a41c58f9` (SUCCESS, core, worker and web all on that tag), cut from main at `47ca316` on 4 Dec 2026. It was seeded with the synthetic demo data the same day (`make seed-staging`). Web: https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app (page, SPA routes, proxy to Core and demo login checked; Google Sign-In confirmed working by the owner after the origin was added to the OAuth client). Anything merged to main after `47ca316` reaches staging only with the next `make deploy-staging`.
-- The web service `fieldsure-web-staging` (nginx with the built app, proxying `/v1` to Core so the refresh cookie is first party) is built by Cloud Build and deployed by `deploy.sh`; see the runbook section "Web service on Cloud Run". Demo login is on in staging only (`DEMO_LOGIN_ENABLED`); the deploy script refuses it for prod.
-- Never run `make deploy-staging`, `make seed-staging` or `make promote` without the owner.
+- Core `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`, worker `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`, web `https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app`.
+- Core, worker and web run Cloud Build `c5cfc26b` (SUCCESS, 4 Dec 2026), built from main around `2d780a3` (it includes the dispatch, voice continuity and technician consistency work). Not yet on staging: `5472133` (Ops demo and safety fold) and `04f753e` (JobContext resume fix, mic pill and conversation fold). Two earlier builds (`8b6c8165`, `56940cbd`) failed and later ones succeeded.
+- Deploys: `make deploy-staging` runs the full Cloud Build (lint, unit, integrity tests, images, deploy, about 10 minutes). `make deploy-staging-fast` (`infra/gcp/cloudbuild-fast.yaml`) skips the tests Cloud Build repeats and takes about 4 minutes. Both read `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory they run from; a git worktree has no `.env`, and without them Google Sign-In is off (`/v1/auth/config` shows `google_client_id: null`). Copy or export them first and remove the copy afterwards.
+- Seeded with the synthetic demo data on 4 Dec 2026 (`make seed-staging`, which empties the demo tables). Demo login is on in staging only; `deploy.sh` refuses it for prod.
+- Google Sign-In works on staging: the web URL is an authorised JavaScript origin of the OAuth client. A new web URL (prod, a custom domain) needs the same console step, and `http://localhost:5300` and `http://localhost:5173` for local sign-in.
+- Cloud Run reserves `/healthz`; the deploy probes `/v1/auth/config` instead.
 
 ## What is still open
 
 Owner decisions:
-1. **T-8** (default the only in-stock source for a line; changes R07): approve or reject. Plan in `docs/ux/implementation-plan.md`.
-2. **T-9** (shorter single-language read-back): needs native review of the wording (`docs/ux/native-review-list.md`) and an audio replay first. Risk high; do not ship before that.
-3. CR18b preferred-language context is implemented in main. CR18's optional reducer near-confirm hint event remains proposed; the unsupported model hint instruction was removed. See change requests 18 and 18b.
+1. **T-8** (default the only in-stock source for a line; changes R07). Plan in `docs/ux/implementation-plan.md`.
+2. **T-9** (shorter single-language read-back): needs native review of the wording (`docs/ux/native-review-list.md`) and an audio replay first. Risk high.
+3. **Change request 18, part (a):** the reducer "near-confirm hint" event is still proposed. The language part is done (18b), and the unsupported model hint instruction was removed from the prompt.
 4. UI choices: Approve and Reject stacked on a phone and side by side from 640 px; nav labels "Approvals" and "Operations"; dark theme is not built.
-5. Language claim for the submission: Hindi, Telugu and English; Tamil experimental or left out (`docs/ux/language-support.md`).
-6. Done on 4 Dec 2026: the staging web URL is an authorised JavaScript origin of the OAuth client and Google Sign-In works. A new web URL (for example prod) needs the same console step; also `http://localhost:5300` and `http://localhost:5173` for local sign-in.
-7. `make deploy-staging` reads `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory it runs from, and a git worktree has no `.env`. Without them Google Sign-In is off on staging (`/v1/auth/config` shows `google_client_id: null`). Copy or export them first, and remove the copy afterwards.
+5. Language claim for the submission: Hindi, Telugu and English; Tamil experimental or left out.
+6. The name of the voice agent (not decided; shortlist was discussed, nothing applied).
 
 Known issues and gaps:
-- The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced or fixed. Investigate in Voice and Core (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
-- M2 live gate is open: a real Gemini audio run of the full flow, Telugu wording review by a native speaker, speaker and plant-room noise measurements, live ERPNext acceptance.
+- The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced or fixed (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
+- M2 live gate is open: a real Gemini audio run of the full flow, native Telugu wording review, speaker and plant-room noise measurements, live ERPNext acceptance (including M3's `fieldsure_last_event_id` marker field and permissions, see `erp/` and `docs/M3-CONTRACT.md`). Physical-phone acceptance and native-script catalogues or more languages are also open.
 - Change request 8 (live stock refresh) is open.
-- Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered yet.
+- Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered.
 - Release 2 UX items (T-13 to T-15, T-18, M-3) need one protocol change request first.
-- Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and M6 submission.
+- Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and the M6 submission.
 
-Housekeeping:
-- Merged work that can be removed by the owner: Claude worktrees and branches `claude/core-m2-860686`, `claude/voice-m2`, `claude/web-m2`, `claude/worker-m2`, `claude/ux-web-r1-a16c00`, `claude/ux-voice-r1-941aeb`, `claude/ui-enterprise-c23800`, `claude/mic-path-181f27`, `claude/languages-f36acb`, `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`. Older `codex/*` worktrees include superseded drafts. The technician consistency work through `c3ea5cf` is integrated into main; preserve unrelated unmerged work and use origin/main for new tasks.
-- The owner's personal email was in older commits. Docs and tests now use `ops.owner@example.com`; the real value lives only in the git-ignored `.env` (`BOOTSTRAP_OPS_EMAILS`). Git history still has it, so check before making the repository public.
+Housekeeping (owner):
+- Merged branches and worktrees that can be removed: `claude/*` (core-m2, voice-m2, web-m2, worker-m2, ux-web-r1, ux-voice-r1, ui-enterprise, mic-path, languages), `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`, and the older `codex/*` worktrees next to the repository (m2 and m3 tracks, technician-consistency, publish-technician-main). Keep `wip/codex-m3-voice` until the quantity-check idea is taken up or dropped.
+- The owner's personal email is in older commits. Docs and tests use `ops.owner@example.com`; the real value lives only in the git-ignored `.env`. Check history before making the repository public.
 
 ## How to run it locally
 
@@ -100,7 +70,7 @@ make web-install && cd apps/web && npm run dev                # CORE_URL=http://
 Log in as Ravi (technician), Suresh or Priya (manager) or Ops Desk. Use `localhost`, not a LAN address, for the microphone. The runbook has the full recipe, the fake voice server and the phone test.
 
 ## Documents, in reading order
-`AGENTS.md`, this file, `docs/architecture.md`, `docs/design.md`, `docs/spec-v4.2.md`, `docs/milestones.md`, `docs/api.md`, `docs/change-requests.md`, `docs/runbook.md`, `docs/M2-M3-HANDOFF.md` and `docs/M3-CONTRACT.md` (cancellation), and `docs/ux/` (technician, manager and ops UX reviews, implementation plan, design system, retrospective, language support, native review list, static prototype).
+`AGENTS.md`, this file, `docs/architecture.md`, `docs/design.md`, `docs/spec-v4.2.md`, `docs/milestones.md`, `docs/api.md`, `docs/change-requests.md`, `docs/runbook.md`, `docs/M2-M3-HANDOFF.md` and `docs/M3-CONTRACT.md` (cancellation), and `docs/ux/` (technician, manager and ops UX reviews, implementation plan, design system, retrospective, language support, native review list, static prototype, and the technician consistency, invitation email, language fencing and refresh concurrency notes).
 
 ## Background
 Hackathon: Build with Google Gemini (Hack2Skill, YourStory, Google), Track 2, Voice-Driven Agentic Workflow. Team Vaani, one developer (Chunduri Manohar, Hyderabad, IST). Idea round passed; shortlisted on 2 Dec 2026. The weekend build deadline is not confirmed yet (check the hackathon page).
@@ -133,37 +103,6 @@ Live API tool calling and event injection (fallback: `await_event` tool). Model 
 Run at most three at once, each on its own branch or worktree. Merge order: core, voice, worker, web. Always start a session with: "Read AGENTS.md, docs/HANDOVER.md, docs/architecture.md, docs/design.md, docs/spec-v4.2.md and docs/milestones.md fully, then do only the task below." Claude Code reads `CLAUDE.md`, which imports `AGENTS.md`; Codex reads `AGENTS.md` directly. Nested `AGENTS.md` files (web, voice, worker) hold the rules for that folder.
 
 
-## Technician consistency planning review, 4 Dec 2026
+## Technician consistency: where the details are
 
-The owner requested a plan before implementation for selected-language voice,
-visible technician profile/sign-out, native language support and occupied-hands
-use. See [the findings and build plan](ux/technician-consistency-plan.md).
-Source tracing found a hardcoded Hinglish first greeting, no profile language in
-Live session context, asynchronous onboarding preference save without a visible
-failure state, and the technician excluded from the shared profile header.
-The plan proposes one language policy, a persistent profile header and separate
-noise/hands-free choices. Product code and frozen interfaces are unchanged;
-CR18 remains proposed. This review did not run live audio or deploy.
-
-
-Invitation-email follow-up: the same planning review now includes missing invite
-mail (section 10). Read-only verification found all six SMTP/public-URL keys in
-local `.env` but none configured on the Core staging service template. Core
-therefore chooses the no-op notifier; the Ops UI also ignores the email-send
-result. The plan covers deployment secret bindings, correct public links,
-truthful send status and reviewed resend behavior. No messages or deployments
-were performed.
-
-
-## Technician consistency implementation, 4 Dec 2026 (not deployed)
-
-Read [the implementation checkpoint](ux/technician-consistency-implementation.md)
-for the implementation now integrated into main, behavior, checks and rollout.
-It implements the reviewed language/profile/hands-free/invitation plan, atomic
-language-change fencing, and long-session auth/event-stream recovery. Lint,
-1,034 Python tests and 323 Web tests/build passed. Real Gemini greetings and
-session controls were exercised with synthetic audio in English/Hindi/Telugu;
-see the measured limits, including a misrecognized Telugu command. Supplied SMTP
-credentials passed TLS authentication, but no email was sent. No cloud deployment,
-seed or promotion was run. Native-script catalogues/additional languages still
-need review and end-to-end safety/audio readiness before adding picker entries.
+The plan ([ux/technician-consistency-plan.md](ux/technician-consistency-plan.md)) is historical: it found the hardcoded Hinglish greeting, no profile language in Live session context, an unreported onboarding language save, no technician profile in the shared header, and missing invitation mail (the SMTP keys were in local `.env` but not bound on the Core staging service, so Core used the no-op notifier). The implementation checkpoint ([ux/technician-consistency-implementation.md](ux/technician-consistency-implementation.md)) has the behaviour, passing checks, rollout steps and measured limits, including real Gemini greetings and session controls tried with synthetic English, Hindi and Telugu audio (one Telugu command was misrecognised) and SMTP authentication tested without sending mail. This work is merged and, as of build `c5cfc26b`, running on staging. Native-script catalogues and extra languages still need native review and an end-to-end safety and audio check before any picker entry is added.

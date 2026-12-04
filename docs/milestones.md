@@ -4,7 +4,7 @@ Each milestone ends with a working deploy on staging and a passing smoke test. A
 
 ## Current checkpoint, 4 December 2026
 
-Main (`73717ce` or later) holds M1 to M4 code, enterprise auth, cancellation, UX Release 1 and the enterprise UI. Staging runs it (Cloud Build `e3a75ec1`), seeded with demo data; the web service is not deployed there yet. See `HANDOVER.md` for the open decisions and known gaps.
+Main (`be84240` or later) holds M1 to M4 code, enterprise auth, cancellation, dispatch and the open work pool, voice continuity, technician consistency, UX Release 1 and the enterprise UI. Staging runs Cloud Build `c5cfc26b` (seeded; core, worker and web). See `HANDOVER.md` for the open decisions and known gaps.
 
 M3 code is merged (`6b8e666`, 934 tests green on 4 Dec 2026); its live ERPNext acceptance is open. See `HANDOVER.md`.
 
