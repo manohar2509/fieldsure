@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from eval.rehearsal import scenario
 from eval.rehearsal.api import ApiError
 from eval.rehearsal.budget import Budget, BudgetExceeded
 from eval.rehearsal.scenario import Run
@@ -24,13 +25,16 @@ class FakeVoice:
         self.opened_at = time.monotonic()
         self.alive = True
         self.agent_playing = True
+        self.said: list[Said] = []
 
     async def speak(self, line_id: str, pcm: bytes) -> Said:
         now = time.monotonic()
         self.s.hear(line_id)
         self.log.audio.append((now + 0.2, 4800))
         self.log.transcripts.append(self.s.reply(self, now))
-        return Said(line_id, now, now, True, interrupt_sent=now)
+        said = Said(line_id, now, now, True, interrupt_sent=now)
+        self.said.append(said)
+        return said
 
     async def wait_quiet(self, **_: Any) -> bool:
         return True
@@ -162,7 +166,7 @@ class FakeApi:
     def pending(self) -> list[dict[str, Any]]:
         s = self.s
         if s.phase == "AWAITING_APPROVAL":
-            return [{"draft_id": "D1", "version": s.version}]
+            return [{"draft_id": "D1", "version": s.version, "reasons": [{"rule": "R06"}]}]
         return []
 
     def decide(self, draft_id: str, version: int, hash_: str, decision: str = "approved",
@@ -206,6 +210,11 @@ class FakeWorld:
         return v
 
 
+@pytest.fixture(autouse=True)
+def _fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(scenario, "TIME_SCALE", 0.01)
+
+
 def run(server: FakeServer, **kw: Any) -> Any:
     world = FakeWorld(server)
     report = asyncio.run(Run(world, log=lambda _: None, **kw).go())  # type: ignore[arg-type]
@@ -224,18 +233,17 @@ def test_every_beat_passes_on_a_well_behaved_server() -> None:
 
 def test_extra_prompts_are_spoken_and_noted_when_the_agent_asks_first() -> None:
     report, _ = run(FakeServer(asks_first=True))
-    flags = next(b for b in report.beats if b.name.startswith("4 "))
-    sent = next(b for b in report.beats if b.name.startswith("5 "))
+    sent = next(b for b in report.beats if b.name.startswith("4 "))
     assert report.passed
-    assert flags.notes and sent.notes
-    assert flags.detail["prompts"] == 2 and sent.detail["prompts"] == 1
+    assert sent.notes
+    assert sent.detail["prompts"] == ["validate", "pick_depot", "send_manager"]
 
 
 def test_disconnect_can_happen_while_awaiting_approval() -> None:
     report, _ = run(FakeServer(), disconnect_at="awaiting")
     names = [b.name for b in report.beats]
     assert report.passed
-    assert names.index("5 draft reaches the manager (awaiting approval)") < names.index(
+    assert names.index("4 validate and send to the manager") < names.index(
         "7 forced disconnect while awaiting approval")
 
 

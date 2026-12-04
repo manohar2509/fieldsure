@@ -50,6 +50,20 @@ class VoiceLog:
     closed_at: float | None = None
     close_code: int | None = None
 
+    def events(self) -> list[tuple[float, str]]:
+        """A readable timeline: agent audio bursts, playback ids, acks, flushes, errors."""
+        out: list[tuple[float, str]] = []
+        last = -10.0
+        for at, _n in self.audio:
+            if at - last > 1.0:
+                out.append((at, "agent audio starts"))
+            last = at
+        out += [(t, f"playback {i[:6]}") for t, i in self.playbacks]
+        out += [(t, f"playback_done sent {i[:6]}") for t, i in self.acks]
+        out += [(t, "flush from server") for t in self.flushes]
+        out += [(e["at"], f"server error {e.get('code')}") for e in self.errors]
+        return sorted(out)
+
 
 def first_audio_after(log: VoiceLog, t: float) -> float | None:
     """Seconds from `t` to the first agent audio byte after it, or None."""
