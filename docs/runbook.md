@@ -313,6 +313,36 @@ Worker validation at the M2 branch: `make lint` passed; `make test` passed 523 t
 real-Postgres selection passed 158 tests. Subsequent focused ERP regression tests passed 58 tests,
 including additional unknown-outcome recovery and queue-isolation cases. No live ERP calls.
 
+### Staging outbox delivery with a Scheduler sweep (`WORKER_OUTBOX_MODE=scheduler`)
+
+Staging only; prod refuses it. Cloud Scheduler calls the worker's `/tasks/reconcile` every minute
+(OIDC as the tasks invoker). The worker keeps zero minimum instances and request CPU, so a receipt
+shows `PENDING` and turns `SYNCED` within about a minute.
+
+Cost, Tier 1 prices (asia-south1 is Tier 1), 1 vCPU and 0.5 GiB worker:
+- Scheduler sweep: one job. 3 jobs per billing account are free, else $0.10 per job per 31 days.
+  Source: https://cloud.google.com/scheduler/pricing
+- Request-based Cloud Run: $0.000024 per vCPU-second and $0.0000025 per GiB-second while active,
+  2 million requests free. 43,200 ticks a month at 2 to 5 s each is at most about $5 a month
+  before the free tier (180,000 vCPU-seconds), usually near $0.
+- `tasks` mode instead needs one always-on instance: instance-based CPU $0.000018 per vCPU-second
+  and $0.000002 per GiB-second, about $49 a month ($1.6 a day) before the free tier.
+  Source for both: https://cloud.google.com/run/pricing
+Recommendation: `scheduler`.
+
+Turn on (owner; needs the Cloud Scheduler API enabled, and `roles/cloudscheduler.admin` for the
+build account if deploying through Cloud Build):
+
+    WORKER_OUTBOX_MODE=scheduler make deploy-staging
+
+Check: `gcloud scheduler jobs describe fieldsure-outbox-sweep-staging --location asia-south1`
+shows `state: ENABLED`. After authorising a repair, the outbox row has `status=PENDING`,
+`attempts=0`, then within a minute `status=SYNCED`, `attempts=1` and an ERP reference. A row stuck
+`PENDING` with attempts rising is an ERP problem, not a scheduling one.
+
+Turn off: redeploy without the variable (`make deploy-staging`); the deploy pauses the job. Or
+`gcloud scheduler jobs pause fieldsure-outbox-sweep-staging --location asia-south1`.
+
 ### Explicit background delivery deployment option
 
 The deployment scripts default `WORKER_OUTBOX_MODE=off`: request CPU only, zero minimum
