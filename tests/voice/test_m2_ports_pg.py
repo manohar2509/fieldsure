@@ -232,3 +232,24 @@ async def test_failed_readback_tap_recovery_has_fresh_unarmed_window_and_rest_co
             "version": draft.state.version, "hash": draft.state.canonical_hash})
     assert response.status_code == 200
     assert response.json()["ok"] and not response.json()["replayed"]
+
+
+async def test_every_session_rereads_saved_profile_language_on_connect_and_renewal(rt):
+    from services.core.db.repo import auth
+
+    browser = Browser()
+    ports = SocketPorts(browser, rt)
+    for reason, language, label, mode in [
+        ("connect", "te-en", "Telugu with English technical terms", m.Mode.LISTENING),
+        ("disconnect", "hi-en", "Hindi with English technical terms", m.Mode.LISTENING),
+        ("mode_switch", "en", "English", m.Mode.PTT),
+        ("age", "te-en", "Telugu with English technical terms", m.Mode.PTT),
+    ]:
+        with rt.begin() as conn:
+            auth.update_my_preferences(conn, rt.actor_id, language=language)
+        rt.session_id, summary = await ports.new_live_session(reason, mode)
+        assert f"Server-selected profile language: {label}." in summary
+        assert "Greet in a few words of Hinglish" not in summary
+        with rt.begin() as conn:
+            assert sessions.PgFences(conn).active_session(rt.actor_id) == rt.session_id
+

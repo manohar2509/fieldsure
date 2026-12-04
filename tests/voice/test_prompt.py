@@ -20,7 +20,7 @@ RULES = {
     "voided approval in one sentence": "say it in one sentence",
     "not understood recovery": "Phir se bolo",
     "misheard part": "name the two best matches",
-    "near confirm hint": "That is not a confirmation",
+    "no invented confirmation prompt": "Only server instructions define confirmation prompts",
     "read-back verbatim": "Speak any read-back text exactly as given",
     "no claim before the server": 'Never say "approved", "confirmed", "saved" or',
     "no thinking aloud": "Never describe your plan, a tool or your reasoning",
@@ -44,7 +44,7 @@ def test_the_prompt_offers_no_commit_action():
 
 
 def test_the_near_confirm_hint_never_counts_as_a_confirmation():
-    assert "haan confirm bolo" in INSTRUCTION.lower()
+    assert "haan confirm bolo" not in INSTRUCTION.lower()
     assert re.search(r"is not a confirmation", INSTRUCTION)
 
 

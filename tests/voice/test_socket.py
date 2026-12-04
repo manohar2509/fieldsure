@@ -33,6 +33,8 @@ def app(monkeypatch):
     live = FakeLive([[m.OutputTranscript("Ready", True), m.ModelAudio(b"\0\0")]],
                     FakeClock(time.monotonic()))
     app.state.voice_adapter_factory = lambda runtime: live
+    monkeypatch.setattr("services.core.voice.socket.auth.get_user_account",
+                        lambda conn, actor: {"language": "en"})
     monkeypatch.setattr("services.core.voice.socket.store.get_user",
                         lambda conn, actor: User(actor, "technician"))
     monkeypatch.setattr("services.core.voice.socket.store.get_work_order", lambda conn, job:
@@ -148,3 +150,24 @@ def test_a_first_connect_greets_and_a_reconnect_does_not_say_back():
     first = resume_summary("{}", "connect")
     assert "ask what to change" in first and "you are back" not in first
     assert "never call anything confirmed or approved" in first
+
+
+@pytest.mark.parametrize("language, label", [
+    ("en", "English"), ("hi-en", "Hindi with English technical terms"),
+    ("te-en", "Telugu with English technical terms"),
+])
+def test_saved_profile_language_is_trusted_first_model_context(app, monkeypatch, language, label):
+    monkeypatch.setattr("services.core.voice.socket.auth.get_user_account",
+                        lambda conn, actor: {"language": language})
+    live = app.state.voice_adapter_factory(None)
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        assert ws.receive_json()["type"] == "mode"
+        assert ws.receive_json()["type"] == "transcript"
+        summary = live.opened[0]["first_turn"]
+        assert f"Server-selected profile language: {label}." in summary
+        assert "Greet in a few words of Hinglish" not in summary
+        assert "code-mixing never change this default" in summary
+        assert "spoken language-switch request" in summary
+        assert "Speak the server read-back verbatim" in summary
+
