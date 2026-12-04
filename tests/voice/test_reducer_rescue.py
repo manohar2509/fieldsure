@@ -1,7 +1,7 @@
 """A read-back cut short by the technician must still get an answer.
 
 Seen live on staging (rehearsal, 4 Dec 2026): the technician interrupted the read-back with a
-correction, the transcript arrived, and the model ended its turn with no sound and no tool call.
+correction, the transcript arrived, and the model ended its turn with no tool call (silent, or only saying it was updating the draft).
 The correction was lost until the technician said it again. The server now hands the words back
 to the model once. It never decides the correction itself.
 """
@@ -40,11 +40,13 @@ def test_no_hand_back_when_the_model_called_a_tool_after_the_interruption():
     assert of(sim.send(m.TurnComplete(), dt=1.0), m.InjectText) == []
 
 
-def test_no_hand_back_when_the_model_answered_in_speech():
+def test_speech_alone_is_not_enough_the_model_must_call_a_tool():
     sim = interrupted_readback()
-    sim.model_speaks("Theek hai, gas kam kar di.")
+    sim.model_speaks("Draft update kar raha hoon, naya approval lena padega.")
     sim.send(m.InputTranscript(SAID, finished=True), dt=0.3)
-    assert of(sim.send(m.TurnComplete(), dt=1.0), m.InjectText) == []
+    acts = sim.send(m.TurnComplete(), dt=1.0) + sim.send(m.PlaybackDone(None), dt=1.0)
+    acts += sim.wait(5.0)
+    assert len(of(acts, m.InjectText)) == 1
 
 
 def test_a_silent_turn_without_an_interrupted_readback_is_left_alone():

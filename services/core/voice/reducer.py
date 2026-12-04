@@ -294,7 +294,6 @@ def _on_audio(r: _Run, e: m.ModelAudio) -> None:
     r.set(model_busy=True, idle_deadline=None, last_activity=e.at)
     if s.drop_audio:
         return  # audio of a reply that was cut by the technician, still in flight
-    r.set(cut_readback=False, cut_words="")
     r.set(playing=True)
     if s.window is not None and not s.window.armed and not s.window.spoke:
         r.set(window=replace(s.window, spoke=True))
@@ -305,8 +304,6 @@ def _on_output_transcript(r: _Run, e: m.OutputTranscript) -> None:
     s = r.s
     text = e.text if e.finished and e.text else s.turn_text + e.text
     r.set(turn_text=text, idle_deadline=None)
-    if s.cut_readback and not s.drop_audio and e.text.strip():
-        r.set(cut_readback=False, cut_words="")
     if s.window is not None and not s.window.armed:
         r.set(readback_text=text)
 
@@ -360,10 +357,12 @@ def _on_turn_complete(r: _Run, e: m.TurnComplete) -> None:
     r.set(turn_text="", drop_audio=False)
     if s.cut_readback and s.cut_words:
         # The technician cut the read-back short and spoke, and the model ended its turn without
-        # a word or a tool call. Hand the words back once. The model still has to use the tools.
+        # calling a tool (silent, or only saying "updating the draft"). Hand the words back once.
+        # The model may still ask a question. It has to use the tools to change anything.
         r.queue_injection(
-            f'[system] The technician interrupted the read-back and said: "{s.cut_words}". '
-            "Act on it with the tools if it changes the draft, then continue.",
+            "[system] You have not changed the draft yet. The technician interrupted the "
+            f'read-back and said: "{s.cut_words}". If that changes the draft, call the tool now. '
+            "If it is unclear, ask one short question.",
             f"cut-readback:{s.turn}")
         r.set(cut_readback=False, cut_words="")
     if e.status == "idle":
