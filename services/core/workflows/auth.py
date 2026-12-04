@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import Connection
 
 from services.core.db.repo import auth as auth_repo
+from services.core.db.repo import sessions
 from services.core.domain.vocab import AuthProvider, Role, UserStatus
 from services.core.platform.auth import IdentityVerifier
 
@@ -254,7 +255,20 @@ def update_user_admin(
     if van_id is not None or depot_id is not None:
         _validate_warehouses(conn, van_id, depot_id)
 
+    if updates.get("language") is not None:
+        _invalidate_language_session(conn, user_id, str(updates["language"]))
     return auth_repo.update_user_admin(conn, user_id, updates)
+
+
+def _invalidate_language_session(conn: Connection, user_id: str, language: str) -> None:
+    # Session lifecycle lock comes before live-row, confirmation and user writes.
+    # An already-fenced commit finishes first; a new session sees the new language.
+    sessions.lock_user_sessions(conn, user_id)
+    account = auth_repo.get_user_account(conn, user_id)
+    if account is None:
+        raise AuthError(404, "User account not found")
+    if account["language"] != language:
+        sessions.close_user_sessions(conn, user_id, reason="language_changed")
 
 
 def update_my_preferences(
@@ -266,6 +280,7 @@ def update_my_preferences(
 ) -> dict[str, Any]:
     if language is not None:
         _validate_language(language)
+        _invalidate_language_session(conn, user_id, language)
     return auth_repo.update_my_preferences(conn, user_id, language=language, phone=phone)
 
 

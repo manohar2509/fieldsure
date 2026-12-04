@@ -35,10 +35,24 @@ def _close_windows(
     return len(rows)
 
 
+def lock_user_sessions(conn: Connection, user_id: str) -> None:
+    """Serialize session replacement and preference changes even without a live row."""
+    conn.execute(select(func.pg_advisory_xact_lock(func.hashtext(user_id))))
+
+
+def close_user_sessions(conn: Connection, user_id: str, *, reason: str) -> None:
+    """Invalidate active sessions and windows before an account preference changes."""
+    lock_user_sessions(conn, user_id)
+    s = live_sessions.c
+    conn.execute(update(live_sessions).where(s.user_id == user_id, s.closed_at.is_(None))
+                 .values(closed_at=func.now()))
+    _close_windows(conn, confirmations.c.actor_id == user_id, f"{user_id}:preferences", reason)
+
+
 def open_session(conn: Connection, user_id: str, session_id: str) -> int:
     """Start a session for the user. Returns the new epoch."""
     s = live_sessions.c
-    conn.execute(select(func.pg_advisory_xact_lock(func.hashtext(user_id))))
+    lock_user_sessions(conn, user_id)
     conn.execute(update(live_sessions)
                  .where(s.user_id == user_id, s.closed_at.is_(None)).values(closed_at=func.now()))
     _close_windows(conn, confirmations.c.actor_id == user_id, f"{session_id}:0",
