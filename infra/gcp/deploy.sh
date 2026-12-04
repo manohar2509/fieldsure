@@ -9,6 +9,15 @@ set -euo pipefail
 
 environment "${1:?usage: deploy.sh <staging|prod> <image tag>}"
 tag="${2:?usage: deploy.sh <staging|prod> <image tag>}"
+# Demo login lets anyone pick a seeded user. It is on for staging and must never be on in prod.
+case "$1" in
+  staging) demo_login="${DEMO_LOGIN_ENABLED:-true}" ;;
+  prod)    demo_login="${DEMO_LOGIN_ENABLED:-false}" ;;
+esac
+if [ "$1" = prod ] && [ "$demo_login" != false ]; then
+  echo "DEMO_LOGIN_ENABLED must be false in prod" >&2
+  exit 1
+fi
 erp_mode="${ERP_MODE:-fake}"
 outbox_mode="${WORKER_OUTBOX_MODE:-off}"
 # Background CPU and one warm instance incur idle charges; an owner opts in at deployment.
@@ -21,6 +30,20 @@ case "$outbox_mode" in
     ;;
   *) echo "WORKER_OUTBOX_MODE must be off, direct or tasks" >&2; exit 1 ;;
 esac
+
+# Writes KEY=VALUE arguments as a JSON env file (JSON is valid YAML). It splits on the first "="
+# only, so a value such as a list of emails or a JSON object may contain commas.
+write_env_file() {
+  local file="$1"
+  shift
+  python3 - "$file" "$@" <<'ENVVARS'
+import json
+import sys
+
+with open(sys.argv[1], "w") as stream:
+    json.dump(dict(arg.split("=", 1) for arg in sys.argv[2:]), stream)
+ENVVARS
+}
 
 core="fieldsure-core${ENV_SUFFIX}"
 worker="fieldsure-worker${ENV_SUFFIX}"
@@ -38,35 +61,36 @@ gcloud run jobs deploy "$job" "${run_args[@]}" --image "$core_image" \
   --command python --args=-m,services.core.db.engine --max-retries 0 --task-timeout 300
 gcloud run jobs execute "$job" --project "$PROJECT" --region "$REGION" --wait
 
+core_env_file="$(mktemp)"
+worker_env_file="$(mktemp)"
+trap 'rm -f "$core_env_file" "$worker_env_file"' EXIT
+write_env_file "$core_env_file" \
+  "GCP_PROJECT=${PROJECT}" "GCP_REGION=${REGION}" "FIELDSURE_AGENT_ENGINE_ID=${AGENT_ENGINE_ID}" \
+  "GEMINI_LIVE_MODEL=gemini-3.8-live" "GEMINI_TEXT_MODEL=gemini-3.8-flash" \
+  "GEMINI_TEXT_LOCATION=global" "GEMINI_DAILY_CAP_USD=8" \
+  "GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}" \
+  "BOOTSTRAP_OPS_EMAILS=${BOOTSTRAP_OPS_EMAILS:-}" "DEMO_LOGIN_ENABLED=${demo_login}"
+
 gcloud run deploy "$core" "${run_args[@]}" --image "$core_image" \
   --service-account "$SA_CORE" --allow-unauthenticated \
   --min-instances 0 --max-instances 5 --cpu 1 --memory 512Mi --timeout 3600 --session-affinity \
   --set-secrets "${database_url},JWT_SIGNING_KEY=${SECRET_JWT_KEY}:latest" \
-  --set-env-vars "GCP_PROJECT=${PROJECT},GCP_REGION=${REGION},FIELDSURE_AGENT_ENGINE_ID=${AGENT_ENGINE_ID},GEMINI_LIVE_MODEL=gemini-3.8-live,GEMINI_TEXT_MODEL=gemini-3.8-flash,GEMINI_TEXT_LOCATION=global,GEMINI_DAILY_CAP_USD=8"
+  --env-vars-file "$core_env_file"
 
-worker_env="GCP_PROJECT=${PROJECT},ERP_MODE=${erp_mode},TASKS_OIDC_AUDIENCE=${worker_url},TASKS_INVOKER_EMAIL=${SA_INVOKER},OUTBOX_POLLER_ENABLED=${poller_enabled}"
+worker_env=("GCP_PROJECT=${PROJECT}" "ERP_MODE=${erp_mode}" "TASKS_OIDC_AUDIENCE=${worker_url}"
+  "TASKS_INVOKER_EMAIL=${SA_INVOKER}" "OUTBOX_POLLER_ENABLED=${poller_enabled}")
 if [ "$outbox_mode" = tasks ]; then
   queue_path="${TASKS_QUEUE_PATH:-projects/${PROJECT}/locations/${REGION}/queues/fieldsure-outbox}"
-  worker_env="${worker_env},TASKS_QUEUE_PATH=${queue_path},WORKER_URL=${worker_url}"
+  worker_env+=("TASKS_QUEUE_PATH=${queue_path}" "WORKER_URL=${worker_url}")
 fi
 worker_secrets="$database_url"
 if [ "$erp_mode" = erpnext ]; then
-  worker_env="${worker_env},ERP_BASE_URL=${ERP_BASE_URL:?ERP_BASE_URL is needed for ERP_MODE=erpnext}"
+  worker_env+=("ERP_BASE_URL=${ERP_BASE_URL:?ERP_BASE_URL is needed for ERP_MODE=erpnext}")
   worker_secrets="${worker_secrets},ERP_API_KEY=${SECRET_ERP_KEY}:latest,ERP_API_SECRET=${SECRET_ERP_SECRET}:latest"
 fi
-# JSON is also valid YAML. An env file preserves commas in the Sales Order bindings.
-worker_env_file="$(mktemp)"
-trap 'rm -f "$worker_env_file"' EXIT
-python3 - "$worker_env_file" "$worker_env" <<'ENVVARS'
-import json
-import os
-import sys
-
-values = dict(pair.split("=", 1) for pair in sys.argv[2].split(","))
-values["ERP_RESERVATION_BINDINGS_JSON"] = os.environ.get("ERP_RESERVATION_BINDINGS_JSON", "{}")
-with open(sys.argv[1], "w") as stream:
-    json.dump(values, stream)
-ENVVARS
+bindings="${ERP_RESERVATION_BINDINGS_JSON:-}"
+[ -n "$bindings" ] || bindings='{}'
+write_env_file "$worker_env_file" "${worker_env[@]}" "ERP_RESERVATION_BINDINGS_JSON=${bindings}"
 
 gcloud run deploy "$worker" "${run_args[@]}" --image "$worker_image" \
   --service-account "$SA_WORKER" --no-allow-unauthenticated \
@@ -78,6 +102,9 @@ gcloud run services add-iam-policy-binding "$worker" --project "$PROJECT" --regi
 
 core_url="$(gcloud run services describe "$core" --project "$PROJECT" --region "$REGION" \
   --format 'value(status.url)')"
-curl --fail --silent --show-error --retry 5 --retry-delay 3 "${core_url}/healthz"
+# Cloud Run's front end reserves /healthz: a request from outside never reaches the app and gets
+# Google's own 404 page. So the probe uses a public route that also shows the new revision is
+# serving the auth routes. The worker is private; Cloud Run's own startup check covers it.
+curl --fail --silent --show-error --retry 5 --retry-delay 3 "${core_url}/v1/auth/config"
 echo
 echo "deployed ${tag} to ${1}: core ${core_url}, worker ${worker_url}"

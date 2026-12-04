@@ -568,3 +568,28 @@ Result after the fixes (Chromium, the file microphone, real Gemini): Hindi, "ek 
 ### What the built-in browser pane can and cannot test
 
 It can load the app, show the technician screen, the level bar, the error lines (the insecure case needs a LAN address) and run the unit tests' view of the page. It cannot supply a microphone file, and a real microphone prompt needs the user. Use the Playwright method above for audio, and a real phone for echo (speaker into microphone), the plant-room noise and Safari's autoplay rules.
+
+## Staging deploy: health probe and auth settings (4 Dec 2026)
+
+Why the earlier staging build failed: its last step, `deploy-staging`, ended with exit code 22
+(`curl --fail` got an HTTP error). Cloud Run's front end reserves the path `/healthz`, so a request
+from outside never reaches the app and gets Google's own 404 page, even when the service is healthy.
+The services themselves were fine (`/openapi.json` answered 200, `/v1/jobs` answered 401 from the
+app). The app keeps `/healthz` for its own container checks and for compose.
+
+What changed in `infra/gcp`:
+- `deploy.sh` probes `GET /v1/auth/config` after the deploy. It is public and it also shows the new
+  revision serves the auth routes. The worker is private, so Cloud Run's own startup check covers it.
+- Core now gets `GOOGLE_OAUTH_CLIENT_ID`, `BOOTSTRAP_OPS_EMAILS` and `DEMO_LOGIN_ENABLED` through an
+  env file (so a list of emails may contain commas). Demo login defaults to on for staging and is
+  refused for prod.
+- `submit.sh` starts the build and passes the first two as substitutions. It reads them from the
+  environment or, if unset, from the local `.env` (gitignored). `make deploy-staging` and
+  `make promote TAG=<build id>` call it.
+- `tests/unit/test_deploy_scripts.py` checks all of this without touching the cloud: scripts parse,
+  the probe avoids `/healthz`, the env file keeps commas, prod refuses demo login, and `submit.sh`
+  builds the right command against a stub `gcloud`.
+- `seed-staging.sh` (`make seed-staging`) loads the synthetic demo data into the staging database by
+  running the migration job's image with the seed command. A deploy migrates but never seeds, so
+  invited users survive a deploy. It empties the demo tables first and cannot be pointed at prod.
+

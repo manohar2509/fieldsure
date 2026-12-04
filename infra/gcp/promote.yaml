@@ -11,6 +11,9 @@ substitutions:
   _ERP_BASE_URL: ""
   _WORKER_OUTBOX_MODE: "off"
   _ERP_RESERVATION_BINDINGS_JSON: "{}"
+  _GOOGLE_OAUTH_CLIENT_ID: ""
+  _BOOTSTRAP_OPS_EMAILS: ""
+  _DEMO_LOGIN_ENABLED: ""  # empty means the default: on in staging, off in prod
 
 steps:
   - id: deploy-prod
@@ -23,4 +26,7 @@ steps:
       - ERP_BASE_URL=$_ERP_BASE_URL
       - WORKER_OUTBOX_MODE=$_WORKER_OUTBOX_MODE
       - ERP_RESERVATION_BINDINGS_JSON=$_ERP_RESERVATION_BINDINGS_JSON
+      - GOOGLE_OAUTH_CLIENT_ID=$_GOOGLE_OAUTH_CLIENT_ID
+      - BOOTSTRAP_OPS_EMAILS=$_BOOTSTRAP_OPS_EMAILS
+      - DEMO_LOGIN_ENABLED=$_DEMO_LOGIN_ENABLED
     args: [infra/gcp/deploy.sh, prod, "${_TAG}"]

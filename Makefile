@@ -1,4 +1,4 @@
-.PHONY: db-up db-down db-reset migrate dev test test-integrity lint deploy-staging promote reset-demo
+.PHONY: db-up db-down db-reset migrate dev test test-integrity lint deploy-staging seed-staging promote reset-demo
 .PHONY: web-install web-api web-lint web-test web-build
 # Host-side commands reach the compose database on localhost. Override DB_URL for another one.
 DB_URL ?= postgresql+psycopg://fieldsure:fieldsure@localhost:$(or $(FIELDSURE_DB_PORT),5432)/fieldsure
@@ -23,9 +23,11 @@ lint:
 	ruff check .
 	mypy
 deploy-staging:  ## tests, builds and deploys to staging; prints the image tag (the build id)
-	gcloud builds submit --config infra/gcp/cloudbuild.yaml
+	infra/gcp/submit.sh staging
+seed-staging:  ## loads the synthetic demo data into the staging database (empties its demo tables)
+	infra/gcp/seed-staging.sh
 promote:  ## usage: make promote TAG=<build id of a staging deploy>
-	gcloud builds submit --config infra/gcp/promote.yaml --substitutions=_TAG=$(or $(TAG),$(error TAG is required, for example make promote TAG=<build id>))
+	infra/gcp/submit.sh prod $(or $(TAG),$(error TAG is required, for example make promote TAG=<build id>))
 reset-demo: migrate
 	DATABASE_URL=$(DB_URL) python -m services.core.db.seed
 
