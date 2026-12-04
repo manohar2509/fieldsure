@@ -69,6 +69,19 @@ def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
         assert ws.receive_json()["type"] == "error"
 
 
+def test_a_marker_only_transcript_is_sent_empty_so_no_bubble_shows(app):
+    import time
+    app.state.voice_adapter_factory = lambda runtime: FakeLive(
+        [[m.OutputTranscript("<!-- Silent -->", True), m.OutputTranscript("Ready", True),
+          m.ModelAudio(b"\0\0")]], FakeClock(time.monotonic()))
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        assert ws.receive_json() == {"type": "mode", "mode": "listening"}
+        assert ws.receive_json() == {"type": "transcript", "role": "model", "text": "",
+                                     "finished": True}
+        assert ws.receive_json()["text"] == "Ready"
+
+
 @pytest.mark.parametrize("message", [hello(role="manager"), hello(actor="T-22"),
                                      {**hello(), "token": "bad"},
                                      {**hello(), "turn_id": 99}, {"type": "ptt_start"}])

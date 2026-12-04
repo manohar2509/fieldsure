@@ -57,6 +57,15 @@ describe("voiceReducer", () => {
     expect(run([say("haan", false)], state).transcript).toHaveLength(2);
   });
 
+  it("drops a finished empty transcript, which the server sends for a marker", () => {
+    const say = (text: string, finished: boolean): VoiceAction => ({
+      type: "server",
+      message: { type: "transcript", role: "model", text, finished },
+    });
+    const state = run([say("<!-- Sil", false), say("", true)], open);
+    expect(state.transcript).toEqual([]);
+  });
+
   it("asks for the tap button when the server says so", () => {
     const state = run(
       [{ type: "server", message: { type: "show_tap", reason: "readback_failed" } }],

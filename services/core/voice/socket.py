@@ -23,6 +23,7 @@ from services.core.app.auth import decode_token
 from services.core.db.repo import auth, sessions, store, turns
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.vocab import Role
+from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
 from services.core.voice.gateway import Gateway
 from services.core.voice.messages import Mode
@@ -224,13 +225,13 @@ class SocketPorts:
             self._playback_ready.set_result(None)
 
     async def transcript(self, role: str, text: str, finished: bool) -> None:
-        await self.send({"type": "transcript", "role": role, "text": text, "finished": finished})
+        # The model sometimes "says" a marker such as <!-- Silent --> or <no speech>{pause}.
+        # A finished marker goes out empty, so the screen drops it, and is never saved as a turn.
+        marker = finished and is_non_speech(text)
+        await self.send({"type": "transcript", "role": role, "text": "" if marker else text,
+                         "finished": finished})
         cleaned = text.strip()
-        if (
-            finished
-            and cleaned
-            and cleaned not in {"{pause}", "<no speech>", "<no speech>{pause}"}
-        ):
+        if finished and cleaned and not marker:
             def _save() -> None:
                 try:
                     with self.rt.begin() as conn:

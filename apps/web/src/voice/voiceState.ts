@@ -61,6 +61,8 @@ const MAX_TRANSCRIPT_LINES = 12;
 function addTranscript(lines: TranscriptLine[], next: TranscriptLine): TranscriptLine[] {
   const last = lines[lines.length - 1];
   const replace = last && !last.finished && last.role === next.role;
+  // The server sends a finished marker such as "<no speech>" as empty text: show nothing.
+  if (next.finished && next.text.trim() === "") return replace ? lines.slice(0, -1) : lines;
   return [...(replace ? lines.slice(0, -1) : lines), next].slice(-MAX_TRANSCRIPT_LINES);
 }
 
