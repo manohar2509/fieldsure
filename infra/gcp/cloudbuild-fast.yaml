@@ -1,5 +1,9 @@
 # Fast staging build and deploy (skips re-running CI tests; run `make lint test test-integrity`
 # locally or via `make deploy-staging` for full Cloud Build verification).
+serviceAccount: projects/$PROJECT_ID/serviceAccounts/fieldsure-build@$PROJECT_ID.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s
 substitutions:
   _REGION: asia-south1
   _REGISTRY: asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images
