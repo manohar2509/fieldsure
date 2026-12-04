@@ -165,6 +165,16 @@ def _validate_warehouses(
         raise AuthError(422, f"Unknown depot warehouse '{depot_id}'")
 
 
+def _validate_manager(conn: Connection, manager_id: str | None) -> None:
+    if manager_id is None:
+        return
+    mgr = auth_repo.get_user_account(conn, manager_id)
+    if mgr is None or mgr["role"] != Role.MANAGER.value:
+        raise AuthError(422, f"User {manager_id} is not a manager")
+    if mgr["status"] == UserStatus.DISABLED.value:
+        raise AuthError(422, f"Manager {manager_id} is disabled")
+
+
 def invite_user(
     conn: Connection,
     *,
@@ -174,6 +184,7 @@ def invite_user(
     role: str,
     language: str = "hi-en",
     phone: str | None = None,
+    manager_id: str | None = None,
     van_warehouse_id: str | None = None,
     depot_warehouse_id: str | None = None,
     default_tech_cap_paise: int = 300000,
@@ -192,6 +203,7 @@ def invite_user(
     if auth_repo.get_user_by_email(conn, norm_email) is not None:
         raise AuthError(409, f"User with email {norm_email} already exists")
     if role == Role.TECHNICIAN.value:
+        _validate_manager(conn, manager_id)
         _validate_warehouses(conn, van_warehouse_id, depot_warehouse_id)
         if default_tech_cap_paise < 0:
             raise AuthError(422, "default_tech_cap_paise must be non-negative")
@@ -209,6 +221,7 @@ def invite_user(
         language=language,
         phone=phone,
         invited_by=invited_by,
+        manager_id=manager_id,
         van_warehouse_id=van_warehouse_id,
         depot_warehouse_id=depot_warehouse_id,
         default_tech_cap_paise=default_tech_cap_paise,
@@ -249,6 +262,9 @@ def update_user_admin(
 
     if "language" in updates and updates["language"] is not None:
         _validate_language(str(updates["language"]))
+
+    if "manager_id" in updates:
+        _validate_manager(conn, updates["manager_id"])
 
     van_id = updates.get("van_warehouse_id")
     depot_id = updates.get("depot_warehouse_id")

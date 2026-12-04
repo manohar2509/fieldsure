@@ -3,7 +3,7 @@
 from sqlalchemy import insert, select, update
 
 from services.core.db.repo import audit, bus, store
-from services.core.db.tables import approvals, drafts
+from services.core.db.tables import approvals, drafts, manager_profiles, technician_profiles
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
 from services.core.domain.results import ApprovalReply
@@ -113,8 +113,17 @@ def decide(conn, actor_id, draft_id, request):
         return not_assigned()
     wo = store.lock_work_order(conn, found.work_order_id)
     draft = store.load_draft(conn, draft_id, lock=True)
-    if draft is None or wo is None:
+    if draft is None or wo is None or wo.assigned_to is None:
         return not_assigned()
+    tech_manager_id = conn.execute(
+        select(technician_profiles.c.manager_id).where(
+            technician_profiles.c.user_id == wo.assigned_to
+        )
+    ).scalar()
+    if tech_manager_id is not None and tech_manager_id != actor_id:
+        return ToolError(
+            code=ErrorCode.FORBIDDEN, message="This technician reports to another manager"
+        )
     if draft.state.version != request.version:
         return ToolError(
             code=ErrorCode.STALE_VERSION,
@@ -135,6 +144,17 @@ def decide(conn, actor_id, draft_id, request):
             conn, wo, draft, validation.snapshot(conn, wo, lock=True)
         )
         if request.decision == "approved":
+            approval_limit = conn.execute(
+                select(manager_profiles.c.approval_limit_paise).where(
+                    manager_profiles.c.user_id == actor_id
+                )
+            ).scalar()
+            total_paise = sum(line.amount_paise for line in draft.body.lines)
+            if approval_limit is not None and total_paise > approval_limit:
+                return ToolError(
+                    code=ErrorCode.FORBIDDEN,
+                    message="Repair total exceeds your approval limit",
+                )
             error = validation.blocker(result)
             if error:
                 return error

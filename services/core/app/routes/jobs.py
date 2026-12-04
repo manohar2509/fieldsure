@@ -1,10 +1,15 @@
-"""GET /v1/jobs and /v1/jobs/{wo}. Read only."""
-from fastapi import APIRouter, HTTPException
+"""GET /v1/jobs, /v1/jobs/available, POST /v1/jobs/{wo}/claim and GET /v1/jobs/{wo}."""
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
 
 from services.core.app.deps import Conn, CurrentUser, not_found
+from services.core.db.repo import dispatch as dispatch_repo
 from services.core.db.repo import store
 from services.core.domain.contracts import ToolError
 from services.core.domain.results import JobContext, JobSummary
+from services.core.domain.vocab import Role
+from services.core.workflows import dispatch as dispatch_wf
 from services.core.workflows import tools, views
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
@@ -16,6 +21,29 @@ def list_jobs(user: CurrentUser, conn: Conn):
     if actor is None:
         raise HTTPException(status_code=401, detail="Unknown user")
     return views.list_jobs(conn, actor)
+
+
+@router.get("/available")
+def list_available_jobs(user: CurrentUser, conn: Conn) -> list[dict[str, Any]]:
+    if user.role != Role.TECHNICIAN:
+        raise HTTPException(status_code=403, detail="Only technicians can view claimable jobs")
+    return dispatch_repo.list_available_work_orders(conn)
+
+
+@router.post("/{work_order_id}/claim")
+def claim_job(work_order_id: str, request: Request, user: CurrentUser) -> dict[str, Any]:
+    if user.role != Role.TECHNICIAN:
+        raise HTTPException(status_code=403, detail="Only technicians can claim jobs")
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        with engine.begin() as write_conn:
+            return dispatch_wf.claim_work_order(
+                write_conn, work_order_id=work_order_id, technician_id=user.id
+            )
+    except dispatch_wf.DispatchError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from None
 
 
 @router.get("/{work_order_id}", response_model=JobContext)

@@ -7,9 +7,11 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 |---|---|---|---|
 | WS | `/v1/voice` | technician | Audio session (PCM 16 kHz in, 24 kHz out) plus JSON control messages (`ptt_start`, `ptt_stop`, `tap_confirm`, `interrupt`) |
 | GET | `/v1/jobs` | technician | Jobs assigned to me |
+| GET | `/v1/jobs/available` | technician | Unassigned open pool jobs available to claim |
+| POST | `/v1/jobs/{work_order_id}/claim` | technician | Atomically claim an unassigned open job |
 | GET | `/v1/jobs/{wo}` | any | Job context with live stock |
 | GET | `/v1/drafts/{id}` | any | Draft, findings, version, hash |
-| GET | `/v1/approvals` | manager, ops | Pending approvals, oldest first |
+| GET | `/v1/approvals` | manager | Pending approvals routed to this manager, oldest first |
 | POST | `/v1/drafts/{id}/approve` | manager | Body: version, hash, decision |
 | POST | `/v1/drafts/{id}/confirm` | technician | Tap confirm: version, hash |
 | GET | `/v1/receipts/{operation_id}` | any | Receipt and ERP status |
@@ -28,7 +30,9 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | POST | `/v1/admin/users` | ops | Invite user and create role profile |
 | POST | `/v1/admin/users/{user_id}` | ops | Update invited user, role profile, or disable account |
 | POST | `/v1/admin/users/{user_id}/resend-invite` | ops | Retry invitation email for an invited account without provisioning it again |
-| POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign work order to an active technician |
+| GET | `/v1/admin/work-orders` | ops | List dispatch work orders, clients and equipment for Ops |
+| POST | `/v1/admin/work-orders` | ops | Post a new work order (direct or open pool), idempotent via `idempotency_key` |
+| POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign, reassign or unassign work order with `expected_version` |
 | GET | `/healthz` | none | Liveness |
 
 ## fieldsure-worker (Cloud Tasks and Scheduler only, OIDC)

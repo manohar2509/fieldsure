@@ -47,6 +47,7 @@ def _serialize_user(
         "role": row["role"],
         "status": row["status"],
         "language": (tech["preferred_language"] if tech else row["language"]),
+        "manager_id": tech["manager_id"] if tech else None,
         "van_warehouse_id": tech["van_warehouse_id"] if tech else None,
         "depot_warehouse_id": tech["depot_warehouse_id"] if tech else None,
         "default_tech_cap_paise": tech["default_tech_cap_paise"] if tech else None,
@@ -206,6 +207,7 @@ def create_invited_user(
     language: str,
     phone: str | None,
     invited_by: str,
+    manager_id: str | None = None,
     van_warehouse_id: str | None = None,
     depot_warehouse_id: str | None = None,
     default_tech_cap_paise: int = 300000,
@@ -232,6 +234,7 @@ def create_invited_user(
         conn.execute(
             insert(t.technician_profiles).values(
                 user_id=user_id,
+                manager_id=manager_id,
                 van_warehouse_id=van_warehouse_id,
                 depot_warehouse_id=depot_warehouse_id,
                 preferred_language=language,
@@ -278,6 +281,7 @@ def update_user_admin(
     tech_fields = {
         k: updates[k]
         for k in (
+            "manager_id",
             "van_warehouse_id",
             "depot_warehouse_id",
             "preferred_language",

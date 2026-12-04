@@ -96,6 +96,7 @@ refresh_sessions = _table(
 technician_profiles = _table(
     "technician_profiles",
     _text("user_id", primary_key=True),
+    _text("manager_id"),
     _text("van_warehouse_id"),
     _text("depot_warehouse_id"),
     _text("preferred_language", nullable=False, server_default=sa.text("'hi-en'")),
@@ -142,9 +143,14 @@ equipment_parts = _table("equipment_parts", _text("serial_no", primary_key=True)
 
 work_orders = _table("work_orders", _text("id", primary_key=True),
                      _text("client_id", nullable=False), _text("serial_no", nullable=False),
-                     _text("assigned_to", nullable=False), _text("status", nullable=False),
+                     _text("assigned_to"), _text("status", nullable=False),
                      _bigint("tech_cap_paise", nullable=False),
-                     _int("version", nullable=False, server_default=sa.text("1")))
+                     _int("version", nullable=False, server_default=sa.text("1")),
+                     _text("idempotency_key"),
+                     _text("priority", nullable=False, server_default=sa.text("'normal'")),
+                     _text("notes"),
+                     _text("created_by"),
+                     _ts("created_at", nullable=False, server_default=_NOW))
 
 warehouses = _table("warehouses", _text("id", primary_key=True), _text("name", nullable=False),
                     _text("kind", nullable=False))

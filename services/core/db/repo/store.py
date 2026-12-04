@@ -57,7 +57,7 @@ class WorkOrder:
     status: str
     client_id: str
     serial_no: str
-    assigned_to: str
+    assigned_to: str | None
     tech_cap_paise: int
     version: int = 1
 

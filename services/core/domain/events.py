@@ -19,3 +19,4 @@ class Event(str, Enum):
     REPORT_READY = "report.ready"
     LATENCY_SAMPLE = "latency.sample"
     COST_SAMPLE = "cost.sample"
+    WORK_ORDER_ASSIGNED = "work_order.assigned"

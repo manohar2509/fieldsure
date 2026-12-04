@@ -21,7 +21,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 14 | Bind playback completion and failure to the read-back window | Implemented safety correction, 3 Dec 2026; architecture section 18.10 |
 | 15 | Cancellation references/hash, proposal fields, compensation receipt and manager FYI event | Approved explicitly by owner 3 Dec 2026; implemented in `6b8e666`; live ERP acceptance open; see M3-CONTRACT.md |
 | 16 | Quantity-aware ERP reservation release and draft quotation amendment | Approved explicitly by owner 3 Dec 2026; implemented in `6b8e666`; live ERP acceptance open; see M3-CONTRACT.md |
-| 17 | Enterprise auth, refresh sessions, role profiles and user management (`schema.sql`, `docs/api.md`) | Approved by owner 4 Dec 2026; ready for migration `0005` |
+| 17 | Enterprise auth, refresh sessions, role profiles and user management (`schema.sql`, `docs/api.md`) | Approved by owner 4 Dec 2026; applied in migration `0005` |
+| 21 | Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (`schema.sql`, `docs/api.md`, `events.py`) | Approved by owner 4 Dec 2026; implementation in progress (`0006`) |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -362,3 +363,15 @@ in main. The feature history through `c3ea5cf` is integrated into main with the
 current handover and implementation checkpoint. This supersedes the branch-only
 location above; scope and rollout gates are unchanged. CR18's optional hint event
 remains proposed. No additional frozen-interface change was needed to publish.
+
+## 21. Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (schema.sql, docs/api.md, events.py) - approved
+
+**What:** additive migration (`0006_dispatch_and_hierarchy.py`), `Event.WORK_ORDER_ASSIGNED` in `events.py`, and dispatch/claim routes in `docs/api.md`:
+- `work_orders.assigned_to` made nullable (`NULL` = open dispatch pool); added `idempotency_key text` (partial unique index), `priority text NOT NULL DEFAULT 'normal'`, `notes text`, `created_by text REFERENCES users(id)`, `created_at timestamptz NOT NULL DEFAULT now()`.
+- `technician_profiles` extended with `manager_id text REFERENCES users(id)` for reporting hierarchy.
+- `GET /v1/approvals` and `POST /v1/drafts/{id}/approve` scoped to `Role.MANAGER` only, matching `technician_profiles.manager_id` (with `NULL` fallback) and enforcing `manager_profiles.approval_limit_paise`.
+- Routes: `GET /v1/jobs/available`, `POST /v1/jobs/{work_order_id}/claim`, `GET /v1/admin/work-orders`, `POST /v1/admin/work-orders`, `POST /v1/admin/work-orders/{work_order_id}/assign` (with `expected_version` and optional `supersede_draft`).
+
+**Why:** enterprises need Ops to post new work orders (either directly assigned or into an open dispatch pool for technicians to claim atomically), map technicians to reporting managers so approvals route cleanly, and prevent mid-flight draft or committed-stock races during reassignment.
+
+**Approved by owner:** 4 December 2026.

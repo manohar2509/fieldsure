@@ -31,12 +31,12 @@ USERS = [
 ]
 
 TECHNICIAN_PROFILES: list[dict[str, Any]] = [
-    {"user_id": "T-17", "van_warehouse_id": "V-17", "depot_warehouse_id": "DEPOT-MADHAPUR",
-     "preferred_language": "hi-en", "default_tech_cap_paise": 300000, "employee_code": "EMP-17",
-     "territory": "Madhapur"},
-    {"user_id": "T-22", "van_warehouse_id": None, "depot_warehouse_id": "DEPOT-MADHAPUR",
-     "preferred_language": "te-en", "default_tech_cap_paise": 300000, "employee_code": "EMP-22",
-     "territory": "Gachibowli"},
+    {"user_id": "T-17", "manager_id": "M-03", "van_warehouse_id": "V-17",
+     "depot_warehouse_id": "DEPOT-MADHAPUR", "preferred_language": "hi-en",
+     "default_tech_cap_paise": 300000, "employee_code": "EMP-17", "territory": "Madhapur"},
+    {"user_id": "T-22", "manager_id": "M-03", "van_warehouse_id": None,
+     "depot_warehouse_id": "DEPOT-MADHAPUR", "preferred_language": "te-en",
+     "default_tech_cap_paise": 300000, "employee_code": "EMP-22", "territory": "Gachibowli"},
 ]
 
 MANAGER_PROFILES: list[dict[str, Any]] = [

@@ -26,6 +26,7 @@ from services.core.domain.vocab import InviteEmailStatus, Role
 from services.core.platform.email import send_invitation
 from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
+from services.core.workflows import dispatch as dispatch_wf
 
 log = logging.getLogger(__name__)
 
@@ -195,6 +196,7 @@ class InviteUserRequest(BaseModel):
     role: str
     language: str = "hi-en"
     phone: str | None = None
+    manager_id: str | None = None
     van_warehouse_id: str | None = None
     depot_warehouse_id: str | None = None
     default_tech_cap_paise: int = 300000
@@ -211,6 +213,7 @@ class UpdateUserAdminRequest(BaseModel):
     phone: str | None = None
     status: str | None = None
     language: str | None = None
+    manager_id: str | None = None
     van_warehouse_id: str | None = None
     depot_warehouse_id: str | None = None
     default_tech_cap_paise: int | None = None
@@ -222,7 +225,9 @@ class UpdateUserAdminRequest(BaseModel):
 
 
 class AssignWorkOrderRequest(BaseModel):
-    technician_id: str
+    technician_id: str | None = None
+    expected_version: int | None = None
+    supersede_draft: bool = False
 
 
 @router.get("/users")
@@ -255,6 +260,7 @@ def invite_admin_user(body: InviteUserRequest, request: Request, user: CurrentUs
                 role=body.role,
                 language=body.language,
                 phone=body.phone,
+                manager_id=body.manager_id,
                 van_warehouse_id=body.van_warehouse_id,
                 depot_warehouse_id=body.depot_warehouse_id,
                 default_tech_cap_paise=body.default_tech_cap_paise,
@@ -340,6 +346,12 @@ def assign_admin_work_order(
         raise HTTPException(status_code=503, detail="Database is not configured")
     try:
         with engine.begin() as write_conn:
-            return auth_wf.assign_work_order(write_conn, work_order_id, body.technician_id)
-    except auth_wf.AuthError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+            return dispatch_wf.assign_work_order(
+                write_conn,
+                work_order_id=work_order_id,
+                technician_id=body.technician_id,
+                expected_version=body.expected_version,
+                supersede_draft=body.supersede_draft,
+            )
+    except dispatch_wf.DispatchError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from None

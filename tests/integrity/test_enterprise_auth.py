@@ -138,7 +138,8 @@ def test_bootstrap_ops_invite_tech_google_signin_and_session_rotation(client):
         json={"technician_id": tech_id},
     )
     assert assign_res.status_code == 200
-    assert assign_res.json() == {"id": "WO-4412", "assigned_to": tech_id}
+    assert assign_res.json()["work_order_id"] == "WO-4412"
+    assert assign_res.json()["assigned_to"] == tech_id
 
     # Ops disables the technician -> refresh session is revoked and Google login blocked
     disable_res = client.post(

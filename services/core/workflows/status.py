@@ -11,6 +11,7 @@ from services.core.db.tables import (
     drafts,
     operations,
     outbox,
+    technician_profiles,
     work_orders,
 )
 from services.core.domain.contracts import ErrorCode, Receipt, ToolError
@@ -26,7 +27,7 @@ from services.core.domain.results import (
 from services.core.domain.rules.evaluate import evaluate
 from services.core.domain.state.fences import check_fences
 from services.core.domain.state.gate import allowed_tools
-from services.core.domain.vocab import READ_ALL_ROLES, DraftKind, DraftStatus
+from services.core.domain.vocab import DraftKind, DraftStatus, Role
 from services.core.workflows import approvals, validation, views
 from services.core.workflows.jobs import not_assigned
 
@@ -73,9 +74,9 @@ def receipt_view(conn, actor_id, operation_id):
 
 def pending(conn, actor_id):
     user = store.get_user(conn, actor_id)
-    if user is None or user.role not in READ_ALL_ROLES:
+    if user is None or user.role != Role.MANAGER:
         return ToolError(
-            code=ErrorCode.FORBIDDEN, message="Only managers and ops can see approvals"
+            code=ErrorCode.FORBIDDEN, message="Only managers can see approvals"
         )
     items = []
     for row in conn.execute(
@@ -89,7 +90,14 @@ def pending(conn, actor_id):
         if approvals.decision_row(conn, draft):
             continue
         wo = store.get_work_order(conn, draft.work_order_id)
-        if wo is None:
+        if wo is None or wo.assigned_to is None:
+            continue
+        tech_manager_id = conn.execute(
+            select(technician_profiles.c.manager_id).where(
+                technician_profiles.c.user_id == wo.assigned_to
+            )
+        ).scalar()
+        if tech_manager_id is not None and tech_manager_id != actor_id:
             continue
         snap = validation.snapshot(conn, wo)
         findings = evaluate(draft.body, snap)
