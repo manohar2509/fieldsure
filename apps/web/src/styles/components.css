@@ -1,17 +1,95 @@
 /* Shared components: shell, surfaces, chips, banners, tables, dialogs, toasts, skeletons. */
 
-/* ---- App shell ---- */
-.shell-header {
+/* ---- App shell: one header and one layout for every role ---- */
+.app-shell-phone {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 34rem;
+  margin: 0 auto;
+  background: var(--bg);
+}
+
+@media (min-width: 40rem) {
+  /* On a tablet or desktop the phone column reads as a deliberate panel, not a strip. */
+  body:has(.app-shell-phone) {
+    background: var(--surface-3);
+  }
+
+  .app-shell-phone {
+    height: min(100dvh, 56rem);
+    margin-top: max(0px, calc((100dvh - 56rem) / 2));
+    border-inline: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-2);
+  }
+}
+
+.app-header {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 20;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: var(--s-4);
+  gap: var(--s-3);
   height: 3.25rem;
   padding: 0 var(--s-4);
-  background: var(--card);
+  padding-top: env(safe-area-inset-top);
+  box-sizing: content-box;
+  background: var(--bg);
+  color: var(--text);
   border-bottom: 1px solid var(--line-soft);
+}
+
+.app-header .icon {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+.app-title {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.app-title h1,
+.app-title p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-title h1 {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--track-title);
+}
+
+.app-title .sub {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* On a phone the job title takes the place of the wordmark. */
+@media (max-width: 39.99rem) {
+  .app-header.has-back .brand-mark {
+    display: none;
+  }
+}
+
+.app-header .user-name {
+  max-width: min(35vw, 11rem);
+}
+
+.app-header .menu-pop {
+  max-width: calc(100vw - 2rem);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 39.99rem) {
+  .app-header .user-name {
+    display: none;
+  }
 }
 
 .brand-mark {
@@ -20,7 +98,7 @@
   gap: var(--s-2);
   font-weight: var(--fw-semibold);
   font-size: var(--fs-lg);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--track-title);
   color: var(--text);
   text-decoration: none;
 }
@@ -31,6 +109,14 @@
 
 .brand-glyph-fg {
   stroke: var(--on-accent);
+}
+
+.app-header .brand-glyph-bg {
+  fill: var(--text);
+}
+
+.app-header .brand-glyph-fg {
+  stroke: var(--bg);
 }
 
 .boot {

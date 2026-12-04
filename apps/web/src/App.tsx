@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { asLang, copyFor, LANG_ATTR } from "./core/copy";
 import { usePrefs } from "./core/prefs";
 import { useSessionRefresh } from "./core/useSessionRefresh";
-import { NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
+import { AppShell } from "./components/ui/AppShell";
 import { BrandMark } from "./components/ui/BrandMark";
-import { UserMenu } from "./components/ui/UserMenu";
 import {
   fetchAuthConfig,
   logoutSession,
@@ -94,8 +94,16 @@ export function App() {
   }
 
   const user = session?.user ?? null;
-  const navItem = user ? ROLE_NAV[user.role] : null;
   const home = user ? roleHomePath(user.role) : "/login";
+
+  function shellFor(person: UserAccount) {
+    return {
+      copy: copyFor(asLang(person.language)),
+      user: { name: person.name, roleLabel: ROLE_BADGE[person.role] },
+      nav: [ROLE_NAV[person.role]],
+      onSignOut: () => void handleSignOut(),
+    };
+  }
 
   return (
     <ServicesFromToken
@@ -107,29 +115,6 @@ export function App() {
           {copyFor(asLang(user?.language)).sessionRetrying}
         </p>
       )}
-      {user && user.role !== "technician" && (
-        <header className="shell-header">
-          <span className="brand-mark">
-            <BrandMark size={26} />
-            FieldSure
-          </span>
-          {user && navItem && (
-            <nav aria-label="Screens" className="shell-nav">
-              <NavLink to={navItem.to}>{navItem.label}</NavLink>
-            </nav>
-          )}
-          <span className="shell-spacer" />
-          {user && (
-            <UserMenu
-              copy={copyFor(asLang(user.language))}
-              name={user.name}
-              roleLabel={ROLE_BADGE[user.role]}
-              onSignOut={() => void handleSignOut()}
-            />
-          )}
-        </header>
-      )}
-
       {signingOut ? (
         <main>
           <p role={signingOut === "failed" ? "alert" : "status"}>
@@ -199,12 +184,26 @@ export function App() {
           <Route
             path="/manager"
             element={
-              user.role === "manager" ? <Manager user={user} /> : <Navigate to={home} replace />
+              user.role === "manager" ? (
+                <AppShell {...shellFor(user)}>
+                  <Manager user={user} />
+                </AppShell>
+              ) : (
+                <Navigate to={home} replace />
+              )
             }
           />
           <Route
             path="/ops"
-            element={user.role === "ops" ? <Ops /> : <Navigate to={home} replace />}
+            element={
+              user.role === "ops" ? (
+                <AppShell {...shellFor(user)}>
+                  <Ops />
+                </AppShell>
+              ) : (
+                <Navigate to={home} replace />
+              )
+            }
           />
           <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>

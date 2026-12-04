@@ -166,7 +166,7 @@ describe("Tech job states", () => {
     const fake = fakes({ jobs: [job({ draft_id: null, draft_version: null, phase: "IDLE" })] });
     const { container } = renderWith(fake, <Tech />);
     await startJob(fake);
-    expect(container.querySelector("main.tech")).toHaveClass("density-comfortable");
+    expect(container.querySelector(".app-shell-phone")).toHaveClass("density-comfortable");
     expect(screen.getByRole("meter")).toBeInTheDocument();
   });
 

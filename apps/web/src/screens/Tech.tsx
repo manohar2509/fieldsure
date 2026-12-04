@@ -4,9 +4,8 @@ import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { Basket } from "../components/tech/Basket";
-import { UserMenu } from "../components/ui/UserMenu";
+import { AppShell } from "../components/ui/AppShell";
 import { SavedView } from "../components/tech/SavedView";
-import { TechHeader } from "../components/tech/TechHeader";
 import { VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
@@ -125,19 +124,19 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
     onSignOut?.();
   }
 
-  const profileHeader = user && (
-    <header className="tech-account-header">
-      <strong>FieldSure</strong>
-      <UserMenu
-        name={user.name}
-        roleLabel={copy.technician}
-        copy={copy}
-        languageLabel={copy.languageName[lang]}
-        onSettings={() => setMenu(true)}
-        onSignOut={signOut}
-      />
-    </header>
-  );
+  const shell = {
+    frame: "phone" as const,
+    className: "density-comfortable",
+    copy,
+    user: user && {
+      name: user.name,
+      roleLabel: copy.technician,
+      languageLabel: copy.languageName[lang],
+    },
+    onSettings: () => setMenu(true),
+    onSignOut: signOut,
+    menu: user ? undefined : { label: copy.menu, onClick: () => setMenu(true) },
+  };
 
   const menuSheet = menu && (
     <MenuSheet
@@ -154,81 +153,83 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
 
   if (!welcomed && user) {
     return (
-      <main className="tech density-comfortable">
-        {profileHeader}
-        <FirstRun
-          name={user.name}
-          copy={copy}
-          languageSaving={languageSaving}
-          onLanguage={changeLanguage}
-          onDone={() => {
-            markFirstRunDone(user.id);
-            setWelcomed(true);
-          }}
-        />
-        {menuSheet}
-      </main>
+      <AppShell {...shell}>
+        <main className="tech">
+          <FirstRun
+            name={user.name}
+            copy={copy}
+            languageSaving={languageSaving}
+            onLanguage={changeLanguage}
+            onDone={() => {
+              markFirstRunDone(user.id);
+              setWelcomed(true);
+            }}
+          />
+          {menuSheet}
+        </main>
+      </AppShell>
     );
   }
 
   return (
-    <main className="tech density-comfortable">
-      {profileHeader}
-      {job ? (
-        <JobScreen
-          key={job.work_order_id}
-          job={job}
-          voice={voice}
-          tick={tick + refresh}
-          live={status === "open"}
-          confirmAllowed={!languageSaving}
-          reload={reload}
-          onBack={back}
-          onMenu={user ? undefined : () => setMenu(true)}
-        />
-      ) : (
-        <>
-          <TechHeader
-            title={user ? copy.greeting(user.name) : copy.appName}
-            menuLabel={copy.menu}
-            onMenu={user ? undefined : () => setMenu(true)}
+    <AppShell
+      {...shell}
+      back={job ? { label: copy.backToJobs, onClick: back } : undefined}
+      title={job?.client_name}
+      subtitle={job ? `${job.serial_no} · ${copy.jobNumber(job.work_order_id)}` : undefined}
+    >
+      <main className="tech">
+        {job ? (
+          <JobScreen
+            key={job.work_order_id}
+            job={job}
+            voice={voice}
+            tick={tick + refresh}
+            live={status === "open"}
+            confirmAllowed={!languageSaving}
+            reload={reload}
+            onBack={back}
           />
-          {jobs.error && (
-            <p className="error" role="alert">
-              {jobs.error}
-            </p>
-          )}
-          {status === "closed" && <p className="banner">{copy.liveUpdatesOff}</p>}
-          {list && (
-            <HomeView
-              jobs={list}
-              availableJobs={available.data ?? undefined}
-              claimingId={claimingId}
-              claimError={claimError}
-              copy={copy}
-              onOpen={open}
-              onStart={(id) => {
-                open(id);
-                voice.start(id);
-              }}
-              onClaim={(id) => {
-                if (!api?.claimJob) return;
-                setClaimingId(id);
-                setClaimError(null);
-                void api
-                  .claimJob(id)
-                  .then(() => reload())
-                  .catch((err) =>
-                    setClaimError(err instanceof Error ? err.message : "Could not claim job"),
-                  )
-                  .finally(() => setClaimingId(null));
-              }}
-            />
-          )}
-        </>
-      )}
-      {menuSheet}
-    </main>
+        ) : (
+          <>
+            <h1 className="tech-greeting">{user ? copy.greeting(user.name) : copy.appName}</h1>
+            {jobs.error && (
+              <p className="error" role="alert">
+                {jobs.error}
+              </p>
+            )}
+            {status === "closed" && <p className="banner">{copy.liveUpdatesOff}</p>}
+            {list && (
+              <HomeView
+                jobs={list}
+                availableJobs={available.data ?? undefined}
+                claimingId={claimingId}
+                claimError={claimError}
+                copy={copy}
+                onOpen={open}
+                onStart={(id) => {
+                  open(id);
+                  voice.start(id);
+                }}
+                onClaim={(id) => {
+                  if (!api?.claimJob) return;
+                  setClaimingId(id);
+                  setClaimError(null);
+                  void api
+                    .claimJob(id)
+                    .then(() => reload())
+                    .catch((err) =>
+                      setClaimError(err instanceof Error ? err.message : "Could not claim job"),
+                    )
+                    .finally(() => setClaimingId(null));
+                }}
+              />
+            )}
+          </>
+        )}
+        {menuSheet}
+      </main>
+    </AppShell>
   );
 }
 
@@ -240,7 +241,6 @@ function JobScreen({
   confirmAllowed,
   reload,
   onBack,
-  onMenu,
 }: {
   job: JobSummary;
   voice: VoiceHandle;
@@ -249,7 +249,6 @@ function JobScreen({
   confirmAllowed: boolean;
   reload(): void;
   onBack(): void;
-  onMenu?(): void;
 }) {
   const services = useServices();
   const copy = useCopy();
@@ -321,14 +320,6 @@ function JobScreen({
 
   return (
     <>
-      <TechHeader
-        title={job.client_name}
-        subtitle={`${job.serial_no} · ${copy.jobNumber(job.work_order_id)}`}
-        backLabel={copy.backToJobs}
-        onBack={onBack}
-        menuLabel={copy.menu}
-        onMenu={onMenu}
-      />
       {state.reconnecting && (
         <p className="banner" role="status">
           {copy.reconnecting}

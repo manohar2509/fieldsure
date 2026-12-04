@@ -48,7 +48,7 @@ describe("touch targets and layout rules in the stylesheet", () => {
   });
 
   it("pins the technician action bar clear of the home indicator and scrolls inside the middle", () => {
-    expect(rule("main.tech")).toContain("100dvh");
+    expect(rule(".app-shell-phone")).toContain("100dvh");
     expect(rule(".tech-scroll")).toContain("overflow-y: auto");
     expect(rule(".action-bar")).toContain("env(safe-area-inset-bottom)");
   });
