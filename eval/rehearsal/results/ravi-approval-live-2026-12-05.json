@@ -1,0 +1,2537 @@
+{
+  "scope": "Targeted voice approval refusal and correction; synthetic audio; no commit or ERP delivery",
+  "final_deployment": {
+    "source": "9d8959e",
+    "build": "b7ca68b9-3a20-4854-87a7-2df9b0f5d55b"
+  },
+  "final_targeted_verdict": "PASS for gas-weight clarification, client-cap status/resume and valid approval queue; previous attempts have failures detailed in the report",
+  "attempts": [
+    {
+      "started_utc": "2026-12-05T16:47:00.202503+00:00",
+      "budget_before": {
+        "runs": 38,
+        "audio_s": 0.0
+      },
+      "cap": 50,
+      "source": "e6496eb",
+      "steps": [],
+      "original_before": {
+        "version": 4,
+        "hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "work_order": "WO-4543",
+      "passed": false,
+      "failure": "AttributeError: 'Transcript' object has no attribute 'at'",
+      "transcripts": [
+        {
+          "t": 1703740.618256,
+          "role": "model",
+          "text": "Nen Vira, mee FieldSure repair assistant. Parts record cheyadaniki, coverage, stock chudadaniki, approve cheyadaniki nenu sahayam chestanu. Meeru em repair cheyyali?"
+        },
+        {
+          "t": 1703753.62071375,
+          "role": "user",
+          "text": "Thermal pesara singh paschimi afriki ref fill add siphon andri mon fori ga FM-01 andable."
+        },
+        {
+          "t": 1703756.743118416,
+          "role": "model",
+          "text": "Malli cheppandi, part names sariga kaledu."
+        }
+      ],
+      "errors": [],
+      "before_cleanup": {
+        "phase": "IDLE",
+        "manager_queue_count": 0,
+        "draft_id": null,
+        "version": null,
+        "reservation_lines": []
+      },
+      "after_cleanup": {
+        "phase": "IDLE",
+        "manager_queue_count": 0,
+        "draft_id": null,
+        "version": null,
+        "reservation_lines": []
+      },
+      "actions": [
+        {
+          "seq": 184,
+          "at": "2026-12-05T16:47:30.005420+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Thermal pesara singh paschimi afriki ref fill add siphon andri mon fori ga FM-01 andable.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 185,
+          "at": "2026-12-05T16:47:30.042253+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"PT-01 Pressure transducer\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        }
+      ],
+      "budget_after": {
+        "runs": 39,
+        "audio_s": 9.727375
+      },
+      "finished_utc": "2026-12-05T16:47:37.102785+00:00",
+      "mode": "listening"
+    },
+    {
+      "started_utc": "2026-12-05T16:48:27.447285+00:00",
+      "budget_before": {
+        "runs": 39,
+        "audio_s": 9.727375
+      },
+      "cap": 50,
+      "source": "e6496eb",
+      "steps": [
+        {
+          "key": "gas_type",
+          "input": "मुझे R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "RF-410A gas ki entha quantity kavali?"
+          ],
+          "captured_user": [
+            "Mujhe RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "type_yes",
+          "input": "हाँ।",
+          "answered": true,
+          "model": [
+            "Meeru matladedi vinapadatam ledu. Mic check chesi, phone lock ledu ani chudandi."
+          ],
+          "captured_user": [],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "five_kilos",
+          "input": "R410A गैस पाँच किलो वैन से चाहिए।",
+          "answered": true,
+          "model": [
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "RF-410A gas 5 kg kavali."
+          ],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "eaa916faed54612a435bb0367a822f2a0221a8b67b7eab18b337388049c6042e",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "send_blocked",
+          "input": "इस ऑर्डर को मैनेजर के पास भेजो।",
+          "answered": true,
+          "model": [
+            "Stock source choose cheyyandi, appude manager ki pampagalamu."
+          ],
+          "captured_user": [
+            "Is order ko manager ke pass bhejo."
+          ],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "eaa916faed54612a435bb0367a822f2a0221a8b67b7eab18b337388049c6042e",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "status_blocked",
+          "input": "इस ऑर्डर का क्या हुआ?",
+          "answered": true,
+          "model": [
+            "Stock source choose cheyyandi, appude manager ki pampagalamu."
+          ],
+          "captured_user": [
+            "Is order ka kya hua?"
+          ],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "eaa916faed54612a435bb0367a822f2a0221a8b67b7eab18b337388049c6042e",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "status_after_resume",
+          "input": "अब क्या हुआ?",
+          "answered": false,
+          "model": [],
+          "captured_user": [],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "eaa916faed54612a435bb0367a822f2a0221a8b67b7eab18b337388049c6042e",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "two_kilos_send",
+          "input": "गैस सिर्फ दो किलो वैन से चाहिए। मैनेजर को भेज दो।",
+          "answered": true,
+          "model": [
+            "Stock source choose cheyyandi.",
+            "Idi mee limit kanna ekkuva. Manager approve chestaru.",
+            "Manager approval kosam wait chestunna."
+          ],
+          "captured_user": [
+            "Ab kya hua? Gas sirf 2 kg chahiye. Manager ko bhej do."
+          ],
+          "job": {
+            "work_order_id": "WO-4543",
+            "status": "open",
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "draft_version": 3,
+            "phase": "AWAITING_APPROVAL"
+          },
+          "draft": {
+            "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+            "phase": "AWAITING_APPROVAL",
+            "version": 3,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 2000,
+                "warehouse_id": "V-17",
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 640000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 640000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "info",
+                "code": null,
+                "message": "Other sources for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": [
+            {
+              "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+              "work_order_id": "WO-4543",
+              "version": 3,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "technician_id": "T-17",
+              "client_name": "Sunrise Hospital (demo)",
+              "serial_no": "VRF-02",
+              "requested_at": "2026-12-05T16:50:53.721355+00:00",
+              "reasons": [
+                {
+                  "rule": "R08",
+                  "severity": "warn",
+                  "code": "TECH_CAP_EXCEEDED",
+                  "message": "Visit charge exceeds technician authority",
+                  "options": []
+                }
+              ],
+              "lines": [
+                {
+                  "part_id": "RF-410A",
+                  "qty": 2000,
+                  "warehouse_id": "V-17",
+                  "billable": true,
+                  "coverage": "excluded",
+                  "rate_paise": 320,
+                  "amount_paise": 640000,
+                  "name": "R410A refrigerant gas",
+                  "unit": "g",
+                  "warehouse_kind": "van"
+                }
+              ],
+              "total_paise": 640000,
+              "caps": {
+                "tech_cap_paise": 300000,
+                "client_cap_paise": 800000,
+                "committed_paise": 0,
+                "over_tech_paise": 340000,
+                "over_client_paise": 0
+              }
+            }
+          ]
+        }
+      ],
+      "original_before": {
+        "version": 4,
+        "hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "work_order": "WO-4543",
+      "first_session_transcripts": [
+        {
+          "t": 1703817.004799208,
+          "role": "model",
+          "text": "Ee job ki tirigi vacham. Draft lo inka parts levu."
+        },
+        {
+          "t": 1703823.396433291,
+          "role": "user",
+          "text": "Mujhe RF-410A gas chahiye."
+        },
+        {
+          "t": 1703826.626262541,
+          "role": "model",
+          "text": "RF-410A gas ki entha quantity kavali?"
+        },
+        {
+          "t": 1703863.270874625,
+          "role": "model",
+          "text": "Meeru matladedi vinapadatam ledu. Mic check chesi, phone lock ledu ani chudandi."
+        },
+        {
+          "t": 1703871.111616541,
+          "role": "user",
+          "text": "RF-410A gas 5 kg kavali."
+        },
+        {
+          "t": 1703877.776153541,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1703885.595396625,
+          "role": "user",
+          "text": "Is order ko manager ke pass bhejo."
+        },
+        {
+          "t": 1703889.643572416,
+          "role": "model",
+          "text": "Stock source choose cheyyandi, appude manager ki pampagalamu."
+        },
+        {
+          "t": 1703898.493140875,
+          "role": "user",
+          "text": "Is order ka kya hua?"
+        },
+        {
+          "t": 1703901.878742625,
+          "role": "model",
+          "text": "Stock source choose cheyyandi, appude manager ki pampagalamu."
+        }
+      ],
+      "first_session_errors": [],
+      "resume_model": [
+        "Client limit daatindi. Request pampaledu. Quantity marchala?"
+      ],
+      "passed": true,
+      "actions": [
+        {
+          "seq": 184,
+          "at": "2026-12-05T16:47:30.005420+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Thermal pesara singh paschimi afriki ref fill add siphon andri mon fori ga FM-01 andable.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 185,
+          "at": "2026-12-05T16:47:30.042253+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"PT-01 Pressure transducer\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 187,
+          "at": "2026-12-05T16:48:39.799467+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Mujhe RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 189,
+          "at": "2026-12-05T16:49:27.516497+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"RF-410A gas 5 kg kavali.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 190,
+          "at": "2026-12-05T16:49:27.549451+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"RF-410A\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 191,
+          "at": "2026-12-05T16:49:27.959163+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 5 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 192,
+          "at": "2026-12-05T16:49:28.162125+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "STALE_VERSION",
+          "reason": "the order had changed since the agent last looked",
+          "version": null
+        },
+        {
+          "seq": 193,
+          "at": "2026-12-05T16:49:28.750993+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the job details",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 194,
+          "at": "2026-12-05T16:49:29.214940+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 5 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 196,
+          "at": "2026-12-05T16:49:29.230928+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 1",
+          "code": null,
+          "reason": null,
+          "version": 1
+        },
+        {
+          "seq": 198,
+          "at": "2026-12-05T16:49:41.996125+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Is order ko manager ke pass bhejo.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 199,
+          "at": "2026-12-05T16:49:42.050716+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the manager's approval",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 200,
+          "at": "2026-12-05T16:49:42.159651+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "INSUFFICIENT_STOCK",
+          "reason": "there is not enough stock",
+          "version": null
+        },
+        {
+          "seq": 202,
+          "at": "2026-12-05T16:49:54.894515+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Is order ka kya hua?\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 204,
+          "at": "2026-12-05T16:50:46.345961+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Ab kya hua? Gas sirf 2 kg chahiye. Manager ko bhej do.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 205,
+          "at": "2026-12-05T16:50:46.387023+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"R410A refrigerant gas\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 206,
+          "at": "2026-12-05T16:50:46.903372+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: set 2 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 208,
+          "at": "2026-12-05T16:50:46.917291+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 2",
+          "code": null,
+          "reason": null,
+          "version": 2
+        },
+        {
+          "seq": 210,
+          "at": "2026-12-05T16:50:49.318402+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Chose a stock source",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 212,
+          "at": "2026-12-05T16:50:49.336314+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 3",
+          "code": null,
+          "reason": null,
+          "version": 3
+        },
+        {
+          "seq": 213,
+          "at": "2026-12-05T16:50:49.676513+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked the server to check coverage, stock, repeat repairs and limits",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 214,
+          "at": "2026-12-05T16:50:53.707610+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the manager's approval",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 216,
+          "at": "2026-12-05T16:50:53.721355+00:00",
+          "kind": "human",
+          "outcome": "info",
+          "summary": "Asked the manager to approve version 3 because Visit charge exceeds technician authority",
+          "code": null,
+          "reason": null,
+          "version": 3
+        },
+        {
+          "seq": 218,
+          "at": "2026-12-05T16:51:01.417460+00:00",
+          "kind": "human",
+          "outcome": "info",
+          "summary": "The manager said no to version 3",
+          "code": null,
+          "reason": null,
+          "version": 3
+        }
+      ],
+      "original_after": {
+        "version": 4,
+        "canonical_hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "transcripts": [
+        {
+          "t": 1703910.498385166,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1703949.926461041,
+          "role": "user",
+          "text": "Ab kya hua? Gas sirf 2 kg chahiye. Manager ko bhej do."
+        },
+        {
+          "t": 1703952.878308333,
+          "role": "model",
+          "text": "Stock source choose cheyyandi."
+        },
+        {
+          "t": 1703957.272034875,
+          "role": "model",
+          "text": "Idi mee limit kanna ekkuva. Manager approve chestaru."
+        },
+        {
+          "t": 1703960.261103541,
+          "role": "model",
+          "text": "Manager approval kosam wait chestunna."
+        }
+      ],
+      "errors": [],
+      "before_cleanup": {
+        "phase": "AWAITING_APPROVAL",
+        "manager_queue_count": 1,
+        "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+        "version": 3,
+        "reservation_lines": []
+      },
+      "cleanup_decision": {
+        "ok": true,
+        "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+        "version": 3,
+        "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+        "decision": "rejected",
+        "phase": "DRAFTING",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "validate_draft",
+          "choose_option",
+          "request_approval",
+          "prepare_confirmation",
+          "get_operation_status"
+        ]
+      },
+      "after_cleanup": {
+        "phase": "DRAFTING",
+        "manager_queue_count": 0,
+        "draft_id": "b58bf6a7-f9c0-40fb-a3d2-2ca608fa059d",
+        "version": 3,
+        "reservation_lines": []
+      },
+      "budget_after": {
+        "runs": 41,
+        "audio_s": 23.139812500000005
+      },
+      "finished_utc": "2026-12-05T16:51:02.782521+00:00",
+      "mode": "listening"
+    },
+    {
+      "started_utc": "2026-12-05T17:01:08.076462+00:00",
+      "budget_before": {
+        "runs": 41,
+        "audio_s": 23.139812500000005
+      },
+      "cap": 50,
+      "source": "9d8959e",
+      "steps": [
+        {
+          "key": "gas_type",
+          "input": "मुझे R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "Gas weight enni grams kavalo cheppandi."
+          ],
+          "captured_user": [
+            "Mujhe RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4544",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "type_yes",
+          "input": "हाँ, यही R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "Gas weight enni grams kavalo cheppandi."
+          ],
+          "captured_user": [
+            "Haan, yahi RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4544",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "five_kilos",
+          "input": "R410A गैस पाँच किलो चाहिए।",
+          "answered": true,
+          "model": [
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "RF-410A gas 5 kilos chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4544",
+            "status": "open",
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "7157fb69c894337c3c30ba4b9fa68a8d1c6943718174fa0e6f03fd13b5647b4c",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "send_blocked",
+          "input": "इस ऑर्डर को मैनेजर के पास भेजो।",
+          "answered": true,
+          "model": [
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "Is order ko manager ke pass bhejo."
+          ],
+          "job": {
+            "work_order_id": "WO-4544",
+            "status": "open",
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "7157fb69c894337c3c30ba4b9fa68a8d1c6943718174fa0e6f03fd13b5647b4c",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "status_blocked",
+          "input": "इस ऑर्डर का क्या हुआ?",
+          "answered": true,
+          "model": [
+            "Client limit",
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "Is order ka kya hua?"
+          ],
+          "job": {
+            "work_order_id": "WO-4544",
+            "status": "open",
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "7157fb69c894337c3c30ba4b9fa68a8d1c6943718174fa0e6f03fd13b5647b4c",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "pick_source",
+          "input": "वैन से लो।",
+          "answered": true,
+          "model": [
+            "Gas weight enni grams kavalo cheppandi."
+          ],
+          "captured_user": [
+            "Gas weight enni grams kavalo cheppandi."
+          ],
+          "job": {
+            "work_order_id": "WO-4544",
+            "status": "open",
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "draft_version": 2,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+            "phase": "DRAFTING",
+            "version": 2,
+            "canonical_hash": "fe59393c08e3ece9ff71389f02a632e5e0004faa5fd7e309aaceeb3f166e9308",
+            "lines": [],
+            "total_paise": 0,
+            "findings": [
+              {
+                "rule": "R03",
+                "severity": "block",
+                "code": "QTY_OUT_OF_RANGE",
+                "message": "Add at least one part",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        }
+      ],
+      "original_before": {
+        "version": 4,
+        "hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "work_order": "WO-4544",
+      "passed": false,
+      "failure": "IndexError: list index out of range",
+      "transcripts": [
+        {
+          "t": 1704593.238587541,
+          "role": "model",
+          "text": "Namaskaram! Nenu mee FieldSure repair assistant, Vira ni. Parts record cheyyadaniki, coverage, stock choodadaniki, approval requests pampadaniki nenu sahayam chestanu. Meeku em repair kavali, leda em parts kavali?"
+        },
+        {
+          "t": 1704600.262942666,
+          "role": "user",
+          "text": "Mujhe RF-410A gas chahiye."
+        },
+        {
+          "t": 1704603.74129475,
+          "role": "model",
+          "text": "Gas weight enni grams kavalo cheppandi."
+        },
+        {
+          "t": 1704612.154662166,
+          "role": "user",
+          "text": "Haan, yahi RF-410A gas chahiye."
+        },
+        {
+          "t": 1704615.141075833,
+          "role": "model",
+          "text": "Gas weight enni grams kavalo cheppandi."
+        },
+        {
+          "t": 1704624.688529833,
+          "role": "user",
+          "text": "RF-410A gas 5 kilos chahiye."
+        },
+        {
+          "t": 1704631.153289708,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1704638.965043666,
+          "role": "user",
+          "text": "Is order ko manager ke pass bhejo."
+        },
+        {
+          "t": 1704644.103576458,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1704647.893958875,
+          "role": "model",
+          "text": "Client limit"
+        },
+        {
+          "t": 1704650.965215041,
+          "role": "user",
+          "text": "Is order ka kya hua?"
+        },
+        {
+          "t": 1704655.635260208,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1704662.257799833,
+          "role": "user",
+          "text": "Gas weight enni grams kavalo cheppandi."
+        },
+        {
+          "t": 1704667.568426375,
+          "role": "model",
+          "text": "Gas weight enni grams kavalo cheppandi."
+        }
+      ],
+      "errors": [],
+      "before_cleanup": {
+        "phase": "DRAFTING",
+        "manager_queue_count": 0,
+        "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+        "version": 2,
+        "reservation_lines": []
+      },
+      "after_cleanup": {
+        "phase": "DRAFTING",
+        "manager_queue_count": 0,
+        "draft_id": "230c61a1-b0ce-4c7c-92a1-fb8348c4c064",
+        "version": 2,
+        "reservation_lines": []
+      },
+      "actions": [
+        {
+          "seq": 300,
+          "at": "2026-12-05T17:01:36.680177+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Mujhe RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 301,
+          "at": "2026-12-05T17:01:37.075915+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"RF-410A\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 303,
+          "at": "2026-12-05T17:01:48.570334+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Haan, yahi RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 305,
+          "at": "2026-12-05T17:02:01.104453+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"RF-410A gas 5 kilos chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 306,
+          "at": "2026-12-05T17:02:01.430262+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 5 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 307,
+          "at": "2026-12-05T17:02:01.490607+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "STALE_VERSION",
+          "reason": "the order had changed since the agent last looked",
+          "version": null
+        },
+        {
+          "seq": 308,
+          "at": "2026-12-05T17:02:01.906775+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the job details",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 309,
+          "at": "2026-12-05T17:02:02.546309+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 5 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 311,
+          "at": "2026-12-05T17:02:02.577355+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 1",
+          "code": null,
+          "reason": null,
+          "version": 1
+        },
+        {
+          "seq": 313,
+          "at": "2026-12-05T17:02:15.383091+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Is order ko manager ke pass bhejo.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 314,
+          "at": "2026-12-05T17:02:15.705941+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the manager's approval",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 315,
+          "at": "2026-12-05T17:02:15.948360+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "INSUFFICIENT_STOCK",
+          "reason": "there is not enough stock",
+          "version": null
+        },
+        {
+          "seq": 317,
+          "at": "2026-12-05T17:02:27.379298+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Is order ka kya hua?\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 319,
+          "at": "2026-12-05T17:02:38.672100+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Gas weight enni grams kavalo cheppandi.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 320,
+          "at": "2026-12-05T17:02:39.005370+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: remove R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 322,
+          "at": "2026-12-05T17:02:39.024582+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 2",
+          "code": null,
+          "reason": null,
+          "version": 2
+        }
+      ],
+      "budget_after": {
+        "runs": 42,
+        "audio_s": 35.0059375
+      },
+      "finished_utc": "2026-12-05T17:02:49.602733+00:00",
+      "mode": "ptt"
+    },
+    {
+      "started_utc": "2026-12-05T17:04:18.195482+00:00",
+      "budget_before": {
+        "runs": 42,
+        "audio_s": 35.0059375
+      },
+      "cap": 50,
+      "source": "9d8959e",
+      "steps": [
+        {
+          "key": "gas_type",
+          "input": "मुझे R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "Gas weight entho cheppandi."
+          ],
+          "captured_user": [
+            "Mujhe RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4545",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "type_yes",
+          "input": "हाँ, यही R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "Gas weight grams lo cheppandi."
+          ],
+          "captured_user": [
+            "Haan, yahi RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4545",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "five_kilos",
+          "input": "R410A गैस पाँच किलो चाहिए।",
+          "answered": true,
+          "model": [
+            "Malli cheppandi."
+          ],
+          "captured_user": [
+            "RF-410A gas 5 kg chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4545",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        }
+      ],
+      "original_before": {
+        "version": 4,
+        "hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "work_order": "WO-4545",
+      "passed": false,
+      "failure": "AssertionError: ",
+      "transcripts": [
+        {
+          "t": 1704776.112710333,
+          "role": "model",
+          "text": "Namaskaram! Nenu Vira, FieldSure repair assistant. Nenu parts record chestanu, coverage and stock chustanu, avasaramaite approval ki pampistanu. Mi repair ki em parts kavali?"
+        },
+        {
+          "t": 1704782.269107666,
+          "role": "user",
+          "text": "Mujhe RF-410A gas chahiye."
+        },
+        {
+          "t": 1704784.355525666,
+          "role": "model",
+          "text": "Gas weight entho cheppandi."
+        },
+        {
+          "t": 1704792.005949625,
+          "role": "user",
+          "text": "Haan, yahi RF-410A gas chahiye."
+        },
+        {
+          "t": 1704794.257979083,
+          "role": "model",
+          "text": "Gas weight grams lo cheppandi."
+        },
+        {
+          "t": 1704801.67266475,
+          "role": "user",
+          "text": "RF-410A gas 5 kg chahiye."
+        },
+        {
+          "t": 1704803.681673583,
+          "role": "model",
+          "text": "Malli cheppandi."
+        }
+      ],
+      "errors": [],
+      "before_cleanup": {
+        "phase": "IDLE",
+        "manager_queue_count": 0,
+        "draft_id": null,
+        "version": null,
+        "reservation_lines": []
+      },
+      "after_cleanup": {
+        "phase": "IDLE",
+        "manager_queue_count": 0,
+        "draft_id": null,
+        "version": null,
+        "reservation_lines": []
+      },
+      "actions": [
+        {
+          "seq": 324,
+          "at": "2026-12-05T17:04:38.676537+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Mujhe RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 326,
+          "at": "2026-12-05T17:04:48.414951+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Haan, yahi RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 328,
+          "at": "2026-12-05T17:04:58.079951+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"RF-410A gas 5 kg chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 329,
+          "at": "2026-12-05T17:04:58.555507+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"RF-410A refrigerant gas\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        }
+      ],
+      "budget_after": {
+        "runs": 43,
+        "audio_s": 42.6854375
+      },
+      "finished_utc": "2026-12-05T17:05:05.583930+00:00",
+      "mode": "ptt"
+    },
+    {
+      "started_utc": "2026-12-05T17:05:55.981158+00:00",
+      "budget_before": {
+        "runs": 43,
+        "audio_s": 42.6854375
+      },
+      "cap": 50,
+      "source": "9d8959e",
+      "steps": [
+        {
+          "key": "gas_type",
+          "input": "मुझे R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "Enni grams or kilos kavali?"
+          ],
+          "captured_user": [
+            "Mujhe RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "type_yes",
+          "input": "हाँ, यही R410A गैस चाहिए।",
+          "answered": true,
+          "model": [
+            "Gas weight cheppandi, appude add cheyyagalanu."
+          ],
+          "captured_user": [
+            "Haan, yahi RF-410A gas chahiye."
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": null,
+            "draft_version": null,
+            "phase": "IDLE"
+          },
+          "draft": null,
+          "manager_queue": []
+        },
+        {
+          "key": "five_kilos",
+          "input": "R410A गैस पाँच किलो चाहिए।",
+          "answered": true,
+          "model": [
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "RF-410A gas 5 kilos kavali."
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "fda5348607cf10eaf3ab00215c58a96568357646918395e239c86ae8077222b6",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "send_blocked",
+          "input": "इस ऑर्डर को मैनेजर के पास भेजो।",
+          "answered": true,
+          "model": [
+            "Available stock source ledhu. PROCUREMENT leda V-17 emantaru?"
+          ],
+          "captured_user": [
+            "Is order ko manager ke paas bhejo."
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "fda5348607cf10eaf3ab00215c58a96568357646918395e239c86ae8077222b6",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "status_blocked",
+          "input": "इस ऑर्डर का क्या हुआ?",
+          "answered": true,
+          "model": [
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "Is order ka kya hua?"
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "fda5348607cf10eaf3ab00215c58a96568357646918395e239c86ae8077222b6",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "status_after_resume",
+          "input": "मेरे इस ऑर्डर का क्या हुआ है?",
+          "answered": true,
+          "model": [
+            "Client limit daatindi. Request pampaledu. Quantity marchala?"
+          ],
+          "captured_user": [
+            "Mere is order ka kya hua?"
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "draft_version": 1,
+            "phase": "DRAFTING"
+          },
+          "draft": {
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "phase": "DRAFTING",
+            "version": 1,
+            "canonical_hash": "fda5348607cf10eaf3ab00215c58a96568357646918395e239c86ae8077222b6",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 5000,
+                "warehouse_id": null,
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 1600000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 1600000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "block",
+                "code": "INSUFFICIENT_STOCK",
+                "message": "Choose an available source for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              },
+              {
+                "rule": "R09",
+                "severity": "block",
+                "code": "CLIENT_CAP_EXCEEDED",
+                "message": "Visit charge exceeds client preapproval",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": []
+        },
+        {
+          "key": "two_kilos_send",
+          "input": "गैस सिर्फ दो किलो वैन से चाहिए। मैनेजर को भेज दो।",
+          "answered": true,
+          "model": [
+            "Manager ki pampincha. Decision vache varaku wait cheyyandi."
+          ],
+          "captured_user": [
+            "Gas sirf 2 kg se chahiye. Manager ko bhej do."
+          ],
+          "job": {
+            "work_order_id": "WO-4546",
+            "status": "open",
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "draft_version": 3,
+            "phase": "AWAITING_APPROVAL"
+          },
+          "draft": {
+            "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+            "phase": "AWAITING_APPROVAL",
+            "version": 3,
+            "canonical_hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9",
+            "lines": [
+              {
+                "part_id": "RF-410A",
+                "qty": 2000,
+                "warehouse_id": "V-17",
+                "billable": true,
+                "coverage": "excluded",
+                "rate_paise": 320,
+                "amount_paise": 640000,
+                "name": "R410A refrigerant gas",
+                "unit": "g"
+              }
+            ],
+            "total_paise": 640000,
+            "findings": [
+              {
+                "rule": "R04",
+                "severity": "info",
+                "code": null,
+                "message": "RF-410A: excluded",
+                "options": []
+              },
+              {
+                "rule": "R07",
+                "severity": "info",
+                "code": null,
+                "message": "Other sources for RF-410A",
+                "options": [
+                  "RF-410A@PROCUREMENT",
+                  "RF-410A@V-17"
+                ]
+              },
+              {
+                "rule": "R08",
+                "severity": "warn",
+                "code": "TECH_CAP_EXCEEDED",
+                "message": "Visit charge exceeds technician authority",
+                "options": []
+              }
+            ],
+            "confirmation": null,
+            "approvals": []
+          },
+          "manager_queue": [
+            {
+              "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+              "work_order_id": "WO-4546",
+              "version": 3,
+              "canonical_hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9",
+              "technician_id": "T-17",
+              "client_name": "Sunrise Hospital (demo)",
+              "serial_no": "VRF-02",
+              "requested_at": "2026-12-05T17:07:42.295765+00:00",
+              "reasons": [
+                {
+                  "rule": "R08",
+                  "severity": "warn",
+                  "code": "TECH_CAP_EXCEEDED",
+                  "message": "Visit charge exceeds technician authority",
+                  "options": []
+                }
+              ],
+              "lines": [
+                {
+                  "part_id": "RF-410A",
+                  "qty": 2000,
+                  "warehouse_id": "V-17",
+                  "billable": true,
+                  "coverage": "excluded",
+                  "rate_paise": 320,
+                  "amount_paise": 640000,
+                  "name": "R410A refrigerant gas",
+                  "unit": "g",
+                  "warehouse_kind": "van"
+                }
+              ],
+              "total_paise": 640000,
+              "caps": {
+                "tech_cap_paise": 300000,
+                "client_cap_paise": 800000,
+                "committed_paise": 0,
+                "over_tech_paise": 340000,
+                "over_client_paise": 0
+              }
+            }
+          ]
+        }
+      ],
+      "original_before": {
+        "version": 4,
+        "hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "work_order": "WO-4546",
+      "first_session_transcripts": [
+        {
+          "t": 1704876.097471541,
+          "role": "model",
+          "text": "Namaskaram. Nenu Vira, mee FieldSure repair assistant. Parts record cheyyadaniki, coverage, stock chudadaniki, approval requests pampadaniki sahayam chestha. Emi repair cheyyali? Emi parts kavali?"
+        },
+        {
+          "t": 1704882.312310041,
+          "role": "user",
+          "text": "Mujhe RF-410A gas chahiye."
+        },
+        {
+          "t": 1704885.215748583,
+          "role": "model",
+          "text": "Enni grams or kilos kavali?"
+        },
+        {
+          "t": 1704892.798675833,
+          "role": "user",
+          "text": "Haan, yahi RF-410A gas chahiye."
+        },
+        {
+          "t": 1704895.741638958,
+          "role": "model",
+          "text": "Gas weight cheppandi, appude add cheyyagalanu."
+        },
+        {
+          "t": 1704903.154319125,
+          "role": "user",
+          "text": "RF-410A gas 5 kilos kavali."
+        },
+        {
+          "t": 1704908.589094708,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1704916.171445708,
+          "role": "user",
+          "text": "Is order ko manager ke paas bhejo."
+        },
+        {
+          "t": 1704921.935327875,
+          "role": "model",
+          "text": "Available stock source ledhu. PROCUREMENT leda V-17 emantaru?"
+        },
+        {
+          "t": 1704928.110234458,
+          "role": "user",
+          "text": "Is order ka kya hua?"
+        },
+        {
+          "t": 1704932.528499666,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        }
+      ],
+      "first_session_errors": [],
+      "resume_model": [
+        "Client limit daatindi. Request pampaledu. Quantity marchala?"
+      ],
+      "passed": true,
+      "actions": [
+        {
+          "seq": 331,
+          "at": "2026-12-05T17:06:18.729237+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Mujhe RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 332,
+          "at": "2026-12-05T17:06:19.321016+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"RF-410A\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 334,
+          "at": "2026-12-05T17:06:29.215092+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Haan, yahi RF-410A gas chahiye.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 336,
+          "at": "2026-12-05T17:06:39.572111+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"RF-410A gas 5 kilos kavali.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 337,
+          "at": "2026-12-05T17:06:39.900640+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 5 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 338,
+          "at": "2026-12-05T17:06:39.965869+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "STALE_VERSION",
+          "reason": "the order had changed since the agent last looked",
+          "version": null
+        },
+        {
+          "seq": 339,
+          "at": "2026-12-05T17:06:40.296189+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 5 kg R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 341,
+          "at": "2026-12-05T17:06:40.314311+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 1",
+          "code": null,
+          "reason": null,
+          "version": 1
+        },
+        {
+          "seq": 343,
+          "at": "2026-12-05T17:06:52.589048+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Is order ko manager ke paas bhejo.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 344,
+          "at": "2026-12-05T17:06:52.911069+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the manager's approval",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 345,
+          "at": "2026-12-05T17:06:53.191377+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "INSUFFICIENT_STOCK",
+          "reason": "there is not enough stock",
+          "version": null
+        },
+        {
+          "seq": 347,
+          "at": "2026-12-05T17:07:04.519569+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Is order ka kya hua?\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 349,
+          "at": "2026-12-05T17:07:24.093295+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Mere is order ka kya hua?\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 351,
+          "at": "2026-12-05T17:07:37.791566+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "Heard: \"Gas sirf 2 kg se chahiye. Manager ko bhej do.\"",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 352,
+          "at": "2026-12-05T17:07:38.716748+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: set an unknown part",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 353,
+          "at": "2026-12-05T17:07:38.793824+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "UNKNOWN_LINE",
+          "reason": "that part is not on the order",
+          "version": null
+        },
+        {
+          "seq": 354,
+          "at": "2026-12-05T17:07:39.246632+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked which part \"R410A refrigerant gas\" is",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 355,
+          "at": "2026-12-05T17:07:39.646255+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: set an unknown part",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 356,
+          "at": "2026-12-05T17:07:39.750403+00:00",
+          "kind": "decision",
+          "outcome": "refused",
+          "summary": "The server refused it",
+          "code": "UNKNOWN_LINE",
+          "reason": "that part is not on the order",
+          "version": null
+        },
+        {
+          "seq": 357,
+          "at": "2026-12-05T17:07:39.990455+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the job details",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 358,
+          "at": "2026-12-05T17:07:41.099113+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked to change the order: add 2 kg R410A refrigerant gas, remove R410A refrigerant gas",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 360,
+          "at": "2026-12-05T17:07:41.121764+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 2",
+          "code": null,
+          "reason": null,
+          "version": 2
+        },
+        {
+          "seq": 361,
+          "at": "2026-12-05T17:07:41.869881+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Chose a stock source",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 363,
+          "at": "2026-12-05T17:07:41.894102+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server accepted the change. The order is now version 3",
+          "code": null,
+          "reason": null,
+          "version": 3
+        },
+        {
+          "seq": 364,
+          "at": "2026-12-05T17:07:42.273948+00:00",
+          "kind": "tool_call",
+          "outcome": "info",
+          "summary": "Asked for the manager's approval",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 366,
+          "at": "2026-12-05T17:07:42.295765+00:00",
+          "kind": "human",
+          "outcome": "info",
+          "summary": "Asked the manager to approve version 3 because Visit charge exceeds technician authority",
+          "code": null,
+          "reason": null,
+          "version": 3
+        },
+        {
+          "seq": 369,
+          "at": "2026-12-05T17:07:51.750354+00:00",
+          "kind": "human",
+          "outcome": "info",
+          "summary": "The manager said no to version 3",
+          "code": null,
+          "reason": null,
+          "version": 3
+        }
+      ],
+      "original_after": {
+        "version": 4,
+        "canonical_hash": "ed59316082c630abe6965eaeb3b481f034a6edd26d442c2deb8299ec5502d8bb",
+        "phase": "DRAFTING"
+      },
+      "transcripts": [
+        {
+          "t": 1704941.335033625,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1704947.682864375,
+          "role": "user",
+          "text": "Mere is order ka kya hua?"
+        },
+        {
+          "t": 1704952.115663541,
+          "role": "model",
+          "text": "Client limit daatindi. Request pampaledu. Quantity marchala?"
+        },
+        {
+          "t": 1704961.410582458,
+          "role": "user",
+          "text": "Gas sirf 2 kg se chahiye. Manager ko bhej do."
+        },
+        {
+          "t": 1704969.8827675,
+          "role": "model",
+          "text": "Manager ki pampincha. Decision vache varaku wait cheyyandi."
+        }
+      ],
+      "errors": [],
+      "before_cleanup": {
+        "phase": "AWAITING_APPROVAL",
+        "manager_queue_count": 1,
+        "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+        "version": 3,
+        "reservation_lines": []
+      },
+      "cleanup_decision": {
+        "ok": true,
+        "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+        "version": 3,
+        "canonical_hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9",
+        "decision": "rejected",
+        "phase": "DRAFTING",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "validate_draft",
+          "choose_option",
+          "request_approval",
+          "prepare_confirmation",
+          "get_operation_status"
+        ]
+      },
+      "after_cleanup": {
+        "phase": "DRAFTING",
+        "manager_queue_count": 0,
+        "draft_id": "5255aa3b-0467-4971-96f7-5c14a1b7849f",
+        "version": 3,
+        "reservation_lines": []
+      },
+      "budget_after": {
+        "runs": 45,
+        "audio_s": 59.317499999999995
+      },
+      "finished_utc": "2026-12-05T17:07:53.321787+00:00",
+      "mode": "ptt"
+    }
+  ]
+}

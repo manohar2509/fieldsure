@@ -69,6 +69,8 @@ Status: **T** tested here, **E** already covered by an earlier test (named), **M
 | 34 | Cancel proposal without a read-back window | One conditional reducer instruction requests current-version `prepare_confirmation`; an open window and unrelated tools do not trigger it | `tests/voice/test_reducer_rescue.py` | T |
 | 35 | Manager never answers | After 30 minutes, pause voice, keep approval pending, tell technician to check the manager or office and resume | `tests/voice/test_reducer_idle.py`, `apps/web/src/components/tech/RecoveryCard.test.tsx` | T |
 | 36 | Live stock refresh | OIDC worker route refreshes the mirror; rule availability is capped by live and local stock; stale cache is ignored and unavailable stock fails closed | `tests/erp/test_stock_refresh_route.py`, `tests/integrity/test_stock_mirror.py`, `tests/voice/test_tools_pg.py` | T |
+| 37 | Approval refused above client limit | Blocking client cap takes priority over manager warnings; no sent/waiting claim without a successful request; blocked resume uses current findings | `tests/voice/test_tools_pg.py`, `test_reducer_rescue.py`; [targeted live evidence](../eval/rehearsal/results/ravi-approval-2026-12-05.md) | T, M |
+| 38 | Gas type confirmed without weight | With captured speech, a gas-type yes cannot supply a weight; ask before adding gas | `tests/voice/test_spoken_quantity.py`, `test_tools_pg.py`; same targeted live evidence | T, M |
 
 ## Root causes
 
@@ -91,7 +93,7 @@ The manager screen reloads on each SSE event and on a 60 s timer (`useLiveTick`)
 
 ## Not covered
 
-- No live Gemini run (0 of 10 used). The new resume wording and cancel nudge are untested against the real model. Rows 34 to 36 are covered offline on main but not deployed or exercised on staging; keep the three clean live rehearsals open.
+- The original audit used no live Gemini runs. Rows 34 to 36 have since been deployed; fake-ERP stock refresh has HTTP smoke evidence, while the cancel nudge and full acceptance still need live checks. The later Ravi investigation live-checked client-cap status/resume and a valid approval request (rows 37 and 38), with speech failures recorded. Keep the three clean full rehearsals open.
 - Rows 22 to 31: the reducer and server rules are tested, but whether Gemini transcribes a phrase correctly is the voice-accuracy harness' job.
 - The extra "Confirm" card on a tap-only window uses the existing read-back card; no new screen.
 - `docs/api.md` documents the stock-refresh route, `STOCK_UNAVAILABLE`, and the additive manager-timeout reason. `findings` was already documented on the draft view; `tap_only` and `say_aloud` remain tool-reply fields.

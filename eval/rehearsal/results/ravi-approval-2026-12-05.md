@@ -79,5 +79,46 @@ Targeted attempts so far, using separate synthetic `WO-4543`:
 - Ledger now reads `runs=41`, `audio_s=23.139812500000005`. The owner's original `WO-4412`
   remains version 4 with its original hash and phase; it has not been edited.
 
-Follow-up deployment and final targeted live verification are pending. These attempts are not
-the three clean full rehearsals and do not establish physical-device or ERPNext acceptance.
+## Final deployment and verdict
+
+**PASS for the targeted approval-refusal and correction path; broader voice acceptance remains
+incomplete.** Follow-up `9d8959e` deployed in Cloud Build
+`b7ca68b9-3a20-4854-87a7-2df9b0f5d55b` (SUCCESS). Ready revisions at 100% traffic: Core
+`fieldsure-core-staging-00022-sws`, Worker `fieldsure-worker-staging-00021-rwm`, Web
+`fieldsure-web-staging-00016-pkf`. Final offline verification: all 1,880 Python tests on real
+Postgres passed, ruff and mypy passed. The preceding web checks passed all 677 tests, lint,
+typecheck and build; no web code changed in this incident fix.
+
+[The machine-readable trace](ravi-approval-live-2026-12-05.json) preserves all attempts,
+transcripts, state snapshots and action timelines. Failed attempts are included:
+
+- Session 42, `WO-4544`, push-to-talk: the gas-type request and a longer yes both asked for
+  weight without adding gas. The explicit 5 kg and subsequent approval/status questions gave
+  the client-cap refusal. A later short synthetic stock-source utterance was transcribed as a
+  different sentence; the model removed the gas line. This is an unresolved speech/intent
+  accuracy failure, not a successful source-choice test. No commit or reservation followed.
+- Session 43, `WO-4545`, push-to-talk: no invented weight after gas type or yes. The first
+  explicit 5 kg request led to a part-resolution question rather than a patch. The strict
+  script stopped, so this attempt does not pass the complete target path.
+- Sessions 44 and 45, `WO-4546`, push-to-talk, synthesized Hindi input and saved Telugu-English
+  output: all seven scripted utterances were transcribed and answered. Gas type and yes created
+  no gas line. Explicit 5 kg produced a blocking R09 and no Priya request. The send question
+  prompted a stock-source question (also required); the status question and the reconnect
+  spoke "Client limit daatindi. Request pampaledu. Quantity marchala?" No false sent/waiting
+  claim occurred. Explicit correction to 2 kg produced 640,000 paise and a current-version
+  request in Priya's queue: draft `5255aa3b-0467-4971-96f7-5c14a1b7849f`, version 3.
+  Vira then correctly said "Manager ki pampincha. Decision vache varaku wait cheyyandi."
+
+Cleanup: voice sockets closed and temporary role sessions logged out. `WO-4543` and `WO-4546`
+test requests were rejected through the normal manager route. All test jobs have no outstanding
+reservation and no test request left in Priya's queue. Their drafts/actions remain as synthetic
+evidence; no seed, deletion, business commit, ERP delivery or promotion was performed.
+
+Final shared ledger: **45/50 sockets, 59.3175 new recorded input audio seconds**. This session
+opened seven sockets, including the failed harness attempt; no ledger reset or replacement.
+The original `WO-4412` still has version 4 and the original hash above, in `DRAFTING` with no
+approval. Its quantity was not silently reduced. Staging remains fake ERP, delivery off.
+
+These targeted checks are not three clean full rehearsals. Continuous-mode recognition of
+short clips, the observed unintended draft removal, physical microphones and actual ERPNext
+sync remain outside a clean acceptance claim. A human must review the read-back before any save.
