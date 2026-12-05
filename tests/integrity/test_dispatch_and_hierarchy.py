@@ -200,3 +200,25 @@ def test_manager_hierarchy_and_approval_limit_scoping(client, engine):
         },
     )
     assert approve_over.status_code == 403
+
+
+def test_ops_and_managers_can_list_jobs_when_the_open_pool_has_unassigned_work(client):
+    ops_hdr = {"Authorization": f"Bearer {issue_token('O-01', Role.OPS.value)}"}
+    t17_hdr = {"Authorization": f"Bearer {issue_token('T-17', Role.TECHNICIAN.value)}"}
+    posted = client.post("/v1/admin/work-orders", headers=ops_hdr, json={
+        "client_id": "CL-01", "serial_no": "VRF-02", "assigned_to": None, "priority": "urgent",
+        "notes": "Open pool job", "idempotency_key": "list-jobs-001"})
+    assert posted.status_code == 200, posted.text
+
+    ops_list = client.get("/v1/jobs", headers=ops_hdr)
+    assert ops_list.status_code == 200, ops_list.text
+    unassigned = [j for j in ops_list.json() if j["assigned_to"] is None]
+    assert [j["work_order_id"] for j in unassigned] == [posted.json()["work_order_id"]]
+
+    mgr_hdr = {"Authorization": f"Bearer {issue_token('M-03', Role.MANAGER.value)}"}
+    assert client.get("/v1/jobs", headers=mgr_hdr).status_code == 200
+
+    # A technician still sees only the work assigned to them, never the open pool.
+    mine = client.get("/v1/jobs", headers=t17_hdr)
+    assert mine.status_code == 200
+    assert all(j["assigned_to"] == "T-17" for j in mine.json())

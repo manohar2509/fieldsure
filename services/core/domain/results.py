@@ -111,7 +111,7 @@ class JobSummary(Model):
     client_id: str
     client_name: str
     serial_no: str
-    assigned_to: str
+    assigned_to: str | None
     draft_id: str | None
     draft_version: int | None
     phase: str
