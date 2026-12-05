@@ -6,6 +6,8 @@ Use a fresh safety epoch for each application reconnection without changing that
 Prefer an eligible Gemini Live handle; reconcile current business state with a small checkpoint rather than replaying Postgres transcripts.
 Keep context bounded: resumption preserves context but does not make its input tokens free.
 
+Implementation readiness review (6 Dec 2026): the direction is retained, but the contracts in [the end-to-end review](session-resumption-readiness-review.md) must be resolved and verified before rollout. Stable conversation identity alone is not a complete reconnect protocol.
+
 ## 1. Correction to the earlier emphasis
 
 A socket disconnect is not a new business conversation. Creating a new ADK session merely because the socket dropped is unnecessary for conversational continuity. The earlier [session-state audit](voice-session-state-analysis.md) correctly described the current code and separated safety epochs from conversations, but did not put job-scoped reuse strongly enough at the centre of the proposal.
