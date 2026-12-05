@@ -248,4 +248,8 @@ class Gateway:
         self.state = replace(self.state, turn=0)
         self.mode = mode
         await self.start(first_turn=summary)
-        self.feed(m.LiveReconnected(mode=mode, at=self.clock()))
+        # Renewal runs inside the inbox executor. Publish completion before returning to
+        # controls accumulated while open() awaited, so they see the new effective mode.
+        self.state, actions = on_event(self.state, m.LiveReconnected(mode=mode, at=self.clock()))
+        for action in actions:
+            await self._execute(action)

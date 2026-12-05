@@ -415,3 +415,27 @@ async def test_approval_captured_during_opening_is_replayed_without_lost_unlock(
         for event in captured:
             r.rt.opening_event(*event)
         assert not r.rt.opening_wait
+
+
+async def test_mode_requested_while_adapter_opens_is_applied_after_renewal_completes(monkeypatch):
+    async with Rig() as r:
+        opening = asyncio.Event()
+        release = asyncio.Event()
+        real_open = r.live.open
+
+        async def blocked_open(**kwargs):
+            if kwargs["mode"] is Mode.PTT:
+                opening.set()
+                await release.wait()
+            return await real_open(**kwargs)
+
+        monkeypatch.setattr(r.live, "open", blocked_open)
+        r.gw.feed(m.ModeSwitchRequested(Mode.PTT))
+        await asyncio.wait_for(opening.wait(), 1)
+        # This control reaches the inbox while renewal still shows the previous mode.
+        r.gw.feed(m.ModeSwitchRequested(Mode.LISTENING))
+        release.set()
+        await settle(60)
+        assert [item["mode"] for item in r.live.opened] == [
+            Mode.LISTENING, Mode.PTT, Mode.LISTENING]
+        assert r.gw.state.connected and r.gw.state.mode is Mode.LISTENING
