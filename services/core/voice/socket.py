@@ -459,8 +459,12 @@ class SocketPorts:
 
     async def new_live_session(self, reason: str, mode: Mode) -> tuple[str, str]:
         session_id = str(uuid.uuid4())
+        self.rt.opening_wait = True
+        self.rt.opening_approval = None
+        self.rt.opening_capture = True
+        self.rt.opening_events.clear()
 
-        def run() -> str:
+        def run() -> tuple[str, str, tuple[str, int] | None]:
             with self.rt.begin() as conn:
                 if (self.rt.session_id and self.rt.make_fences(conn).active_session(
                         self.rt.actor_id) != self.rt.session_id):
@@ -477,10 +481,10 @@ class SocketPorts:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
-                self.resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
-                self.rt.opening_approval = (
+                resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
+                opening_approval = (
                     (str(ctx["draft_id"]), int(ctx["draft_version"]))
-                    if (self.resumed_phase == Phase.AWAITING_APPROVAL.value
+                    if (resumed_phase == Phase.AWAITING_APPROVAL.value
                         and ctx.get("draft_id") and ctx.get("draft_version") is not None)
                     else None
                 )
@@ -488,15 +492,19 @@ class SocketPorts:
                 ctx["draft"] = draft
                 items = (draft or {}).get("lines", [])
                 draft_summary = ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in items)
-                return resume_summary(
+                summary = resume_summary(
                     json.dumps(ctx),
                     reason,
                     account["language"],
                     recent_turns=recent,
                     draft_summary=draft_summary,
                 )
-        summary = await asyncio.to_thread(run)
-        self.rt.opening_wait = True
+                return summary, resumed_phase, opening_approval
+        summary, self.resumed_phase, self.rt.opening_approval = await asyncio.to_thread(run)
+        self.rt.opening_capture = False
+        captured, self.rt.opening_events = self.rt.opening_events, []
+        for event in captured:
+            self.rt.opening_event(*event)
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary
 
@@ -655,19 +663,8 @@ async def feed_domain(queue: asyncio.Queue, gateway: Gateway, runtime: SessionRu
                 expires = datetime.fromisoformat(str(payload["expires_at"]))
                 remaining = max(0.0, (expires - datetime.now(UTC)).total_seconds())
                 payload = {**payload, "ttl_s": remaining}
-            if (payload.get("event") in ("draft.patched", "approval.superseded")
-                    and runtime.opening_approval is not None
-                    and payload.get("draft_id") == runtime.opening_approval[0]):
-                runtime.opening_approval = None
-            if (payload.get("event") == "approval.decided"
-                    and payload.get("decision") == "approved"
-                    and runtime.opening_approval is not None
-                    and (payload.get("draft_id"), payload.get("version"))
-                    == runtime.opening_approval):
-                # A live manager decision may initiate the normal approved read-back.
-                # The workflow still checks the current version/hash before preparing it.
-                runtime.opening_wait = False
-                runtime.opening_approval = None
+            runtime.opening_event(payload["event"], payload.get("draft_id"),
+                                  payload.get("version"), payload.get("decision"))
             gateway.feed(m.DomainSignal(payload["event"], payload.get("draft_id"),
                                         payload.get("version"), payload))
 

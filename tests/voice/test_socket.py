@@ -129,7 +129,7 @@ async def test_domain_notifications_filter_jobs_and_confirmation_session():
     queue = asyncio.Queue()
     events = []
     runtime = SimpleNamespace(session_id="current", work_order_id="WO-4412", tap_only_next=False,
-                              opening_wait=True, opening_approval=None)
+                              opening_wait=True, opening_approval=None, opening_event=lambda *args: None)
     gateway = SimpleNamespace(feed=events.append)
     task = asyncio.create_task(feed_domain(queue, gateway, runtime))
     queue.put_nowait({"event": "approval.decided", "work_order_id": "other"})

@@ -387,3 +387,31 @@ async def test_superseded_opening_approval_cannot_unlock_readback_later():
             await task
         assert r.rt.opening_wait
         assert r.rt.opening_approval is None
+
+
+async def test_long_repair_utterance_unlocks_opening_but_older_turn_does_not():
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        await r.model(m.VoiceActivity(True, at=1),
+                      m.InputTranscript("Replace valve and add refrigerant", True, at=25))
+        assert not r.rt.opening_wait
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        await r.model(m.VoiceActivity(True, at=1), m.VoiceActivity(False, at=2),
+                      m.VoiceActivity(True, at=3), m.InputTranscript("go on", True, at=25))
+        assert r.rt.opening_wait
+
+
+async def test_approval_captured_during_opening_is_replayed_without_lost_unlock():
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.opening_capture = True
+        r.rt.opening_event("approval.decided", "D1", 2, "approved")
+        assert r.rt.opening_wait
+        # Apply the database snapshot after the worker returns, then replay its raced events.
+        r.rt.opening_approval = ("D1", 2)
+        r.rt.opening_capture = False
+        captured, r.rt.opening_events = r.rt.opening_events, []
+        for event in captured:
+            r.rt.opening_event(*event)
+        assert not r.rt.opening_wait

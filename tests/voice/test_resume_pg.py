@@ -169,3 +169,24 @@ async def test_first_turn_without_a_draft_has_no_draft_note(engine):
     summary = await reenter(engine)
     assert "never say the draft is empty" not in summary
     assert "New open job with no draft yet" in summary
+
+
+async def test_approval_during_session_capture_survives_worker_return(engine, monkeypatch):
+    _hero_until(engine, "awaiting")
+    fresh = SessionRuntime("T-17", "WO-4412", "VRF-02", "", engine.begin, sessions.PgFences)
+    fresh.opening_approval = ("old-session-draft", 99)
+    real_to_thread = asyncio.to_thread
+
+    async def race(function, *args, **kwargs):
+        assert fresh.opening_wait and fresh.opening_approval is None
+        snapshot = await real_to_thread(function, *args, **kwargs)
+        _, _, awaited = snapshot
+        assert awaited is not None
+        fresh.opening_event("approval.decided", *awaited, "approved")
+        return snapshot
+
+    monkeypatch.setattr(asyncio, "to_thread", race)
+    await SocketPorts(Browser(), fresh).new_live_session("reconnect", Mode.LISTENING)
+    assert not fresh.opening_wait
+    assert fresh.opening_approval is None
+    assert not fresh.opening_capture and not fresh.opening_events

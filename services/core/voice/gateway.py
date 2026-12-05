@@ -26,7 +26,7 @@ from services.core.voice.idle import IdlePolicy
 from services.core.voice.latency import LatencyMeter
 from services.core.voice.live import LiveConnection, LiveModelAdapter
 from services.core.voice.messages import Event, Mode
-from services.core.voice.reducer import SESSION_COMMAND_MAX_S, VoiceState, on_event
+from services.core.voice.reducer import VoiceState, on_event
 from services.core.voice.tools import SessionRuntime
 from services.core.voice.usage_log import UsageSink, UsageTally
 
@@ -128,7 +128,7 @@ class Gateway:
                         burst = self.state.bursts[0] if self.state.bursts else None
                         if (burst is not None and burst.turn == self.state.turn
                                 and len(self.state.bursts) == 1
-                                and 0 <= event.at - burst.started_at <= SESSION_COMMAND_MAX_S
+                                and event.at >= burst.started_at
                                 and event.text.strip() and not is_non_speech(event.text)):
                             self.runtime.opening_wait = False
                     await self.ports.transcript(
