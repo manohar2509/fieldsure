@@ -84,8 +84,13 @@ export function useVoice(): VoiceHandle {
   const connect = useCallback(() => {
     if (!services || !job.current || dead.current) return;
     controller.current?.stop();
-    const next = services.createVoice(job.current, (action: VoiceAction) => {
+    const next = services.createVoice(job.current, (received: VoiceAction) => {
       if (dead.current || controller.current !== next) return;
+      // The clock is read here, where the message arrives, so the reducer stays a pure function.
+      const action: VoiceAction =
+        received.type === "server" && received.at === undefined
+          ? { ...received, at: Date.now() }
+          : received;
       if (action.type === "server" && action.message.type === "session_control") {
         wanted.current = false;
         generation.current += 1;

@@ -1,5 +1,6 @@
 import type { Copy } from "../../core/copy";
 import { markNumbers, refusalView } from "../../core/refusals";
+import { clockOf } from "../../core/techTimeline";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
 
@@ -56,11 +57,14 @@ export function VoiceNotices({
 
 // The last thing the technician said, as the screen has it. A plain card; the uncertain case is
 // the notice above.
-export function HeardLine({ text, copy }: { text: string; copy: Copy }) {
+export function HeardLine({ text, copy, at }: { text: string; copy: Copy; at?: number | null }) {
   if (!text) return null;
   return (
     <section className="heard-card" aria-label={copy.job.heardTitle}>
-      <p className="lbl">{copy.job.heardTitle}</p>
+      <p className="lbl">
+        {copy.job.heardTitle}
+        {at != null && <time className="heard-time"> · {clockOf(at)}</time>}
+      </p>
       <p className="heard-text">&ldquo;{text}&rdquo;</p>
     </section>
   );

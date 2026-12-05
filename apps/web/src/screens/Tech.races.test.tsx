@@ -101,7 +101,7 @@ describe("approval reaches the technician screen", () => {
       draft({ phase: "DRAFTING", approvals: [decision("rejected", 2)] }),
     );
     fake.emit({ event: "approval.decided", work_order_id: "WO-4412", draft_id: "D-1", version: 2 });
-    expect(await screen.findByText("The manager said no")).toBeInTheDocument();
+    expect(await screen.findByText(/^The manager said no/)).toBeInTheDocument();
     expect(screen.queryByText("The manager is looking")).not.toBeInTheDocument();
   });
 
@@ -114,7 +114,7 @@ describe("approval reaches the technician screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: "START" }));
     await screen.findByRole("heading", { level: 1, name: "Aurora Mall" });
     expect(await screen.findByText("3 kg")).toBeInTheDocument();
-    expect(screen.queryByText("The manager said no")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^The manager said no/)).not.toBeInTheDocument();
   });
 
   it("S5 a correction voids an approval: the new version replaces the approved screen", async () => {

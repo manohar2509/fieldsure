@@ -59,9 +59,9 @@ describe("LiveBand", () => {
     expect(screen.getByRole("status")).toHaveTextContent("haan confirm");
   });
 
-  it("shows the reply time as a chip, only while connected", () => {
+  it("shows the reply time beside the state, only while connected", () => {
     const { rerender } = band({ ...open, latencyMs: 1234 });
-    expect(screen.getByText("Replied in 1.2 s")).toBeInTheDocument();
+    expect(screen.getByLabelText("Replied in 1.2 s")).toHaveTextContent("1.2 s");
     rerender(
       <LiveBand
         voice={{ ...initialVoiceState, latencyMs: 1234 }}
@@ -71,6 +71,6 @@ describe("LiveBand", () => {
         waitingSeconds={0}
       />,
     );
-    expect(screen.queryByText(/Replied in/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Replied in/)).not.toBeInTheDocument();
   });
 });

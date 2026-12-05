@@ -8,7 +8,7 @@ export function StatusLine({ draft, copy }: { draft: DraftModel | null; copy: Co
   const say = copy.whereAmI[draft.phase];
   if (!say) return null;
   return (
-    <p className="muted status-line" role="status" data-testid="where-am-i">
+    <p className="visually-hidden status-line" role="status" data-testid="where-am-i">
       {say(draft.version)}
     </p>
   );

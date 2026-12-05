@@ -320,32 +320,78 @@ button.job-card:hover:not(:disabled) {
   }
 }
 
-/* ---- Conversation: chat bubbles, you on the right, the agent on the left ---- */
-.conversation-fold {
-  background: var(--card);
-  border: var(--border) solid var(--line-soft);
-  border-radius: var(--radius-lg);
-  padding: 0 var(--s-4);
+/* ---- The conversation sheet: the words in a bubble, who and when under it ---- */
+.sheet-tall .sheet {
+  height: calc(100dvh - 1rem);
+  max-height: calc(100dvh - 1rem);
 }
 
-.conversation-fold[open] {
-  padding-bottom: var(--s-3);
+.sheet-tall .sheet-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
 }
 
-.conversation-fold > summary {
-  font-size: var(--fs-sm);
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.talk-pill {
+  align-self: center;
+  margin: var(--s-2) 0 var(--s-1);
+  padding: 0.125rem var(--s-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
   color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-.conversation-list,
-.conversation-list {
-  margin-top: var(--s-1);
+.talk-yes,
+.talk-saved {
+  background: var(--ok-bg);
+  color: var(--ok-text);
 }
 
-.bubble {
+.talk-no {
+  background: var(--stop-bg);
+  color: var(--stop-text);
+}
+
+.talk-sent {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.msg {
   display: grid;
   gap: 0.125rem;
-  max-width: 85%;
+  max-width: 84%;
+}
+
+.msg.first {
+  margin-top: var(--s-2);
+}
+
+.msg-user {
+  justify-self: end;
+  justify-items: end;
+}
+
+.msg-agent {
+  justify-self: start;
+}
+
+.msg-text {
+  margin: 0;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--radius-lg);
   font-size: var(--fs-md);
@@ -353,25 +399,28 @@ button.job-card:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-.bubble.user {
-  justify-self: end;
+.msg-user .msg-text {
   background: var(--accent-tint);
   color: var(--info-text);
   border-bottom-right-radius: var(--radius-sm);
 }
 
-.bubble.agent {
-  justify-self: start;
-  background: var(--surface-2);
-  color: var(--text);
+.msg-agent .msg-text {
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
   border-bottom-left-radius: var(--radius-sm);
 }
 
-.bubble-who {
+.msg-meta {
+  padding: 0 var(--s-1);
   font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
-  opacity: 0.8;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.talk-foot {
+  margin: var(--s-2) 0 0;
+  font-size: var(--fs-sm);
 }
 
 .example {
@@ -614,26 +663,139 @@ button.job-card:hover:not(:disabled) {
   align-items: center;
 }
 
-/* ---- Job screen: live band, notices, heard line ---- */
-.live-band {
+/* ---- Job screen: the header block, the state strip, notices, heard line ---- */
+.job-head {
   flex: none;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.live-band {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-4) 0;
+  gap: var(--s-3);
+  min-height: 2.75rem;
+  padding: var(--s-1) var(--s-4) var(--s-2);
+  border-top: var(--border) solid var(--ink-line);
 }
 
+/* The state, drawn on the ink. Same ten states as everywhere, each with its own icon and word. */
 .live-band .live-state {
   flex: 1;
-  min-height: 3.5rem;
-  border-radius: var(--radius-lg);
-  font-size: var(--fs-xl);
-  padding: var(--s-2) var(--s-4);
+  min-width: 0;
+  padding: 0;
   gap: var(--s-3);
+  background: transparent;
+  border-radius: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0;
+  line-height: 1.3;
+  color: var(--on-ink-muted);
 }
 
-.live-band .chip {
+.live-band .live-icon {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: currentcolor;
   flex: none;
+}
+
+.live-band .live-icon svg {
+  color: var(--ink);
+}
+
+.live-band .live-accent {
+  color: var(--on-ink-accent);
+}
+
+.live-band .live-warn {
+  color: var(--on-ink-warn);
+}
+
+.live-band .live-speak {
+  color: var(--on-ink-speak);
+}
+
+.live-band .live-go {
+  color: var(--on-ink-go);
+}
+
+.live-band .live-stop {
+  color: var(--on-ink-stop);
+}
+
+.live-band .live-muted {
+  color: var(--on-ink-muted);
+}
+
+.live-band .live-word {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.live-band .live-seconds,
+.live-reply {
+  margin-left: auto;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-ink-muted);
+}
+
+.live-band .live-seconds {
+  color: inherit;
+}
+
+.live-reply {
+  flex: none;
+}
+
+.chat-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ink-2);
+  color: var(--on-ink);
+  box-shadow: none;
+}
+
+.chat-button:hover:not(:disabled) {
+  background: var(--ink-line);
+}
+
+.chat-count {
+  min-width: 1.25rem;
+  padding: 0 var(--s-1);
+  border-radius: var(--radius-pill);
+  background: var(--ink-accent);
+  color: var(--ink);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.more-notices {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--warn-text);
+}
+
+.heard-time {
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .notice {
@@ -849,53 +1011,66 @@ button.job-card:hover:not(:disabled) {
   padding-bottom: max(var(--s-4), env(safe-area-inset-bottom));
 }
 
-/* ---- Where the job is: four steps under the ink header ---- */
+/* ---- Where the job is: four thin segments and one line, in the ink header ---- */
+.stage-progress {
+  padding: var(--s-1) var(--s-4) var(--s-2);
+}
+
 .stage-steps {
-  flex: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s-2);
   list-style: none;
   margin: 0;
-  padding: var(--s-1) var(--s-4) var(--s-3);
-  background: var(--ink);
-  color: var(--on-ink-muted);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
+  padding: 0;
 }
 
 .stage-steps li {
-  display: grid;
-  gap: var(--s-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.stage-steps li::before {
-  content: "";
   height: 3px;
   border-radius: 2px;
   background: var(--ink-line);
 }
 
-.stage-steps .done::before {
+.stage-steps .done {
   background: var(--ink-accent);
 }
 
 .stage-steps .now {
-  color: var(--on-ink);
-}
-
-.stage-steps .now::before {
   background: var(--on-ink);
 }
 
 .stage-steps .now.back {
+  background: var(--warn-line);
+}
+
+.stage-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin: var(--s-1) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--on-ink-muted);
+}
+
+.stage-now {
+  font-weight: var(--fw-semibold);
+  color: var(--on-ink);
+}
+
+.stage-line.back .stage-now {
   color: var(--on-ink-warn);
 }
 
-.stage-steps .now.back::before {
-  background: var(--warn-line);
+.stage-next {
+  min-width: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 22.5rem) {
+  .stage-next {
+    display: none;
+  }
 }
 
 /* ---- The order: a mark, the name, who pays and from where, the quantity ---- */
@@ -1193,10 +1368,6 @@ button.job-card:hover:not(:disabled) {
 .attn .source-options {
   display: flex;
   padding: 0;
-}
-
-.live-band .live-state {
-  border-radius: var(--radius-lg);
 }
 
 .job-card,

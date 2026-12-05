@@ -21,6 +21,7 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  chat: <path d="M4 5.5h16v10H12l-4.5 3.5v-3.5H4z" />,
   inbox: (
     <>
       <path d="M4 13l2.5-7h11L20 13v5H4z" />
