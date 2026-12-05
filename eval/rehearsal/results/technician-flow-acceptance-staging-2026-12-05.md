@@ -67,7 +67,7 @@ The local evaluation harness was adapted on this task branch: the first audio fi
 
 ## Budget and cleanup
 
-The shared counter was read before testing at 28 runs and after at 38. The owner raised the total cap to 50; the same ledger was used throughout, and no counter or cap was reset. Sockets 29–38 include reconnects and the approved-resume diagnosis. The ledger's `audio_s` stayed at zero because `Budget.add_audio` has no caller in `eval/rehearsal/cli.py`; its value is not a measured audio total. This limitation is retained in the result instead of backfilled with a guess.
+The shared counter was read before testing at 28 runs and after at 38. Before live runs, the owner explicitly approved raising this run's total cap from 30 to 50 (+20 sockets); the approval does not carry forward to later runs. The same ledger was used throughout, and no counter or cap was reset. Sockets 29–38 include reconnects and the approved-resume diagnosis. The ledger's `audio_s` stayed at zero because `Budget.add_audio` has no caller in `eval/rehearsal/cli.py`; its value is not a measured audio total. This limitation is retained in the result instead of backfilled with a guess.
 
 WO-4545's gas and sensor were cancelled with the server read-back and fresh “haan confirm”; the reservation quantities are zero and availability was restored. WO-4543 and WO-4544 are empty synthetic jobs. WO-4546 remains approved, without a confirmation window or reservation, after the live read-back defect. No staging seed/reset, background delivery, ERP target change, deploy or promotion occurred. All browser demo sessions were signed out.
 
