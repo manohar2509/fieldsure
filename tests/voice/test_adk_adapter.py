@@ -79,14 +79,27 @@ def test_tool_calls_carry_the_turn_the_response_started_under():
         function_response=types.FunctionResponse(id="c1", name="apply_draft_patch",
                                                  response={"ok": True}))]))
     assert translate(call, 1.0, 4) == [m.ToolCallRequested("c1", "apply_draft_patch", 4, 1.0)]
-    assert translate(done, 2.0, 4) == [m.ToolCallFinished("c1", None, 2.0)]
+    assert translate(done, 2.0, 4) == [m.ToolCallFinished(
+        "c1", None, 2.0, name="apply_draft_patch")]
 
 
 def test_a_tool_reply_that_names_the_phase_passes_it_on():
     done = ev(content=types.Content(role="user", parts=[types.Part(
         function_response=types.FunctionResponse(
             id="c1", name="apply_draft_patch", response={"ok": True, "phase": "DRAFTING"}))]))
-    assert translate(done, 2.0, 4) == [m.ToolCallFinished("c1", "DRAFTING", 2.0)]
+    assert translate(done, 2.0, 4) == [m.ToolCallFinished(
+        "c1", "DRAFTING", 2.0, name="apply_draft_patch")]
+
+
+def test_refused_approval_preserves_the_authoritative_spoken_reply():
+    note = "Client limit daatindi. Request pampaledu. Quantity marchala?"
+    done = ev(content=types.Content(role="user", parts=[types.Part(
+        function_response=types.FunctionResponse(id="c1", name="request_approval", response={
+            "ok": False, "code": "CLIENT_CAP_EXCEEDED", "phase": "DRAFTING",
+            "say_aloud": note}))]))
+    assert translate(done, 2.0, 4) == [m.ToolCallFinished(
+        "c1", "DRAFTING", 2.0, name="request_approval",
+        error_code="CLIENT_CAP_EXCEEDED", say_aloud=note)]
 
 
 def test_go_away_time_left():

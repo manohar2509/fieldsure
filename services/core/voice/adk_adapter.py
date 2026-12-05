@@ -102,7 +102,10 @@ def translate(ev: AdkEvent, at: float, turn: int) -> list[Event]:
             reply = resp.response if isinstance(resp.response, dict) else {}
             phase = reply.get("phase")
             out.append(m.ToolCallFinished(
-                resp.id or resp.name or "", phase if isinstance(phase, str) else None, at))
+                resp.id or resp.name or "", phase if isinstance(phase, str) else None, at,
+                name=resp.name or "",
+                error_code=reply.get("code") if reply.get("ok") is False else None,
+                say_aloud=reply.get("say_aloud")))
         elif part.inline_data is not None and part.inline_data.data:
             out.append(m.ModelAudio(part.inline_data.data, at))
     if ev.go_away is not None:

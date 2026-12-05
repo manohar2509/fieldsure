@@ -1,0 +1,327 @@
+{
+  "work_order_id": "WO-4420",
+  "turns": [
+    {
+      "id": "976aee3b-8da6-42c6-8744-30b202fd3df6",
+      "speaker": "model",
+      "text": "Eee equipment ki valve fitted ledhu.",
+      "created_at": "2026-12-05T16:53:48.380591+00:00"
+    },
+    {
+      "id": "71f19679-8e48-4ef2-9614-84ac302e1fc5",
+      "speaker": "user",
+      "text": "Mari emi fit undi?",
+      "created_at": "2026-12-05T16:53:51.493008+00:00"
+    },
+    {
+      "id": "1272b7d0-a1d2-4a48-bb2b-120b4f74c7b7",
+      "speaker": "model",
+      "text": "Fan motor, pressure transducer, compressor contactor, filter drier available.",
+      "created_at": "2026-12-05T16:53:57.358049+00:00"
+    },
+    {
+      "id": "dc94519e-8efc-4e6b-9510-98628da12f7a",
+      "speaker": "user",
+      "text": "Filter add cheyali.",
+      "created_at": "2026-12-05T16:54:02.269340+00:00"
+    },
+    {
+      "id": "ab2f0ca0-8452-4605-bb2b-e91ff079dbc3",
+      "speaker": "model",
+      "text": "A part ee equipment ki fitted ledhu.",
+      "created_at": "2026-12-05T16:54:05.070391+00:00"
+    },
+    {
+      "id": "54a70aa3-9fd4-4a3a-92c2-89fe55f2fc82",
+      "speaker": "model",
+      "text": "Ee job ki tirigi vacham. Draft lo inka parts levu.",
+      "created_at": "2026-12-05T16:54:21.491551+00:00"
+    },
+    {
+      "id": "dcf32cf1-2a4c-4d54-b09b-adb8d88871d5",
+      "speaker": "user",
+      "text": "Manam add cheddam. Oka filter add chey.",
+      "created_at": "2026-12-05T16:54:27.884931+00:00"
+    },
+    {
+      "id": "34609a0e-834d-4330-91ec-85632fecc8b2",
+      "speaker": "model",
+      "text": "Malli cheppandi, Filter drier add cheyaala?",
+      "created_at": "2026-12-05T16:54:30.740453+00:00"
+    },
+    {
+      "id": "1f8b6411-1ed5-4f26-a672-856e63d91b52",
+      "speaker": "user",
+      "text": "Oka filter add chey.",
+      "created_at": "2026-12-05T16:54:33.892559+00:00"
+    },
+    {
+      "id": "02e0529a-f80b-4344-a9b2-61e4b87f9921",
+      "speaker": "model",
+      "text": "Aa part ee equipment ki fitted ledhu.",
+      "created_at": "2026-12-05T16:54:36.879217+00:00"
+    },
+    {
+      "id": "f4fcf2c2-c00e-4225-9919-64b9dbd0e425",
+      "speaker": "user",
+      "text": "Maree emi fit untayi deeniki?",
+      "created_at": "2026-12-05T16:54:40.452451+00:00"
+    },
+    {
+      "id": "491589b2-ec93-4b35-8c6f-d206ac244ee9",
+      "speaker": "model",
+      "text": "Fan motor, pressure transducer, compressor contactor, filter drier available.",
+      "created_at": "2026-12-05T16:54:46.551740+00:00"
+    },
+    {
+      "id": "dc721d32-0d5b-4e00-a55a-33e30027077d",
+      "speaker": "user",
+      "text": "Compressor add chey.",
+      "created_at": "2026-12-05T16:54:49.296227+00:00"
+    },
+    {
+      "id": "8b2fd093-976b-4898-b122-51150d47051a",
+      "speaker": "model",
+      "text": "Aa part ee equipment ki fitted ledhu.",
+      "created_at": "2026-12-05T16:54:52.355594+00:00"
+    },
+    {
+      "id": "3d87397f-8a4c-45f2-97d4-5849a03038a9",
+      "speaker": "user",
+      "text": "Aithe fan motor add chey.",
+      "created_at": "2026-12-05T16:54:55.775265+00:00"
+    },
+    {
+      "id": "12d44763-2e95-452d-ae3d-4dcfcc95786a",
+      "speaker": "model",
+      "text": "Aa part ee equipment ki fitted ledhu.",
+      "created_at": "2026-12-05T16:54:58.832924+00:00"
+    },
+    {
+      "id": "e9ac02d3-5398-41b5-9af6-02b3a308e077",
+      "speaker": "user",
+      "text": "Mari emi fit avuthayi ee?",
+      "created_at": "2026-12-05T16:55:02.906038+00:00"
+    },
+    {
+      "id": "4b4f6b4b-2d40-41e2-b1ba-839f8761b2d4",
+      "speaker": "model",
+      "text": "Pressure transducer, EV-01, PT-D, PT-S fit avuthayi.",
+      "created_at": "2026-12-05T16:55:08.082997+00:00"
+    },
+    {
+      "id": "ca5630d6-28ae-41fe-93f1-aab95763350b",
+      "speaker": "user",
+      "text": "Pressure transducer add chey.",
+      "created_at": "2026-12-05T16:55:11.536615+00:00"
+    },
+    {
+      "id": "5f9be7be-9740-49e7-a33c-d749218f58a5",
+      "speaker": "model",
+      "text": "Aa part ee equipment ki fitted ledhu.",
+      "created_at": "2026-12-05T16:55:14.391167+00:00"
+    }
+  ],
+  "actions": [
+    {
+      "seq": 182,
+      "at": "2026-12-05T16:38:00.937126+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Hello.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 219,
+      "at": "2026-12-05T16:53:39.202028+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Manam emi cheyali ippudu?\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 221,
+      "at": "2026-12-05T16:53:45.550543+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Nenu oka valve add cheyali.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 222,
+      "at": "2026-12-05T16:53:45.586342+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"valve\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 224,
+      "at": "2026-12-05T16:53:51.493008+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Mari emi fit undi?\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 225,
+      "at": "2026-12-05T16:53:51.527043+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked for the job details",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 227,
+      "at": "2026-12-05T16:54:02.269340+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Filter add cheyali.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 228,
+      "at": "2026-12-05T16:54:02.300955+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"Filter drier\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 230,
+      "at": "2026-12-05T16:54:27.884931+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Manam add cheddam. Oka filter add chey.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 231,
+      "at": "2026-12-05T16:54:27.922848+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"filter\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 233,
+      "at": "2026-12-05T16:54:33.892559+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Oka filter add chey.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 234,
+      "at": "2026-12-05T16:54:33.930294+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"Filter drier\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 236,
+      "at": "2026-12-05T16:54:40.452451+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Maree emi fit untayi deeniki?\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 238,
+      "at": "2026-12-05T16:54:49.296227+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Compressor add chey.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 239,
+      "at": "2026-12-05T16:54:49.331764+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"Compressor contactor\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 241,
+      "at": "2026-12-05T16:54:55.775265+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Aithe fan motor add chey.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 242,
+      "at": "2026-12-05T16:54:55.808259+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"fan motor\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 244,
+      "at": "2026-12-05T16:55:02.906038+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Mari emi fit avuthayi ee?\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 246,
+      "at": "2026-12-05T16:55:11.536615+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Pressure transducer add chey.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 247,
+      "at": "2026-12-05T16:55:11.581290+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"pressure transducer\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    }
+  ]
+}

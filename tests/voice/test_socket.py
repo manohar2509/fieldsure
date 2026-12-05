@@ -39,6 +39,8 @@ def app(monkeypatch):
                         lambda conn, actor: User(actor, "technician"))
     monkeypatch.setattr("services.core.voice.socket.store.get_work_order", lambda conn, job:
                         WorkOrder(job, "open", "CL-01", "VRF-02", "T-17", 650000))
+    monkeypatch.setattr("services.core.voice.socket.scope_job_context",
+                        lambda conn, serial_no, reply: reply.update(fitted_parts=[]))
     monkeypatch.setattr("services.core.voice.socket.sessions.open_session", lambda *args: 1)
     monkeypatch.setattr("services.core.voice.socket.confirmation.close_open_windows",
                         lambda *args: 0)

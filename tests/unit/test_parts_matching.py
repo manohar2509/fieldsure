@@ -68,3 +68,27 @@ def test_loose_words_are_ambiguous_never_resolved():
 def test_no_match_and_empty_input_are_unknown():
     assert match_part("compressor", PARTS, ALIASES).status == "unknown"
     assert match_part(" ?! ", PARTS, ALIASES).status == "unknown"
+
+
+def test_generic_catalogue_name_offers_fitted_variants_instead_of_rejecting_them():
+    result = match_part("pressure transducer", PARTS, ALIASES, VRF_05)
+    assert result.status == "ambiguous" and ids(result) == ["PT-D", "PT-S"]
+    for candidate in result.candidates:
+        chosen = match_part(candidate.name, PARTS, ALIASES, VRF_05)
+        assert chosen.status == "resolved" and ids(chosen) == [candidate.part_id]
+
+
+@pytest.mark.parametrize("spoken,pid", [
+    ("RF-410A refrigerant gas", "RF-410A"),
+    ("RF-410A R410A refrigerant gas", "RF-410A"),
+    ("PT-01 Pressure transducer", "PT-01"),
+])
+def test_part_id_followed_by_its_name_resolves(spoken, pid):
+    result = match_part(spoken, PARTS, ALIASES, VRF_02)
+    assert result.status == "resolved" and ids(result) == [pid]
+
+
+@pytest.mark.parametrize("spoken", ["PT-01", "PT-01 Pressure transducer",
+                                         "RF-410A R32 gas", "PT-S discharge sensor"])
+def test_explicit_wrong_sku_or_conflicting_description_never_selects_another_part(spoken):
+    assert match_part(spoken, PARTS, ALIASES, VRF_05).status == "unknown"

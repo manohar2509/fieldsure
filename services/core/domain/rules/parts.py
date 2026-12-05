@@ -32,6 +32,12 @@ def _exact_names(
     for part in parts.values():
         names.setdefault(normalise(part.part_id), set()).add(part.part_id)
         names.setdefault(normalise(part.name), set()).add(part.part_id)
+        names.setdefault(normalise(f"{part.part_id} {part.name}"), set()).add(part.part_id)
+        words = part.name.split()
+        if words and any(ch.isdigit() for ch in words[0]):
+            # "RF-410A refrigerant gas": the catalogue name already starts with R410A.
+            names.setdefault(normalise(f"{part.part_id} {' '.join(words[1:])}"), set()).add(
+                part.part_id)
     return names
 
 
@@ -65,6 +71,13 @@ def match_part(
         if found:
             return ResolveResult(status="ambiguous", candidates=found,
                                  message="More than one part has that name. Ask which one")
+        # A generic catalogue name can describe fitted variants. Never fall back from an
+        # explicit SKU: PT-01 must not silently turn into PT-S or PT-D.
+        if spoken not in {normalise(pid) for pid in parts}:
+            found = pick(_close_matches(set(spoken.split()), parts, aliases))
+            if found:
+                return ResolveResult(status="ambiguous", candidates=found,
+                                     message="Choose the fitted variant, not the generic part")
         return ResolveResult(status="unknown", message="That part is not fitted to this equipment")
 
     found = pick(_close_matches(set(spoken.split()), parts, aliases))

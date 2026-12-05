@@ -26,6 +26,19 @@ def test_authority_flag_alone_says_no_number():
         assert text and not any(ch.isdigit() for ch in text) and "₹" not in text
 
 
+@pytest.mark.parametrize("language", ["en", "hi-en", "te-en"])
+def test_client_cap_block_overrides_manager_warning(language):
+    from services.core.voice.spoken_notes import client_cap_block
+
+    findings = [R08, {"rule": "R09", "severity": "block", "code": "CLIENT_CAP_EXCEEDED"}]
+    assert say_aloud(findings, NAMES, language) == client_cap_block(language)
+    assert "Manager" not in say_aloud(findings, NAMES, language)
+
+
+def test_other_blocks_do_not_announce_manager_approval():
+    assert say_aloud([R08, {"severity": "block", "code": "INSUFFICIENT_STOCK"}], NAMES, "en") is None
+
+
 def test_both_flags_make_two_sentences_in_order():
     assert say_aloud([R08, R06], NAMES, "hi-en") == (
         "Sensor 19 din pehle badla tha. Manager dekhega. "

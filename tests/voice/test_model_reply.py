@@ -11,6 +11,10 @@ PATCH = {
 }
 
 
+def test_an_empty_fitted_catalogue_is_kept_instead_of_falling_back_to_other_parts():
+    assert compact({"ok": True, "fitted_parts": []}, None) == {"ok": True, "fitted_parts": []}
+
+
 def test_a_patch_reply_keeps_version_phase_and_plain_lines_and_drops_money_and_hash():
     out = compact(PATCH, None)
     assert out["version"] == 3 and out["phase"] == "DRAFTING" and out["allowed_tools"] == ALLOWED

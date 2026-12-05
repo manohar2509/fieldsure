@@ -66,6 +66,19 @@ async def test_validated_reentry_names_the_parts(rt, engine):
     assert "Current draft items" in await reenter(engine)
 
 
+async def test_opening_catalogue_excludes_other_equipment_parts(rt, engine):
+    from services.core.db import seed_dashboard
+
+    with engine.begin() as conn:
+        seed_dashboard.reset_demo(conn)
+    fresh = SessionRuntime("T-17", "WO-4420", "VRF-05", "", engine.begin, sessions.PgFences)
+    _, summary = await SocketPorts(Browser(), fresh).new_live_session("connect", Mode.LISTENING)
+    context = json.loads(summary.split("Authoritative job context: ", 1)[1])
+    assert {p["part_id"] for p in context["fitted_parts"]} == {"PT-S", "PT-D", "RF-410A"}
+    assert "Fan motor" not in str(context) and "Filter drier" not in str(context)
+    assert "CT-01" not in str(context) and "EV-01" not in str(context)
+
+
 async def test_readback_reentry_names_the_parts(rt, engine):
     tools, patched = await make_draft(rt)
     await tools["validate_draft"](patched["version"])
@@ -145,7 +158,8 @@ async def test_open_cancel_draft_reentry_says_what_is_being_cancelled(engine):
 async def test_get_job_context_tool_returns_the_draft_lines(rt):
     tools, _ = await make_draft(rt)
     reply = await tools["get_job_context"]()
-    assert reply["draft"]["lines"] == [{"name": "R410A refrigerant gas", "qty": 500, "unit": "g"}]
+    assert reply["draft"]["lines"] == [{"part_id": "RF-410A", "name": "R410A refrigerant gas",
+                                         "qty": 500, "unit": "g", "warehouse_id": "V-17"}]
     assert reply["draft"]["phase"] == "DRAFTING" and reply["draft"]["version"] == 1
 
 

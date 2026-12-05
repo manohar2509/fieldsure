@@ -1040,3 +1040,11 @@ needs live Gemini verification.
 - On 5 Dec 2026, the owner approved a new total cap of 50 sessions for targeted post-deploy checks.
   No sessions have been opened under this approval. First locate the shared rehearsal ledger and
   verify its count; do not treat the ablation ledger as the rehearsal counter.
+
+## Ravi client-limit approval refusal (5 Dec 2026)
+
+The later [Ravi investigation and deployment record](../eval/rehearsal/results/ravi-approval-2026-12-05.md)
+supersedes the missing-ledger status above. It identifies why Priya had no request, records the
+voice fixes on deployed source `9d8959e`, and links all targeted live attempts, including failures.
+Use it for the current ledger count and acceptance limits. A failed request is not a pending
+approval; do not bypass the client's preapproval limit or silently change the technician's quantity.

@@ -1,0 +1,2240 @@
+{
+  "started_utc": "2026-12-05T17:45:18.585887+00:00",
+  "budget_before": {
+    "runs": 45,
+    "audio_s": 59.317499999999995
+  },
+  "cap": 50,
+  "source": "c97b25b",
+  "cloud_build": "3e431e65-ae69-4229-bd68-d5bacb251ebf",
+  "client": "Python VoiceClient, synthesized Lekha PCM, PTT; saved profile te-en",
+  "steps": [
+    {
+      "key": "wrong_valve",
+      "input": "एक एक्सपैंशन वाल्व चाहिए।",
+      "answered": true,
+      "model": [
+        "Ee equipment ki aa part fit cheyyadam ledhu."
+      ],
+      "captured_user": [
+        "Ek expansion valve kavali."
+      ],
+      "job": {
+        "ok": true,
+        "work_order_id": "WO-4547",
+        "status": "open",
+        "client_id": "CL-01",
+        "client_name": "Sunrise Hospital (demo)",
+        "serial_no": "VRF-05",
+        "contract_id": "C7",
+        "coverage": [
+          {
+            "part_id": "EV-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-D",
+            "covered": true
+          },
+          {
+            "part_id": "PT-S",
+            "covered": true
+          },
+          {
+            "part_id": "RF-410A",
+            "covered": false
+          }
+        ],
+        "tech_cap_paise": 300000,
+        "client_preapproval_cap_paise": 800000,
+        "stock": [
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "PT-01",
+            "available": 1,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FD-01",
+            "available": 3,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "PT-01",
+            "available": 0,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "RF-410A",
+            "available": 5000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 0,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 0,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 3,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-37",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          }
+        ],
+        "draft_id": null,
+        "draft_version": null,
+        "phase": "IDLE",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "get_operation_status",
+          "propose_cancellation",
+          "propose_completion",
+          "propose_credit_note"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0
+      },
+      "draft": null
+    },
+    {
+      "key": "list_fitted",
+      "input": "इस यूनिट में कौन से पार्ट फिट होते हैं?",
+      "answered": true,
+      "model": [
+        "Pressure transducer (discharge), Pressure transducer (suction), mariyu R410A refrigerant gas fit avuthayi."
+      ],
+      "captured_user": [
+        "Is unit mein kaun se part fit hote hain?"
+      ],
+      "job": {
+        "ok": true,
+        "work_order_id": "WO-4547",
+        "status": "open",
+        "client_id": "CL-01",
+        "client_name": "Sunrise Hospital (demo)",
+        "serial_no": "VRF-05",
+        "contract_id": "C7",
+        "coverage": [
+          {
+            "part_id": "EV-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-D",
+            "covered": true
+          },
+          {
+            "part_id": "PT-S",
+            "covered": true
+          },
+          {
+            "part_id": "RF-410A",
+            "covered": false
+          }
+        ],
+        "tech_cap_paise": 300000,
+        "client_preapproval_cap_paise": 800000,
+        "stock": [
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "PT-01",
+            "available": 1,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FD-01",
+            "available": 3,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "PT-01",
+            "available": 0,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "RF-410A",
+            "available": 5000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 0,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 0,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 3,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-37",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          }
+        ],
+        "draft_id": null,
+        "draft_version": null,
+        "phase": "IDLE",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "get_operation_status",
+          "propose_cancellation",
+          "propose_completion",
+          "propose_credit_note"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0
+      },
+      "draft": null
+    },
+    {
+      "key": "generic_sensor",
+      "input": "प्रेशर ट्रांसड्यूसर एक पीस चाहिए।",
+      "answered": true,
+      "model": [
+        "Pressure transducer (discharge) add chesanu."
+      ],
+      "captured_user": [
+        "Pressure transducer (discharge) ek piece chahiye."
+      ],
+      "job": {
+        "ok": true,
+        "work_order_id": "WO-4547",
+        "status": "open",
+        "client_id": "CL-01",
+        "client_name": "Sunrise Hospital (demo)",
+        "serial_no": "VRF-05",
+        "contract_id": "C7",
+        "coverage": [
+          {
+            "part_id": "EV-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-D",
+            "covered": true
+          },
+          {
+            "part_id": "PT-S",
+            "covered": true
+          },
+          {
+            "part_id": "RF-410A",
+            "covered": false
+          }
+        ],
+        "tech_cap_paise": 300000,
+        "client_preapproval_cap_paise": 800000,
+        "stock": [
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "PT-01",
+            "available": 1,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FD-01",
+            "available": 3,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "PT-01",
+            "available": 0,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "RF-410A",
+            "available": 5000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 0,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 0,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 3,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-37",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          }
+        ],
+        "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+        "draft_version": 2,
+        "phase": "DRAFTING",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "validate_draft",
+          "choose_option",
+          "request_approval",
+          "prepare_confirmation",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0
+      },
+      "draft": {
+        "ok": true,
+        "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+        "work_order_id": "WO-4547",
+        "kind": "authorise",
+        "status": "open",
+        "phase": "DRAFTING",
+        "version": 2,
+        "canonical_hash": "bd71b9360831a03ec7578d74c65287852b7d4b76443f1472a780de93b1daf910",
+        "lines": [
+          {
+            "part_id": "PT-D",
+            "qty": 1,
+            "warehouse_id": "PROCUREMENT",
+            "billable": false,
+            "coverage": "covered",
+            "rate_paise": 420000,
+            "amount_paise": 0,
+            "name": "Pressure transducer (discharge)",
+            "unit": "pc"
+          }
+        ],
+        "notes": "",
+        "total_paise": 0,
+        "findings": [
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "PT-D: covered",
+            "options": []
+          }
+        ],
+        "confirmation": null,
+        "approvals": [],
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "validate_draft",
+          "choose_option",
+          "request_approval",
+          "prepare_confirmation",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0,
+        "cancellation": null,
+        "remaining_total_paise": null
+      }
+    },
+    {
+      "key": "select_suction",
+      "input": "सक्शन वाला प्रेशर सेंसर एक पीस चाहिए। प्रोक्योरमेंट से मंगाना है।",
+      "answered": true,
+      "model": [
+        "Pressure transducer (suction) 9 rojula kritham marchaaru. Manager chustaru."
+      ],
+      "captured_user": [
+        "Suction vala pressure transducer ek piece chahiye. Procurement se mangana hai."
+      ],
+      "job": {
+        "ok": true,
+        "work_order_id": "WO-4547",
+        "status": "open",
+        "client_id": "CL-01",
+        "client_name": "Sunrise Hospital (demo)",
+        "serial_no": "VRF-05",
+        "contract_id": "C7",
+        "coverage": [
+          {
+            "part_id": "EV-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-D",
+            "covered": true
+          },
+          {
+            "part_id": "PT-S",
+            "covered": true
+          },
+          {
+            "part_id": "RF-410A",
+            "covered": false
+          }
+        ],
+        "tech_cap_paise": 300000,
+        "client_preapproval_cap_paise": 800000,
+        "stock": [
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "PT-01",
+            "available": 1,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FD-01",
+            "available": 3,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "PT-01",
+            "available": 0,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "RF-410A",
+            "available": 5000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 0,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 0,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 3,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-37",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          }
+        ],
+        "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+        "draft_version": 4,
+        "phase": "AWAITING_APPROVAL",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "request_approval",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0
+      },
+      "draft": {
+        "ok": true,
+        "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+        "work_order_id": "WO-4547",
+        "kind": "authorise",
+        "status": "awaiting_approval",
+        "phase": "AWAITING_APPROVAL",
+        "version": 4,
+        "canonical_hash": "a3b9fb8277f43082ffe07cf9bf22e3f022f46586e4415f92943cd74f30d62153",
+        "lines": [
+          {
+            "part_id": "PT-D",
+            "qty": 1,
+            "warehouse_id": "PROCUREMENT",
+            "billable": false,
+            "coverage": "covered",
+            "rate_paise": 420000,
+            "amount_paise": 0,
+            "name": "Pressure transducer (discharge)",
+            "unit": "pc"
+          },
+          {
+            "part_id": "PT-S",
+            "qty": 1,
+            "warehouse_id": "PROCUREMENT",
+            "billable": false,
+            "coverage": "covered",
+            "rate_paise": 420000,
+            "amount_paise": 0,
+            "name": "Pressure transducer (suction)",
+            "unit": "pc"
+          }
+        ],
+        "notes": "",
+        "total_paise": 0,
+        "findings": [
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "PT-D: covered",
+            "options": []
+          },
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "PT-S: covered",
+            "options": []
+          },
+          {
+            "rule": "R06",
+            "severity": "warn",
+            "code": "REPEAT_REPAIR",
+            "message": "PT-S was replaced on WO-4535, 9 days ago",
+            "options": []
+          }
+        ],
+        "confirmation": null,
+        "approvals": [],
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "request_approval",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0,
+        "cancellation": null,
+        "remaining_total_paise": null
+      }
+    },
+    {
+      "key": "edit_after_resume",
+      "input": "सक्शन सेंसर की क्वांटिटी दो पीस कर दो।",
+      "answered": true,
+      "model": [
+        "Pressure transducer (suction) 9 rojula kritham marchaaru. Manager chustaru.",
+        "Manager ki pampincha."
+      ],
+      "captured_user": [
+        "Suction sensor ki quantity 2 piece kar do."
+      ],
+      "job": {
+        "ok": true,
+        "work_order_id": "WO-4547",
+        "status": "open",
+        "client_id": "CL-01",
+        "client_name": "Sunrise Hospital (demo)",
+        "serial_no": "VRF-05",
+        "contract_id": "C7",
+        "coverage": [
+          {
+            "part_id": "EV-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-01",
+            "covered": true
+          },
+          {
+            "part_id": "PT-D",
+            "covered": true
+          },
+          {
+            "part_id": "PT-S",
+            "covered": true
+          },
+          {
+            "part_id": "RF-410A",
+            "covered": false
+          }
+        ],
+        "tech_cap_paise": 300000,
+        "client_preapproval_cap_paise": 800000,
+        "stock": [
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-MADHAPUR",
+            "warehouse_kind": "depot",
+            "part_id": "PT-01",
+            "available": 1,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FD-01",
+            "available": 3,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "FM-01",
+            "available": 2,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "DEPOT-SECUNDERABAD",
+            "warehouse_kind": "depot",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "PT-01",
+            "available": 0,
+            "name": "Pressure transducer",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-17",
+            "warehouse_kind": "van",
+            "part_id": "RF-410A",
+            "available": 5000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 0,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-31",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 0,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-33",
+            "warehouse_kind": "van",
+            "part_id": "RF-32",
+            "available": 5000,
+            "name": "R32 refrigerant gas",
+            "unit": "g"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FD-01",
+            "available": 6,
+            "name": "Filter drier",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-35",
+            "warehouse_kind": "van",
+            "part_id": "FM-01",
+            "available": 3,
+            "name": "Fan motor",
+            "unit": "pc"
+          },
+          {
+            "warehouse_id": "V-37",
+            "warehouse_kind": "van",
+            "part_id": "CT-01",
+            "available": 4,
+            "name": "Compressor contactor",
+            "unit": "pc"
+          }
+        ],
+        "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+        "draft_version": 5,
+        "phase": "AWAITING_APPROVAL",
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "request_approval",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0
+      },
+      "draft": {
+        "ok": true,
+        "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+        "work_order_id": "WO-4547",
+        "kind": "authorise",
+        "status": "awaiting_approval",
+        "phase": "AWAITING_APPROVAL",
+        "version": 5,
+        "canonical_hash": "fb6a32fedb255c0f9b2237fc4c05a79084b4b2a7519dde74a68392325e043317",
+        "lines": [
+          {
+            "part_id": "PT-D",
+            "qty": 1,
+            "warehouse_id": "PROCUREMENT",
+            "billable": false,
+            "coverage": "covered",
+            "rate_paise": 420000,
+            "amount_paise": 0,
+            "name": "Pressure transducer (discharge)",
+            "unit": "pc"
+          },
+          {
+            "part_id": "PT-S",
+            "qty": 2,
+            "warehouse_id": "PROCUREMENT",
+            "billable": false,
+            "coverage": "covered",
+            "rate_paise": 420000,
+            "amount_paise": 0,
+            "name": "Pressure transducer (suction)",
+            "unit": "pc"
+          }
+        ],
+        "notes": "",
+        "total_paise": 0,
+        "findings": [
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "PT-D: covered",
+            "options": []
+          },
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "PT-S: covered",
+            "options": []
+          },
+          {
+            "rule": "R06",
+            "severity": "warn",
+            "code": "REPEAT_REPAIR",
+            "message": "PT-S was replaced on WO-4535, 9 days ago",
+            "options": []
+          }
+        ],
+        "confirmation": null,
+        "approvals": [],
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "request_approval",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0,
+        "cancellation": null,
+        "remaining_total_paise": null
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "transcripts": [
+        {
+          "t": 1707242.256897541,
+          "role": "model",
+          "text": "Nenu Vira, mee FieldSure repair assistant ni. Parts record cheyadaniki, coverage, stock soodadaniki, avasaramaite approval request pampadaniki sahayam chesthaanu. Emi repair cheyali leda em parts kavali?"
+        },
+        {
+          "t": 1707247.913552833,
+          "role": "user",
+          "text": "Ek expansion valve kavali."
+        },
+        {
+          "t": 1707251.559816125,
+          "role": "model",
+          "text": "Ee equipment ki aa part fit cheyyadam ledhu."
+        },
+        {
+          "t": 1707258.164578958,
+          "role": "user",
+          "text": "Is unit mein kaun se part fit hote hain?"
+        },
+        {
+          "t": 1707266.207821583,
+          "role": "model",
+          "text": "Pressure transducer (discharge), Pressure transducer (suction), mariyu R410A refrigerant gas fit avuthayi."
+        },
+        {
+          "t": 1707272.628194041,
+          "role": "user",
+          "text": "Pressure transducer (discharge) ek piece chahiye."
+        },
+        {
+          "t": 1707277.750627833,
+          "role": "model",
+          "text": "Pressure transducer (discharge) add chesanu."
+        },
+        {
+          "t": 1707287.048485583,
+          "role": "user",
+          "text": "Suction vala pressure transducer ek piece chahiye. Procurement se mangana hai."
+        },
+        {
+          "t": 1707294.667415458,
+          "role": "model",
+          "text": "Pressure transducer (suction) 9 rojula kritham marchaaru. Manager chustaru."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "transcripts": [
+        {
+          "t": 1707301.61348975,
+          "role": "model",
+          "text": "Manager kosam wait chestunnam, version 4."
+        },
+        {
+          "t": 1707308.108319291,
+          "role": "user",
+          "text": "Suction sensor ki quantity 2 piece kar do."
+        },
+        {
+          "t": 1707313.174632041,
+          "role": "model",
+          "text": "Pressure transducer (suction) 9 rojula kritham marchaaru. Manager chustaru."
+        },
+        {
+          "t": 1707315.583259166,
+          "role": "model",
+          "text": "Manager ki pampincha."
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "original_before": {
+    "ok": true,
+    "work_order_id": "WO-4420",
+    "status": "open",
+    "client_id": "CL-01",
+    "client_name": "Sunrise Hospital (demo)",
+    "serial_no": "VRF-05",
+    "contract_id": "C7",
+    "coverage": [
+      {
+        "part_id": "EV-01",
+        "covered": true
+      },
+      {
+        "part_id": "PT-01",
+        "covered": true
+      },
+      {
+        "part_id": "PT-D",
+        "covered": true
+      },
+      {
+        "part_id": "PT-S",
+        "covered": true
+      },
+      {
+        "part_id": "RF-410A",
+        "covered": false
+      }
+    ],
+    "tech_cap_paise": 300000,
+    "client_preapproval_cap_paise": 800000,
+    "stock": [
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 2,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "PT-01",
+        "available": 1,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FD-01",
+        "available": 3,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 2,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "PT-01",
+        "available": 0,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "RF-410A",
+        "available": 5000,
+        "name": "R410A refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 6,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 6,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 3,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-37",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      }
+    ],
+    "draft_id": null,
+    "draft_version": null,
+    "phase": "IDLE",
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "get_operation_status",
+      "propose_cancellation",
+      "propose_completion",
+      "propose_credit_note"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0
+  },
+  "work_order": "WO-4547",
+  "original_after": {
+    "ok": true,
+    "work_order_id": "WO-4420",
+    "status": "open",
+    "client_id": "CL-01",
+    "client_name": "Sunrise Hospital (demo)",
+    "serial_no": "VRF-05",
+    "contract_id": "C7",
+    "coverage": [
+      {
+        "part_id": "EV-01",
+        "covered": true
+      },
+      {
+        "part_id": "PT-01",
+        "covered": true
+      },
+      {
+        "part_id": "PT-D",
+        "covered": true
+      },
+      {
+        "part_id": "PT-S",
+        "covered": true
+      },
+      {
+        "part_id": "RF-410A",
+        "covered": false
+      }
+    ],
+    "tech_cap_paise": 300000,
+    "client_preapproval_cap_paise": 800000,
+    "stock": [
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 2,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "PT-01",
+        "available": 1,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FD-01",
+        "available": 3,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 2,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "PT-01",
+        "available": 0,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "RF-410A",
+        "available": 5000,
+        "name": "R410A refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 6,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 6,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 3,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-37",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      }
+    ],
+    "draft_id": null,
+    "draft_version": null,
+    "phase": "IDLE",
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "get_operation_status",
+      "propose_cancellation",
+      "propose_completion",
+      "propose_credit_note"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0
+  },
+  "final": {
+    "job": {
+      "ok": true,
+      "work_order_id": "WO-4547",
+      "status": "open",
+      "client_id": "CL-01",
+      "client_name": "Sunrise Hospital (demo)",
+      "serial_no": "VRF-05",
+      "contract_id": "C7",
+      "coverage": [
+        {
+          "part_id": "EV-01",
+          "covered": true
+        },
+        {
+          "part_id": "PT-01",
+          "covered": true
+        },
+        {
+          "part_id": "PT-D",
+          "covered": true
+        },
+        {
+          "part_id": "PT-S",
+          "covered": true
+        },
+        {
+          "part_id": "RF-410A",
+          "covered": false
+        }
+      ],
+      "tech_cap_paise": 300000,
+      "client_preapproval_cap_paise": 800000,
+      "stock": [
+        {
+          "warehouse_id": "DEPOT-MADHAPUR",
+          "warehouse_kind": "depot",
+          "part_id": "FM-01",
+          "available": 2,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-MADHAPUR",
+          "warehouse_kind": "depot",
+          "part_id": "PT-01",
+          "available": 1,
+          "name": "Pressure transducer",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "CT-01",
+          "available": 4,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "FD-01",
+          "available": 3,
+          "name": "Filter drier",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "FM-01",
+          "available": 2,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "RF-32",
+          "available": 5000,
+          "name": "R32 refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-17",
+          "warehouse_kind": "van",
+          "part_id": "PT-01",
+          "available": 0,
+          "name": "Pressure transducer",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-17",
+          "warehouse_kind": "van",
+          "part_id": "RF-410A",
+          "available": 5000,
+          "name": "R410A refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-31",
+          "warehouse_kind": "van",
+          "part_id": "CT-01",
+          "available": 4,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-31",
+          "warehouse_kind": "van",
+          "part_id": "FM-01",
+          "available": 0,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-31",
+          "warehouse_kind": "van",
+          "part_id": "RF-32",
+          "available": 5000,
+          "name": "R32 refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-33",
+          "warehouse_kind": "van",
+          "part_id": "CT-01",
+          "available": 0,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-33",
+          "warehouse_kind": "van",
+          "part_id": "FD-01",
+          "available": 6,
+          "name": "Filter drier",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-33",
+          "warehouse_kind": "van",
+          "part_id": "RF-32",
+          "available": 5000,
+          "name": "R32 refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-35",
+          "warehouse_kind": "van",
+          "part_id": "FD-01",
+          "available": 6,
+          "name": "Filter drier",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-35",
+          "warehouse_kind": "van",
+          "part_id": "FM-01",
+          "available": 3,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-37",
+          "warehouse_kind": "van",
+          "part_id": "CT-01",
+          "available": 4,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        }
+      ],
+      "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+      "draft_version": 5,
+      "phase": "AWAITING_APPROVAL",
+      "allowed_tools": [
+        "get_job_context",
+        "resolve_part",
+        "apply_draft_patch",
+        "request_approval",
+        "get_operation_status"
+      ],
+      "work_order_version": 1,
+      "source_operation_id": null,
+      "reservation_lines": [],
+      "estimate_paise": 0
+    },
+    "draft": {
+      "ok": true,
+      "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+      "work_order_id": "WO-4547",
+      "kind": "authorise",
+      "status": "awaiting_approval",
+      "phase": "AWAITING_APPROVAL",
+      "version": 5,
+      "canonical_hash": "fb6a32fedb255c0f9b2237fc4c05a79084b4b2a7519dde74a68392325e043317",
+      "lines": [
+        {
+          "part_id": "PT-D",
+          "qty": 1,
+          "warehouse_id": "PROCUREMENT",
+          "billable": false,
+          "coverage": "covered",
+          "rate_paise": 420000,
+          "amount_paise": 0,
+          "name": "Pressure transducer (discharge)",
+          "unit": "pc"
+        },
+        {
+          "part_id": "PT-S",
+          "qty": 2,
+          "warehouse_id": "PROCUREMENT",
+          "billable": false,
+          "coverage": "covered",
+          "rate_paise": 420000,
+          "amount_paise": 0,
+          "name": "Pressure transducer (suction)",
+          "unit": "pc"
+        }
+      ],
+      "notes": "",
+      "total_paise": 0,
+      "findings": [
+        {
+          "rule": "R04",
+          "severity": "info",
+          "code": null,
+          "message": "PT-D: covered",
+          "options": []
+        },
+        {
+          "rule": "R04",
+          "severity": "info",
+          "code": null,
+          "message": "PT-S: covered",
+          "options": []
+        },
+        {
+          "rule": "R06",
+          "severity": "warn",
+          "code": "REPEAT_REPAIR",
+          "message": "PT-S was replaced on WO-4535, 9 days ago",
+          "options": []
+        }
+      ],
+      "confirmation": null,
+      "approvals": [],
+      "allowed_tools": [
+        "get_job_context",
+        "resolve_part",
+        "apply_draft_patch",
+        "request_approval",
+        "get_operation_status"
+      ],
+      "work_order_version": 1,
+      "source_operation_id": null,
+      "reservation_lines": [],
+      "estimate_paise": 0,
+      "cancellation": null,
+      "remaining_total_paise": null
+    }
+  },
+  "actions": [
+    {
+      "seq": 370,
+      "at": "2026-12-05T17:45:44.322685+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Ek expansion valve kavali.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 371,
+      "at": "2026-12-05T17:45:44.686046+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"expansion valve\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 373,
+      "at": "2026-12-05T17:45:54.578938+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Is unit mein kaun se part fit hote hain?\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 375,
+      "at": "2026-12-05T17:46:09.037625+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Pressure transducer (discharge) ek piece chahiye.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 376,
+      "at": "2026-12-05T17:46:09.357395+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"Pressure transducer (discharge)\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 377,
+      "at": "2026-12-05T17:46:09.810758+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked to change the order: add 1 pc Pressure transducer (discharge)",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 379,
+      "at": "2026-12-05T17:46:09.841035+00:00",
+      "kind": "decision",
+      "outcome": "allowed",
+      "summary": "The server accepted the change. The order is now version 1",
+      "code": null,
+      "reason": null,
+      "version": 1
+    },
+    {
+      "seq": 380,
+      "at": "2026-12-05T17:46:10.516987+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Chose a stock source",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 382,
+      "at": "2026-12-05T17:46:10.546019+00:00",
+      "kind": "decision",
+      "outcome": "allowed",
+      "summary": "The server accepted the change. The order is now version 2",
+      "code": null,
+      "reason": null,
+      "version": 2
+    },
+    {
+      "seq": 383,
+      "at": "2026-12-05T17:46:11.012372+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked the server to check coverage, stock, repeat repairs and limits",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 385,
+      "at": "2026-12-05T17:46:23.457972+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Suction vala pressure transducer ek piece chahiye. Procurement se mangana hai.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 386,
+      "at": "2026-12-05T17:46:23.836806+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked which part \"Pressure transducer (suction)\" is",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 387,
+      "at": "2026-12-05T17:46:24.115837+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked to change the order: add 1 pc Pressure transducer (suction)",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 389,
+      "at": "2026-12-05T17:46:24.140582+00:00",
+      "kind": "decision",
+      "outcome": "allowed",
+      "summary": "The server accepted the change. The order is now version 3",
+      "code": null,
+      "reason": null,
+      "version": 3
+    },
+    {
+      "seq": 390,
+      "at": "2026-12-05T17:46:24.635914+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Chose a stock source",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 392,
+      "at": "2026-12-05T17:46:24.656723+00:00",
+      "kind": "decision",
+      "outcome": "allowed",
+      "summary": "The server accepted the change. The order is now version 4",
+      "code": null,
+      "reason": null,
+      "version": 4
+    },
+    {
+      "seq": 393,
+      "at": "2026-12-05T17:46:25.058906+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked the server to check coverage, stock, repeat repairs and limits",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 394,
+      "at": "2026-12-05T17:46:25.645725+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked for the manager's approval",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 396,
+      "at": "2026-12-05T17:46:25.672372+00:00",
+      "kind": "human",
+      "outcome": "info",
+      "summary": "Asked the manager to approve version 4 because PT-S was replaced on WO-4535, 9 days ago",
+      "code": null,
+      "reason": null,
+      "version": 4
+    },
+    {
+      "seq": 398,
+      "at": "2026-12-05T17:46:44.519840+00:00",
+      "kind": "heard",
+      "outcome": "info",
+      "summary": "Heard: \"Suction sensor ki quantity 2 piece kar do.\"",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 399,
+      "at": "2026-12-05T17:46:44.879037+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked to change the order: set 2 pc Pressure transducer (suction)",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 401,
+      "at": "2026-12-05T17:46:44.902595+00:00",
+      "kind": "decision",
+      "outcome": "allowed",
+      "summary": "The server accepted the change. The order is now version 5",
+      "code": null,
+      "reason": null,
+      "version": 5
+    },
+    {
+      "seq": 403,
+      "at": "2026-12-05T17:46:49.618013+00:00",
+      "kind": "tool_call",
+      "outcome": "info",
+      "summary": "Asked for the manager's approval",
+      "code": null,
+      "reason": null,
+      "version": null
+    },
+    {
+      "seq": 405,
+      "at": "2026-12-05T17:46:49.641535+00:00",
+      "kind": "human",
+      "outcome": "info",
+      "summary": "Asked the manager to approve version 5 because PT-S was replaced on WO-4535, 9 days ago",
+      "code": null,
+      "reason": null,
+      "version": 5
+    }
+  ],
+  "budget_after": {
+    "runs": 47,
+    "audio_s": 73.07300000000001
+  },
+  "finished_utc": "2026-12-05T17:46:55.702385+00:00",
+  "manager_queue_before_cleanup": [
+    {
+      "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+      "work_order_id": "WO-4547",
+      "version": 5,
+      "canonical_hash": "fb6a32fedb255c0f9b2237fc4c05a79084b4b2a7519dde74a68392325e043317",
+      "technician_id": "T-17",
+      "client_name": "Sunrise Hospital (demo)",
+      "serial_no": "VRF-05",
+      "requested_at": "2026-12-05T17:46:49.641535+00:00",
+      "reasons": [
+        {
+          "rule": "R06",
+          "severity": "warn",
+          "code": "REPEAT_REPAIR",
+          "message": "PT-S was replaced on WO-4535, 9 days ago",
+          "options": []
+        }
+      ],
+      "lines": [
+        {
+          "part_id": "PT-D",
+          "qty": 1,
+          "warehouse_id": "PROCUREMENT",
+          "billable": false,
+          "coverage": "covered",
+          "rate_paise": 420000,
+          "amount_paise": 0,
+          "name": "Pressure transducer (discharge)",
+          "unit": "pc",
+          "warehouse_kind": "procurement"
+        },
+        {
+          "part_id": "PT-S",
+          "qty": 2,
+          "warehouse_id": "PROCUREMENT",
+          "billable": false,
+          "coverage": "covered",
+          "rate_paise": 420000,
+          "amount_paise": 0,
+          "name": "Pressure transducer (suction)",
+          "unit": "pc",
+          "warehouse_kind": "procurement"
+        }
+      ],
+      "total_paise": 0,
+      "caps": {
+        "tech_cap_paise": 300000,
+        "client_cap_paise": 800000,
+        "committed_paise": 0,
+        "over_tech_paise": 0,
+        "over_client_paise": 0
+      }
+    }
+  ],
+  "cleanup_decision": {
+    "ok": true,
+    "draft_id": "dee47d5b-02e8-41cb-b3c9-2599456d3103",
+    "version": 5,
+    "canonical_hash": "fb6a32fedb255c0f9b2237fc4c05a79084b4b2a7519dde74a68392325e043317",
+    "decision": "rejected",
+    "phase": "DRAFTING",
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "validate_draft",
+      "choose_option",
+      "request_approval",
+      "prepare_confirmation",
+      "get_operation_status"
+    ]
+  },
+  "manager_queue_after_cleanup": [],
+  "script_assertions_passed": true,
+  "verdict": "PARTIAL: explicit selection and resume pass; Hindi generic speech misrecognized as discharge",
+  "full_speech_acceptance": false
+}

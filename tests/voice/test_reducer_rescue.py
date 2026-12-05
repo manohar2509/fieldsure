@@ -5,6 +5,8 @@ correction, the transcript arrived, and the model ended its turn with no tool ca
 The correction was lost until the technician said it again. The server now hands the words back
 to the model once. It never decides the correction itself.
 """
+import pytest
+
 from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from tests.voice.sim import Sim, of
@@ -90,3 +92,28 @@ def test_non_cancel_tool_turn_does_not_trigger_the_cancel_guard():
     sim.send(m.ToolCallRequested("context-1", "get_job_context", sim.state.turn))
     sim.send(m.ToolCallFinished("context-1", phase="DRAFTING"))
     assert of(sim.send(m.TurnComplete(), dt=0.5), m.InjectText) == []
+
+
+@pytest.mark.parametrize("code", ["CLIENT_CAP_EXCEEDED", "INSUFFICIENT_STOCK"])
+def test_refused_client_cap_request_gets_one_correction_without_entering_manager_wait(code):
+    sim = Sim()
+    sim.send(m.ToolCallRequested("approval-1", "request_approval", sim.state.turn))
+    note = "Client limit daatindi. Request pampaledu. Quantity marchala?"
+    sim.send(m.ToolCallFinished("approval-1", "DRAFTING", name="request_approval",
+                               error_code=code, say_aloud=note))
+    sim.model_speaks("Approval request manager ki pampinanu, chustunna.")
+    actions = sim.send(m.TurnComplete(), dt=0.5) + sim.wait(3.1)
+    nudges = of(actions, m.InjectText)
+    assert len(nudges) == 1 and note in nudges[0].text
+    assert "No request was sent" in nudges[0].text
+    assert sim.state.phase == Phase.DRAFTING and sim.state.waiting_since is None
+    assert of(sim.send(m.TurnComplete(status="idle"), dt=1), m.InjectText) == []
+
+
+def test_successful_approval_request_does_not_get_a_refusal_correction():
+    sim = Sim()
+    sim.send(m.ToolCallRequested("approval-1", "request_approval", sim.state.turn))
+    sim.send(m.ToolCallFinished("approval-1", "AWAITING_APPROVAL", name="request_approval"))
+    actions = sim.send(m.TurnComplete(), dt=0.5) + sim.wait(3.1)
+    assert of(actions, m.InjectText) == []
+    assert sim.state.phase == Phase.AWAITING_APPROVAL and sim.state.waiting_since is not None
