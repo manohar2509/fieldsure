@@ -757,3 +757,101 @@ describe("Tech home loading and failure", () => {
     expect(await screen.findByText("Aurora Mall")).toBeInTheDocument();
   });
 });
+
+describe("Tech failure paths", () => {
+  const control = (action: "pause" | "end") =>
+    ({ type: "server", message: { type: "session_control", action } }) as const;
+
+  it("shows the paused state and resumes with one tap", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch(control("pause"));
+    expect(await screen.findByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("The microphone is off. Your draft is kept.")).toBeInTheDocument();
+    expect(fake.voice.start).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "TAP TO RESUME" }));
+    expect(fake.voice.start).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows an ended session with START, not the resume wording", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch(control("end"));
+    expect(await screen.findByText("Voice session ended")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "TAP TO RESUME" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "START" })).toBeInTheDocument();
+  });
+
+  it("explains a blocked microphone and says the work is saved", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "closed", error: "x", code: "permission" });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Microphone is blocked");
+    expect(alert).toHaveTextContent("Your work is saved.");
+    expect(screen.getByRole("button", { name: "START" })).toBeInTheDocument();
+  });
+
+  it("retries a lost microphone, then explains it when the tries run out", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "closed", error: "x", code: "mic_lost" });
+    expect(await screen.findByText("Reconnecting")).toBeInTheDocument();
+    fake.voiceDispatch({ type: "gave_up" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Microphone stopped");
+  });
+
+  it("says the tries ran out, with the same work-is-saved line", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "gave_up" });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not reconnect.");
+    expect(alert).toHaveTextContent("Your work is saved.");
+  });
+
+  it("shows the no-network banner and takes it away when the network returns", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    act(() => void window.dispatchEvent(new Event("offline")));
+    expect(await screen.findByText("No network. Your work is safe.")).toBeInTheDocument();
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    act(() => void window.dispatchEvent(new Event("online")));
+    expect(screen.queryByText("No network. Your work is safe.")).not.toBeInTheDocument();
+  });
+
+  it("keeps a waiting card with the reason when the manager has not answered, and offers another job", async () => {
+    const fake = fakes({
+      jobs: [job({ phase: "AWAITING_APPROVAL" })],
+      draft: draft({
+        phase: "AWAITING_APPROVAL",
+        findings: [{ rule: "R04", severity: "warn", code: "REPEAT_REPAIR", message: "x" }],
+      }),
+    });
+    renderWith(fake, <Tech />);
+    expect(await screen.findByText("This part was replaced recently.")).toBeInTheDocument();
+    expect(screen.getByText("Needs your manager")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Other job" }));
+    expect(await screen.findByRole("heading", { name: "Needs you now" })).toBeInTheDocument();
+  });
+
+  it("shows why the server blocked a step", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({
+      type: "server",
+      message: { type: "refusal", code: "INSUFFICIENT_STOCK", tool: "patch_draft", heard: "" },
+    });
+    expect(await screen.findByText("There is not enough in stock for that.")).toBeInTheDocument();
+    expect(screen.getByText("Not allowed")).toBeInTheDocument();
+  });
+});

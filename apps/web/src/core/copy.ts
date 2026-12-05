@@ -47,18 +47,6 @@ const en = {
   talkingHint: "Talking. Tap again to send.",
   noisyHint: "Hold the button and speak, or tap once to talk and tap again to send.",
   // Voice state
-  connection: {
-    off: "Microphone off",
-    connecting: "Connecting",
-    listening: "Listening",
-    speaking: "Speaking",
-    interrupted: "Interrupted",
-    ptt: "Hold to talk",
-    pttHeld: "Talking",
-    hearing: "Hearing you",
-    waiting: "Waiting for the manager",
-    blocked: "Microphone blocked",
-  },
   ui: {
     liveConnecting: "Connecting",
     liveMicOff: "Mic off",
@@ -258,7 +246,6 @@ const en = {
   pushToTalk: "Push to talk",
   handsFreeHint:
     "Start once before working. Keep this page open. Say “pause listening” or “end voice session”. After pausing, tap Start to listen again.",
-  paused: "Listening paused. Microphone off. Tap Start to resume.",
   ended: "Voice session ended. Your draft is kept.",
   // First run
   welcome: (name: string) => `Hello ${name}`,
@@ -356,7 +343,6 @@ const hiEn: Copy = {
   pushToTalk: "Dabake bolo",
   handsFreeHint:
     "Kaam se pehle ek baar shuru karein. Page khula rakhein. Bolein: “sunna band karo” ya “voice session band karo”. Pause ke baad shuru dabayein.",
-  paused: "Sunna ruk gaya. Mic band hai. Shuru dabayein.",
   ended: "Voice session band hai. Draft safe hai.",
   appName: "FieldSure",
   greeting: (name) => `Namaste ${name}`,
@@ -380,18 +366,6 @@ const hiEn: Copy = {
   talking: "BHEJO",
   talkingHint: "Bol rahe ho. Bhejne ke liye phir dabao.",
   noisyHint: "Button dabake bolo, ya ek baar dabao, bolo, phir dabake bhejo.",
-  connection: {
-    off: "Mic band hai",
-    connecting: "Jud raha hai",
-    listening: "Sun raha hoon",
-    speaking: "Bol raha hoon",
-    interrupted: "Ruk gaya",
-    ptt: "Dabake bolo",
-    pttHeld: "Aap bol rahe ho",
-    hearing: "Aapko sun raha hoon",
-    waiting: "Manager ka intezaar",
-    blocked: "Mic band hai",
-  },
   ui: {
     liveConnecting: "Jud raha hoon",
     liveMicOff: "Mic band hai",
@@ -659,7 +633,6 @@ const teEn: Copy = {
   pushToTalk: "Dabbi maatladandi",
   handsFreeHint:
     "Pani mundu okasari start cheyyandi. Page terichi unchandi. “vinadam aapu” leda “voice session aapey” ani cheppandi. Pause taruvatha start nokkandi.",
-  paused: "Vinadam aagindi. Mic off. Malli start nokkandi.",
   ended: "Voice session mugisindi. Draft safe ga undi.",
   appName: "FieldSure",
   greeting: (name) => `Namaskaram ${name}`,
@@ -683,18 +656,6 @@ const teEn: Copy = {
   talking: "PAMPU",
   talkingHint: "Matladutunnaru. Pampadaniki malli nokkandi.",
   noisyHint: "Button nokki petti cheppandi, leda okasari nokki cheppi, malli nokki pampandi.",
-  connection: {
-    off: "Mic aagipoyindi",
-    connecting: "Connect avutondi",
-    listening: "Vintunnanu",
-    speaking: "Matladutunnanu",
-    interrupted: "Aagipoyindi",
-    ptt: "Nokki cheppandi",
-    pttHeld: "Meeru matladutunnaru",
-    hearing: "Meeru matladutunte vintunnanu",
-    waiting: "Manager kosam aagutunnanu",
-    blocked: "Mic block ayindi",
-  },
   ui: {
     liveConnecting: "Connect avuthunnanu",
     liveMicOff: "Mic off lo undi",

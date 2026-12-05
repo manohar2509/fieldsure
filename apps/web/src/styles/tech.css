@@ -874,3 +874,8 @@ button.job-card:hover:not(:disabled) {
   margin: 0;
   font-size: var(--fs-sm);
 }
+
+.notice-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}

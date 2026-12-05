@@ -8,6 +8,7 @@ import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { SavedView } from "../components/tech/SavedView";
+import { RecoveryCard, StoppedCard } from "../components/tech/RecoveryCard";
 import { HeardLine, VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
@@ -33,6 +34,7 @@ import {
 } from "../hooks";
 import { useServices } from "../services";
 import { useVoice, type VoiceHandle } from "../voice/useVoice";
+import { MIC_PROBLEMS } from "../voice/voiceState";
 
 interface Props {
   user?: UserAccount;
@@ -354,9 +356,13 @@ function JobScreen({
       (a) => a.decision === "rejected" && !a.superseded && a.version === draft.data?.version,
     );
   const needsTap = state.tapReason !== null && !!model;
-  const voiceProblem =
-    state.errorCode !== null && !state.reconnecting && !state.gaveUp
-      ? copy.micFix[state.errorCode]
+  // When the tries ran out, a microphone cause still names the microphone.
+  const failure = state.gaveUp
+    ? state.errorCode !== null && MIC_PROBLEMS.includes(state.errorCode)
+      ? state.errorCode
+      : "gaveUp"
+    : state.errorCode !== null && !state.reconnecting
+      ? state.errorCode
       : null;
 
   return (
@@ -382,10 +388,9 @@ function JobScreen({
         readback={stage === "decide"}
       />
       <VoiceNotices refusal={state.refusal} copy={copy} />
-      {voiceProblem && (
-        <p className="error" role="alert">
-          {voiceProblem}
-        </p>
+      {failure && <RecoveryCard kind={failure} copy={copy} />}
+      {!failure && state.sessionControl && (
+        <StoppedCard control={state.sessionControl} copy={copy} />
       )}
       {needsTap && (
         <p className="banner" role="status">
