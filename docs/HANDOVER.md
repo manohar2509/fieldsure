@@ -79,7 +79,7 @@ Known issues and gaps:
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and the M6 submission.
 
 Housekeeping (owner):
-- Merged branches and worktrees that can be removed (owner): every `claude/*` branch (all are merged), `impl/core-m1`, `ux/*`, `fix/staging-deploy`, and the `codex/*` branches (their commits are already in main by patch). The repository folder `.claude/worktrees/` holds many session worktrees; remove them with `git worktree remove` once you no longer need them.
+- Most old task branches have their commits represented on main by patch. Two exceptions were found during the 5 Dec 2026 handover audit and must not be treated as main: local `codex/opening-page` is 21 commits ahead and 9 behind, with a broad unreviewed UI redesign; `origin/wip/codex-m3-voice` contains an unreviewed WIP snapshot. Review these separately before merging or deleting them. Start new work from `origin/main`, not from these branches. The repository folder `.claude/worktrees/` holds many session worktrees; remove them with `git worktree remove` once you no longer need them.
 - The owner's personal email is in older commits. Docs and tests use `ops.owner@example.com`; the real value lives only in the git-ignored `.env`. Check history before making the repository public.
 
 ## How to run it locally
