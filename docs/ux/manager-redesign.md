@@ -12,7 +12,7 @@ Technician: phone first. Manager and Ops: desktop first, with 1280 px as the des
 | 640 to 1099 | Same split with a narrower list (rows drop the reason chips); Context moves under the order |
 | under 640 | One column: list, then request on its own screen with a pinned action bar; bottom tab bar |
 
-Desktop extras: J and K move through the list, Enter opens, the first request opens on arrival, tables for Team and History, no bulk approve (each approval is bound to one exact order, so it stays one click per decision). Ops follows the same rule in its own review.
+Desktop extras: J and K move through the list, Enter opens, the oldest request opens on arrival, tables for Team and History, no bulk approve (each approval is bound to one exact order, so it stays one click per decision). Ops follows the same rule in its own review.
 
 ## Summary
 
