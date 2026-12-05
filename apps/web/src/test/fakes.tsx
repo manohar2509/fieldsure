@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import type {
   Api,
   ApprovalItem,
+  Dashboard,
   DraftView,
   JobContext,
   JobSummary,
@@ -135,6 +136,186 @@ export const receipt = (over: Partial<ReceiptView> = {}): ReceiptView => ({
   ...over,
 });
 
+const emptyTeamMember = {
+  employee_code: null,
+  territory: null,
+  manager_id: "M-03",
+  voice_open: false,
+  waiting_count: 0,
+  waiting_paise: 0,
+  last_activity_at: null,
+};
+
+export const managerDashboard = (
+  over: Partial<NonNullable<Dashboard["manager"]>> = {},
+): Dashboard => ({
+  generated_at: "2026-12-05T10:00:00Z",
+  role: "manager",
+  ops: null,
+  manager: {
+    waiting: {
+      count: 1,
+      oldest_seconds: 600,
+      bands: { under_5_min: 0, from_5_to_15_min: 1, over_15_min: 0 },
+      value_paise: 640000,
+    },
+    decided_24h: { approved: 2, rejected: 1 },
+    median_decide_seconds_7d: 210,
+    decisions_7d: 6,
+    authorised_7d_paise: 760000,
+    limit_paise: 5000000,
+    team: [
+      {
+        ...emptyTeamMember,
+        id: "T-17",
+        name: "Ravi",
+        employee_code: "EMP-17",
+        state: "on_call",
+        open_jobs: 2,
+      },
+      { ...emptyTeamMember, id: "T-22", name: "Suresh", state: "idle", open_jobs: 0 },
+    ],
+    repeats: [
+      {
+        serial_no: "VRF-02",
+        part_id: "PT-01",
+        part_name: "Pressure transducer",
+        client_name: "Aurora Mall",
+        times: 2,
+        first_at: "2026-10-01T10:00:00Z",
+        last_at: "2026-11-16T10:00:00Z",
+        days_since_last: 19,
+        last_work_order_id: "WO-4301",
+      },
+    ],
+    history: [
+      {
+        draft_id: "D-9",
+        work_order_id: "WO-4398",
+        client_name: "Aurora Mall",
+        technician_id: "T-17",
+        technician_name: "Ravi",
+        decision: "approved",
+        note: "Use depot stock",
+        superseded: false,
+        decided_at: "2026-12-05T09:12:00Z",
+        wait_seconds: 180,
+        total_paise: 240000,
+      },
+    ],
+    ...over,
+  },
+});
+
+export const opsDashboard = (over: Partial<NonNullable<Dashboard["ops"]>> = {}): Dashboard => ({
+  generated_at: "2026-12-05T10:00:00Z",
+  role: "ops",
+  manager: null,
+  ops: {
+    jobs_by_state: {
+      open_pool: 3,
+      open: 5,
+      drafting: 2,
+      waiting_on_manager: 4,
+      waiting_for_confirmation: 1,
+      authorised: 6,
+      completion_review: 2,
+      completed: 9,
+      cancelled: 2,
+      total: 34,
+    },
+    waiting_on_manager: {
+      count: 4,
+      oldest_seconds: 840,
+      bands: { under_5_min: 1, from_5_to_15_min: 3, over_15_min: 0 },
+    },
+    erp: {
+      pending: 2,
+      failed: 1,
+      synced: 30,
+      oldest_pending_seconds: 195,
+      last_synced_at: "2026-12-05T09:50:00Z",
+      failures: [
+        {
+          work_order_id: "WO-4526",
+          kind: "authorise",
+          attempts: 5,
+          last_error: "Simulated 503 from the office system",
+          created_at: "2026-12-04T10:00:00Z",
+        },
+      ],
+    },
+    voice: {
+      open_sessions: 4,
+      sessions_24h: 18,
+      reconnects_24h: 5,
+      reply_latency_24h: { samples: 66, p50_ms: 1972, p90_ms: 2362 },
+    },
+    pool: { count: 3, oldest_seconds: 86415 },
+    technicians: [
+      {
+        ...emptyTeamMember,
+        id: "T-17",
+        name: "Ravi",
+        state: "on_call",
+        open_jobs: 2,
+        waiting_paise: null,
+      },
+    ],
+    stock_risk: [
+      {
+        warehouse_id: "V-17",
+        warehouse_name: "Van 17",
+        part_id: "PT-01",
+        part_name: "Pressure transducer",
+        unit: "pc",
+        on_hand: 0,
+        reserved: 0,
+        available: 0,
+        max_qty: 4,
+        status: "out",
+      },
+    ],
+    repeats: [
+      {
+        serial_no: "DC-02",
+        part_id: "EV-01",
+        part_name: "Expansion valve",
+        client_name: "Orion Data Centre",
+        times: 3,
+        first_at: "2026-09-26T10:00:00Z",
+        last_at: "2026-12-01T10:00:00Z",
+        days_since_last: 3,
+        last_work_order_id: "WO-4525",
+      },
+    ],
+    cancellations_7d: {
+      count: 3,
+      released_paise: 440000,
+      credit_notes: 2,
+      credit_note_paise: 440000,
+    },
+    value_by_client_30d: [
+      {
+        client_id: "CL-02",
+        client_name: "Orion Data Centre",
+        jobs: 7,
+        authorised_paise: 1110000,
+        visit_cap_paise: 2500000,
+      },
+    ],
+    team_health: {
+      active: 10,
+      invited: 1,
+      disabled: 1,
+      never_signed_in: 3,
+      signed_in_7d: 8,
+      last_sign_in_at: "2026-12-05T08:55:00Z",
+    },
+    ...over,
+  },
+});
+
 export interface Fakes {
   services: Services;
   api: { [K in keyof Api]: ReturnType<typeof vi.fn> };
@@ -174,6 +355,7 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
     }),
     resetDemo: vi.fn().mockResolvedValue({ ok: true, reset: true }),
     getJobActions: vi.fn().mockResolvedValue([]),
+    getDashboard: vi.fn().mockResolvedValue(managerDashboard()),
     runStress: vi.fn().mockResolvedValue({
       ok: true,
       scenario: "stale_approval",

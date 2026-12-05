@@ -235,11 +235,11 @@
 
 .approval-footer {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--s-4));
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s-6);
-  padding: var(--s-3) 0;
+  padding: var(--s-3) 0 var(--s-4);
   background: var(--card);
   border-top: 1px solid var(--line-soft);
 }

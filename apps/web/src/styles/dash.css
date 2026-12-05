@@ -1,0 +1,315 @@
+/* Manager and Ops dashboards: figure tiles, widgets and the approval cards. Tokens only. */
+.stat-grid {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: var(--s-4);
+}
+
+@media (min-width: 64rem) {
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.stat-tile {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+}
+
+.stat-tile.stat-warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+
+.stat-tile.stat-stop {
+  background: var(--stop-bg);
+  border-color: var(--stop);
+}
+
+.stat-tile.stat-ok {
+  background: var(--ok-bg);
+}
+
+.stat-tile p {
+  margin: 0;
+}
+
+.stat-label {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.stat-warn .stat-label,
+.stat-stop .stat-label,
+.stat-ok .stat-label {
+  color: var(--text);
+}
+
+.stat-value {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.stat-value.stat-na {
+  font-size: var(--fs-md);
+  color: var(--muted);
+  font-weight: var(--fw-regular);
+}
+
+.stat-sub {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.stat-warn .stat-sub,
+.stat-stop .stat-sub,
+.stat-ok .stat-sub {
+  color: var(--text);
+}
+
+.stat-retry {
+  justify-self: start;
+  min-height: 3rem;
+}
+
+.dash-error {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  border-color: var(--stop);
+}
+
+.dash-error p {
+  margin: 0;
+}
+
+.dash-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.dash-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .dash-grid.two {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+
+  .dash-grid.even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.band-list {
+  list-style: none;
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+
+.band-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.band-list .num {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-semibold);
+}
+
+/* ---- Approval cards ---- */
+.approval-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+
+.approval-card {
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--s-3);
+}
+
+.approval-card.band-late {
+  border-color: var(--stop);
+}
+
+.approval-card.band-waiting {
+  border-color: var(--warn-line);
+}
+
+.approval-card h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.approval-card p {
+  margin: 0;
+}
+
+.approval-card .sub {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.approval-card .head-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.request-words {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.request-words .amount {
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.repeat-note {
+  font-size: var(--fs-sm);
+  padding: var(--s-2) var(--s-3);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-radius: var(--radius);
+}
+
+.approval-card .review-button,
+.risk-toggle {
+  min-height: 3rem;
+}
+
+.approval-card .review-button {
+  width: 100%;
+}
+
+@media (min-width: 40rem) {
+  .approval-card .review-button {
+    width: auto;
+    justify-self: end;
+  }
+}
+
+.reason-evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.history-list li {
+  padding: var(--s-2) var(--s-3);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+}
+
+/* ---- Jobs by state bar (Ops) ---- */
+.state-bar {
+  display: flex;
+  height: 1.5rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-3);
+  margin-bottom: var(--s-3);
+}
+
+.state-bar > span {
+  display: block;
+  min-width: 2px;
+  border-right: 2px solid var(--card);
+}
+
+.tone-pool { background: var(--muted); }
+.tone-open { background: var(--line); }
+.tone-draft { background: var(--accent); }
+.tone-manager { background: var(--warn-line); }
+.tone-confirm { background: var(--speak); }
+.tone-auth { background: var(--go); }
+.tone-review { background: var(--info-text); }
+.tone-done { background: var(--text); }
+.tone-cancel { background: var(--stop); }
+
+.state-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-1) var(--s-4);
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  font-size: var(--fs-sm);
+}
+
+.state-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.state-legend .swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  flex: none;
+}
+
+.state-legend .num {
+  margin-left: auto;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-row {
+  display: grid;
+  gap: var(--s-1);
+  margin-bottom: var(--s-3);
+}
+
+.meter-row p {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.fold-small > summary {
+  min-height: 3rem;
+  display: flex;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-bar > span {
+    transition: none;
+  }
+}
