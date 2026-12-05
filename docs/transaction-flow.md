@@ -1,5 +1,8 @@
 # Transaction flow audit (5 Dec 2026)
 
+For the full technician journey, microphone lifecycle and cross-screen state contract, see
+[technician-flow.md](technician-flow.md). This file retains the earlier transaction audit and its evidence.
+
 Summary: the owner's three reports have these causes. **A**: a covered, non-repeat, under-cap request needs no manager by design (rules R05, R06, R08, R10 only), and the screens never said so; worse, the draft view's `findings` was always empty, so even the technician's "waiting for manager" screen never showed a reason. **B**: on resume the agent was told to "validate" or, for an approved draft, to "immediately call prepare_confirmation", and a read-back window left open by the dead session was still counted as live. **C**: only failed read-backs were limited; there was no limit on prompts per draft version. Measured: manager notification 0.1 ms, manager list 7.7 ms (local, 20 runs). Fixes are in main-ready commits with tests. Live Gemini runs used: 0.
 
 ## State diagram (phase, from `services/core/domain/state/phase.py`)

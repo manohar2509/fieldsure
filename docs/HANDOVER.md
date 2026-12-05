@@ -124,3 +124,16 @@ Run at most three at once, each on its own branch or worktree. Merge order: core
 ## Technician consistency: where the details are
 
 The plan ([ux/technician-consistency-plan.md](ux/technician-consistency-plan.md)) is historical: it found the hardcoded Hinglish greeting, no profile language in Live session context, an unreported onboarding language save, no technician profile in the shared header, and missing invitation mail (the SMTP keys were in local `.env` but not bound on the Core staging service, so Core used the no-op notifier). The implementation checkpoint ([ux/technician-consistency-implementation.md](ux/technician-consistency-implementation.md)) has the behaviour, passing checks, rollout steps and measured limits, including real Gemini greetings and session controls tried with synthetic English, Hindi and Telugu audio (one Telugu command was misrecognised) and SMTP authentication tested without sending mail. This work is merged and, as of build `c5cfc26b`, running on staging. Native-script catalogues and extra languages still need native review and an end-to-end safety and audio check before any picker entry is added.
+
+## Technician flow follow-up, 5 Dec 2026 (review branch)
+
+The owner's follow-up audit is prepared on `codex/technician-flow-audit`, based on `d319220`;
+it is not yet merged or deployed. [technician-flow.md](technician-flow.md) is the reference for
+first-use greeting, resume, transaction phases, preferences, microphone lifecycle and agreement
+between technician, manager and Ops screens. Section 7 records the fixes and evidence.
+
+The branch adds an explanatory Vira introduction in the saved language, status-only draft
+resume with an opening read-back guard, natural whole-utterance stop commands, mic-mode and
+PTT gesture fixes, cancelled-start cleanup, resource-response fencing, accurate Ops waiting
+counts and consistent GET snapshots. Live approval events during renewal are preserved.
+The existing live checks remain open; no rehearsal runs or staging changes were made.
