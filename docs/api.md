@@ -9,7 +9,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/jobs` | technician | Jobs assigned to me |
 | GET | `/v1/jobs/available` | technician | Unassigned open pool jobs available to claim |
 | POST | `/v1/jobs/{work_order_id}/claim` | technician | Atomically claim an unassigned open job |
-| GET | `/v1/jobs/{wo}` | any | Job context with live stock |
+| GET | `/v1/jobs/{wo}` | any | Job context after a worker stock refresh |
 | GET | `/v1/jobs/{work_order_id}/turns` | any | Recent voice conversation turns for this work order |
 | GET | `/v1/jobs/{work_order_id}/actions` | any | The agent action timeline for this work order, oldest first: what was heard, each tool call, each server decision, each human step. Same access as `/turns` (change request 25) |
 | GET | `/v1/drafts/{id}` | any | Draft, findings, version, hash |
@@ -20,7 +20,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/receipts/{operation_id}` | any | Receipt and ERP status |
 | GET | `/v1/reports/{wo}` | any | Service report (JSON) and `?format=pdf` |
 | GET | `/v1/events` | any | SSE stream of events (see `domain/events.py`) |
-| GET | `/v1/admin/events` | ops | The latest decisions, newest first (`?limit=` 1 to 200, default 50): `[{event, work_order_id, correlation_id, version, decision, at}]`. Approval, completion, credit note and cancellation steps only. Never the manager's note (change request 30) |
+| GET | `/v1/admin/events` | ops | The latest decisions, newest first (`?limit=` 1 to 200, default 50): `[{event, work_order_id, correlation_id, version, decision, at}]`. Approval, completion, credit note and cancellation steps only. Never the manager's note (change request 31) |
 | POST | `/v1/admin/reset` | ops | Reset demo data |
 | POST | `/v1/admin/stress/{name}` | ops | stale_approval, duplicate_retry, last_unit_race, fake_approval_claim |
 | GET | `/v1/auth/config` | none | Public auth config (Google client ID, demo login flag) |
@@ -39,8 +39,19 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign, reassign or unassign work order with `expected_version` |
 | GET | `/healthz` | none | Liveness |
 
-## fieldsure-worker (Cloud Tasks and Scheduler only, OIDC)
-`POST /tasks/sync`, `POST /tasks/report`, `POST /tasks/reconcile`, `GET /healthz`.
+## fieldsure-worker (OIDC)
+`POST /tasks/sync`, `POST /tasks/report`, `POST /tasks/reconcile`,
+`POST /tasks/stock-refresh`, `GET /healthz`. Task and scheduler requests use the
+`fieldsure-tasks-invoker` service account. Stock refresh also accepts the configured Core service
+account; no browser or technician token is accepted.
+
+`POST /tasks/stock-refresh` body: `{"work_order_id":"WO-4412"}`. The worker reads the parts
+fitted to that work order's equipment from the ERP and replaces their shared `stock_mirror` rows.
+Reply: `{"from_mirror":false,"stock":[{"warehouse_id":"V-17","part_id":"RF-410A",
+"actual_qty":5000,"reserved_qty":0}]}`. `from_mirror` is true only when a complete mirror
+younger than 60 seconds was used because the ERP was unavailable. An unknown work order is 404;
+an invalid body is 422; an ERP rejection is 502; unavailable ERP stock without a complete fresh
+mirror is 503. Core uses the conservative lower of ERP and local available quantity for rules.
 
 Errors use `{ "ok": false, "code": "<ErrorCode>", "message": "...", "current_version": n }`. When the gate refuses a call, the error also carries `"phase"` and `"allowed_tools"` (what is legal in that phase). Both are optional.
 
@@ -61,8 +72,8 @@ and `estimate_paise`. A reservation view contains `reservation_id`,
 `warehouse_id`, original `qty`, `remaining_qty`, `issued_qty`, `dispatched_qty`,
 `reserve`, `rate_paise` and `billable`. Dispatch is a subset of remaining quantity.
 DraftView also exposes optional `cancellation` metadata and `remaining_total_paise`.
-`GET /v1/approvals` items (CR29): `caps` also carries `over_tech_paise` and `over_client_paise` (how far the request goes past each limit, counted as committed plus this order, 0 when within), and each line carries `warehouse_kind` (`van`, `depot`, `procurement` or null).
-Each `approvals[]` entry carries `note` (CR28): the manager's note on that decision, at most 200 characters, or null. It is null for Ops.
+`GET /v1/approvals` items (CR30): `caps` also carries `over_tech_paise` and `over_client_paise` (how far the request goes past each limit, counted as committed plus this order, 0 when within), and each line carries `warehouse_kind` (`van`, `depot`, `procurement` or null).
+Each `approvals[]` entry carries `note` (CR29): the manager's note on that decision, at most 200 characters, or null. It is null for Ops.
 Proposals remain model tools; no free-form cancellation REST mutation exists.
 
 Cancellation receipts have kind `cancel`, outcome `LINES_CANCELLED` and additive
@@ -101,7 +112,10 @@ The server can send `{type: "session_control", action: "pause" | "end"}` only
 after a fresh finished utterance matches an explicit supported-language session
 command. It closes the confirmation window and session. The browser releases the
 microphone, flushes playback and cancels automatic reconnect. Pause displays a
-paused state; end displays an ended state. Resume is an explicit new connection,
+paused state; end displays an ended state. A manager-wait timeout may add
+`reason: "waiting_timeout"`; the browser tells the technician the draft remains pending,
+to check with the manager or office and resume later. The timeout never approves or rejects.
+Resume is an explicit new connection,
 with a new server session and read-back. These commands never cancel a repair or
 undo a transaction already committed. Generic "stop" and repair cancellation
 phrases are not session commands.

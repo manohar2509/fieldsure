@@ -78,7 +78,7 @@ export interface DraftModel {
   voidedApproval: boolean;
   // The newest approval decision, "approved" or "rejected", or null when there is none.
   lastDecision: string | null;
-  // The manager's note on a "no" to this version, or null (CR28).
+  // The manager's note on a "no" to this version, or null (CR29).
   rejectionNote: string | null;
   notes: string;
   allowedTools: string[];

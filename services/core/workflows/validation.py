@@ -15,6 +15,7 @@ from services.core.db.tables import (
     operation_lines,
     operations,
     parts,
+    stock_mirror,
     warehouses,
 )
 from services.core.domain.cancellation import (
@@ -40,6 +41,7 @@ from services.core.domain.rules import pricing
 from services.core.domain.rules.evaluate import Snapshot, evaluate
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
+from services.core.domain.stock import STOCK_MIRROR_FRESH_FOR
 from services.core.domain.vocab import DraftKind, Role, WorkOrderStatus
 from services.core.workflows.jobs import not_assigned
 
@@ -114,6 +116,16 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
         .order_by(inventory.c.warehouse_id, inventory.c.part_id)
     )
     rows = conn.execute(stock_query.with_for_update() if lock else stock_query).all()
+    mirror_rows = conn.execute(
+        select(stock_mirror).where(
+            stock_mirror.c.part_id.in_(fitted),
+            stock_mirror.c.fetched_at > func.clock_timestamp() - STOCK_MIRROR_FRESH_FOR,
+        )
+    ).all()
+    mirror_available = {
+        (r.warehouse_id, r.part_id): max(0, r.actual_qty - r.reserved_qty)
+        for r in mirror_rows
+    }
     committed = conn.execute(
         select(
             func.coalesce(func.sum(operation_lines.c.qty * operation_lines.c.unit_price_paise), 0)
@@ -166,7 +178,13 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
     return Snapshot(
         limits=dict(store.load_catalog(conn, wo.serial_no).limits),
         fitted=store.fitted_parts(conn, wo.serial_no),
-        stock={(r.warehouse_id, r.part_id): r.on_hand - r.reserved for r in rows},
+        stock={
+            (r.warehouse_id, r.part_id): min(
+                r.on_hand - r.reserved,
+                mirror_available.get((r.warehouse_id, r.part_id), r.on_hand - r.reserved),
+            )
+            for r in rows
+        },
         sources=dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all()),
         tech_cap_paise=wo.tech_cap_paise,
         client_cap_paise=store.client_summary(conn, wo.client_id)[1],

@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import Connection, Select, func, select
+from sqlalchemy import Connection, Select, case, func, select
 
 from services.core.db.tables import (
     approvals,
@@ -24,6 +24,7 @@ from services.core.db.tables import (
     part_aliases,
     parts,
     reservation_lines,
+    stock_mirror,
     users,
     warehouses,
     work_orders,
@@ -40,6 +41,7 @@ from services.core.domain.state.phase import (
     Phase,
     derive_phase,
 )
+from services.core.domain.stock import STOCK_MIRROR_FRESH_FOR
 from services.core.domain.vocab import CLOSED_STATUSES, READ_ALL_ROLES
 
 _CLOSED = [s.value for s in CLOSED_STATUSES]
@@ -251,19 +253,29 @@ def coverage_lines(conn: Connection, contract_id: str | None) -> list[CoverageLi
 
 def stock_lines(conn: Connection) -> list[StockLine]:
     i = inventory.c
+    mirror = stock_mirror.c
     rows = conn.execute(
         select(
             i.warehouse_id,
             warehouses.c.kind,
             i.part_id,
-            i.on_hand,
-            i.reserved,
+            case(
+                (mirror.part_id.is_not(None),
+                 func.greatest(0, func.least(i.on_hand - i.reserved,
+                                            mirror.actual_qty - mirror.reserved_qty))),
+                else_=i.on_hand - i.reserved,
+            ).label("available"),
             parts.c.name,
             parts.c.unit,
         )
         .select_from(
             inventory.join(warehouses, warehouses.c.id == i.warehouse_id).join(
                 parts, parts.c.id == i.part_id
+            ).outerjoin(
+                stock_mirror,
+                (mirror.warehouse_id == i.warehouse_id)
+                & (mirror.part_id == i.part_id)
+                & (mirror.fetched_at > func.clock_timestamp() - STOCK_MIRROR_FRESH_FOR),
             )
         )
         .order_by(i.warehouse_id, i.part_id)
@@ -273,7 +285,7 @@ def stock_lines(conn: Connection) -> list[StockLine]:
             warehouse_id=r.warehouse_id,
             warehouse_kind=r.kind,
             part_id=r.part_id,
-            available=r.on_hand - r.reserved,
+            available=r.available,
             name=r.name,
             unit=r.unit,
         )

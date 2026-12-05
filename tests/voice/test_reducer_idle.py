@@ -218,7 +218,7 @@ def test_waiting_for_the_manager_ends_with_a_pause_not_a_silent_close():
         left -= 100
         if not sim.state.connected:
             sim.send(m.LiveReconnected(mode=Mode.LISTENING))
-    assert of(acts, m.SessionControl) == [m.SessionControl("pause")]
+    assert of(acts, m.SessionControl) == [m.SessionControl("pause", "waiting_timeout")]
     assert of(acts, m.CloseSession) == [m.CloseSession("waiting_timeout")]
 
 

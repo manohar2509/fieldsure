@@ -15,6 +15,7 @@ _REASONS: dict[ErrorCode, str] = {
     ErrorCode.NOT_COVERED: "the contract does not cover this",
     ErrorCode.REPEAT_REPAIR: "the same part was replaced recently on this machine",
     ErrorCode.INSUFFICIENT_STOCK: "there is not enough stock",
+    ErrorCode.STOCK_UNAVAILABLE: "live stock could not be checked",
     ErrorCode.TECH_CAP_EXCEEDED: "the charge is above the technician's limit",
     ErrorCode.CLIENT_CAP_EXCEEDED: "the charge is above the client's pre-approved limit",
     ErrorCode.APPROVAL_REQUIRED: "a manager has to approve first",

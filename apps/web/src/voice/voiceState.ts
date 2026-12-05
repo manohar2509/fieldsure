@@ -11,6 +11,7 @@ export interface TranscriptLine {
 
 export interface VoiceState {
   sessionControl: "pause" | "end" | null;
+  sessionReason: string | null;
   connection: "idle" | "connecting" | "open" | "closed";
   mode: VoiceMode;
   modePending: boolean;
@@ -35,6 +36,7 @@ export type ErrorKind = MicKind | "network" | "server";
 
 export const initialVoiceState: VoiceState = {
   sessionControl: null,
+  sessionReason: null,
   connection: "idle",
   mode: "listening",
   modePending: false,
@@ -123,6 +125,7 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
             ...state,
             connection: "closed",
             sessionControl: message.action,
+            sessionReason: message.reason ?? null,
             reconnecting: false,
             gaveUp: false,
             pttHeld: false,

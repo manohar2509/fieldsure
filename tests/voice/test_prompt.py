@@ -27,6 +27,8 @@ RULES = {
     "no thinking aloud": "Never describe your plan, a tool or your reasoning",
     "silent until the commit result": 'After "haan confirm", say nothing until a [system] message',
     "tool facts only": "come only from a tool reply",
+    "stock freshness": "stock_source is fresh_mirror",
+    "stale stock fails closed": "STOCK_UNAVAILABLE",
     "system messages": "When a message starts with [system]",
     "ask for the new approval at once": "call request_approval for the new version",
     "cancel the whole part": "cancels all of it",

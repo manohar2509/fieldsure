@@ -54,7 +54,7 @@ Desktop: tabs in the ink header, list on the left, request on the right, no moda
 6. Safety line in small type.
 7. Pinned action bar: Approve with the amount on it (the only filled button), a gap, Reject (outlined red).
 
-Reject opens a dialog (desktop) or a bottom sheet (phone) with four quick reasons (quantity too high, use another part, check the job first, talk to the customer) and an optional line. The text goes into the decision note, which the technician now sees (change request 28).
+Reject opens a dialog (desktop) or a bottom sheet (phone) with four quick reasons (quantity too high, use another part, check the job first, talk to the customer) and an optional line. The text goes into the decision note, which the technician now sees (change request 29).
 
 States: order changed while open (old card struck, cannot approve, one button to the new request), decided (short result and "Next request"), empty queue, offline ("Do not decide yet", buttons disabled), a request that was already decided elsewhere.
 
@@ -71,11 +71,11 @@ States: order changed while open (old card struck, cannot approve, one button to
 
 ## Decisions and what was built (5 Dec 2026)
 
-1. Over-limit figure: the server supplies it (`caps.over_tech_paise`, `caps.over_client_paise`). The browser subtracts nothing. Change request 29.
+1. Over-limit figure: the server supplies it (`caps.over_tech_paise`, `caps.over_client_paise`). The browser subtracts nothing. Change request 30.
 2. Approve is indigo, the one action colour. Green stays for status.
 3. "Customer said no" is a filter under History, not a notice on Approvals.
 4. Reject reasons (Quantity too high, Use another part, Check the job first, Talk to the customer) go to the technician as the note, with the manager's own words after a dot. The Hindi and Telugu wording needs a native reader.
-5. Source names (van, depot, ordering) come from `warehouse_kind` on the approval lines (change request 29).
+5. Source names (van, depot, ordering) come from `warehouse_kind` on the approval lines (change request 30).
 
 Differences from the mockup `docs/ux/mockups/manager-v3.html`, because the data does not exist:
 

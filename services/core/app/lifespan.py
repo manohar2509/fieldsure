@@ -11,6 +11,7 @@ from services.core.app.events_sse import EventHub
 from services.core.db.engine import make_engine
 from services.core.platform.email import make_email_notifier
 from services.core.platform.gcp.google_auth import GoogleIdTokenVerifier
+from services.core.platform.gcp.stock import make_stock_refresher
 
 
 @asynccontextmanager
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.identity_verifier = (
         GoogleIdTokenVerifier(google_client_id) if google_client_id else None
     )
+    app.state.stock_refresher = make_stock_refresher()
     if url:
         app.state.engine = make_engine(url)
         app.state.hub = EventHub(url)

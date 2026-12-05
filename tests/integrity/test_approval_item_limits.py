@@ -1,4 +1,4 @@
-"""The manager's pending item says how far over each limit it is and where each line comes from (CR29)."""
+"""The manager's pending item says how far over each limit it is and where each line comes from (CR30)."""
 import pytest
 
 from services.core.domain.contracts import DraftLine, RequestApproval

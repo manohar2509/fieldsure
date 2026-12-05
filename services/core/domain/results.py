@@ -124,7 +124,7 @@ class ApprovalView(Model):
     superseded: bool
     manager_id: str
     decided_at: str
-    note: str | None = None  # the manager's words; never shown to Ops (CR28)
+    note: str | None = None  # the manager's words; never shown to Ops (CR29)
 
 
 class DraftLineView(DraftLine):
@@ -223,13 +223,13 @@ class CapsView(Model):
     client_cap_paise: int
     committed_paise: int
     # How far this request goes past each limit, counted the way the rules count it (what is
-    # already committed plus this order). Zero when it is within the limit. CR29.
+    # already committed plus this order). Zero when it is within the limit. CR30.
     over_tech_paise: int = 0
     over_client_paise: int = 0
 
 
 class ApprovalLineView(DraftLineView):
-    # The kind of place the line is drawn from, so the screen can say van, depot or ordering. CR29.
+    # The kind of place the line is drawn from, so the screen can say van, depot or ordering. CR30.
     warehouse_kind: Literal["van", "depot", "procurement"] | None = None
 
 

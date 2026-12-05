@@ -58,7 +58,7 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     return jobs
 
 
-# Ops never receives a manager's note (CR26, CR28).
+# Ops never receives a manager's note (CR26, CR29).
 NOTE_READERS = {Role.TECHNICIAN.value, Role.MANAGER.value}
 
 

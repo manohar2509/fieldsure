@@ -86,6 +86,17 @@ describe("voiceReducer", () => {
     expect(state.tapReason).toBe("readback_failed");
   });
 
+  it("preserves the manager timeout reason for the stopped card", () => {
+    expect(
+      run([
+        {
+          type: "server",
+          message: { type: "session_control", action: "pause", reason: "waiting_timeout" },
+        },
+      ]),
+    ).toMatchObject({ sessionControl: "pause", sessionReason: "waiting_timeout" });
+  });
+
   it("keeps the error when the connection closes", () => {
     const state = run([{ type: "closed", error: "Could not reach the voice service" }], open);
     expect(state).toMatchObject({

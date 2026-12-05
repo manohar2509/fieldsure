@@ -6,7 +6,7 @@ Status: built on branch `codex/opening-page` (5 Dec 2026), after the owner took 
 
 Ops is desktop first (1280 px design size, 1024 px must work). The phone is fully supported, never a cut-down view. Type, colour, shape and placement follow `docs/ux/consistency.md`.
 
-Role rule from `AGENTS.md` stays: Ops never sees `/manager`, never approves a repair, and never sees a manager's rejection note (change request 28).
+Role rule from `AGENTS.md` stays: Ops never sees `/manager`, never approves a repair, and never sees a manager's rejection note (change request 29).
 
 ## What I saw (local Core, Ops Desk, 1280 px and 390 px, all three tabs)
 
@@ -117,7 +117,7 @@ Needs attention                           Jobs by state        (35 jobs)
 
 ## Decisions and what was built
 
-1. Recent events on load: added `GET /v1/admin/events` (change request 30). It returns approval, completion, credit note and cancellation steps, newest first, and never the manager's note. The Activity list shows them first, with the day, and puts live events above.
+1. Recent events on load: added `GET /v1/admin/events` (change request 31). It returns approval, completion, credit note and cancellation steps, newest first, and never the manager's note. The Activity list shows them first, with the day, and puts live events above.
 2. Demo and safety tools: kept under Activity, in a fold.
 3. Jobs shows active jobs by default. Completed and cancelled jobs sit under their own filter.
 4. Attention order as proposed: failed update, manager waiting over 15 minutes, stock that is out, jobs nobody has claimed.

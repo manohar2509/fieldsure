@@ -26,6 +26,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Language and settings | `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
 | Transaction flow, resume, confirm limit, where-am-i | `docs/transaction-flow.md` | |
 | Technician journey, greeting, resume, preferences, microphone and cross-screen state | `docs/technician-flow.md` sections 1 to 6, then section 7 for audit evidence | |
+| Deployed technician voice and business workflow acceptance | `docs/technician-flow-acceptance.md` and its linked execution record | |
 | Recordings and replay of past conversations | `docs/recordings.md` summary and decisions | the cost tables |
 | Plan and milestones | `docs/design.md`, `docs/milestones.md` | only when planning |
 | Strategy and USP | `docs/strategy/README.md` | the rest, unless asked |

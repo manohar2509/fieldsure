@@ -39,7 +39,7 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 - **Checks on main (5 Dec 2026, trial merge before the Vira commit):** ruff and mypy clean, 1,439 Python tests on real Postgres, 577 web tests, web type check, lint and build pass. The main checkout counts more Python tests because `tests/unit/test_agent_files.py` also scans nested worktrees. Remote CI is not asserted.
 - **Four independent sessions merged (4 Dec 2026):**
   - **Resume fix:** `get_job_context` and the first turn of a new Live session now carry the draft lines (`draft_for_model` in `services/core/voice/tools.py`), and old turns are marked as possibly out of date. The owner's "nothing in draft" report could not be reproduced (40 live runs, real-Postgres tests in `tests/voice/test_resume_pg.py`); if it still happens, send the work order id and time. See the runbook section on the investigation.
-  - **UI polish:** branded sign-in, one mic and state badge on the technician screen, chat-bubble conversation, tidier first run and profile menu, Ops Team tabs fixed at 375 px, script line heights for Devanagari and Telugu (`docs/ux/ui-retrospective.md`). Open: self-hosted font (not done), scroll to the newest turn (needs a logic change in `Tech.tsx`).
+  - **UI polish:** branded sign-in, one mic and state badge on the technician screen, chat-bubble conversation, tidier first run and profile menu, Ops Team tabs fixed at 375 px, script line heights for Devanagari and Telugu (`docs/ux/ui-retrospective.md`). Open: scroll to the newest turn (needs a logic change in `Tech.tsx`). Inter is already self-hosted; see `docs/ux/foundation/README.md`.
   - **Voice accuracy:** harness in `eval/voice_accuracy/`, results and judge page in `docs/voice-accuracy.md` and `docs/voice-accuracy-judges.md` (229 live runs, noise from clean to 0 dB). New understanding rules in `services/core/understanding/` (decimal and number-word fixes, magnitude check, echo, non-speech text), and the magnitude check is wired into `apply_draft_patch` (change request 23, item 1). Items 2 to 4 of change request 23 (strip non-speech markers in the reducer and gateway, digit-by-digit read-back echo, Live settings such as `language_codes`) are proposed, not built.
   - **Strategy:** `docs/strategy/` (USP, flows and pain points, scale and stress plan, enterprise integration, analytics). The owner approved the headline "a voice agent that is allowed to touch money" and a claim policy: do not claim first audio under 1 second, noise performance, cost per workflow or live ERP sync until measured or run. Decisions 3 to 8 in `docs/strategy/README.md` are open.
 
@@ -47,17 +47,17 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 
 - First page: example plays on every load, three flows, pause and picker, example above sign-in on phones.
 - Technician screens (mockup `docs/ux/mockups/technician-v3.html`): ink header, four-step progress, order card with status marks from server findings, change marks (new, changed with old value struck, removed), attention card for blocks and approval reasons, indigo as the one action colour.
-- Change request 28 built: `approvals.note` (migration 0008), shown to technician and manager, never Ops.
-- Manager screens (plan `docs/ux/manager-redesign.md`, mockup `docs/ux/mockups/manager-v3.html`): Approvals, Team and History tabs (`/manager/*`), compact queue, request page with a pinned decision bar, reject dialog with reasons, an "order changed" and a "closed" state, J and K keys, a bottom tab bar on phones. Change request 29 built (server over-limit figures and `warehouse_kind`). Same type, colour and shape on every role (`docs/ux/consistency.md`).
+- Change request 29 built: `approvals.note` (migration 0008), shown to technician and manager, never Ops.
+- Manager screens (plan `docs/ux/manager-redesign.md`, mockup `docs/ux/mockups/manager-v3.html`): Approvals, Team and History tabs (`/manager/*`), compact queue, request page with a pinned decision bar, reject dialog with reasons, an "order changed" and a "closed" state, J and K keys, a bottom tab bar on phones. Change request 30 built (server over-limit figures and `warehouse_kind`). Same type, colour and shape on every role (`docs/ux/consistency.md`).
 - Checked in a browser at 1280, 1024, 768, 390 and 320 px with no sideways scroll; approve, reject with a note, and an order changed while open were run against a local Core. Hindi and Telugu wording is not natively reviewed. No real phone and no live Gemini run yet.
-- Ops portal (plan `docs/ux/ops-redesign.md`): four header tabs (Overview, Jobs, People, Activity) at `/ops/*` with a bottom bar on phones; clickable tiles and a ranked "Needs attention" list; Jobs with the open pool, filters, paging and a side panel (a screen of its own on a phone); People with one table, an invite sheet and a by-manager view; Activity with recent decisions on load. Change request 30 built (`GET /v1/admin/events`, no manager note). Login now shows Google sign-in always (disabled with a reason when not set up) and a radio picker by role for demo people.
+- Ops portal (plan `docs/ux/ops-redesign.md`): four header tabs (Overview, Jobs, People, Activity) at `/ops/*` with a bottom bar on phones; clickable tiles and a ranked "Needs attention" list; Jobs with the open pool, filters, paging and a side panel (a screen of its own on a phone); People with one table, an invite sheet and a by-manager view; Activity with recent decisions on load. Change request 31 built (`GET /v1/admin/events`, no manager note). Login now shows Google sign-in always (disabled with a reason when not set up) and a radio picker by role for demo people.
 - Checks: Python 1,551 and web 673 pass; Ops checked in a browser at 1280, 1024, 768, 390 and 320 px with no sideways scroll. Not checked: a real phone, Google sign-in on `http://localhost:5312` (the origin is not on the OAuth client).
 - Not done: tap-to-pick a stock source (a draft change must go through the agent's tool), live Gemini check of "say it again" after a removal.
 
 ## Staging (`vaani-field-copilot-2026`, `asia-south1`)
 
 - Core `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`, worker `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`, web `https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app`.
-- Core, worker and web run Cloud Build `b0018e13-44ba-44da-baa6-819759c2bc1c` (`make deploy-staging-fast`, SUCCESS, 5 Dec 2026), built from main at `70f1dd8`. It includes the technician-flow follow-up: explanatory greetings, status-only resume, natural stop commands, microphone-mode acknowledgement and race fixes, consistent read snapshots and accurate Ops counts. All three services are Ready and serve 100 percent of traffic. Publication checks and revision names: `docs/technician-flow.md`, section 8.
+- Most recent deployment: Cloud Build `cd987467-9d7a-4180-944f-4c72ea6f281d` (`make deploy-staging`, SUCCESS, 5 Dec 2026), built from main at `3f716e1`. All services are Ready at 100% traffic; revisions and HTTP smoke evidence are in [the deployment record](../eval/rehearsal/results/staging-deploy-smoke-2026-12-05.md). It includes the technician-flow follow-up from build `b0018e13` plus the cancel nudge, pending manager-timeout path and protected stock refresh.
 - Deploys: `make deploy-staging` runs the full Cloud Build (lint, unit, integrity tests, images, deploy, about 10 minutes). `make deploy-staging-fast` (`infra/gcp/cloudbuild-fast.yaml`) skips the tests Cloud Build repeats and takes about 4 minutes. Both read `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory they run from; a git worktree has no `.env`, and without them Google Sign-In is off (`/v1/auth/config` shows `google_client_id: null`). Copy or export them first and remove the copy afterwards.
 - Seeded with the synthetic demo data on 5 Dec 2026 after build `33ac6987` (`make seed-staging`, which empties the demo tables). The technician-flow deployment ran migrations without reseeding; existing data and preferences were preserved. Demo login is on in staging only; `deploy.sh` refuses it for prod. Current worker uses fake ERP, its outbox poller is off, and the delivery sweep is paused; the deployment preserved that observed configuration.
 - Google Sign-In works on staging: the web URL is an authorised JavaScript origin of the OAuth client. A new web URL (prod, a custom domain) needs the same console step, and `http://localhost:5300` and `http://localhost:5173` for local sign-in.
@@ -66,7 +66,9 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 ## What is still open
 
 - **Agent name: Vira (decided by the owner, 5 Dec 2026).** Applied in app copy, the voice prompt and the new-job greeting; the product stays FieldSure. Not yet done: a check that the name does not clash with an existing product or trademark, and a live Gemini run of the greeting.
-- **Live checks still owed on build `b0018e13`:** the new greetings, resume wording and microphone controls (`docs/technician-flow.md`), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The rehearsal cap is 30 and 28 are used; only the owner can raise it, in the demo-rehearsal session.
+- **Live checks still owed on build `cd987467`:** the greetings, resume wording, microphone controls, cancel nudge, manager-timeout speech, stock behavior with a real ERP, a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The 5 Dec acceptance record ended at 38/50; its cap approval applied only to that run and does not authorize another one.
+- **Approved-resume read-back follow-up:** staging acceptance recorded a resume guard failure in [the technician flow result](../eval/rehearsal/results/technician-flow-acceptance-staging-2026-12-05.md). Commit `664e2ec` fixes the guard for finished input transcripts that arrive without a separate voice-activity event, with a regression test that preserves stale-transcript fencing. It is deployed in build `cd987467` but approved-resume read-back remains unaccepted until it is live-verified. The prior acceptance run's 50-session cap was used through socket 38; that approval applied only to that run.
+- **New targeted voice-check cap:** on 5 Dec 2026, the owner approved a new total cap of 50 sessions for targeted post-deploy checks. No new session has been opened. The shared rehearsal ledger has not been located, so do not assume the prior run's 38/50 count or start a live session until the ledger is found and its count verified.
 
 Owner decisions:
 1. **T-8** (default the only in-stock source for a line; changes R07). Plan in `docs/ux/implementation-plan.md`.
@@ -80,13 +82,15 @@ Owner decisions:
 Known issues and gaps:
 - The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced; the flow audit (`docs/transaction-flow.md`) made the phase visible and the resume state explicit, but it has had no live Gemini run. If it recurs, send the work order id and time (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
 - M2 live gate is open: a real Gemini audio run of the full flow, native Telugu wording review, speaker and plant-room noise measurements, live ERPNext acceptance. Measured on 4 Dec 2026: the adapter script (`python -m erp.live_gate`) passed authorise, duplicate, lost reply, partial cancel, direct-edit refusal and cleanup on a local v15 site and on the Frappe Cloud site (ERPNext 16.60, now the declared target). Through FieldSure itself (real worker, direct outbox): on the local v15 site authorise PENDING, outage, SYNCED once; on the live site authorise and a partial cancel went SYNCED in order after the worker could not reach the ERP (outage simulated by an unreachable URL), and all test records were removed. Not run: a real outage of the live ERP, staging on a real ERP. The M3 doc now says v16 for the live site; `fieldsure_last_event_id` is deliberately not unique (runbook, Preflight). Details and open points: runbook section "Live ERP acceptance gate". Physical-phone acceptance and native-script catalogues or more languages are also open.
-- Change request 8 (live stock refresh) is open.
+- Change request 8 (live stock refresh) is implemented and deployed on staging. The job-context
+  smoke exercised the protected Core-to-Worker refresh with fake ERP data; live ERPNext behavior
+  and voice acceptance remain open (see the deployment record below).
 - Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered.
 - Release 2 UX items (T-13 to T-15, T-18, M-3) need one protocol change request first.
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and the M6 submission.
 
 Housekeeping (owner):
-- Merged branches and worktrees that can be removed (owner): every `claude/*` branch (all are merged), `impl/core-m1`, `ux/*`, `fix/staging-deploy`, and the `codex/*` branches (their commits are already in main by patch). The repository folder `.claude/worktrees/` holds many session worktrees; remove them with `git worktree remove` once you no longer need them.
+- Most old task branches have their commits represented on main by patch. Two exceptions were found during the 5 Dec 2026 handover audit and must not be treated as main: local `codex/opening-page` is 21 commits ahead and 9 behind, with a broad unreviewed UI redesign; `origin/wip/codex-m3-voice` contains an unreviewed WIP snapshot. Review these separately before merging or deleting them. Start new work from `origin/main`, not from these branches. The repository folder `.claude/worktrees/` holds many session worktrees; remove them with `git worktree remove` once you no longer need them.
 - The owner's personal email is in older commits. Docs and tests use `ops.owner@example.com`; the real value lives only in the git-ignored `.env`. Check history before making the repository public.
 
 ## How to run it locally
@@ -149,3 +153,20 @@ PTT gesture fixes, cancelled-start cleanup, resource-response fencing, accurate 
 counts and consistent GET snapshots. Live approval events during renewal are preserved.
 The existing live checks remain open; no rehearsal runs were used. Section 8 of the flow doc
 records post-merge checks and the deployed API smoke checks. Remote CI is not asserted.
+
+## End-to-end gap fixes (merged to main, 5 Dec 2026)
+
+The follow-up adds the cancel read-back nudge, a visible `waiting_timeout` next step that preserves
+the pending approval, and a protected Core-to-Worker stock refresh used by job context and
+validation. CR8 is implemented, including the `STOCK_UNAVAILABLE` fail-closed response. The user-
+approved manager timeout decision is to keep the approval pending and ask the technician to check
+with the manager or office and resume later. There is no automatic reassignment or decision.
+
+Offline checks on 5 Dec 2026: 1,505 Python unit tests, 350 Postgres integrity tests, 595 web tests,
+web lint, typecheck and production build passed; ruff and mypy passed. Main was deployed to staging
+as Cloud Build `cd987467-9d7a-4180-944f-4c72ea6f281d`; all three services are Ready at 100% traffic.
+Read-only web/auth/job-context checks passed, including Core's OIDC call to Worker for stock
+refresh. Worker remains on fake ERP with delivery off. No live voice socket was opened. The live
+rehearsal results still lack targeted post-fix verification of D1-D4, O2 and O4. Three clean
+rehearsal runs, remaining acceptance matrix rows and ERP sync acceptance remain open. The previous
+run's cap approval does not carry forward, and the rehearsal ledger path still needs to be located.

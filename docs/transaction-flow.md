@@ -23,7 +23,7 @@ COMMITTED --propose_cancellation / completion / credit note--> a new draft of it
 ## Rules added by this audit
 
 - **Approval needed (A).** `DraftView.findings` now carries the rule results for open drafts. The technician screen shows "No approval needed: covered, no repeat repair, under your limit" or the exact reasons (repeat repair, over your limit, coverage not confirmed); Ops' draft card shows the same in English. Strings: `apps/web/src/core/copy.ts` (`noApproval`, `approvalBecause`, `reason*`), en, hi-en, te-en.
-- **Resume (B).** A new Live session first closes read-back windows the old session opened (they can never arm for a new session). The first turn then says the phase in one server-written sentence and waits: no validate, no request, no read-back until the technician asks to go on or taps Confirm. A live approval decision still starts the read-back at once. A new socket now starts the reducer from the stored phase.
+- **Resume (B).** A new Live session first closes read-back windows the old session opened (they can never arm for a new session). The first turn then says the phase in one server-written sentence and waits: no validate, no request, no read-back until the technician asks to go on or taps Confirm. A live approval decision still starts the read-back at once. A new socket now starts the reducer from the stored phase. The opening guard releases on a nonempty finished input transcript from that Live session; if voice-activity bursts are present, the transcript must match the sole current burst. This handles Live streams that omit or reorder voice-activity events without allowing an older delayed transcript to release the guard (`tests/voice/test_gateway.py`).
 - **Confirm limit (C).** At most two read-back prompts per draft version (one prompt is one agent turn; repeats inside a turn count once). The third `prepare_confirmation` returns `tap_only`, an empty `readback_text` and a spoken line ("I have read it twice. Please tap Confirm."), the window opens tap-only and the Confirm button stays. A new version resets the count. A committed or superseded version cannot be prepared (gate). A bare "haan" never confirms. Code: `services/core/workflows/confirmation.py` (`prior_prompts`), `services/core/domain/flow_status.py`.
 - **Where am I (E).** `where_am_i(phase, version, language)` (Python, spoken on resume) and `copy.whereAmI` (web `StatusLine`, shown on the technician job screen) give the same sentence: drafting, waiting for the manager, approved, read-back ready, waiting for confirmation, saved, closed, each with the version, in three languages.
 
@@ -66,6 +66,9 @@ Status: **T** tested here, **E** already covered by an earlier test (named), **M
 | 31 | Wrong language mid-sentence, two items in one breath, contradictory repeats | Model understanding; each material patch is a new version and a read-back follows | `docs/voice-accuracy.md` runs | M |
 | 32 | The draft view's reasons | Findings in the view; none for committed drafts | `tests/integrity/test_approval_need_in_view.py` | T |
 | 33 | Screens | No-approval line, reasons, where-am-i in en, hi-en, te-en | `apps/web/src/components/tech/FlowLines.test.tsx` | T |
+| 34 | Cancel proposal without a read-back window | One conditional reducer instruction requests current-version `prepare_confirmation`; an open window and unrelated tools do not trigger it | `tests/voice/test_reducer_rescue.py` | T |
+| 35 | Manager never answers | After 30 minutes, pause voice, keep approval pending, tell technician to check the manager or office and resume | `tests/voice/test_reducer_idle.py`, `apps/web/src/components/tech/RecoveryCard.test.tsx` | T |
+| 36 | Live stock refresh | OIDC worker route refreshes the mirror; rule availability is capped by live and local stock; stale cache is ignored and unavailable stock fails closed | `tests/erp/test_stock_refresh_route.py`, `tests/integrity/test_stock_mirror.py`, `tests/voice/test_tools_pg.py` | T |
 
 ## Root causes
 
@@ -88,8 +91,8 @@ The manager screen reloads on each SSE event and on a 60 s timer (`useLiveTick`)
 
 ## Not covered
 
-- No live Gemini run (0 of 10 used). The new resume wording is untested against the real model; the old cause list above comes from code and tests. A staging rehearsal should kill and resume at each phase once.
+- No live Gemini run (0 of 10 used). The new resume wording and cancel nudge are untested against the real model. Rows 34 to 36 are covered offline on main but not deployed or exercised on staging; keep the three clean live rehearsals open.
 - Rows 22 to 31: the reducer and server rules are tested, but whether Gemini transcribes a phrase correctly is the voice-accuracy harness' job.
 - The extra "Confirm" card on a tap-only window uses the existing read-back card; no new screen.
-- `docs/api.md` is unchanged: `findings` was already documented on the draft view, and `tap_only` and `say_aloud` are on a tool reply only.
+- `docs/api.md` documents the stock-refresh route, `STOCK_UNAVAILABLE`, and the additive manager-timeout reason. `findings` was already documented on the draft view; `tap_only` and `say_aloud` remain tool-reply fields.
 - Two items in one breath and wrong-language mid-sentence depend on the model's patch calls; the server guarantee is that every patch is versioned and read back.

@@ -12,7 +12,8 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 5 | Money and versions in the canonical hash | Approved 3 Dec 2026, applied in contracts.py |
 | 6 | Tenant scoping | Decided 3 Dec 2026: single tenant, T23 dropped |
 | 7 | Phase is derived | Docs only, done |
-| 8 | Worker route for the stock refresh | Open, from the Worker agent, 3 Dec 2026 |
+| 8 | Worker route for the stock refresh | Approved 3 Dec 2026; implemented in this change set |
+| 28 | Stock refresh trust path, unavailable error and manager-timeout reason on the voice socket | Approved by owner 5 Dec 2026; implemented in this change set |
 | 9 | Voice socket messages | Approved 3 Dec 2026 (Web wrote the shapes, Voice builds the socket to match) |
 | 10 | Part name and unit on draft lines | Approved 3 Dec 2026, applied in Core M2 |
 | 11 | REST additions for approval, confirmation and receipts (`docs/api.md`) | Approved 3 Dec 2026, applied in Core M2 |
@@ -150,11 +151,11 @@ and the stock mirror is older than 60 seconds. Same Cloud Tasks OIDC check as th
 `/tasks/sync`, `/tasks/report` and `/tasks/reconcile`, and none of them is a stock read. The route
 is a few lines once approved; it is not built so that the doc and the code stay equal.
 
-**Open question for the owner:** the worker accepts only a token from `fieldsure-tasks-invoker`.
-Core would have to ask for the refresh as that account (it already has `serviceAccountUser` on it
-from `infra/gcp/setup-iam.sh`) or the check has to also accept `fieldsure-core`. Also decide
-whether Core's `get_job_context` should call the worker for live stock or keep reading its own
-`inventory` table for M1.
+**Decision and implementation:** the worker also accepts OIDC tokens from the configured Core
+service account. Core calls the refresh before its job-context and draft-validation reads. The
+response updates the shared `stock_mirror`, and rules use the lower of fresh ERP availability and
+local available inventory. If the ERP is down, a complete mirror under 60 seconds old can answer;
+otherwise Core returns `STOCK_UNAVAILABLE` and does not validate from stale stock.
 
 **Needed by:** M1 demo ("a draft with live ERP stock").
 
@@ -472,7 +473,29 @@ Found by the dashboards UI work. After `make reset-demo` (which now loads the da
 **Status:** fixed in Core on main at dd7b4aa. The web branch did not touch `services/`.
 
 
-## 28. Show the manager's decision note to the technician (schema.sql, migration 0008, docs/api.md) - approved, not built
+## 28. Stock refresh trust, unavailable error and manager-timeout reason (approved)
+
+**Approved by the owner:** 5 Dec 2026, in the request to fix the end-to-end gaps.
+
+**What:** add `STOCK_UNAVAILABLE` to the frozen `ErrorCode` contract; document and implement
+`POST /tasks/stock-refresh`; allow the configured Core service account to authenticate to the
+worker; let Core call the route before job-context and draft-validation reads; and let
+`session_control` carry the `waiting_timeout` reason to the browser.
+
+**Why:** the stock mirror was not called, Core rules read only seeded inventory, and the technician
+received no specific next step when the manager wait timed out. A stock failure now fails closed
+while preserving the draft. A timeout keeps approval pending and points the technician to the
+manager or office; it never routes, approves or rejects automatically.
+
+**Applied:** no schema change. The worker writes the ERP result to the existing mirror. Core caps
+usable stock at the lower of the live mirror and local available quantity. This is conservative
+when ERP and FieldSure reservations overlap: it may refuse stock that is available, but it cannot
+authorize more than either view reports. A missing or stale mirror when ERP is down returns
+`STOCK_UNAVAILABLE`; a partial mirror is not a valid fallback, and stale stock is never presented
+as live.
+
+
+## 29. Show the manager's decision note to the technician (schema.sql, migration 0008, docs/api.md) - approved, built
 
 Found by the technician screen review (`docs/ux/mockups/technician-v3.html`, screen 14). The manager screen has an optional note field and sends `note` with the decision, but the note is only written to the audit log and to the `approval.decided` event. It is not stored on the approval row and `GET /v1/drafts/{id}` does not return it, so after a reload the technician sees "the manager said no" with no reason. Only the voice agent hears it, once, from the event.
 
@@ -491,7 +514,7 @@ Found by the technician screen review (`docs/ux/mockups/technician-v3.html`, scr
 **Approved by owner:** yes, 5 December 2026 (stated in chat). Build it with the technician screens work, not before.
 
 
-## 29. Over-limit figures and line source kinds on the manager's approval item (docs/api.md) - approved, built
+## 30. Over-limit figures and line source kinds on the manager's approval item (docs/api.md) - approved, built
 
 From the manager screens review (`docs/ux/manager-redesign.md`). The manager decides from "₹6,400 against ₹3,000", and the screen would have to subtract to say "₹3,400 over". The browser must not do money maths, and a line showed a raw warehouse id ("V-17", "DEPOT-MADHAPUR") instead of van, depot or ordering.
 
@@ -505,13 +528,13 @@ From the manager screens review (`docs/ux/manager-redesign.md`). The manager dec
 **Approved by owner:** yes, 5 December 2026 ("go ahead with the recommended").
 
 
-## 30. Recent decisions for the Ops activity list (docs/api.md) - approved, built
+## 31. Recent decisions for the Ops activity list (docs/api.md) - approved, built
 
 From the Ops portal plan (`docs/ux/ops-redesign.md`). The Ops activity list only holds events that arrive while the page is open, so it is empty on first load.
 
 **What:**
 1. New read-only `GET /v1/admin/events?limit=` (ops only, 1 to 200, default 50). Returns the latest `audit_log` rows for approval requested and decided, completion, credit note and cancellation proposals, newest first, as `{event, work_order_id, correlation_id, version, decision, at}`.
-2. The route never returns the `detail` column. An approval's detail holds the manager's note, which Ops must not see (change request 28).
+2. The route never returns the `detail` column. An approval's detail holds the manager's note, which Ops must not see (change request 29).
 3. No schema change, no change to `contracts.py` or `events.py`. Managers and technicians get 403.
 
 **Tests:** `tests/integrity/test_admin_recent_events.py` (newest first, work order joined, no note in the output, limit cap, non-Ops refused).

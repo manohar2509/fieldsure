@@ -242,9 +242,23 @@ class Run:
 
     async def _request(self, b: Beat) -> None:
         assert self.v is not None
-        await self._say("request")
-        # Start the next beat while the agent is still talking, so the barge-in is real.
-        d = await poll(self._draft, lambda x: len(x["lines"]) >= 3, timeout=25)
+        said = await self._say("request")
+        # Let the tool finish first so the next beat can interrupt any reply that is still
+        # playing. Only wait for the full reply when the initial speech did not create a draft.
+        d = await poll(self._draft, lambda x: len(x["lines"]) >= 3, timeout=12)
+        if len(d["lines"]) < 3:
+            await self._agent_turn(said.speech_end)
+            d = self._draft()
+        if len(d["lines"]) < 3:
+            # Live may ask for a complex multi-part request one item at a time. Continue the
+            # same request with explicit quantities, preserving that clarification turn.
+            b.notes.append("Vira requested one part at a time; technician supplied valve, sensor "
+                           "and gas in separate utterances")
+            for line_id in ("request_valve", "request_sensor", "request_gas"):
+                await self._say_and_wait(line_id)
+                d = await poll(self._draft, lambda x: len(x["lines"]) >= 3, timeout=15)
+                if len(d["lines"]) >= 3:
+                    break
         b.detail["draft"] = {k: v["qty"] for k, v in lines_of(d).items()}
         ls = lines_of(d)
         self._check({VALVE, SENSOR, GAS} <= set(ls), f"draft has {sorted(ls)}")

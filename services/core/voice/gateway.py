@@ -55,7 +55,9 @@ class Ports(Protocol):
         """Open a new session in Postgres (new epoch, open windows closed). Returns the session
         id and the server summary to send as the first turn (None for no summary)."""
         ...
-    async def session_control(self, action: Literal["pause", "end"]) -> None: ...
+    async def session_control(
+        self, action: Literal["pause", "end"], reason: str | None = None
+    ) -> None: ...
     async def session_ended(self, reason: str) -> None: ...
     async def latency_sample(self, ms: int) -> None:
         """One response time: end of the technician's speech to the first agent audio."""
@@ -125,11 +127,16 @@ class Gateway:
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
                     if isinstance(event, m.InputTranscript) and event.finished:
                         self.runtime.last_utterance = event.text
-                        burst = self.state.bursts[0] if self.state.bursts else None
-                        if (burst is not None and burst.turn == self.state.turn
-                                and len(self.state.bursts) == 1
-                                and event.at >= burst.started_at
-                                and event.text.strip() and not is_non_speech(event.text)):
+                        # A finished transcript comes from this Live connection and is itself
+                        # evidence of fresh technician speech when no activity burst was
+                        # reported. If bursts do exist, accept only a transcript for the sole
+                        # current burst; an older delayed transcript must not unlock the guard.
+                        bursts = self.state.bursts
+                        fresh = not bursts or (
+                            len(bursts) == 1 and bursts[0].turn == self.state.turn
+                            and event.at >= bursts[0].started_at
+                        )
+                        if fresh and event.text.strip() and not is_non_speech(event.text):
                             self.runtime.opening_wait = False
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",
@@ -218,7 +225,7 @@ class Gateway:
             case m.RenewLive(reason, mode):
                 await self._renew(reason, mode)
             case m.SessionControl(command):
-                await self.ports.session_control(command)
+                await self.ports.session_control(command, action.reason)
             case m.CloseSession(reason):
                 await self.ports.session_ended(reason)
             case m.Log(message):

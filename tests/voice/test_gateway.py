@@ -64,8 +64,8 @@ class FakePorts:
         self.new_sessions.append((reason, mode))
         return f"s{len(self.new_sessions) + 1}", self.summary
 
-    async def session_control(self, action: str) -> None:
-        self.controls.append(action)
+    async def session_control(self, action: str, reason: str | None = None) -> None:
+        self.controls.append(action if reason is None else f"{action}:{reason}")
 
     async def session_ended(self, reason: str) -> None:
         self.ended.append(reason)
@@ -335,17 +335,29 @@ async def test_a_flood_of_mic_frames_while_the_executor_is_busy_drops_audio_neve
     assert gw._inbox.qsize() <= 256 and gw._inbox.qsize() >= 192
 
 
-@pytest.mark.parametrize("text", ["go on", "<no speech>{pause}"])
-async def test_resume_readback_guard_needs_fresh_real_finished_speech(text):
+@pytest.mark.parametrize("text", ["go on", "Haan, poora read-back kijiye."])
+async def test_resume_readback_guard_unlocks_on_a_finished_transcript_without_voice_activity(text):
     async with Rig() as r:
         r.rt.opening_wait = True
-        # A final transcript without an observed speech burst cannot unlock read-back.
+        # Input transcription may arrive without a separate voice-activity event. The finished
+        # transcript still proves fresh speech from this Live session.
+        await r.model(m.InputTranscript(text, True))
+        assert not r.rt.opening_wait
+
+
+@pytest.mark.parametrize("text", ["", "<no speech>{pause}"])
+async def test_resume_readback_guard_stays_closed_for_empty_or_non_speech_transcripts(text):
+    async with Rig() as r:
+        r.rt.opening_wait = True
         await r.model(m.InputTranscript(text, True))
         assert r.rt.opening_wait
-        await r.model(m.VoiceActivity(True), m.InputTranscript(text, False))
+
+
+async def test_resume_readback_guard_ignores_partial_transcripts():
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        await r.model(m.InputTranscript("go on", False))
         assert r.rt.opening_wait
-        await r.model(m.InputTranscript(text, True))
-        assert r.rt.opening_wait == (text != "go on")
 
 
 @pytest.mark.parametrize("opening_approval,event_version,unlocked", [

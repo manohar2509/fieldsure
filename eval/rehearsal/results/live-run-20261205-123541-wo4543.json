@@ -1,0 +1,128 @@
+{
+ "work_order": "WO-4543",
+ "disconnect_at": "drafting",
+ "beats": [
+  {
+   "name": "setup: new work order, stock present",
+   "ok": true,
+   "seconds": 0.6,
+   "detail": {
+    "stock": {
+     "DEPOT-MADHAPUR/FM-01": 2,
+     "DEPOT-MADHAPUR/PT-01": 1,
+     "DEPOT-SECUNDERABAD/CT-01": 4,
+     "DEPOT-SECUNDERABAD/FD-01": 3,
+     "DEPOT-SECUNDERABAD/FM-01": 2,
+     "DEPOT-SECUNDERABAD/RF-32": 5000,
+     "V-17/PT-01": 0,
+     "V-17/RF-410A": 5000,
+     "V-31/CT-01": 4,
+     "V-31/FM-01": 0,
+     "V-31/RF-32": 5000,
+     "V-33/CT-01": 0,
+     "V-33/FD-01": 6,
+     "V-33/RF-32": 5000,
+     "V-35/FD-01": 6,
+     "V-35/FM-01": 3,
+     "V-37/CT-01": 4
+    }
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796454341.228962,
+   "ended_at": 1796454341.847284
+  },
+  {
+   "name": "open voice session and greeting",
+   "ok": true,
+   "seconds": 20.4,
+   "detail": {
+    "first_audio_after_hello_s": 6.173918999964371
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "Namaskaram! Nenu mee Vira, FieldSure repair assistant ni. Parts record cheyadaniki, coverage, stock choodadaniki sahayam chesthanu. Emi repair cheyali or emi parts kavalandi?",
+   "started_at": 1796454341.847316,
+   "ended_at": 1796454362.2444448
+  },
+  {
+   "name": "1 Hinglish request makes draft v1",
+   "ok": false,
+   "seconds": 31.7,
+   "detail": {
+    "draft": {}
+   },
+   "problems": [
+    "draft has []",
+    "gas qty None",
+    "phase IDLE"
+   ],
+   "notes": [],
+   "agent_said": "Gas type cheppandi, R32 or R410A?",
+   "started_at": 1796454362.244589,
+   "ended_at": 1796454393.95296
+  }
+ ],
+ "first_audio_s": [
+  [
+   "request",
+   2.33
+  ]
+ ],
+ "interrupt_lag_s": [],
+ "voice_sessions": 1,
+ "agent_words": 29,
+ "agent_audio_s": 16.5,
+ "agent_turns": 2,
+ "aborted": "1 Hinglish request makes draft v1: draft has []; gas qty None; phase IDLE",
+ "conversation": [
+  {
+   "t": 18.3,
+   "session": 1,
+   "role": "model",
+   "text": "Namaskaram! Nenu mee Vira, FieldSure repair assistant ni. Parts record cheyadaniki, coverage, stock choodadaniki sahayam chesthanu. Emi repair cheyali or emi parts kavalandi?"
+  },
+  {
+   "t": 26.2,
+   "session": 1,
+   "role": "user",
+   "text": "Valve and pressure sensor rendu badalali and 3kg gas kuda laguthundi."
+  },
+  {
+   "t": 31.2,
+   "session": 1,
+   "role": "model",
+   "text": "Gas type cheppandi, R32 or R410A?"
+  }
+ ],
+ "server_errors": [],
+ "timeline": [
+  {
+   "session": 1,
+   "t": 6.2,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 20.2,
+   "event": "we speak request"
+  },
+  {
+   "session": 1,
+   "t": 20.4,
+   "event": "flush from server"
+  },
+  {
+   "session": 1,
+   "t": 24.7,
+   "event": "end of request"
+  },
+  {
+   "session": 1,
+   "t": 27.1,
+   "event": "agent audio starts"
+  }
+ ],
+ "passed": false
+}

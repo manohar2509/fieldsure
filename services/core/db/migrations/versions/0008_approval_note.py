@@ -1,4 +1,4 @@
-"""The manager's decision note on the approval row (CR28)."""
+"""The manager's decision note on the approval row (CR29)."""
 
 from alembic import op
 

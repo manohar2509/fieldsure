@@ -51,4 +51,10 @@ it("accepts only the reviewed session control actions", () => {
     action: "end",
   });
   expect(parseServerMessage('{"type":"session_control","action":"cancel"}')).toBeNull();
+  expect(
+    parseServerMessage('{"type":"session_control","action":"pause","reason":"waiting_timeout"}'),
+  ).toEqual({ type: "session_control", action: "pause", reason: "waiting_timeout" });
+  expect(
+    parseServerMessage('{"type":"session_control","action":"pause","reason":"other"}'),
+  ).toBeNull();
 });

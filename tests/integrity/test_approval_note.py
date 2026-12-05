@@ -1,4 +1,4 @@
-"""The manager's decision note is stored on the approval and shown to the technician (CR28)."""
+"""The manager's decision note is stored on the approval and shown to the technician (CR29)."""
 import pytest
 
 from services.core.domain.contracts import DraftLine, RequestApproval

@@ -5,6 +5,7 @@ Postgres decides the transaction phase; the microphone, job and ERP each have th
 First use introduces Vira in the saved language. Resuming reports the current phase and waits.
 Stopping voice never cancels a repair. Manager approval never commits one.
 See [transaction-flow.md](transaction-flow.md) for the earlier audit and its scenario evidence.
+The reusable deployed acceptance protocol and current execution record are [technician-flow-acceptance.md](technician-flow-acceptance.md) and [technician-flow-acceptance-staging-2026-12-05.md](../eval/rehearsal/results/technician-flow-acceptance-staging-2026-12-05.md). The protocol covers the whole business lifecycle; an item is accepted only with a recorded PASS on the named build. The baseline rehearsal count at publication was 28/30; the acceptance run record reports the later count of 38/50.
 
 ## 1. Entry, preferences and first conversation
 
@@ -285,7 +286,7 @@ make web-lint web-test web-build
 The Postgres URL above is the synthetic local Compose database, not staging. Tests use fake
 Gemini and fake ERP. Deterministic tests check the server and browser contract; actual Gemini
 wording, transcription and physical microphone behavior still require a live audio check.
-Existing rehearsal budget remains 28 of 30 used.
+At the time this audit was published, the rehearsal budget was 28 of 30 used. Subsequent acceptance activity is recorded in `eval/rehearsal/results/technician-flow-acceptance-staging-2026-12-05.md`.
 
 Before declaring live acceptance, check English, Hinglish and Telugu-English on a real microphone: first
 greeting; resume while drafting, awaiting approval, approved and after commit; "stop" during
@@ -333,4 +334,5 @@ Deployed smoke checks passed:
 
 The observed staging configuration was preserved: fake ERP, outbox poller off and the delivery
 sweep paused. This deployment does not establish ERP delivery or the spoken live acceptance
-checks in section 7. Rehearsal budget remains 28 of 30 used. Production was not promoted.
+checks in section 7. The rehearsal budget was 28 of 30 at publication; later use is recorded in
+the linked acceptance result. Production was not promoted.

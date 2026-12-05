@@ -421,7 +421,7 @@ function JobScreen({
       <VoiceNotices refusal={state.refusal} copy={copy} />
       {failure && <RecoveryCard kind={failure} copy={copy} />}
       {!failure && state.sessionControl && (
-        <StoppedCard control={state.sessionControl} copy={copy} />
+        <StoppedCard control={state.sessionControl} reason={state.sessionReason} copy={copy} />
       )}
       {needsTap && (
         <p className="banner" role="status">

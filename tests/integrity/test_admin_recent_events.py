@@ -1,4 +1,4 @@
-"""GET /v1/admin/events: the latest decisions for Ops, without the manager's note (change request 30)."""
+"""GET /v1/admin/events: the latest decisions for Ops, without the manager's note (change request 31)."""
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select

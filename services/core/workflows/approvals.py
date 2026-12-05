@@ -12,7 +12,7 @@ from services.core.domain.vocab import DraftStatus, Role
 from services.core.workflows import validation
 from services.core.workflows.jobs import not_assigned
 
-NOTE_MAX = 200  # a manager's note, as long as the request allows (CR28)
+NOTE_MAX = 200  # a manager's note, as long as the request allows (CR29)
 
 
 def decision_row(conn, draft):

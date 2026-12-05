@@ -994,3 +994,49 @@ files to exclude old session worktrees. No seed reset or production promotion wa
 Post-merge check counts, service revisions, deployed smoke evidence and current staging
 configuration are recorded once in `docs/technician-flow.md`, section 8. Real Gemini greetings,
 resume, physical microphone controls and ERP delivery acceptance remain open.
+
+## Technician voice and business workflow acceptance
+
+Use the [technician flow acceptance protocol](technician-flow-acceptance.md) and save per-build
+results in `eval/rehearsal/results/`. It includes setup, preconditions, exact test inputs,
+authoritative state and screen assertions, cleanup and required evidence. Do not reset staging.
+The execution record linked from `technician-flow.md` states which staging checks were actually
+run and which remain blocked or not run. Each live socket must use the existing shared counter.
+The default cap is 30; the owner authorized a task-specific total of 50 for the acceptance run
+recorded there. Do not exceed the current owner-approved cap. The current staging ERP mode and
+disabled delivery path block an actual ERPNext sync claim.
+
+## End-to-end gap fixes on main (5 Dec 2026)
+
+This is the current implementation and deployment status; earlier rehearsal defect lists in this
+runbook describe the state at the time of those runs. O2 is fixed in code and deployed, but still
+needs live Gemini verification.
+
+- O2 adds a one-time reducer instruction after a cancellation tool turn ends without a confirmation
+  window. It asks the model to call `prepare_confirmation` at the returned current version only if
+  the proposal succeeded; failures and clarifications still go through their normal replies.
+- The owner chose the no-manager-response path: after 30 minutes the voice session pauses, approval
+  stays pending, and the technician sees a next step to check with the manager or office and resume.
+  Ops can see the aged queue. No automatic escalation or decision is made.
+- CR8 is implemented on main. Core calls the OIDC-protected Worker route before job-context
+  and validation reads. The route refreshes the shared mirror. Rules use the lower of fresh ERP
+  availability and local availability; a missing, stale or incomplete mirror during an ERP outage returns
+  `STOCK_UNAVAILABLE`. The implementation adds no cloud resource.
+- The earlier HANDOVER note that the font was not self-hosted was stale. Inter was already local.
+- Deployed from `main` commit `3f716e1` to staging on 5 Dec 2026 with Cloud Build
+  `cd987467-9d7a-4180-944f-4c72ea6f281d` (SUCCESS, 10m31s). Ready revisions at 100% traffic:
+  web `fieldsure-web-staging-00013-p9p`, Core `fieldsure-core-staging-00019-xqb`, Worker
+  `fieldsure-worker-staging-00018-nwp`. See the [deployment smoke record](../eval/rehearsal/results/staging-deploy-smoke-2026-12-05.md).
+- Read-only smoke checks through the Web origin passed: page and auth config returned 200, demo
+  technician login returned 200, job list returned 9 jobs, and job context returned 200 with 17
+  stock rows. The job-context read exercised Core's OIDC-protected Worker refresh on configured
+  fake ERP. Logout returned 200. Worker remains `ERP_MODE=fake` and `OUTBOX_POLLER_ENABLED=false`;
+  no ERP delivery was attempted. No staging seed, promotion or live voice socket was used.
+- Voice acceptance remains open. The shared rehearsal ledger could not be located in its
+  documented directory; that directory currently contains only the ablation call ledger. The last
+  rehearsal report recorded 38/50 sessions, and its cap approval applied only to that completed
+  run. Locate the correct ledger and record a new run-specific cap approval before opening any
+  post-deploy Gemini Live session. Do not claim full staging acceptance from the smoke checks.
+- On 5 Dec 2026, the owner approved a new total cap of 50 sessions for targeted post-deploy checks.
+  No sessions have been opened under this approval. First locate the shared rehearsal ledger and
+  verify its count; do not treat the ablation ledger as the rehearsal counter.

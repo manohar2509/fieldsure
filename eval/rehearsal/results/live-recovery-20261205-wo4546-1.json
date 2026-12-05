@@ -1,0 +1,50 @@
+{
+  "work_order": "WO-4546",
+  "started_utc": "2026-12-05T07:54:11+00:00",
+  "steps": [
+    {
+      "utterance": "continue_readback",
+      "barge_in": false,
+      "quiet": true,
+      "reply": "Manager ne version 4 approve kiya. Read-back ke liye ready. Final: repair ki manzoori. 1 Pressure transducer, covered, from Madhapur depot. 2.5 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge ₹8,000. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+    }
+  ],
+  "errors": [],
+  "budget_run": 36,
+  "socket_opened": true,
+  "opening_quiet": true,
+  "opening_text": "Manager ne version 4 approve kiya. Read-back ke liye ready.",
+  "readback_window": {
+    "phase": "READING_BACK",
+    "state": "opened",
+    "version": 4,
+    "text": "Final: repair ki manzoori. 1 Pressure transducer, covered, from Madhapur depot. 2.5 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge ₹8,000. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+  },
+  "server_errors": [],
+  "conversation": [
+    {
+      "role": "model",
+      "text": "Manager ne version 4 approve kiya. Read-back ke liye ready."
+    },
+    {
+      "role": "user",
+      "text": "Haan, bolo read-back ke liye."
+    },
+    {
+      "role": "model",
+      "text": "Final: repair ki manzoori. 1 Pressure transducer, covered, from Madhapur depot. 2.5 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge ₹8,000. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+    }
+  ],
+  "final_job": {
+    "phase": "APPROVED",
+    "status": "open",
+    "draft_id": "e4500977-c0d4-4fd4-87c8-eb2f9f1e7d13",
+    "draft_version": 4,
+    "reservations": []
+  },
+  "ended_utc": "2026-12-05T07:55:29+00:00",
+  "budget": {
+    "runs": 36,
+    "audio_s": 0.0
+  }
+}
