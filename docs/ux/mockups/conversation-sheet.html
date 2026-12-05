@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Technician: Conversation sheet (replay)</title><link rel="stylesheet" href="fs.css">
+<style>
+.phone{height:812px}
+.sheet-h{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line-soft)}
+.sheet-h .back{width:44px;height:44px;border-radius:50%;border:1px solid var(--line-soft);background:#fff;display:grid;place-items:center;font-size:20px}
+.sheet-h h3{margin:0;font-size:20px;font-weight:600;line-height:1.2}.sheet-h .s{font-size:13px;color:var(--muted)}
+.player{background:var(--card);border-bottom:1px solid var(--line-soft);padding:12px 16px}
+.bar{position:relative;height:8px;border-radius:4px;background:var(--surface-3);margin:14px 0 6px}
+.bar .f{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--accent);border-radius:4px}
+.bar .k{position:absolute;top:-4px;width:2px;height:16px;background:var(--line)}
+.bar .h{position:absolute;left:38%;top:-8px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff;border:3px solid var(--accent)}
+.bar .g{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,var(--warn-line),var(--warn-line) 3px,var(--warn-bg) 3px,var(--warn-bg) 6px);border-radius:2px}
+.tm{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.ctl button{min-width:48px;height:48px;border-radius:24px;border:1px solid var(--line-soft);background:#fff;font:600 14px var(--font);color:var(--text)}
+.ctl .play{width:72px;height:72px;border-radius:50%;background:var(--accent);color:#fff;border-color:var(--accent);font-size:26px}
+.ctl .sp{padding:0 14px}
+.list{padding:8px 16px;overflow:hidden;flex:1}
+.b{max-width:86%;padding:10px 12px;border-radius:12px;margin:8px 0;font-size:16px;position:relative}
+.b.u{background:var(--accent-tint);margin-left:auto;border-bottom-right-radius:3px}.b.a{background:#fff;border:1px solid var(--line-soft);border-bottom-left-radius:3px}
+.b .w{display:block;font-size:12px;font-weight:600;color:var(--muted)}.b time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:6px}
+.b.now{outline:3px solid var(--accent);outline-offset:1px}
+.ev{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;font-size:13px;color:var(--muted);padding:4px 4px;border-left:3px solid var(--line-soft);margin:6px 0 6px 6px}
+.ev .i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--ok-bg);color:var(--go)}
+.ev.warn .i{background:var(--warn-bg);color:var(--warn-text)}.ev time{font-variant-numeric:tabular-nums}
+.gap{margin:10px 0;padding:10px 12px;border:1px dashed var(--warn-line);background:var(--warn-bg);color:var(--warn-text);border-radius:10px;font-size:14px}
+.foot{padding:10px 16px;border-top:1px solid var(--line-soft);background:var(--card);font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.foot a{color:var(--stop);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.consent{padding:20px 16px;flex:1}.consent h3{font-size:24px;font-weight:600;margin:8px 0}
+.consent ul{padding-left:20px;font-size:16px}.consent li{margin:6px 0}
+.cb{display:block;width:100%;height:64px;border-radius:10px;font:600 17px var(--font);border:1px solid var(--line-soft);background:#fff;margin-top:12px}
+.cb.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+</style></head><body>
+<h1>Technician: Conversation sheet (replay of a previous conversation)</h1>
+<p class="note">Mockup of intent for docs/recordings.md section 5.6. Same shell and tokens as technician.html. Not wired to the app. Times are minutes and seconds from the start of the conversation. Three states: playing, first-use consent, and a stretch that was not recorded plus a deleted recording.</p>
+<div class="row">
+
+<div><div class="phone">
+<div class="hdr"><span class="mark"></span><b>FieldSure</b><div class="ctr">Sunrise Hospital · VRF-02</div><span class="av">R</span></div>
+<div class="sheet-h"><span class="back" aria-label="Back">‹</span><div><h3>Conversation</h3><div class="s">Today 14:02 · 2:38 long</div></div></div>
+<div class="player">
+<div class="bar" role="slider" aria-label="Position" aria-valuenow="60" aria-valuemin="0" aria-valuemax="158"><div class="f"></div><i class="k" style="left:5%"></i><i class="k" style="left:18%"></i><i class="k" style="left:33%"></i><i class="k" style="left:52%"></i><i class="k" style="left:70%"></i><i class="k" style="left:88%"></i><span class="h"></span></div>
+<div class="tm"><span>1:00</span><span>2:38</span></div>
+<div class="ctl"><button aria-label="Back 10 seconds">⟲ 10</button><button class="play" aria-label="Pause">❚❚</button><button class="sp" aria-label="Speed 1 times">1×</button></div>
+<div class="tm" style="margin-top:8px;justify-content:center;gap:8px"><span>Speed:</span><b>0.75</b><b style="color:var(--accent)">1</b><b>1.25</b><b>1.5</b></div>
+</div>
+<div class="list">
+<div class="b u"><span class="w">You<time>0:02</time></span>do pressure sensor badlo, gas 2 kilo</div>
+<div class="ev"><span class="i">✓</span><span>Part found: Pressure transducer PT-01</span><time>0:03</time></div>
+<div class="ev warn"><span class="i">!</span><span>Replaced recently, needs a manager</span><time>0:04</time></div>
+<div class="ev"><span class="i">✓</span><span>Sent to Priya</span><time>0:06</time></div>
+<div class="b a now"><span class="w">Agent<time>0:58</time></span>Priya approved. Pressure transducer 1 piece, R410A 2 kg from van. Total ₹6,400. Say haan confirm.</div>
+<div class="b u"><span class="w">You<time>1:11</time></span>haan confirm</div>
+</div>
+<div class="foot"><span>Deleted on 4 Jan · only you can listen</span><a>Delete</a></div>
+</div><p class="cap">Playing: the highlighted turn follows the sound, tap any row to jump there</p></div>
+
+<div><div class="phone">
+<div class="hdr"><span class="mark"></span><b>FieldSure</b><div class="ctr">Sunrise Hospital · VRF-02</div><span class="av">R</span></div>
+<div class="sheet-h"><span class="back">‹</span><div><h3>Recordings</h3><div class="s">One-time choice</div></div></div>
+<div class="consent">
+<h3>Record your conversations?</h3>
+<p style="font-size:16px;margin:0 0 8px">FieldSure can record your talk with the agent so you can listen to it later.</p>
+<ul><li>Only you can listen. Your manager cannot.</li><li>Deleted after 30 days, or sooner if you delete them.</li><li>Other people may be heard if they speak near you.</li><li>You can turn this off any time and keep using FieldSure.</li></ul>
+<button class="cb p">Allow recordings</button><button class="cb">Not now</button>
+<p class="note" style="margin-top:14px">Questions or complaints: privacy contact name and email (owner to supply). Wording is a draft and needs counsel and native review.</p>
+</div>
+</div><p class="cap">First use: a clear choice, refusing still works, text for the agent's spoken line is fixed</p></div>
+
+<div><div class="phone">
+<div class="hdr"><span class="mark"></span><b>FieldSure</b><div class="ctr">Sunrise Hospital · VRF-02</div><span class="av">R</span></div>
+<div class="sheet-h"><span class="back">‹</span><div><h3>Conversation</h3><div class="s">Yesterday 16:40 · 3:10 long</div></div></div>
+<div class="player">
+<div class="bar"><div class="f" style="width:20%"></div><span class="g" style="left:42%;width:16%"></span><span class="h" style="left:20%"></span></div>
+<div class="tm"><span>0:38</span><span>3:10</span></div>
+<div class="ctl"><button>⟲ 10</button><button class="play">▶</button><button class="sp">1×</button></div>
+</div>
+<div class="list">
+<div class="b u"><span class="w">You<time>0:05</time></span>gas 3 kilo chahiye</div>
+<div class="gap">Not recorded 1:19 to 1:49. The recording service was not available. The words and steps are saved below.</div>
+<div class="b a"><span class="w">Agent<time>1:21</time></span>Gas ke liye limit se zyada hai. Manager ko bhejna hai.</div>
+<div class="ev warn"><span class="i">!</span><span>More than your limit of ₹3,000</span><time>1:22</time></div>
+<div class="empty" style="padding:12px">The audio of the conversation before this one was deleted by you on 2 Dec. Its words are kept until 4 Jan.</div>
+</div>
+<div class="foot"><span>Deleted on 3 Jan</span><a>Delete</a></div>
+</div><p class="cap">A gap is shown, not hidden. A deleted recording says so in plain words</p></div>
+
+</div></body></html>
