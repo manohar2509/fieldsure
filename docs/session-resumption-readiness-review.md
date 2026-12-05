@@ -2,6 +2,8 @@
 
 Review date: 6 Dec 2026. Analysis only. Source: local branch based on main `8a20ef2`, ADK 2.15.1 and google-genai 2.34.0. No application change, test execution, deployment or live connection in this review.
 
+Subsequent implementation progress and actual test evidence are recorded separately in [session-registry-implementation.md](session-registry-implementation.md); the source observations below describe the review baseline.
+
 ## Decision and limits
 
 Retain one logical conversation for each job, technician and conversation generation. Renew application safety authority independently. Prefer ADK-managed provider resumption when eligible; support bounded reconstruction when it fails. Postgres remains business authority.

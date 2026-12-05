@@ -1,6 +1,6 @@
 # Persistent job conversations: first implementation stage
 
-6 Dec 2026. Branch `codex/session-state-analysis`, reconciled with origin/main `1d65532`.
+6 Dec 2026. Branch `codex/session-state-analysis`, initially reconciled with origin/main `1d65532`, then with `8b20ca5` after the technician-screen changes landed. Registry/readiness code commit: `9865b97`.
 
 ## Delivered foundation
 
@@ -58,3 +58,4 @@ No live Gemini sessions are needed for this foundation. Provider continuity and 
 - Web: 702 tests, lint and production build pass after adding ready/retry handling. An earlier full run hit an unrelated asynchronous manager phone badge assertion; the unchanged test passed in the rerun. One additional startup-timeout regression test was then added.
 - Actual provider readiness/control-event behavior is tested with real ADK Event objects and fake runners, not live Gemini. No provider connection, staging migration, deployment or paid session used. Real-browser/microphone testing and cross-invocation handle recovery remain pending.
 - Final refinements: 50 socket/resume/registry/M2-port tests passed on real Postgres; 53 browser voice/retry tests and TypeScript passed; the final registry-refusal addition and API parity passed in a 25-test socket/API run. Ruff/mypy and web lint are clean. These focused reruns cover the changes made after the full suites.
+- After reconciling main `8b20ca5`, repeated full checks passed: 1,544 tests without a database, 375 real-Postgres tests, 726 web tests, Ruff/mypy, web lint/typecheck and production build. Existing warnings remain, including the web bundle size advisory. No live acceptance is implied by these offline checks.
