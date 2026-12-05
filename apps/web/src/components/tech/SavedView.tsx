@@ -4,7 +4,7 @@ import type { DraftModel } from "../../core/draftModel";
 import type { SourceKind } from "../../core/techStage";
 import { Icon } from "../ui/Icon";
 import { ActionBar } from "./ActionBar";
-import { sourceText } from "./Basket";
+import { Basket } from "./Basket";
 
 type StepTone = "done" | "run" | "late";
 
@@ -94,28 +94,15 @@ export function SavedView({
           <Icon name="check" size={28} />
         </p>
         <h2>{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
-        <ul className="plain-list">
-          {draft.lines.map((line) => {
-            const from = line.warehouseId ? sourceText(copy, kinds[line.warehouseId]) : "";
-            return (
-              <li key={line.partId}>
-                <strong>{line.name}</strong>
-                {`: ${line.qtyText}`}
-                {from && !cancel ? ` · ${from}` : ""}
-              </li>
-            );
-          })}
-        </ul>
+        <Basket draft={draft} kinds={kinds} copy={copy} />
         {cancel ? (
           <>
-            <p>{copy.cancelLine(draft.totalShort)}</p>
             {stays.map((name) => (
               <p key={name}>{copy.partStays(name)}</p>
             ))}
           </>
         ) : (
           <>
-            <p>{copy.customerTotal(draft.totalShort)}</p>
             <p className="muted">{copy.repairNotDone}</p>
             <p className="muted">{copy.sayCancel}</p>
           </>

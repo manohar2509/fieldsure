@@ -78,6 +78,8 @@ export interface DraftModel {
   voidedApproval: boolean;
   // The newest approval decision, "approved" or "rejected", or null when there is none.
   lastDecision: string | null;
+  // The manager's note on a "no" to this version, or null (CR28).
+  rejectionNote: string | null;
   notes: string;
   allowedTools: string[];
 }
@@ -145,6 +147,10 @@ export function toDraftModel(view: DraftView): DraftModel {
     })),
     voidedApproval: view.approvals.some((a) => a.decision === "approved" && a.superseded),
     lastDecision: newestDecision(view.approvals),
+    rejectionNote:
+      view.approvals.find(
+        (a) => a.decision === "rejected" && !a.superseded && a.version === view.version && a.note,
+      )?.note ?? null,
     notes: view.notes,
     allowedTools: view.allowed_tools,
   };

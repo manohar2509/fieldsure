@@ -1,7 +1,9 @@
 import type { Copy } from "../../core/copy";
 import type { DraftModel } from "../../core/draftModel";
 import { techReason } from "../../core/reasons";
+import type { SourceKind } from "../../core/techStage";
 import { Icon } from "../ui/Icon";
+import { Basket } from "./Basket";
 
 const LONG_WAIT_S = 120;
 
@@ -11,11 +13,13 @@ const LONG_WAIT_S = 120;
 export function WaitingView({
   draft,
   copy,
+  kinds = {},
   seconds,
   onOtherJob,
 }: {
   draft: DraftModel;
   copy: Copy;
+  kinds?: Record<string, SourceKind>;
   seconds: number;
   onOtherJob?(): void;
 }) {
@@ -44,13 +48,19 @@ export function WaitingView({
         {elapsedText}
       </p>
       {why.length > 0 && (
-        <ul className="reasons">
-          {why.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <div className="attn waiting-why">
+          <h3>
+            <Icon name="alert" size={18} />
+            {copy.approvalBecause}
+          </h3>
+          <ul>
+            {why.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
       )}
-      <p className="money">{copy.total(draft.totalShort)}</p>
+      <Basket draft={draft} kinds={kinds} copy={copy} announce={false} />
       {seconds >= LONG_WAIT_S && (
         <p className="notice notice-warn">
           <strong>{copy.waitingLong}</strong>

@@ -1005,9 +1005,11 @@ button.job-card:hover:not(:disabled) {
   border-bottom: 0;
 }
 
-.order-line .chip {
-  grid-column: 2 / -1;
-  justify-self: start;
+.order-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
 }
 
 .order-mark {
@@ -1126,9 +1128,9 @@ button.job-card:hover:not(:disabled) {
   text-decoration-style: dotted;
 }
 
-.order-qty .to {
-  padding: 0 var(--s-1);
-  color: var(--muted);
+.order-qty s {
+  display: block;
+  font-size: var(--fs-sm);
 }
 
 .change-strip {
@@ -1304,4 +1306,78 @@ button.job-card:hover:not(:disabled) {
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   letter-spacing: 0.02em;
+}
+
+/* ---- Waiting, read-back, saved: the same card and the same colours ---- */
+.tech-scroll.waiting,
+.tech-scroll.saved {
+  justify-items: stretch;
+  text-align: left;
+}
+
+.tech-scroll.waiting > .waiting-icon,
+.tech-scroll.saved > .tick {
+  justify-self: center;
+}
+
+.tech-scroll.waiting > .needs-human,
+.tech-scroll.waiting > .timer,
+.tech-scroll.saved > h2 {
+  text-align: center;
+}
+
+.needs-human {
+  align-items: center;
+}
+
+.app-shell-phone button.outlined {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+
+.app-shell-phone button.outlined.stop {
+  border-color: var(--stop);
+  color: var(--stop);
+}
+
+.phrase {
+  border-width: 2px;
+  border-color: var(--line-strong);
+  border-radius: 0.875rem;
+}
+
+.phrase.lit {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.ring-fill {
+  stroke: var(--accent);
+}
+
+.ring.low .ring-fill {
+  stroke: var(--stop);
+}
+
+.attn .reasons li {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+.tech-scroll.waiting > .attn,
+.tech-scroll.waiting > .order-wrap,
+.tech-scroll.waiting > .banner,
+.tech-scroll.waiting > .notice {
+  justify-self: stretch;
+  text-align: left;
+}
+
+.manager-note {
+  margin: 0;
+  padding-left: var(--s-3);
+  border-left: 3px solid currentcolor;
+  font-size: var(--fs-md);
+  font-style: normal;
+  overflow-wrap: anywhere;
 }

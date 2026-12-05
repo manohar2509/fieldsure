@@ -115,7 +115,8 @@ CREATE TABLE approvals (
   manager_id text NOT NULL REFERENCES users(id),
   decision text NOT NULL CHECK (decision IN ('approved','rejected')),
   superseded boolean NOT NULL DEFAULT false,
-  decided_at timestamptz NOT NULL DEFAULT now()
+  decided_at timestamptz NOT NULL DEFAULT now(),
+  note text
 );
 
 CREATE TABLE confirmations (

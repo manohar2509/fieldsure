@@ -18,7 +18,7 @@ from services.core.domain.results import (
 )
 from services.core.domain.state.gate import allowed_tools
 from services.core.domain.state.phase import Phase
-from services.core.domain.vocab import READ_ALL_ROLES
+from services.core.domain.vocab import READ_ALL_ROLES, Role
 from services.core.workflows import validation
 
 
@@ -58,6 +58,10 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     return jobs
 
 
+# Ops never receives a manager's note (CR26, CR28).
+NOTE_READERS = {Role.TECHNICIAN.value, Role.MANAGER.value}
+
+
 def _not_found() -> ToolError:
     # Same answer for "no such draft" and "not yours", so ids cannot be probed.
     return ToolError(code=ErrorCode.NOT_ASSIGNED, message="No such draft for you")
@@ -75,6 +79,7 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
         return _not_found()
     phase = store.phase_of(conn, draft)
     a = approvals.c
+    sees_note = user is not None and user.role in NOTE_READERS
     approval_views = [
         ApprovalView(
             version=r.version,
@@ -83,10 +88,12 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
             superseded=r.superseded,
             manager_id=r.manager_id,
             decided_at=r.decided_at.isoformat(),
+            note=r.note if sees_note else None,
         )
         for r in conn.execute(
             select(
-                a.version, a.canonical_hash, a.decision, a.superseded, a.manager_id, a.decided_at
+                a.version, a.canonical_hash, a.decision, a.superseded, a.manager_id, a.decided_at,
+                a.note,
             )
             .where(a.draft_id == draft.id)
             .order_by(a.decided_at, a.id)

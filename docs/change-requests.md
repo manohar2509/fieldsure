@@ -477,14 +477,14 @@ Found by the dashboards UI work. After `make reset-demo` (which now loads the da
 Found by the technician screen review (`docs/ux/mockups/technician-v3.html`, screen 14). The manager screen has an optional note field and sends `note` with the decision, but the note is only written to the audit log and to the `approval.decided` event. It is not stored on the approval row and `GET /v1/drafts/{id}` does not return it, so after a reload the technician sees "the manager said no" with no reason. Only the voice agent hears it, once, from the event.
 
 **What:**
-1. `approvals` gets a nullable `note text` column (migration `0008`, mirrored in `schema.sql`). The decision call stores the trimmed note, at most 280 characters, or null.
+1. `approvals` gets a nullable `note text` column (migration `0008`, mirrored in `schema.sql`). The decision call stores the trimmed note, at most 200 characters, the cap the request already enforces, or null.
 2. The draft view's `approvals[]` entries gain `note: string | null`.
 3. Who sees it: the technician who owns the work order and managers who may see the draft. Ops never receives it, as in change request 26. The route leaves the field null for Ops.
 4. No change to how a decision is made, to hashes or to versions. The note stays outside the canonical hash.
 
 **Why:** a technician who is told no needs to know what to change. Today that depends on the agent saying it aloud once.
 
-**Tests:** a rejection with a note shows it to the technician and the manager after a reload; Ops gets null for the same draft; a decision without a note gives null; a note over 280 characters is cut.
+**Tests:** a rejection with a note shows it to the technician and the manager after a reload; Ops gets null for the same draft; a decision without a note gives null; a note over 200 characters is refused by the request check as today.
 
 **Web:** the rejected card (screen 14) shows the note when present and "Priya said no" alone when not.
 

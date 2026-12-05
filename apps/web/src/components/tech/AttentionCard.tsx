@@ -5,11 +5,10 @@ import type { SourceKind } from "../../core/techStage";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
 import { ApprovalNote } from "./ApprovalNote";
-import { sourceText } from "./Basket";
+import { sourceLabel } from "./Basket";
 
 function choiceLabel(copy: Copy, kinds: Record<string, SourceKind>, id: string): string {
-  const kind = id === "PROCUREMENT" ? "procurement" : kinds[id];
-  return kind ? sourceText(copy, kind) : id;
+  return sourceLabel(copy, kinds, id) || id;
 }
 
 // What stops the order or what it needs next, from the server's findings. A blocked order lists

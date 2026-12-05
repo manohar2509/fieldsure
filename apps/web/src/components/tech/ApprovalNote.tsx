@@ -22,7 +22,7 @@ export function ApprovalNote({ draft, copy }: { draft: DraftModel; copy: Copy })
         <Icon name="alert" size={18} />
         {copy.approvalBecause}
       </h3>
-      <ul className="reasons">
+      <ul>
         {need.reasons.map((line) => (
           <li key={line}>{line}</li>
         ))}

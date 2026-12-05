@@ -124,6 +124,7 @@ class ApprovalView(Model):
     superseded: bool
     manager_id: str
     decided_at: str
+    note: str | None = None  # the manager's words; never shown to Ops (CR28)
 
 
 class DraftLineView(DraftLine):

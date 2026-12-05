@@ -179,7 +179,7 @@ approvals = _table("approvals", _uuid("id", primary_key=True, server_default=_UU
                    _text("canonical_hash", nullable=False), _text("manager_id", nullable=False),
                    _text("decision", nullable=False),
                    _bool("superseded", nullable=False, server_default=sa.false()),
-                   _ts("decided_at", nullable=False, server_default=_NOW))
+                   _ts("decided_at", nullable=False, server_default=_NOW), _text("note"))
 
 confirmations = _table(
     "confirmations", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),

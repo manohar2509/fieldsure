@@ -85,8 +85,15 @@ function markOf(status: LineStatus, change: "added" | "changed" | undefined) {
   return change ?? "ok";
 }
 
-function sourceLabel(copy: Copy, kinds: Record<string, SourceKind>, id: string | null): string {
-  return id ? sourceText(copy, kinds[id]) : "";
+// The place a line is drawn from, in words. The procurement pseudo-warehouse is not in the job's
+// stock lines, so it is named here.
+export function sourceLabel(
+  copy: Copy,
+  kinds: Record<string, SourceKind>,
+  id: string | null,
+): string {
+  if (!id) return "";
+  return sourceText(copy, id === "PROCUREMENT" ? "procurement" : kinds[id]);
 }
 
 // What is on the order, in plain words: a mark, the name, who pays, where from, the quantity. No
@@ -96,10 +103,13 @@ export function Basket({
   draft,
   kinds,
   copy,
+  announce = true,
 }: {
   draft: DraftModel;
   kinds: Record<string, SourceKind>;
   copy: Copy;
+  /** False on screens that must have no live region (the waiting screen's seconds). */
+  announce?: boolean;
 }) {
   const cancel = draft.kind === "cancel";
   const { diff, message, version, previousTotal } = useLineChanges(draft, copy);
@@ -154,7 +164,7 @@ export function Basket({
               ? copy.job.stockLine
               : [
                   status.reason === "repeat" ? copy.job.repeatLine : null,
-                  moneyText(copy, line, cancel),
+                  cancel && draft.lines.length === 1 ? null : moneyText(copy, line, cancel),
                   source || null,
                 ]
                   .filter(Boolean)
@@ -169,7 +179,14 @@ export function Basket({
                 <Icon name={MARK_ICON[mark]} size={16} />
               </span>
               <span className="order-body">
-                <strong className={change === "added" ? "u" : undefined}>{line.name}</strong>
+                <span className="order-name">
+                  <strong className={change === "added" ? "u" : undefined}>{line.name}</strong>
+                  {change && (
+                    <Chip tone="info">
+                      {change === "added" ? copy.job.addedTag : copy.job.changedTag}
+                    </Chip>
+                  )}
+                </span>
                 <small className={status.reason === "stock" ? "bad" : undefined}>
                   {detail}
                   {oldSource && (
@@ -184,20 +201,12 @@ export function Basket({
                 {old && old.qty !== line.qty ? (
                   <>
                     <s>{old.qtyText}</s>
-                    <span className="to" aria-hidden="true">
-                      →
-                    </span>
                     <span className="ud">{line.qtyText}</span>
                   </>
                 ) : (
                   line.qtyText
                 )}
               </span>
-              {change && (
-                <Chip tone="info">
-                  {change === "added" ? copy.job.addedTag : copy.job.changedTag}
-                </Chip>
-              )}
             </li>
           );
         })}
@@ -207,10 +216,12 @@ export function Basket({
               <Icon name="close" size={16} />
             </span>
             <span className="order-body">
-              <strong>{line.name}</strong>
+              <span className="order-name">
+                <strong>{line.name}</strong>
+                <Chip>{copy.job.removedTag}</Chip>
+              </span>
             </span>
             <span className="order-qty">{line.qtyText}</span>
-            <Chip>{copy.job.removedTag}</Chip>
           </li>
         ))}
       </ul>
@@ -224,9 +235,11 @@ export function Basket({
         </span>
       </p>
       {diff.removed.length > 0 && <p className="muted">{copy.job.removedHint}</p>}
-      <p className="visually-hidden" role="status">
-        {message}
-      </p>
+      {announce && (
+        <p className="visually-hidden" role="status">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

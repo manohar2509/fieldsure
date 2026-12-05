@@ -4,6 +4,7 @@ import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { ActionBar } from "../components/tech/ActionBar";
+import { Icon } from "../components/ui/Icon";
 import { AttentionCard } from "../components/tech/AttentionCard";
 import { Basket } from "../components/tech/Basket";
 import { StageSteps } from "../components/tech/StageSteps";
@@ -450,6 +451,7 @@ function JobScreen({
           <WaitingView
             draft={model}
             copy={copy}
+            kinds={kinds}
             seconds={waitingSeconds}
             onOtherJob={voice.active ? onBack : undefined}
           />
@@ -479,20 +481,23 @@ function JobScreen({
         <>
           <div className="tech-scroll">
             {rejected && (
-              <div className="banner banner-stop" role="status">
-                <strong>
-                  <span aria-hidden="true">✕ </span>
+              <div className="attn attn-stop" role="status">
+                <h3>
+                  <Icon name="close" size={18} />
                   {copy.managerNo}
-                </strong>
+                </h3>
+                {model?.rejectionNote && (
+                  <blockquote className="manager-note">{model.rejectionNote}</blockquote>
+                )}
                 <p>{copy.managerNoNext}</p>
               </div>
             )}
             {model?.voidedApproval && stage === "basket" && (
-              <div className="banner" role="status">
-                <strong>
-                  <span aria-hidden="true">⚠ </span>
+              <div className="attn" role="status">
+                <h3>
+                  <Icon name="alert" size={18} />
                   {copy.approvalChanged}
-                </strong>
+                </h3>
                 <p>{copy.approvalVoid}</p>
               </div>
             )}

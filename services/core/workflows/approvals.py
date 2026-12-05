@@ -12,6 +12,8 @@ from services.core.domain.vocab import DraftStatus, Role
 from services.core.workflows import validation
 from services.core.workflows.jobs import not_assigned
 
+NOTE_MAX = 200  # a manager's note, as long as the request allows (CR28)
+
 
 def decision_row(conn, draft):
     a = approvals.c
@@ -173,6 +175,7 @@ def decide(conn, actor_id, draft_id, request):
                 canonical_hash=request.hash,
                 manager_id=actor_id,
                 decision=request.decision,
+                note=(request.note or "").strip()[:NOTE_MAX] or None,
             )
         )
         detail = {

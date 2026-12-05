@@ -299,6 +299,27 @@ describe("Tech job states", () => {
     expect(screen.getByText(/Change the order by voice/)).toBeInTheDocument();
   });
 
+  it("shows the manager's note with the no, and nothing extra without one", async () => {
+    const withNote = draft({
+      approvals: [
+        {
+          version: 2,
+          canonical_hash: "a",
+          decision: "rejected",
+          superseded: false,
+          manager_id: "M-03",
+          decided_at: "2026-12-03T10:00:00Z",
+          note: "Use the covered part first",
+        },
+      ],
+    });
+    const fake = fakes({ draft: withNote });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    expect(await screen.findByText("Use the covered part first")).toBeInTheDocument();
+    expect(screen.getByText("The manager said no")).toBeInTheDocument();
+  });
+
   it("shows the decision screen with the confirm button inside the pinned bar", async () => {
     const fake = fakes({ draft: reading("armed") });
     renderWith(fake, <Tech />);
