@@ -1008,6 +1008,10 @@ disabled delivery path block an actual ERPNext sync claim.
 
 ## End-to-end gap fixes on main (5 Dec 2026)
 
+This is the current implementation and deployment status; earlier rehearsal defect lists in this
+runbook describe the state at the time of those runs. O2 is fixed in code and deployed, but still
+needs live Gemini verification.
+
 - O2 adds a one-time reducer instruction after a cancellation tool turn ends without a confirmation
   window. It asks the model to call `prepare_confirmation` at the returned current version only if
   the proposal succeeded; failures and clarifications still go through their normal replies.

@@ -70,8 +70,9 @@ Owner decisions:
 Known issues and gaps:
 - The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced; the flow audit (`docs/transaction-flow.md`) made the phase visible and the resume state explicit, but it has had no live Gemini run. If it recurs, send the work order id and time (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
 - M2 live gate is open: a real Gemini audio run of the full flow, native Telugu wording review, speaker and plant-room noise measurements, live ERPNext acceptance. Measured on 4 Dec 2026: the adapter script (`python -m erp.live_gate`) passed authorise, duplicate, lost reply, partial cancel, direct-edit refusal and cleanup on a local v15 site and on the Frappe Cloud site (ERPNext 16.60, now the declared target). Through FieldSure itself (real worker, direct outbox): on the local v15 site authorise PENDING, outage, SYNCED once; on the live site authorise and a partial cancel went SYNCED in order after the worker could not reach the ERP (outage simulated by an unreachable URL), and all test records were removed. Not run: a real outage of the live ERP, staging on a real ERP. The M3 doc now says v16 for the live site; `fieldsure_last_event_id` is deliberately not unique (runbook, Preflight). Details and open points: runbook section "Live ERP acceptance gate". Physical-phone acceptance and native-script catalogues or more languages are also open.
-- Change request 8 (live stock refresh) is implemented in the pending end-to-end gap fix set;
-  it is not deployed or live-verified yet.
+- Change request 8 (live stock refresh) is implemented and deployed on staging. The job-context
+  smoke exercised the protected Core-to-Worker refresh with fake ERP data; live ERPNext behavior
+  and voice acceptance remain open (see the deployment record below).
 - Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered.
 - Release 2 UX items (T-13 to T-15, T-18, M-3) need one protocol change request first.
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and the M6 submission.
