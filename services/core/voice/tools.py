@@ -59,17 +59,21 @@ def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
                               quantities: dict[str, int]) -> str | None:
     """Compare a quantity the model passes with what the technician just said.
 
-    Only a clear conflict stops the call: the phrase holds one quantity with a unit, exactly one
-    patched part is counted in that unit, and the numbers differ. A phrase with no quantity, or
-    with a unit that matches no patched part ("ek sensor aur 3 kilo gas" while patching the sensor),
-    is left to the read-back and the technician's confirmation. Returns the text for CLARIFY.
+    Captured speech must contain a clear weight for gas. A yes to its type cannot supply one.
+    Otherwise stop a clear mismatch when exactly one patched part uses the spoken unit. Counts
+    without a number and calls without captured speech still rely on read-back confirmation.
+    Returns the text for CLARIFY.
     """
     if not quantities or not rt.last_utterance.strip():
         return None
     parsed = parse_quantity(rt.last_utterance)
+    parts = store.load_parts(conn)
+    weighed = [pid for pid in quantities if pid in parts and parts[pid].unit == "g"]
+    if weighed and (not isinstance(parsed, Quantity) or parsed.unit != "g"):
+        return ("No clear weight was spoken for " + ", ".join(weighed)
+                + ". Ask how many kilos or grams. A yes to the gas type is not a quantity.")
     if not isinstance(parsed, Quantity):
         return None
-    parts = store.load_parts(conn)
     same_unit = {pid: qty for pid, qty in quantities.items()
                  if pid in parts and parts[pid].unit == parsed.unit}
     if len(same_unit) != 1:
@@ -233,11 +237,19 @@ def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> di
     view = views.draft_view(conn, actor_id, draft_id)
     if isinstance(view, ToolError):
         return None
-    return {
+    result = {
         "draft_id": view.draft_id, "kind": view.kind, "status": view.status,
         "phase": view.phase, "version": view.version, "notes": view.notes,
         "lines": [{"name": ln.name, "qty": ln.qty, "unit": ln.unit} for ln in view.lines],
     }
+    blocks = [f.model_dump(mode="json") for f in view.findings if f.severity == "block"]
+    if blocks:
+        result["findings"] = blocks
+        account = auth.get_user_account(conn, actor_id)
+        note = spoken_notes.say_aloud(blocks, {}, account["language"] if account else None)
+        if note:
+            result["say_aloud"] = note
+    return result
 
 
 def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
@@ -414,7 +426,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
     def validate_reply(version: int) -> dict[str, Any]:
         reply = execute(ValidateDraft, "validate_draft", version)
-        if reply.get("ok") and reply.get("findings"):
+        if reply.get("findings"):
             with rt.begin() as conn:
                 account = auth.get_user_account(conn, rt.actor_id)
                 names = {pid: part.name for pid, part in store.load_parts(conn).items()}
@@ -458,8 +470,18 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
     async def request_approval(expected_version: int) -> dict[str, Any]:
         """Ask a manager to review this draft version."""
-        return await asyncio.to_thread(execute, RequestApproval, "request_approval",
-                                       expected_version)
+        def run() -> dict[str, Any]:
+            reply = execute(RequestApproval, "request_approval", expected_version)
+            reply["approval_requested"] = (reply.get("ok") is True
+                                           and reply.get("phase") == Phase.AWAITING_APPROVAL.value)
+            if reply.get("code") == ErrorCode.CLIENT_CAP_EXCEEDED.value:
+                with rt.begin() as conn:
+                    account = auth.get_user_account(conn, rt.actor_id)
+                reply["say_aloud"] = spoken_notes.client_cap_block(
+                    account["language"] if account else None)
+            return reply
+
+        return await asyncio.to_thread(run)
 
     async def prepare_confirmation(expected_version: int) -> dict[str, Any]:
         """Get the server read-back. Speak readback_text exactly, then wait."""

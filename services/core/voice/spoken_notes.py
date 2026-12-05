@@ -18,6 +18,15 @@ _R06_MESSAGE = re.compile(r"^(?P<part>\S+) was replaced on \S+, (?P<days>\d+) da
 MAX_REPEAT_SENTENCES = 2
 
 
+def client_cap_block(language: str | None) -> str:
+    """A manager cannot override the client's preapproved spending limit (R09)."""
+    return {
+        "hi-en": "Client ki limit se upar hai. Request nahi gayi. Quantity badalni hai?",
+        "te-en": "Client limit daatindi. Request pampaledu. Quantity marchala?",
+    }.get(language or "en",
+          "The client limit blocks this order. No request was sent. Change the quantity?")
+
+
 def _ago(language: str, days: int) -> str:
     if language == "hi-en":
         return "aaj" if days == 0 else f"{days} din pehle"
@@ -51,6 +60,12 @@ def say_aloud(findings: Iterable[Mapping[str, Any]], part_names: Mapping[str, st
     falls back to English, as the read-back does.
     """
     lang = language if language in ("hi-en", "te-en") else "en"
+    findings = list(findings)
+    if any(f.get("severity") == "block" for f in findings):
+        if any(f.get("code") == "CLIENT_CAP_EXCEEDED" for f in findings):
+            return client_cap_block(lang)
+        # A warning must never announce manager approval while a harder rule blocks progress.
+        return None
     days_by_part: dict[str, int] = {}
     authority = False
     for finding in findings:

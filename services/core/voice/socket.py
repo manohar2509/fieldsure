@@ -121,6 +121,11 @@ def _state_opening(
         "not ask to confirm, until the technician asks to go on. "
     )
     prefix = "[system] Reconnected. " if reason != "connect" else "[system] "
+    if phase == "DRAFTING" and draft.get("say_aloud"):
+        return (prefix + f'Say this first, word for word: "{draft["say_aloud"]}" '
+                + "This draft is blocked, not waiting for a manager. Ignore older claims that "
+                "approval was sent. Do not change quantities without the technician's answer. "
+                + wait)
     if wo_status == "completed":
         return (
             prefix + "This work order is ALREADY COMPLETED. State that it is completed in "

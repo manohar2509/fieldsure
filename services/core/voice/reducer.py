@@ -522,6 +522,15 @@ def _on_tool_finished(r: _Run, e: m.ToolCallFinished) -> None:
     r.set(tool_calls=r.s.tool_calls - {e.call_id}, tool_since_complete=True)
     if e.phase is not None and not r.s.committing:
         _on_phase(r, m.PhaseObserved(e.phase, e.at))
+    if e.name == "request_approval" and e.error_code == ErrorCode.CLIENT_CAP_EXCEEDED.value:
+        r.queue_injection(
+            "[system] The server REFUSED the approval request. No request was sent. "
+            "The client spending limit blocks this draft; a manager cannot override it. "
+            "Correct any earlier claim of sending or waiting for approval. "
+            + (f'Say exactly: "{e.say_aloud}" ' if e.say_aloud else
+               "Tell the technician to revise the quantity or check with the office. ")
+            + "Wait for their answer. Do not retry approval or change the draft yourself.",
+            f"approval-refused:{e.call_id}")
 
 
 def _on_go_away(r: _Run, e: m.GoAway) -> None:

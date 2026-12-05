@@ -70,6 +70,9 @@ class ToolCallFinished:
     call_id: str
     phase: str | None = None  # the phase the tool reply reported, mirrored by the reducer
     at: float = 0.0
+    name: str = ""
+    error_code: str | None = None
+    say_aloud: str | None = None
 
 
 @dataclass(frozen=True)

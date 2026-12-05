@@ -42,6 +42,53 @@ async def first_draft(tools) -> dict:
         add=[LineIn(part_id="RF-410A", qty=3000), LineIn(part_id="PT-01", qty=1)])
 
 
+@pytest.mark.asyncio
+async def test_ravi_client_cap_refusal_and_valid_revision_reach_the_correct_manager(conn, rt, tools):
+    import json
+
+    from services.core.db.repo import auth
+    from services.core.voice.socket import resume_summary
+    from services.core.workflows import status, views
+
+    auth.update_my_preferences(conn, "T-17", language="te-en")
+    rt.last_utterance = "five kilo gas"
+    patched = await tools["apply_draft_patch"](0, add=[
+        LineIn(part_id="EV-01", qty=1, warehouse_id="PROCUREMENT"),
+        LineIn(part_id="RF-410A", qty=5000, warehouse_id="V-17")])
+    assert patched["ok"] and "Request pampaledu" in patched["say_aloud"]
+    checked = await tools["validate_draft"](patched["version"])
+    assert not checked["ok"] and checked["needs_manager"]
+    assert "Request pampaledu" in checked["say_aloud"]
+    refused = await tools["request_approval"](patched["version"])
+    assert refused["code"] == "CLIENT_CAP_EXCEEDED" and not refused["approval_requested"]
+    assert refused["phase"] == "DRAFTING" and "Request pampaledu" in refused["say_aloud"]
+    draft = store.current_draft(conn, "WO-4412")
+    assert views.draft_view(conn, "T-17", draft.id).approvals == []
+    assert not status.pending(conn, "M-03").items
+    context = await tools["get_job_context"]()
+    assert "Request pampaledu" in context["draft"]["say_aloud"]
+    summary = resume_summary(json.dumps(context), "renew", "te-en")
+    assert "Request pampaledu" in summary and "Ignore older claims" in summary
+
+    rt.last_utterance = "two kilo gas"
+    revised = await tools["apply_draft_patch"](patched["version"], set_qty={"RF-410A": 2000})
+    accepted = await tools["request_approval"](revised["version"])
+    assert accepted["ok"] and accepted["approval_requested"]
+    assert accepted["phase"] == "AWAITING_APPROVAL"
+    queue = status.pending(conn, "M-03")
+    assert len(queue.items) == 1 and queue.items[0].version == revised["version"]
+    assert queue.items[0].work_order_id == "WO-4412"
+
+
+@pytest.mark.asyncio
+async def test_yes_to_gas_type_does_not_create_a_draft(conn, rt, tools):
+    rt.last_utterance = "అవును."
+    reply = await tools["apply_draft_patch"](0, add=[
+        LineIn(part_id="RF-410A", qty=5000, warehouse_id="V-17")])
+    assert reply["code"] == "CLARIFY" and reply["phase"] == "IDLE"
+    assert store.current_draft(conn, "WO-4412") is None
+
+
 # ---- the guard callback ------------------------------------------------------------------
 
 @pytest.mark.asyncio

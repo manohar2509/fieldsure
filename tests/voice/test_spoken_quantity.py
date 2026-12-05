@@ -41,6 +41,12 @@ def test_a_quantity_that_disagrees_with_the_speech_asks_for_clarification(rt, ph
     assert message is not None and "RF-410A" in message
 
 
+@pytest.mark.parametrize("phrase", ["Avunu.", "అవును.", "R410A gas kavali", "yes", "one valve"])
+def test_gas_type_confirmation_cannot_supply_an_invented_weight(rt, phrase):
+    rt.last_utterance = phrase
+    assert "Ask how many kilos" in _spoken_quantity_conflict(rt, None, {"RF-410A": 5000})
+
+
 # ---- magnitude check (change request 23, item 1) ----
 
 from services.core.voice.tools import _magnitude_conflict  # noqa: E402

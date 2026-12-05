@@ -81,6 +81,11 @@ Owner decisions:
 7. Clash check for the name Vira against existing products and trademarks.
 
 Known issues and gaps:
+- Ravi approval incident (`WO-4412`, 5 Dec): the server refused the request because the charge
+  exceeded the client's cap, but Vira said it was sent. This is distinct from manager routing.
+  The fix adds block-first speech, explicit request outcome, refusal correction, blocked resume
+  context and a captured-speech gas-weight guard. Evidence, deployment and verification status:
+  [Ravi approval investigation](../eval/rehearsal/results/ravi-approval-2026-12-05.md).
 - The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced; the flow audit (`docs/transaction-flow.md`) made the phase visible and the resume state explicit, but it has had no live Gemini run. If it recurs, send the work order id and time (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
 - M2 live gate is open: a real Gemini audio run of the full flow, native Telugu wording review, speaker and plant-room noise measurements, live ERPNext acceptance. Measured on 4 Dec 2026: the adapter script (`python -m erp.live_gate`) passed authorise, duplicate, lost reply, partial cancel, direct-edit refusal and cleanup on a local v15 site and on the Frappe Cloud site (ERPNext 16.60, now the declared target). Through FieldSure itself (real worker, direct outbox): on the local v15 site authorise PENDING, outage, SYNCED once; on the live site authorise and a partial cancel went SYNCED in order after the worker could not reach the ERP (outage simulated by an unreachable URL), and all test records were removed. Not run: a real outage of the live ERP, staging on a real ERP. The M3 doc now says v16 for the live site; `fieldsure_last_event_id` is deliberately not unique (runbook, Preflight). Details and open points: runbook section "Live ERP acceptance gate". Physical-phone acceptance and native-script catalogues or more languages are also open.
 - Change request 8 (live stock refresh) is implemented and deployed on staging. The job-context
