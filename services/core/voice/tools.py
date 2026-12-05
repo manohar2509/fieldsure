@@ -328,7 +328,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         set_qty: dict[str, int] | None = None,
         notes: str | None = None,
     ) -> dict[str, Any]:
-        """Change the draft, then check it (findings, needs_manager, say_aloud). First version: 0."""
+        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
