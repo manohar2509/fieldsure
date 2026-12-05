@@ -150,8 +150,10 @@ approved manager timeout decision is to keep the approval pending and ask the te
 with the manager or office and resume later. There is no automatic reassignment or decision.
 
 Offline checks on 5 Dec 2026: 1,505 Python unit tests, 350 Postgres integrity tests, 595 web tests,
-web lint, typecheck and production build passed; ruff and mypy passed. Main has not been deployed
-for these changes. The live rehearsal results still lack targeted post-fix verification of D1-D4
-and O4, and O2 has no staging evidence. The three clean rehearsal runs, the remaining acceptance
-matrix rows, and ERP sync acceptance remain open. The recorded ledger has 12 sockets left, but the
-previous run's cap approval does not carry forward.
+web lint, typecheck and production build passed; ruff and mypy passed. Main was deployed to staging
+as Cloud Build `cd987467-9d7a-4180-944f-4c72ea6f281d`; all three services are Ready at 100% traffic.
+Read-only web/auth/job-context checks passed, including Core's OIDC call to Worker for stock
+refresh. Worker remains on fake ERP with delivery off. No live voice socket was opened. The live
+rehearsal results still lack targeted post-fix verification of D1-D4, O2 and O4. Three clean
+rehearsal runs, remaining acceptance matrix rows and ERP sync acceptance remain open. The previous
+run's cap approval does not carry forward, and the rehearsal ledger path still needs to be located.

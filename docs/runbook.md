@@ -1019,8 +1019,17 @@ disabled delivery path block an actual ERPNext sync claim.
   availability and local availability; a missing, stale or incomplete mirror during an ERP outage returns
   `STOCK_UNAVAILABLE`. The implementation adds no cloud resource.
 - The earlier HANDOVER note that the font was not self-hosted was stale. Inter was already local.
-- Offline validation passed: 1,505 Python unit tests, 350 Postgres integrity tests, 595 web tests,
-  web lint, typecheck, production build, ruff and mypy. Main is not deployed or live-verified.
-  Three clean rehearsal runs remain owed. The
-  acceptance ledger is at 38/50; the previous run's cap approval is task-specific and does not
-  authorize another run. Do not claim staging acceptance from local tests.
+- Deployed from `main` commit `3f716e1` to staging on 5 Dec 2026 with Cloud Build
+  `cd987467-9d7a-4180-944f-4c72ea6f281d` (SUCCESS, 10m31s). Ready revisions at 100% traffic:
+  web `fieldsure-web-staging-00013-p9p`, Core `fieldsure-core-staging-00019-xqb`, Worker
+  `fieldsure-worker-staging-00018-nwp`. See the [deployment smoke record](../eval/rehearsal/results/staging-deploy-smoke-2026-12-05.md).
+- Read-only smoke checks through the Web origin passed: page and auth config returned 200, demo
+  technician login returned 200, job list returned 9 jobs, and job context returned 200 with 17
+  stock rows. The job-context read exercised Core's OIDC-protected Worker refresh on configured
+  fake ERP. Logout returned 200. Worker remains `ERP_MODE=fake` and `OUTBOX_POLLER_ENABLED=false`;
+  no ERP delivery was attempted. No staging seed, promotion or live voice socket was used.
+- Voice acceptance remains open. The shared rehearsal ledger could not be located in its
+  documented directory; that directory currently contains only the ablation call ledger. The last
+  rehearsal report recorded 38/50 sessions, and its cap approval applied only to that completed
+  run. Locate the correct ledger and record a new run-specific cap approval before opening any
+  post-deploy Gemini Live session. Do not claim full staging acceptance from the smoke checks.
