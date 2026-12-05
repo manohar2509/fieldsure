@@ -43,6 +43,13 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
   - **Voice accuracy:** harness in `eval/voice_accuracy/`, results and judge page in `docs/voice-accuracy.md` and `docs/voice-accuracy-judges.md` (229 live runs, noise from clean to 0 dB). New understanding rules in `services/core/understanding/` (decimal and number-word fixes, magnitude check, echo, non-speech text), and the magnitude check is wired into `apply_draft_patch` (change request 23, item 1). Items 2 to 4 of change request 23 (strip non-speech markers in the reducer and gateway, digit-by-digit read-back echo, Live settings such as `language_codes`) are proposed, not built.
   - **Strategy:** `docs/strategy/` (USP, flows and pain points, scale and stress plan, enterprise integration, analytics). The owner approved the headline "a voice agent that is allowed to touch money" and a claim policy: do not claim first audio under 1 second, noise performance, cost per workflow or live ERP sync until measured or run. Decisions 3 to 8 in `docs/strategy/README.md` are open.
 
+## In progress on branch `codex/opening-page` (not merged)
+
+- First page: example plays on every load, three flows, pause and picker, example above sign-in on phones.
+- Technician screens (mockup `docs/ux/mockups/technician-v3.html`): ink header, four-step progress, order card with status marks from server findings, change marks (new, changed with old value struck, removed), attention card for blocks and approval reasons, indigo as the one action colour.
+- Change request 28 built: `approvals.note` (migration 0008), shown to technician and manager, never Ops.
+- Not done: tap-to-pick a stock source (a draft change must go through the agent's tool), live Gemini check of "say it again" after a removal.
+
 ## Staging (`vaani-field-copilot-2026`, `asia-south1`)
 
 - Core `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`, worker `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`, web `https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app`.
