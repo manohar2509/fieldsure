@@ -150,7 +150,8 @@ def _load_repair_history(conn: Connection) -> None:
 
 if __name__ == "__main__":
     from services.core.db.engine import make_engine
+    from services.core.db.seed_dashboard import reset_demo
 
     with make_engine().begin() as c:
-        reset(c)
+        reset_demo(c)
     print("demo data loaded")
