@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure Ops, Overview and Insights, proposal v3</title>
+<style>
+  /* Tokens are the real ones from apps/web/src/styles/tokens.css. Figures are the demo seed read
+     from GET /v1/dashboard on 6 Dec 2026. Charts are plain SVG and CSS, no library. */
+  :root {
+    --bg: #f7f5f0; --card: #fff; --text: #15151a; --muted: #55535c;
+    --line: #8a8794; --line-soft: #dcd9d0; --surface-2: #efede6; --surface-3: #e5e2d9;
+    --accent: #3b36c9; --accent-tint: #ecebfb; --go: #0f6b34; --ok-bg: #e3f3e8; --ok-text: #0f6b34;
+    --warn-bg: #fff1cc; --warn-text: #5c3b00; --warn-line: #e0b84a;
+    --stop: #b42318; --stop-bg: #fdeceb; --stop-text: #8a1a12;
+    --ink: #15151a; --ink-2: #23232b; --on-ink: #f4f3f8; --on-ink-muted: #b7b5c4; --ink-accent: #8f8bf0;
+    --font: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 20px 64px; background: #e5e2d9; color: var(--text); font: 14px/1.45 var(--font); }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+  h2.sec { font-size: 17px; margin: 36px 0 10px; }
+  .note { margin: 0 0 14px; color: var(--muted); max-width: 90ch; }
+  .frame { background: var(--bg); border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #c9c5b9, 0 18px 40px rgb(21 21 26 / .12); }
+  .desk { width: 1280px; } .phone { width: 390px; }
+  .bar { background: var(--ink); color: var(--on-ink); height: 60px; display: flex; align-items: center; gap: 22px; padding: 0 18px; font-weight: 600; }
+  .bar .logo { font-size: 18px; } .bar .tab { color: var(--on-ink-muted); font-weight: 500; padding: 19px 4px; }
+  .bar .tab.on { color: #fff; box-shadow: inset 0 -2px 0 var(--ink-accent); } .bar .who { margin-left: auto; font-weight: 500; }
+  .page { padding: 20px 32px 28px; display: grid; gap: 14px; }
+  .phone .page { padding: 14px 14px 80px; }
+  .ptitle { display: flex; align-items: baseline; gap: 14px; } .ptitle h3 { margin: 0; font-size: 24px; font-weight: 500; }
+  .live { font-size: 13px; color: var(--muted); } .live i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--go); margin-right: 6px; }
+  .tabbar { display: flex; border-top: 1px solid var(--line-soft); background: var(--card); position: sticky; bottom: 0; }
+  .tabbar div { flex: 1; text-align: center; padding: 8px 0 10px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .tabbar div.on { color: var(--accent); background: var(--accent-tint); }
+
+  .card { background: var(--card); border: 1px solid var(--line-soft); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  .card h4 { margin: 0; font-size: 17px; font-weight: 600; } .card .win { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .take { font-size: 14px; margin: 0 0 10px; } .take b { font-weight: 600; } .take.bad b { color: var(--stop); }
+  .lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 13px; }
+
+  /* health strip */
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); border: 1px solid var(--line-soft); border-radius: 14px; }
+  .phone .strip { grid-template-columns: 1fr 1fr; }
+  .cell { padding: 12px 16px; border-right: 1px solid var(--line-soft); display: grid; gap: 3px; }
+  .cell:last-child { border-right: 0; } .phone .cell:nth-child(2) { border-right: 0; } .phone .cell:nth-child(-n+2) { border-bottom: 1px solid var(--line-soft); }
+  .cell b { font-size: 24px; font-weight: 600; line-height: 1.2; } .cell b.bad { color: var(--stop); }
+  .micro { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-3); margin: 2px 0; }
+  .micro i { display: block; height: 100%; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+  .row2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; } .phone .row2 { grid-template-columns: 1fr; }
+  .att { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+  .att:last-child { border-bottom: 0; } .att .mk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
+  .att .mk.s { background: var(--stop-bg); color: var(--stop); } .att .mk.w { background: var(--warn-bg); color: var(--warn-text); }
+  .att b { display: block; font-size: 14px; } .att span.m { color: var(--muted); font-size: 13px; }
+  .btn { border: 1px solid var(--line); border-radius: 10px; padding: 5px 12px; font-weight: 600; font-size: 13px; background: #fff; white-space: nowrap; }
+  .phone .att { grid-template-columns: 30px 1fr; } .phone .att .btn { grid-column: 2; justify-self: start; }
+
+  /* horizontal bars */
+  .hb { display: grid; grid-template-columns: 138px 1fr 26px; align-items: center; gap: 10px; font-size: 13px; padding: 2.5px 0; }
+  .phone .hb { grid-template-columns: 112px 1fr 24px; }
+  .hb .t { height: 14px; background: var(--surface-2); border-radius: 4px; overflow: hidden; } .hb .t i { display: block; height: 100%; border-radius: 4px; }
+  .hb .n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .c-pool { background: #6b6877; } .c-open { background: #9a97a5; } .c-draft { background: var(--accent); } .c-wait { background: var(--warn-line); }
+  .c-conf { background: #0b6b6b; } .c-auth { background: var(--go); } .c-rev { background: #2a2590; } .c-done { background: var(--ink); } .c-cancel { background: var(--stop); }
+
+  /* technicians */
+  .techs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tc { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-soft); border-radius: 12px; padding: 6px 10px; background: var(--card); }
+  .tc b { font-weight: 600; } .tc .js { display: flex; gap: 2px; } .tc .js i { width: 6px; height: 12px; border-radius: 2px; background: var(--line); }
+  .tc.w { border-color: var(--warn-line); background: var(--warn-bg); } .tc.i .dot { background: var(--line); } .tc.w .dot { background: var(--warn-line); }
+
+  /* insights grid */
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; } .grid3 .span2 { grid-column: span 2; }
+  .phone .grid3 { grid-template-columns: 1fr; } .phone .grid3 .span2 { grid-column: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 8px; } .legend b { color: var(--text); font-weight: 600; }
+  .sq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+  .gauge { display: grid; grid-template-columns: 1fr 1.3fr 64px; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+  .phone .gauge { grid-template-columns: 1fr 70px; } .phone .gauge .tr { grid-column: 1 / -1; order: 3; }
+  .gauge .tr { height: 12px; background: var(--surface-2); border-radius: 4px; overflow: hidden; } .gauge .tr i { display: block; height: 100%; }
+  .gauge .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 600; }
+  .tag.out { background: var(--stop-bg); color: var(--stop-text); } .tag.low { background: var(--warn-bg); color: var(--warn-text); }
+  .grp { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin: 8px 0 2px; }
+  .dots { display: flex; gap: 4px; } .dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--warn-line); border: 2px solid var(--warn-text); }
+  .rep { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+  .rep:last-child { border-bottom: 0; }
+  .future { border: 2px dashed var(--line); background: transparent; color: var(--muted); }
+  .future .ghost { height: 70px; margin-top: 8px; background: repeating-linear-gradient(135deg, transparent 0 8px, var(--surface-3) 8px 9px); border-radius: 8px; }
+  .range { position: relative; height: 34px; margin: 6px 0 2px; } .range .rt { position: absolute; left: 0; right: 0; top: 12px; height: 10px; background: var(--surface-2); border-radius: 5px; }
+  .range .rb { position: absolute; top: 12px; height: 10px; background: var(--accent-tint); border: 1px solid var(--accent); border-radius: 5px; }
+  .range .mk { position: absolute; top: 4px; width: 3px; height: 26px; background: var(--accent); border-radius: 2px; } .range .ml { position: absolute; top: -8px; font-size: 12px; font-weight: 600; transform: translateX(-50%); white-space: nowrap; }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<h1>Ops portal: Overview and Insights, proposal v3</h1>
+<p class="note">Static mockup, no code changed. Figures are the real demo seed read from the dashboard on 6 Dec 2026. Every chart is plain SVG and CSS, so there is no new library and no new data. Screens 1 and 2 are the desktop (1280 px), screens 3 and 4 are the phone (390 px). The dashed card is the one thing that needs data the server does not store yet.</p>
+
+<h2 class="sec">1. Overview, desktop: fits one screen, no scrolling, no folds</h2>
+<div class="frame desk">
+  <div class="bar"><span class="logo">FieldSure</span><span class="tab on">Overview</span><span class="tab">Jobs</span><span class="tab">People</span><span class="tab">Insights</span><span class="tab">Activity</span><span class="who">Ops Desk</span></div>
+  <div class="page">
+    <div class="ptitle"><h3>Overview</h3><span class="live"><i></i>Live updates: connected</span></div>
+    <div class="strip">
+      <div class="cell"><span class="lbl"><span class="dot" style="background:var(--stop)"></span>Waiting on a manager</span><b class="bad">5</b><div class="micro"><i style="width:100%;background:var(--stop)"></i></div><span class="muted">all 5 over 15 min, oldest 42 min</span></div>
+      <div class="cell"><span class="lbl"><span class="dot" style="background:var(--stop)"></span>Office system sync</span><b class="bad">1 failed</b><div class="micro"><i style="width:92%;background:var(--go)"></i><i style="width:5%;background:var(--warn-line)"></i><i style="width:3%;background:var(--stop)"></i></div><span class="muted">34 synced · 2 pending · 1 failed</span></div>
+      <div class="cell"><span class="lbl"><span class="dot" style="background:var(--line)"></span>Voice sessions open</span><b>3</b><div class="micro"><i style="width:35%;background:var(--accent)"></i></div><span class="muted">reply 2.0 s · 7 reconnects in 20 sessions</span></div>
+      <div class="cell"><span class="lbl"><span class="dot" style="background:var(--warn-line)"></span>Open pool</span><b>3</b><div class="micro"><i style="width:60%;background:var(--warn-line)"></i></div><span class="muted">oldest 1 day</span></div>
+    </div>
+    <div class="row2">
+      <div class="card"><div class="head"><h4>Needs attention</h4><span class="win">4 items</span></div>
+        <div class="att"><span class="mk s">!</span><div><b>1 office system update failed</b><span class="m">WO-4526, 5 tries. Fake ERP adapter: simulated 503.</span></div><span class="btn">See in Insights</span></div>
+        <div class="att"><span class="mk w">!</span><div><b>5 requests waiting for a manager, the oldest 42 min</b><span class="m">A manager has to decide. Ops cannot approve.</span></div></div>
+        <div class="att"><span class="mk w">!</span><div><b>3 parts are out of stock</b><span class="m">Pressure transducer at Van 17, Fan motor at Van 31 and 1 more.</span></div><span class="btn">See stock</span></div>
+        <div class="att"><span class="mk w">!</span><div><b>3 jobs nobody has claimed</b><span class="m">The oldest has waited 1 day.</span></div><span class="btn">Assign jobs</span></div>
+      </div>
+      <div class="card"><div class="head"><h4>Jobs by stage</h4><span class="win">35 jobs · now</span></div>
+        <div class="hb"><span>In the open pool</span><div class="t"><i class="c-pool" style="width:33%"></i></div><span class="n">3</span></div>
+        <div class="hb"><span>Open</span><div class="t"><i class="c-open" style="width:44%"></i></div><span class="n">4</span></div>
+        <div class="hb"><span>Draft in progress</span><div class="t"><i class="c-draft" style="width:44%"></i></div><span class="n">4</span></div>
+        <div class="hb"><span>Waiting on a manager</span><div class="t"><i class="c-wait" style="width:56%"></i></div><span class="n">5</span></div>
+        <div class="hb"><span>Waiting for confirmation</span><div class="t"><i class="c-conf" style="width:0"></i></div><span class="n">0</span></div>
+        <div class="hb"><span>Authorised</span><div class="t"><i class="c-auth" style="width:67%"></i></div><span class="n">6</span></div>
+        <div class="hb"><span>Completion review</span><div class="t"><i class="c-rev" style="width:22%"></i></div><span class="n">2</span></div>
+        <div class="hb"><span>Completed</span><div class="t"><i class="c-done" style="width:100%"></i></div><span class="n">9</span></div>
+        <div class="hb"><span>Cancelled</span><div class="t"><i class="c-cancel" style="width:22%"></i></div><span class="n">2</span></div>
+      </div>
+    </div>
+    <div class="card"><div class="head"><h4>Technicians now</h4><span class="win">2 idle · 4 waiting on a manager · <u>People</u></span></div>
+      <div class="micro" style="height:10px;border-radius:5px"><i style="width:33%;background:var(--line)"></i><i style="width:67%;background:var(--warn-line)"></i></div>
+      <div class="techs">
+        <div class="tc i"><span class="dot"></span><b>Ravi</b><span class="js"><i></i><i></i><i></i></span></div>
+        <div class="tc w"><span class="dot"></span><b>Asha</b><span class="js"><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="tc w"><span class="dot"></span><b>Imran</b><span class="js"><i></i><i></i><i></i><i></i></span></div>
+        <div class="tc w"><span class="dot"></span><b>Suresh</b><span class="js"><i></i><i></i><i></i><i></i></span></div>
+        <div class="tc w"><span class="dot"></span><b>Kiran</b><span class="js"><i></i><i></i><i></i></span></div>
+        <div class="tc i"><span class="dot"></span><b>Meera</b><span class="js"><i></i><i></i></span></div>
+      </div>
+      <p class="muted" style="margin:8px 0 0">One small bar is one open job. Last activity is on the People tab.</p>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">2. Insights, desktop: eight small charts, each with its window and one sentence</h2>
+<div class="frame desk">
+  <div class="bar"><span class="logo">FieldSure</span><span class="tab">Overview</span><span class="tab">Jobs</span><span class="tab">People</span><span class="tab on">Insights</span><span class="tab">Activity</span><span class="who">Ops Desk</span></div>
+  <div class="page">
+    <div class="ptitle"><h3>Insights</h3><span class="live">Each card says how far back it looks. Figures are from the server, not calculated here.</span></div>
+    <div class="grid3">
+      <div class="card"><div class="head"><h4>Manager wait</h4><span class="win">now</span></div>
+        <p class="take bad"><b>All 5 requests have waited over 15 minutes.</b></p>
+        <svg viewBox="0 0 300 110" width="100%" role="img" aria-label="Requests waiting by age: 0 under 5 minutes, 0 from 5 to 15, 5 over 15">
+          <line x1="0" y1="92" x2="300" y2="92" stroke="#dcd9d0"/>
+          <rect x="22" y="91" width="64" height="1" fill="#8a8794"/><text x="54" y="108" text-anchor="middle" font-size="11" fill="#55535c">under 5 min</text><text x="54" y="84" text-anchor="middle" font-size="13" font-weight="600">0</text>
+          <rect x="118" y="91" width="64" height="1" fill="#8a8794"/><text x="150" y="108" text-anchor="middle" font-size="11" fill="#55535c">5 to 15 min</text><text x="150" y="84" text-anchor="middle" font-size="13" font-weight="600">0</text>
+          <rect x="214" y="12" width="64" height="80" rx="4" fill="#b42318"/><text x="246" y="108" text-anchor="middle" font-size="11" fill="#55535c">over 15 min</text><text x="246" y="8" text-anchor="middle" font-size="13" font-weight="600">5</text>
+        </svg>
+      </div>
+      <div class="card"><div class="head"><h4>Office system</h4><span class="win">all time</span></div>
+        <p class="take bad"><b>1 failed</b> and 2 pending, the oldest pending 31 min.</p>
+        <div class="micro" style="height:22px;border-radius:6px"><i style="width:91.9%;background:var(--go)"></i><i style="width:5.4%;background:var(--warn-line)"></i><i style="width:2.7%;background:var(--stop)"></i></div>
+        <div class="legend"><span><span class="sq" style="background:var(--go)"></span><b>34</b> synced</span><span><span class="sq" style="background:var(--warn-line)"></span><b>2</b> pending</span><span><span class="sq" style="background:var(--stop)"></span><b>1</b> failed</span></div>
+        <p class="muted" style="margin:10px 0 0">Last synced 4 Dec, 12:11. Failed: WO-4526, 5 tries, "simulated 503 from the office system".</p>
+      </div>
+      <div class="card"><div class="head"><h4>Voice</h4><span class="win">24 hours</span></div>
+        <p class="take"><b>Replies take about 2 s</b>, 9 in 10 under 2.4 s.</p>
+        <div class="range"><div class="rt"></div><div class="rb" style="left:65.7%;width:13.1%"></div>
+          <div class="mk" style="left:65.7%"></div><span class="ml" style="left:65.7%">median 2.0 s</span>
+          <div class="mk" style="left:78.7%"></div></div>
+        <div class="axis"><span>0 s</span><span>1 s</span><span>2 s</span><span>3 s</span></div>
+        <div class="legend"><span><b>66</b> replies</span><span><b>20</b> sessions</span><span><b>7</b> reconnects</span><span>slowest 1 in 10: <b>2.4 s</b></span></div>
+      </div>
+      <div class="card span2"><div class="head"><h4>Stock that cannot serve a request</h4><span class="win">now · bar = what one repair may take</span></div>
+        <p class="take bad"><b>3 van parts are out</b>, 5 more are below what one repair may take.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 28px">
+          <div><div class="grp">Vans</div>
+            <div class="gauge"><span>Pressure transducer · Van 17</span><div class="tr"></div><span class="v"><span class="tag out">Out</span></span></div>
+            <div class="gauge"><span>Fan motor · Van 31</span><div class="tr"></div><span class="v"><span class="tag out">Out</span></span></div>
+            <div class="gauge"><span>Compressor contactor · Van 33</span><div class="tr"></div><span class="v"><span class="tag out">Out</span></span></div>
+            <div class="gauge"><span>R410A gas · Van 17</span><div class="tr"><i style="width:83%;background:var(--warn-line)"></i></div><span class="v">5 / 6 kg</span></div></div>
+          <div><div class="grp">Depots</div>
+            <div class="gauge"><span>Pressure transducer · Madhapur</span><div class="tr"><i style="width:25%;background:var(--warn-line)"></i></div><span class="v">1 / 4</span></div>
+            <div class="gauge"><span>Fan motor · Madhapur</span><div class="tr"><i style="width:67%;background:var(--warn-line)"></i></div><span class="v">2 / 3</span></div>
+            <div class="gauge"><span>Fan motor · Secunderabad</span><div class="tr"><i style="width:67%;background:var(--warn-line)"></i></div><span class="v">2 / 3</span></div>
+            <div class="gauge"><span>Filter drier · Secunderabad</span><div class="tr"><i style="width:50%;background:var(--warn-line)"></i></div><span class="v">3 / 6</span></div></div>
+        </div>
+      </div>
+      <div class="card"><div class="head"><h4>Authorised value by client</h4><span class="win">30 days</span></div>
+        <p class="take"><b>₹21,500</b> authorised across 16 jobs.</p>
+        <div class="hb" style="grid-template-columns:96px 1fr 60px"><span>Orion</span><div class="t"><i class="c-draft" style="width:100%"></i></div><span class="n">₹11,100</span></div>
+        <div class="hb" style="grid-template-columns:96px 1fr 60px"><span>Lakeview</span><div class="t"><i class="c-draft" style="width:50%"></i></div><span class="n">₹5,600</span></div>
+        <div class="hb" style="grid-template-columns:96px 1fr 60px"><span>Sunrise</span><div class="t"><i class="c-draft" style="width:43%"></i></div><span class="n">₹4,800</span></div>
+        <p class="muted" style="margin:8px 0 0">Jobs: 7, 6, 3. The limits are per visit (₹25,000, ₹5,000, ₹8,000), so they are not drawn against these totals.</p>
+      </div>
+      <div class="card"><div class="head"><h4>Repeat repairs</h4><span class="win">90 days</span></div>
+        <p class="take"><b>2 parts</b> were replaced more than once on one unit.</p>
+        <div class="rep"><div><b>Expansion valve</b><br><span class="muted">DC-02 · Orion · last 3 days ago</span></div><div class="dots" aria-label="3 times"><i></i><i></i><i></i></div></div>
+        <div class="rep"><div><b>Filter drier</b><br><span class="muted">LM-01 · Lakeview · last 12 days ago</span></div><div class="dots" aria-label="2 times"><i></i><i></i></div></div>
+        <p class="muted" style="margin:8px 0 0">One dot is one replacement.</p>
+      </div>
+      <div class="card"><div class="head"><h4>Cancellations</h4><span class="win">7 days</span></div>
+        <p class="take"><b>3 cancelled</b>, ₹4,400 released.</p>
+        <div class="hb" style="grid-template-columns:96px 1fr 60px"><span>Released</span><div class="t"><i class="c-cancel" style="width:100%"></i></div><span class="n">₹4,400</span></div>
+        <div class="hb" style="grid-template-columns:96px 1fr 60px"><span>Credit notes (2)</span><div class="t"><i class="c-rev" style="width:100%"></i></div><span class="n">₹4,400</span></div>
+      </div>
+      <div class="card"><div class="head"><h4>Team</h4><span class="win">now · sign-ins 7 days</span></div>
+        <div style="display:flex;gap:16px;align-items:center">
+          <svg viewBox="0 0 36 36" width="92" height="92" role="img" aria-label="12 people: 10 active, 1 invited, 1 disabled"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#dcd9d0" stroke-width="5"/>
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="#0f6b34" stroke-width="5" stroke-dasharray="83.3 16.7" transform="rotate(-90 18 18)"/>
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="#3b36c9" stroke-width="5" stroke-dasharray="8.3 91.7" stroke-dashoffset="-83.3" transform="rotate(-90 18 18)"/>
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="#b42318" stroke-width="5" stroke-dasharray="8.3 91.7" stroke-dashoffset="-91.6" transform="rotate(-90 18 18)"/>
+            <text x="18" y="20.5" text-anchor="middle" font-size="9" font-weight="600">12</text></svg>
+          <div class="legend" style="margin:0;display:grid;gap:2px"><span><span class="sq" style="background:var(--go)"></span><b>10</b> active</span><span><span class="sq" style="background:var(--accent)"></span><b>1</b> invited</span><span><span class="sq" style="background:var(--stop)"></span><b>1</b> disabled</span></div>
+        </div>
+        <p class="muted" style="margin:8px 0 0"><b style="color:var(--text)">9 of 12</b> signed in this week, 2 never signed in.</p>
+      </div>
+      <div class="card future span2"><div class="head"><h4>Trends: decisions, replies and sessions per day</h4><span class="win">phase 2 · 14 days</span></div>
+        <p class="take" style="margin:0">Needs a daily history the server does not keep today. It would be one new read-only endpoint (a change request). Until then this card is not shown.</p>
+        <div class="ghost"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">3 and 4. The same on a phone: Overview is two screens, Insights is a stack of cards</h2>
+<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
+<div class="frame phone">
+  <div class="bar" style="height:54px"><span class="logo">FieldSure</span><span class="who">OD</span></div>
+  <div class="page">
+    <div class="ptitle"><h3>Overview</h3></div>
+    <div class="strip">
+      <div class="cell"><span class="lbl">Waiting on a manager</span><b class="bad">5</b><div class="micro"><i style="width:100%;background:var(--stop)"></i></div><span class="muted">oldest 42 min</span></div>
+      <div class="cell"><span class="lbl">Office sync</span><b class="bad">1 failed</b><div class="micro"><i style="width:92%;background:var(--go)"></i><i style="width:5%;background:var(--warn-line)"></i><i style="width:3%;background:var(--stop)"></i></div><span class="muted">34 synced</span></div>
+      <div class="cell"><span class="lbl">Voice open</span><b>3</b><div class="micro"><i style="width:35%;background:var(--accent)"></i></div><span class="muted">reply 2.0 s</span></div>
+      <div class="cell"><span class="lbl">Open pool</span><b>3</b><div class="micro"><i style="width:60%;background:var(--warn-line)"></i></div><span class="muted">oldest 1 day</span></div>
+    </div>
+    <div class="card"><div class="head"><h4>Needs attention</h4><span class="win">4</span></div>
+      <div class="att"><span class="mk s">!</span><div><b>1 office update failed</b><span class="m">WO-4526, 5 tries.</span></div><span class="btn">See in Insights</span></div>
+      <div class="att"><span class="mk w">!</span><div><b>5 waiting over 15 min</b><span class="m">A manager has to decide.</span></div></div>
+      <div class="att"><span class="mk w">!</span><div><b>3 parts out of stock</b><span class="m">Pressure transducer, Van 17 and 2 more.</span></div><span class="btn">See stock</span></div>
+      <div class="att"><span class="mk w">!</span><div><b>3 jobs unclaimed</b><span class="m">Oldest 1 day.</span></div><span class="btn">Assign jobs</span></div>
+    </div>
+    <div class="card"><div class="head"><h4>Jobs by stage</h4><span class="win">35 · now</span></div>
+      <div class="hb"><span>Open pool</span><div class="t"><i class="c-pool" style="width:33%"></i></div><span class="n">3</span></div>
+      <div class="hb"><span>Open</span><div class="t"><i class="c-open" style="width:44%"></i></div><span class="n">4</span></div>
+      <div class="hb"><span>Draft</span><div class="t"><i class="c-draft" style="width:44%"></i></div><span class="n">4</span></div>
+      <div class="hb"><span>Waiting manager</span><div class="t"><i class="c-wait" style="width:56%"></i></div><span class="n">5</span></div>
+      <div class="hb"><span>Authorised</span><div class="t"><i class="c-auth" style="width:67%"></i></div><span class="n">6</span></div>
+      <div class="hb"><span>Completed</span><div class="t"><i class="c-done" style="width:100%"></i></div><span class="n">9</span></div>
+    </div>
+  </div>
+  <div class="tabbar"><div class="on">Overview</div><div>Jobs</div><div>People</div><div>Insights</div><div>Activity</div></div>
+</div>
+
+<div class="frame phone">
+  <div class="bar" style="height:54px"><span class="logo">FieldSure</span><span class="who">OD</span></div>
+  <div class="page">
+    <div class="ptitle"><h3>Insights</h3></div>
+    <div class="card"><div class="head"><h4>Manager wait</h4><span class="win">now</span></div>
+      <p class="take bad"><b>All 5 have waited over 15 min.</b></p>
+      <svg viewBox="0 0 300 110" width="100%"><line x1="0" y1="92" x2="300" y2="92" stroke="#dcd9d0"/><rect x="214" y="12" width="64" height="80" rx="4" fill="#b42318"/>
+        <text x="54" y="108" text-anchor="middle" font-size="11" fill="#55535c">under 5</text><text x="54" y="84" text-anchor="middle" font-size="13" font-weight="600">0</text>
+        <text x="150" y="108" text-anchor="middle" font-size="11" fill="#55535c">5 to 15</text><text x="150" y="84" text-anchor="middle" font-size="13" font-weight="600">0</text>
+        <text x="246" y="108" text-anchor="middle" font-size="11" fill="#55535c">over 15 min</text><text x="246" y="8" text-anchor="middle" font-size="13" font-weight="600">5</text></svg>
+    </div>
+    <div class="card"><div class="head"><h4>Stock</h4><span class="win">now</span></div>
+      <p class="take bad"><b>3 van parts are out</b>, 5 are low.</p>
+      <div class="gauge"><span>Pressure transducer · Van 17</span><span class="v"><span class="tag out">Out</span></span></div>
+      <div class="gauge"><span>Fan motor · Van 31</span><span class="v"><span class="tag out">Out</span></span></div>
+      <div class="gauge"><span>Compressor contactor · Van 33</span><span class="v"><span class="tag out">Out</span></span></div>
+      <div class="gauge"><span>R410A gas · Van 17</span><span class="v">5 / 6 kg</span><div class="tr"><i style="width:83%;background:var(--warn-line)"></i></div></div>
+      <div style="text-align:center;margin-top:6px"><span class="btn">Show all 8</span></div>
+    </div>
+    <div class="card"><div class="head"><h4>Authorised value</h4><span class="win">30 days</span></div>
+      <p class="take"><b>₹21,500</b> across 16 jobs.</p>
+      <div class="hb" style="grid-template-columns:70px 1fr 58px"><span>Orion</span><div class="t"><i class="c-draft" style="width:100%"></i></div><span class="n">₹11,100</span></div>
+      <div class="hb" style="grid-template-columns:70px 1fr 58px"><span>Lakeview</span><div class="t"><i class="c-draft" style="width:50%"></i></div><span class="n">₹5,600</span></div>
+      <div class="hb" style="grid-template-columns:70px 1fr 58px"><span>Sunrise</span><div class="t"><i class="c-draft" style="width:43%"></i></div><span class="n">₹4,800</span></div>
+    </div>
+    <div class="muted" style="text-align:center">Office system, Voice, Repeat repairs, Cancellations and Team follow in the same card form.</div>
+  </div>
+  <div class="tabbar"><div>Overview</div><div>Jobs</div><div>People</div><div class="on">Insights</div><div>Activity</div></div>
+</div>
+</div>
+</body>
+</html>
