@@ -1381,3 +1381,21 @@ button.job-card:hover:not(:disabled) {
   font-style: normal;
   overflow-wrap: anywhere;
 }
+
+/* ---- Read-back in the technician frame: indigo, not green ---- */
+.app-shell-phone button.outlined {
+  background: var(--card);
+}
+
+.app-shell-phone .readback-shell {
+  border-color: var(--accent);
+  border-radius: 0.875rem;
+}
+
+.app-shell-phone .phrase.readback-frame.lit .readback-shell {
+  background: var(--accent-tint);
+}
+
+.app-shell-phone .readback-phrase {
+  color: var(--accent);
+}
