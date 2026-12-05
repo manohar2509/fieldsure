@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure technician speaking screen, proposal v4</title>
+<style>
+  /* Tokens are the real ones from apps/web/src/styles/tokens.css. */
+  :root {
+    --bg: #f7f5f0; --card: #fff; --text: #15151a; --muted: #55535c;
+    --line: #8a8794; --line-soft: #dcd9d0; --surface-2: #efede6;
+    --accent: #3b36c9; --accent-tint: #ecebfb; --on-accent: #fff; --go: #0f6b34;
+    --ink: #15151a; --ink-2: #23232b; --on-ink: #f4f3f8; --on-ink-muted: #b7b5c4;
+    --ink-line: #3a3a46; --ink-accent: #8f8bf0; --on-ink-warn: #f2c46d;
+    --ok-bg: #e3f3e8; --ok-text: #0f6b34; --warn-bg: #fff1cc; --warn-text: #5c3b00; --warn-line: #e0b84a;
+    --stop: #b42318; --stop-bg: #fdeceb; --stop-text: #8a1a12; --speak: #0b6b6b;
+    --font: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 20px 64px; background: #e5e2d9; color: var(--text); font: 15px/1.45 var(--font); }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 10px; }
+  .note { margin: 0 0 16px; color: var(--muted); max-width: 80ch; }
+  .grid { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+  figure { margin: 0; display: grid; gap: 8px; width: 390px; max-width: 100%; }
+  figcaption { font-size: 13px; font-weight: 600; color: var(--muted); }
+  figcaption b { color: var(--text); }
+  .phone { height: 760px; background: var(--bg); border-radius: 22px; overflow: hidden; position: relative;
+    display: flex; flex-direction: column; box-shadow: 0 0 0 1px #c9c5b9, 0 18px 40px rgb(21 21 26 / .12); }
+  .scroll { flex: 1; overflow: hidden; padding: 14px 16px 96px; display: grid; gap: 12px; align-content: start; }
+
+  /* The proposed header: one ink block. Row 1 who, row 2 progress, row 3 what the mic is doing. */
+  .head { background: var(--ink); color: var(--on-ink); flex: none; }
+  .row1 { display: flex; align-items: center; gap: 10px; padding: 8px 12px 6px; }
+  .back, .avatar { width: 40px; height: 40px; border-radius: 12px; background: var(--ink-2); display: grid; place-items: center; font-weight: 600; flex: none; }
+  .avatar { border-radius: 50%; font-size: 13px; }
+  .who { min-width: 0; flex: 1; }
+  .who b { display: block; font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who span { font-size: 12px; color: var(--on-ink-muted); }
+  .prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 16px; }
+  .prog i { height: 3px; border-radius: 2px; background: var(--ink-line); }
+  .prog i.d { background: var(--ink-accent); } .prog i.n { background: var(--on-ink); } .prog i.b { background: var(--warn-line); }
+  .proglabel { display: flex; justify-content: space-between; padding: 5px 16px 8px; font-size: 12px; color: var(--on-ink-muted); }
+  .proglabel b { color: var(--on-ink); font-weight: 600; }
+  .live { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 16px 8px; border-top: 1px solid var(--ink-line); }
+  .live .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; flex: none; color: var(--ink); }
+  .live .w { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; line-height: 1.3; }
+  .live .t { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--on-ink-muted); }
+  .live .chat { height: 32px; min-width: 44px; padding: 0 10px; border-radius: 16px; background: var(--ink-2); color: var(--on-ink); font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; }
+  .live .chat u { text-decoration: none; background: var(--ink-accent); color: var(--ink); border-radius: 9px; padding: 0 6px; font-size: 12px; font-weight: 700; }
+  .live.accent .ic { background: var(--ink-accent); } .live.accent .w { color: #c9c6ff; }
+  .live.warn .ic { background: var(--on-ink-warn); } .live.warn .w { color: var(--on-ink-warn); }
+  .live.speak .ic { background: #6fd0cc; } .live.speak .w { color: #9fe4e0; }
+  .live.go .ic { background: #6fd08c; } .live.go .w { color: #9be5b2; }
+  .live.stop .ic { background: #ff9b94; } .live.stop .w { color: #ffb9b3; }
+  .live.muted .ic { background: #8c8a99; } .live.muted .w { color: var(--on-ink-muted); }
+
+  /* The old header, for comparison. */
+  .old .row1 { padding: 8px 12px; } .old .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 16px 12px; font-size: 12px; color: var(--on-ink-muted); }
+  .old .steps i { display: block; height: 3px; background: var(--ink-line); margin-bottom: 4px; border-radius: 2px; } .old .steps .n { color: #fff; } .old .steps .n i { background: #fff; }
+  .oldband { margin: 12px 16px 0; min-height: 56px; border-radius: 14px; background: #ecebfb; color: #25218f; display: flex; align-items: center; padding: 0 16px; font-size: 20px; font-weight: 600; }
+  .oldstatus { margin: 8px 16px 0; font-size: 13px; color: var(--muted); }
+
+  /* Content */
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+  .label span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .card { background: var(--card); border: 1px solid var(--line-soft); border-radius: 14px; }
+  .line { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; padding: 12px 14px; align-items: center; border-bottom: 1px solid var(--line-soft); }
+  .line:last-child { border-bottom: 0; }
+  .mk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+  .mk.ok { background: var(--ok-bg); color: var(--ok-text); } .mk.w { background: var(--warn-bg); color: var(--warn-text); }
+  .line b { display: block; font-size: 16px; } .line small { color: var(--muted); font-size: 13px; }
+  .q { text-align: right; font-weight: 600; } .q small { display: block; font-weight: 400; }
+  .total { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; font-weight: 600; }
+  .heard { background: var(--accent-tint); border-radius: 12px; padding: 10px 14px; color: #25218f; display: grid; gap: 2px; }
+  .heard time { font-size: 12px; color: #4a47a8; font-variant-numeric: tabular-nums; }
+  .notice { border-radius: 12px; padding: 10px 14px; display: grid; gap: 2px; border: 1px solid; }
+  .notice.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-line); }
+  .notice.stop { background: var(--stop-bg); color: var(--stop-text); border-color: #e9b5b0; }
+  .notice b { font-size: 15px; } .notice span { font-size: 14px; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 18px; background: linear-gradient(transparent, var(--bg) 24%); }
+  .bar button { width: 100%; height: 56px; border-radius: 14px; border: 0; background: var(--go); color: #fff; font: 600 19px var(--font); }
+  .bar button.stop { background: var(--stop); }
+  .bar button.brand { background: var(--accent); }
+
+  /* Conversation sheet */
+  .sheet { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; }
+  .sheet .top { background: var(--card); border-bottom: 1px solid var(--line-soft); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .sheet .top h3 { margin: 0; font-size: 18px; } .sheet .top span { font-size: 13px; color: var(--muted); }
+  .sheet .top button { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font: 600 14px var(--font); }
+  .talk { flex: 1; overflow: hidden; padding: 8px 16px 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+  .day, .gap { align-self: center; font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 10px; padding: 2px 10px; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+  .msg { display: grid; gap: 2px; max-width: 84%; }
+  .msg.u { justify-self: end; justify-items: end; } .msg.a { justify-self: start; }
+  .msg .b { padding: 9px 12px; border-radius: 14px; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+  .msg.u .b { background: var(--accent-tint); color: #25218f; border-bottom-right-radius: 4px; }
+  .msg.a .b { background: #fff; border: 1px solid var(--line-soft); border-bottom-left-radius: 4px; }
+  .msg .m { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding: 0 4px; }
+  .msg.first { margin-top: 8px; }
+  .sheet .foot { padding: 10px 16px 16px; border-top: 1px solid var(--line-soft); background: var(--card); font-size: 13px; color: var(--muted); }
+
+  /* State strip gallery */
+  .strips { display: grid; gap: 10px; }
+  .strips .live { border: 1px solid var(--ink-line); border-radius: 12px; background: var(--ink); color: var(--on-ink); }
+  table { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Speaking screen, proposal v4</h1>
+<p class="note">Static mockup, no code changed. Tokens are the real ones. Screen 1 is how it looks today (approximated from the real page: 3 blocks and a status line before the order). Screens 2 to 6 are the proposal. Screen 7 is the ten live states. All widths 390 px; the layout holds at 320 px.</p>
+
+<div class="grid">
+
+<figure>
+<figcaption><b>1. Today</b>: 174 px of header, then a status line, then the order at y=360</figcaption>
+<div class="phone old">
+  <div class="head old">
+    <div class="row1"><div class="back">&lsaquo;</div><div class="who"><b>Sunrise Hospital (demo)</b><span>VRF-02 · Job WO-4412</span></div><div class="avatar">R</div></div>
+    <div class="steps"><div class="n"><i></i>Order</div><div><i></i>Manager</div><div><i></i>Read back</div><div><i></i>Saved</div></div>
+  </div>
+  <div class="oldband">Listening</div>
+  <div class="oldstatus">Drafting, version 1.</div>
+  <div class="scroll">
+    <div style="font-size:20px;font-weight:600">Writing it down</div>
+    <div class="card"><div class="line"><span class="mk w">!</span><div><b>Pressure transducer</b><small>Replaced here recently · from depot</small></div><div class="q">1 piece</div></div></div>
+    <div class="heard"><span>I heard: pressure sensor, 2 kg R410A</span></div>
+    <div style="color:var(--muted);font-size:14px"><u>Recent conversation (6)</u> &nbsp; (English only, no times, under the button bar)</div>
+  </div>
+  <div class="bar"><button class="stop">STOP</button></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>2. Proposal, listening</b>: 128 px of header, order at y=250</figcaption>
+<div class="phone">
+  <div class="head">
+    <div class="row1"><div class="back">&lsaquo;</div><div class="who"><b>Sunrise Hospital (demo)</b><span>VRF-02 · WO-4412 · v1</span></div><div class="avatar">R</div></div>
+    <div class="prog"><i class="n"></i><i></i><i></i><i></i></div>
+    <div class="proglabel"><span><b>Order</b> · step 1 of 4</span><span>next: Manager</span></div>
+    <div class="live accent"><span class="ic">&#9679;</span><span class="w">Listening</span><span class="t">1.2 s</span><span class="chat">&#9993; <u>6</u></span></div>
+  </div>
+  <div class="scroll">
+    <div class="label">Order <span>2 lines</span></div>
+    <div class="card">
+      <div class="line"><span class="mk w">!</span><div><b>Pressure transducer</b><small>Replaced here recently · from depot</small></div><div class="q">1 piece</div></div>
+      <div class="line"><span class="mk ok">&#10003;</span><div><b>R410A refrigerant gas</b><small>Customer pays ₹6,400 · from van</small></div><div class="q">2 kg</div></div>
+    </div>
+    <div class="total"><span>Customer total</span><span>₹6,400</span></div>
+    <div class="heard"><time>10:42 · just now</time><span>pressure sensor, 2 kg R410A</span></div>
+  </div>
+  <div class="bar"><button class="stop">STOP</button></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>3. Proposal, manager waiting</b>: the strip carries the clock</figcaption>
+<div class="phone">
+  <div class="head">
+    <div class="row1"><div class="back">&lsaquo;</div><div class="who"><b>Sunrise Hospital (demo)</b><span>VRF-02 · WO-4412 · v2</span></div><div class="avatar">R</div></div>
+    <div class="prog"><i class="d"></i><i class="n"></i><i></i><i></i></div>
+    <div class="proglabel"><span><b>Manager</b> · step 2 of 4</span><span>sent 10:42</span></div>
+    <div class="live warn"><span class="ic">&#9203;</span><span class="w">Manager is looking</span><span class="t">2:14</span><span class="chat">&#9993; <u>8</u></span></div>
+  </div>
+  <div class="scroll">
+    <div class="notice warn"><b>Needs your manager</b><span>Asked Priya at 10:42. Over your limit of ₹3,000.</span></div>
+    <div class="label">Order <span>2 lines</span></div>
+    <div class="card">
+      <div class="line"><span class="mk w">!</span><div><b>Pressure transducer</b><small>from depot</small></div><div class="q">1 piece</div></div>
+      <div class="line"><span class="mk ok">&#10003;</span><div><b>R410A refrigerant gas</b><small>from van</small></div><div class="q">2 kg</div></div>
+    </div>
+    <div style="color:var(--muted)">I will tell you when the manager answers. You can do other work.</div>
+  </div>
+  <div class="bar"><button class="brand">OTHER JOB</button></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>4. Proposal, one notice at a time</b>: the manager said no, and a refusal waits its turn</figcaption>
+<div class="phone">
+  <div class="head">
+    <div class="row1"><div class="back">&lsaquo;</div><div class="who"><b>Sunrise Hospital (demo)</b><span>VRF-02 · WO-4412 · v2</span></div><div class="avatar">R</div></div>
+    <div class="prog"><i class="b n"></i><i></i><i></i><i></i></div>
+    <div class="proglabel"><span><b style="color:var(--on-ink-warn)">Order</b> · stepped back</span><span>next: Manager</span></div>
+    <div class="live accent"><span class="ic">&#9679;</span><span class="w">Listening</span><span class="t"></span><span class="chat">&#9993; <u>9</u></span></div>
+  </div>
+  <div class="scroll">
+    <div class="notice stop"><b>The manager said no · 10:51</b><span>"Use another part · Use depot stock"</span><span>Change the order by voice, or leave it.</span></div>
+    <div class="label">Order <span>2 lines</span></div>
+    <div class="card"><div class="line"><span class="mk w">!</span><div><b>Pressure transducer</b><small>from depot</small></div><div class="q">1 piece</div></div></div>
+    <div class="label" style="color:var(--warn-text)">1 more message waiting <span>shows after this one</span></div>
+  </div>
+  <div class="bar"><button class="stop">STOP</button></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>5. Proposal, conversation sheet</b>: opens from the chat button, times on every message</figcaption>
+<div class="phone">
+  <div class="head">
+    <div class="row1"><div class="back">&lsaquo;</div><div class="who"><b>Sunrise Hospital (demo)</b><span>VRF-02 · WO-4412 · v2</span></div><div class="avatar">R</div></div>
+    <div class="live accent"><span class="ic">&#9679;</span><span class="w">Listening</span><span class="t"></span><span class="chat">&#9993; <u>8</u></span></div>
+  </div>
+  <div class="sheet" style="top:114px">
+    <div class="top"><div><h3>Conversation</h3><span>Today · WO-4412</span></div><button>Close</button></div>
+    <div class="talk">
+      <span class="day">Today</span>
+      <div class="msg u first"><div class="b">do pressure sensor badlo, aur 2 kilo R410A gas</div><span class="m">You · 10:41</span></div>
+      <div class="msg a first"><div class="b">One pressure transducer and 2 kg R410A. The transducer was replaced here recently, so your manager must approve.</div><span class="m">Vira · 10:41</span></div>
+      <span class="gap">10:42 · sent to Priya</span>
+      <span class="gap">10:51 · Priya said no</span>
+      <div class="msg u first"><div class="b">use depot stock</div><span class="m">You · 10:52</span></div>
+      <div class="msg a first"><div class="b">Done. Pressure transducer from the depot.</div><span class="m">Vira · 10:52 · replied in 1.4 s</span></div>
+    </div>
+    <div class="foot">Shows the last 20 messages. Older ones are in the job details.</div>
+  </div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>6. Proposal, Telugu script</b>: the same strip, longest words, no clipping</figcaption>
+<div class="phone">
+  <div class="head">
+    <div class="row1"><div class="back">&lsaquo;</div><div class="who"><b>Sunrise Hospital (demo)</b><span>VRF-02 · పని WO-4412 · v1</span></div><div class="avatar">R</div></div>
+    <div class="prog"><i class="d"></i><i class="n"></i><i></i><i></i></div>
+    <div class="proglabel"><span><b>మేనేజర్</b> · దశ 2 / 4</span><span>పంపాం 10:42</span></div>
+    <div class="live warn"><span class="ic">&#9203;</span><span class="w" style="line-height:1.7">మేనేజర్ చూస్తున్నారు</span><span class="t">2:14</span><span class="chat">&#9993; <u>8</u></span></div>
+  </div>
+  <div class="scroll" style="line-height:1.7">
+    <div class="label">ఆర్డర్ <span>2 వరుసలు</span></div>
+    <div class="card"><div class="line"><span class="mk w">!</span><div><b>Pressure transducer</b><small>ఇక్కడ ఇటీవల మార్చారు · డిపో నుంచి</small></div><div class="q">1 piece</div></div></div>
+  </div>
+  <div class="bar"><button class="brand">ఇంకో పని</button></div>
+</div>
+</figure>
+
+</div>
+
+<h2>7. The ten live states, all on the same dark strip</h2>
+<p class="note">Colour is never the only signal: each state has its own icon and its own word. Every word is at least 4.5 to 1 on the ink.</p>
+<div class="grid"><div class="strips" style="width:390px;max-width:100%">
+  <div class="live muted"><span class="ic">&#8943;</span><span class="w">Connecting</span></div>
+  <div class="live muted"><span class="ic">&#128263;</span><span class="w">Mic off</span></div>
+  <div class="live accent"><span class="ic">&#9679;</span><span class="w">Listening</span><span class="t">1.2 s</span></div>
+  <div class="live accent"><span class="ic">&#9835;</span><span class="w">Hearing you</span></div>
+  <div class="live warn"><span class="ic">&#8943;</span><span class="w">Checking</span></div>
+  <div class="live speak"><span class="ic">&#9654;</span><span class="w">Speaking</span></div>
+  <div class="live warn"><span class="ic">&#9203;</span><span class="w">Manager is looking</span><span class="t">2:14</span></div>
+  <div class="live go"><span class="ic">&#10003;</span><span class="w">Say "haan confirm"</span><span class="t">0:24</span></div>
+  <div class="live warn"><span class="ic">&#8635;</span><span class="w">Reconnecting</span></div>
+  <div class="live stop"><span class="ic">!</span><span class="w">Voice stopped</span></div>
+</div></div>
+</body>
+</html>

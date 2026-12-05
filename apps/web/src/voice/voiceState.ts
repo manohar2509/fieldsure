@@ -7,6 +7,8 @@ export interface TranscriptLine {
   role: "user" | "model";
   text: string;
   finished: boolean;
+  // When the words arrived, in milliseconds. Set where the message is received, not in the reducer.
+  at?: number;
 }
 
 export interface VoiceState {
@@ -59,7 +61,7 @@ export type VoiceAction =
   | { type: "closed"; error?: string; code?: ErrorKind }
   | { type: "reconnecting" }
   | { type: "gave_up" }
-  | { type: "server"; message: ServerMessage }
+  | { type: "server"; message: ServerMessage; at?: number }
   | { type: "playback_started" }
   | { type: "playback_done" }
   | { type: "barge_in" }
@@ -163,6 +165,7 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
               role: message.role,
               text: message.text,
               finished: message.finished,
+              ...(action.at === undefined ? {} : { at: action.at }),
             }),
           };
         case "error":

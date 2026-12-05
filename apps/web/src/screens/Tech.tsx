@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { FirstRun } from "../components/FirstRun";
 import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
@@ -7,6 +7,7 @@ import { ActionBar } from "../components/tech/ActionBar";
 import { Icon } from "../components/ui/Icon";
 import { AttentionCard } from "../components/tech/AttentionCard";
 import { Basket, useLineChanges } from "../components/tech/Basket";
+import { ConversationSheet } from "../components/tech/ConversationSheet";
 import { StageSteps } from "../components/tech/StageSteps";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -20,10 +21,12 @@ import { ReadbackCard } from "../components/ReadbackCard";
 import { LiveBand } from "../components/tech/LiveBand";
 import { VoiceBar } from "../components/VoicePanel";
 import { CopyProvider, useCopy, useLang } from "../copy";
-import type { DispatchWorkOrder, JobSummary, WorkOrderTurn } from "../core/api";
+import type { AgentAction, DispatchWorkOrder, JobSummary, WorkOrderTurn } from "../core/api";
 import type { UserAccount } from "../core/auth";
 import type { Lang } from "../core/copy";
 import { toDraftModel, type DraftModel } from "../core/draftModel";
+import { refusalView } from "../core/refusals";
+import { buildTimeline, clockOf, latestEvent } from "../core/techTimeline";
 import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
 import { ATTENTION_PHASES, stageOf, warehouseKinds, type Stage } from "../core/techStage";
 import {
@@ -327,7 +330,21 @@ function JobScreen({
     () => (api?.getJobTurns ? api.getJobTurns(job.work_order_id) : Promise.resolve([])),
     tick,
   );
+  const actions = useResource<AgentAction[]>(
+    api?.getJobActions ? `actions:${job.work_order_id}` : null,
+    () => (api?.getJobActions ? api.getJobActions(job.work_order_id) : Promise.resolve([])),
+    tick,
+  );
   const [details, setDetails] = useState(false);
+  // The time the conversation was opened, which decides whether its first day reads "Today".
+  const [chat, setChat] = useState<number | null>(null);
+  const timeline = useMemo(
+    () => buildTimeline(turns.data ?? [], actions.data ?? []),
+    [turns.data, actions.data],
+  );
+  const messageCount = timeline.filter((item) => item.kind === "message").length;
+  const sentTime = latestEvent(actions.data ?? [], "sent");
+  const savedTime = latestEvent(actions.data ?? [], "saved");
   const model = draft.data ? toDraftModel(draft.data) : null;
   const stage = stageOf(model, !!draft.data?.confirmation);
   // A draft kept from an earlier visit is shown at once only when it is the one the job list
@@ -391,47 +408,98 @@ function JobScreen({
       ? state.errorCode
       : null;
 
-  return (
-    <>
-      <StageSteps
-        stage={stage}
-        copy={copy}
-        back={rejected || (!!model?.voidedApproval && stage === "basket")}
-      />
-      {state.reconnecting && <p className="banner">{copy.job.reconnectBody}</p>}
-      {!online && (
+  // The blocks above the order: one at a time, the rest counted.
+  const voided = !!model?.voidedApproval && stage === "basket";
+  const attns = [stopped && "stopped", rejected && "rejected", voided && "voided"].filter(
+    Boolean,
+  ) as ("stopped" | "rejected" | "voided")[];
+  const attn = attns[0] ?? null;
+  const attnMore = Math.max(0, attns.length - 1);
+  const rejectedAt = draft.data?.approvals.find(
+    (a) => a.decision === "rejected" && !a.superseded && a.version === draft.data?.version,
+  )?.decided_at;
+  const heard = [...state.transcript].reverse().find((l) => l.role === "user");
+  const heardText = heard?.text ?? "";
+  const heardAt = heard?.at ?? null;
+
+  // One notice at a time, the most urgent first. The rest wait behind it and are counted. Connection
+  // news comes last, because the state strip already says "Reconnecting".
+  const notices: { key: string; node: ReactNode }[] = [];
+  if (failure) notices.push({ key: "failure", node: <RecoveryCard kind={failure} copy={copy} /> });
+  if (!failure && state.sessionControl)
+    notices.push({
+      key: "stopped",
+      node: <StoppedCard control={state.sessionControl} reason={state.sessionReason} copy={copy} />,
+    });
+  if (state.refusal && refusalView(state.refusal.code))
+    notices.push({ key: "refusal", node: <VoiceNotices refusal={state.refusal} copy={copy} /> });
+  if (needsTap)
+    notices.push({
+      key: "tap",
+      node: (
+        <p className="banner" role="status">
+          {copy.voiceFailed}
+        </p>
+      ),
+    });
+  if (context.error || draft.error)
+    notices.push({
+      key: "error",
+      node: (
+        <p className="error" role="alert">
+          {draft.error ?? context.error}
+        </p>
+      ),
+    });
+  if (state.reconnecting)
+    notices.push({ key: "reconnecting", node: <p className="banner">{copy.job.reconnectBody}</p> });
+  if (!online)
+    notices.push({
+      key: "offline",
+      node: (
         <p className="banner" role="status">
           {copy.noNetwork}
         </p>
-      )}
-      {online && !live && <p className="banner">{copy.liveUpdatesOff}</p>}
-      {(job.status === "completed" || job.status === "cancelled") && stage !== "saved" && (
+      ),
+    });
+  if (online && !live)
+    notices.push({ key: "liveoff", node: <p className="banner">{copy.liveUpdatesOff}</p> });
+  if ((job.status === "completed" || job.status === "cancelled") && stage !== "saved")
+    notices.push({
+      key: "closed",
+      node: (
         <p className="banner" role="status">
           {job.status === "completed"
             ? "This work order is already completed."
             : "This work order is cancelled."}
         </p>
-      )}
-      <LiveBand
-        voice={state}
-        copy={copy}
-        waitingForManager={stage === "waiting"}
-        readback={stage === "decide"}
-      />
-      <VoiceNotices refusal={state.refusal} copy={copy} />
-      {failure && <RecoveryCard kind={failure} copy={copy} />}
-      {!failure && state.sessionControl && (
-        <StoppedCard control={state.sessionControl} reason={state.sessionReason} copy={copy} />
-      )}
-      {needsTap && (
-        <p className="banner" role="status">
-          {copy.voiceFailed}
-        </p>
-      )}
-      {(context.error || draft.error) && (
-        <p className="error" role="alert">
-          {draft.error ?? context.error}
-        </p>
+      ),
+    });
+  const [notice, ...queued] = notices;
+
+  return (
+    <>
+      <div className="job-head">
+        <StageSteps
+          stage={stage}
+          copy={copy}
+          back={rejected || (!!model?.voidedApproval && stage === "basket")}
+          sentAt={sentTime === null ? undefined : clockOf(sentTime)}
+          savedAt={savedTime === null ? undefined : clockOf(savedTime)}
+        />
+        <LiveBand
+          voice={state}
+          copy={copy}
+          waitingForManager={stage === "waiting"}
+          readback={stage === "decide"}
+          waitingSeconds={waitingSeconds}
+          messages={messageCount}
+          onChat={() => setChat(Date.now())}
+        />
+      </div>
+      {notice?.node}
+      {queued.length > 0 && (
+        <p className="muted more-notices">{copy.job.moreNotices(queued.length)}</p>
       )}
 
       {draftLoading && (
@@ -501,7 +569,7 @@ function JobScreen({
       {!draftLoading && (stage === "basket" || stage === "ready") && (
         <>
           <div className="tech-scroll">
-            {stopped && (
+            {attn === "stopped" && (
               <div className="attn" role="status">
                 <h3>
                   <Icon name="alert" size={18} />
@@ -510,11 +578,12 @@ function JobScreen({
                 <p>{copy.job.readbackStoppedBody(model?.version ?? 0)}</p>
               </div>
             )}
-            {rejected && (
+            {attn === "rejected" && (
               <div className="attn attn-stop" role="status">
                 <h3>
                   <Icon name="close" size={18} />
                   {copy.managerNo}
+                  {rejectedAt && ` · ${clockOf(rejectedAt)}`}
                 </h3>
                 {model?.rejectionNote && (
                   <blockquote className="manager-note">{model.rejectionNote}</blockquote>
@@ -522,7 +591,7 @@ function JobScreen({
                 <p>{copy.managerNoNext}</p>
               </div>
             )}
-            {model?.voidedApproval && stage === "basket" && (
+            {attn === "voided" && (
               <div className="attn" role="status">
                 <h3>
                   <Icon name="alert" size={18} />
@@ -531,9 +600,12 @@ function JobScreen({
                 <p>{copy.approvalVoid}</p>
               </div>
             )}
+            {attnMore > 0 && <p className="muted more-notices">{copy.job.moreNotices(attnMore)}</p>}
             {stage === "basket" && model ? (
               <>
-                <h2>{model.kind === "cancel" ? copy.cancelHeading : copy.writing}</h2>
+                <h2 className="section-label">
+                  {model.kind === "cancel" ? copy.cancelHeading : copy.writing}
+                </h2>
                 <Basket draft={model} kinds={kinds} copy={copy} changes={changes} />
                 <AttentionCard draft={model} kinds={kinds} copy={copy} />
                 <p className="muted">{copy.wrongHint}</p>
@@ -545,30 +617,20 @@ function JobScreen({
                 <p className="muted">{copy.nothingYet}</p>
               </div>
             )}
-            {!state.refusal && (
-              <HeardLine
-                copy={copy}
-                text={[...state.transcript].reverse().find((l) => l.role === "user")?.text ?? ""}
-              />
-            )}
-            {turns.data && turns.data.length > 0 && (
-              <details className="fold conversation-fold">
-                <summary>Recent conversation ({turns.data.length})</summary>
-                <ul className="conversation-list">
-                  {turns.data.slice(-6).map((t) => (
-                    <li key={t.id} className={`bubble ${t.speaker === "user" ? "user" : "agent"}`}>
-                      <span className="bubble-who">
-                        {t.speaker === "user" ? copy.you : copy.agent}
-                      </span>
-                      {t.text}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+            {!state.refusal && <HeardLine copy={copy} text={heardText} at={heardAt} />}
           </div>
           <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
         </>
+      )}
+
+      {chat !== null && (
+        <ConversationSheet
+          items={timeline}
+          copy={copy}
+          now={chat}
+          latencyMs={state.latencyMs}
+          onClose={() => setChat(null)}
+        />
       )}
 
       {details && (

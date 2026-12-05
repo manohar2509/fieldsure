@@ -33,6 +33,10 @@
   --ink-line: #3a3a46;
   --ink-accent: #8f8bf0;
   --on-ink-warn: #f2c46d;
+  --on-ink-speak: #7fd6d2;
+  --on-ink-go: #7ddb98;
+  --on-ink-stop: #ff9b94;
+  --on-ink-accent: #c9c6ff;
 
   /* Semantic */
   --go: #0f6b34;

@@ -44,7 +44,7 @@ export function WaitingView({
         <span className="muted">{copy.needsHumanWho}</span>
       </p>
       <h2 className="visually-hidden">{copy.waitingTitle}</h2>
-      <p className="timer" aria-label={copy.needsHumanWaiting(elapsedText)}>
+      <p className="timer visually-hidden" aria-label={copy.needsHumanWaiting(elapsedText)}>
         {elapsedText}
       </p>
       {why.length > 0 && (
