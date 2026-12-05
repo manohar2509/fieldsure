@@ -302,7 +302,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
     async def resolve_part(spoken_name: str, expected_version: int | None = None,
                            also: list[str] | None = None) -> dict[str, Any]:
-        """Turn spoken part names into part ids. Put other parts of the request in `also`."""
+        """Turn spoken part names (no quantities) into part ids. Other parts go in `also`."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
