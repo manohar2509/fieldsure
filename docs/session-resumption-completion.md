@@ -28,3 +28,6 @@ Pending: separately budgeted real Vertex/Gemini acceptance, physical microphone/
 ## Local checks
 
 Ruff and mypy passed (148 source files). Python: 1,545 tests without database dependencies and 384 real-Postgres integrity tests passed. Web: 726 tests, ESLint, formatting, TypeScript and production build passed. Existing test deprecation warnings and the production bundle-size warning remain. Probe processes were stopped and both disposable databases removed after evidence capture. Browser evidence precedes the final connection-generation audit columns and language-helper extraction; the final automated suites cover those changes.
+
+Latest main (`2f92ec8`, Ops Insights) was merged into this branch as `eba9f3b`. Post-merge web acceptance passed 744 tests, lint, formatting, type checking and production build; Python lint/type checking and 1,545 tests without database dependencies also passed. Implementation commits are `f8e397e` and `cf71d50`. These commits are local and have not been pushed or deployed.
+Post-merge real-Postgres acceptance also passed all 384 integrity tests. Working tree checks passed without whitespace errors.
