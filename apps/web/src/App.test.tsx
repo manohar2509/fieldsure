@@ -193,6 +193,7 @@ describe("App", () => {
       "/ops",
       "/ops/jobs",
       "/ops/people",
+      "/ops/insights",
       "/ops/activity",
     ]);
   });

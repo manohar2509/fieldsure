@@ -74,85 +74,6 @@
   font-size: var(--fs-sm);
 }
 
-/* ---- Jobs by state bar (Ops) ---- */
-.state-bar {
-  display: flex;
-  height: 1.5rem;
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--surface-3);
-  margin-bottom: var(--s-3);
-}
-
-.state-bar > span {
-  display: block;
-  min-width: 2px;
-  border-right: 2px solid var(--card);
-}
-
-.tone-pool {
-  background: var(--muted);
-}
-.tone-open {
-  background: var(--line);
-}
-.tone-draft {
-  background: var(--accent);
-}
-.tone-manager {
-  background: var(--warn-line);
-}
-.tone-confirm {
-  background: var(--speak);
-}
-.tone-auth {
-  background: var(--go);
-}
-.tone-review {
-  background: var(--info-text);
-}
-.tone-done {
-  background: var(--text);
-}
-.tone-cancel {
-  background: var(--stop);
-}
-
-.state-legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--s-1) var(--s-4);
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  font-size: var(--fs-sm);
-}
-
-@media (min-width: 40rem) {
-  .state-legend {
-    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
-  }
-}
-
-.state-legend li {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.state-legend .swatch {
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 2px;
-  flex: none;
-}
-
-.state-legend .num {
-  margin-left: auto;
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
 .meter-row {
   display: grid;
   gap: var(--s-1);
@@ -168,12 +89,6 @@
   min-height: 3rem;
   display: flex;
   align-items: center;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .state-bar > span {
-    transition: none;
-  }
 }
 
 /* ---- Profile ---- */

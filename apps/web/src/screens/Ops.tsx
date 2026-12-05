@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ActivityTab } from "../components/ops/ActivityTab";
+import { InsightsTab } from "../components/ops/InsightsTab";
 import { JobsTab } from "../components/ops/JobsTab";
 import { OPS_TABS, OpsTabBar } from "../components/ops/OpsTabBar";
 import { OverviewTab } from "../components/ops/OverviewTab";
@@ -103,6 +104,17 @@ export function Ops() {
         <Route
           path="people"
           element={api ? <PeopleTab api={api} health={ops?.team_health ?? null} /> : null}
+        />
+        <Route
+          path="insights"
+          element={
+            <InsightsTab
+              ops={ops}
+              loading={!dashboard.data && !dashboard.error}
+              failed={!ops}
+              onRetry={bump}
+            />
+          }
         />
         <Route
           path="activity"

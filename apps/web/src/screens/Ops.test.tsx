@@ -41,6 +41,7 @@ describe("Ops shell", () => {
     ["/ops", "Overview"],
     ["/ops/jobs", "Jobs"],
     ["/ops/people", "People"],
+    ["/ops/insights", "Insights"],
     ["/ops/activity", "Activity"],
   ])("names the page %s with one heading, and shows the stream status", async (path, title) => {
     show(fakes(), path);
@@ -48,14 +49,14 @@ describe("Ops shell", () => {
     expect(await screen.findByText(/Live updates: connected/)).toBeInTheDocument();
   });
 
-  it("has four tabs at the bottom of a phone, in the same order as the header", async () => {
+  it("has five tabs at the bottom of a phone, in the same order as the header", async () => {
     show(fakes());
     const bar = await screen.findByRole("navigation", { name: "Ops screens" });
     expect(
       within(bar)
         .getAllByRole("link")
         .map((a) => a.getAttribute("href")),
-    ).toEqual(["/ops", "/ops/jobs", "/ops/people", "/ops/activity"]);
+    ).toEqual(["/ops", "/ops/jobs", "/ops/people", "/ops/insights", "/ops/activity"]);
   });
 
   it("sends an unknown page back to Overview", async () => {
@@ -73,7 +74,7 @@ describe("Ops Overview", () => {
       "4",
     );
     expect(screen.getByRole("region", { name: "Needs attention" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Voice health" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Jobs by stage" })).toBeInTheDocument();
   });
 
   it("says 'Not available' with a retry when the dashboard fails", async () => {
@@ -83,14 +84,14 @@ describe("Ops Overview", () => {
     expect(await screen.findByText(/These figures could not be loaded/)).toBeInTheDocument();
     fake.api.getDashboard!.mockResolvedValue(opsDashboard());
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("region", { name: "Voice health" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Jobs by stage" })).toBeInTheDocument();
   });
 
   it("loads the figures again when the stream resyncs", async () => {
     const fake = fakes();
     fake.api.getDashboard!.mockResolvedValue(opsDashboard());
     show(fake);
-    await screen.findByRole("region", { name: "Voice health" });
+    await screen.findByRole("region", { name: "Jobs by stage" });
     const before = fake.api.getDashboard!.mock.calls.length;
     fake.resync();
     await waitFor(() => expect(fake.api.getDashboard!.mock.calls.length).toBeGreaterThan(before));

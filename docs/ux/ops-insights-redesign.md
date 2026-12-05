@@ -1,6 +1,6 @@
 # Ops Overview: from tables to charts (review and design, 6 Dec 2026)
 
-Status: design only. Nothing is built. Mockup: `docs/ux/mockups/ops-insights-v3.html` (open it in a browser). It uses the real demo figures read from `GET /v1/dashboard` on 6 Dec 2026.
+Status: phase 1 built (6 Dec 2026), web only, no change request. The owner asked for the recommended answers: Insights is a fifth tab, the Trends card and its endpoint wait until after the demo, stock bars use "what one repair may take" (each bar on its own part's scale, because parts are counted in grams and pieces), and the failed-update action reads "See in Insights". Phase 2 (trends) is not built. Measured: Overview 911 px tall at 1280 by 800 (not quite one screen), no sideways scroll at 1280, 1024, 390 and 320 px. Mockup: `docs/ux/mockups/ops-insights-v3.html` (open it in a browser). It uses the real demo figures read from `GET /v1/dashboard` on 6 Dec 2026.
 
 Device rule: Ops is desktop first (1280 px design size, 1024 px must work), phone fully supported (`docs/ux/consistency.md`). Ops never sees a manager's note or approves anything.
 

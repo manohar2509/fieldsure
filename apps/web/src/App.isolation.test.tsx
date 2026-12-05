@@ -127,7 +127,7 @@ describe("role isolation in the web app", () => {
       open(path);
       await screen.findByRole("heading", { level: 1, name: "Overview" });
       await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/ops"));
-      await screen.findByRole("region", { name: "Voice health" });
+      await screen.findByRole("region", { name: "Jobs by stage" });
       expect(
         screen.queryByRole("button", { name: /approve|review and decide/i }),
       ).not.toBeInTheDocument();

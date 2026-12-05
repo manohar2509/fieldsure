@@ -9,11 +9,12 @@ export interface OpsTab {
   end?: boolean;
 }
 
-// The same four tabs in the header and, on a phone, in a bar at the bottom.
+// The same five tabs in the header and, on a phone, in a bar at the bottom.
 export const OPS_TABS: OpsTab[] = [
   { to: "/ops", label: "Overview", icon: "pulse", end: true },
   { to: "/ops/jobs", label: "Jobs", icon: "inbox" },
   { to: "/ops/people", label: "People", icon: "users" },
+  { to: "/ops/insights", label: "Insights", icon: "chart" },
   { to: "/ops/activity", label: "Activity", icon: "clock" },
 ];
 
