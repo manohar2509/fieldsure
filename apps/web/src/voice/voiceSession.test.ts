@@ -62,6 +62,36 @@ async function setup() {
 const frame = Int16Array.from([1, 2, 3]);
 
 describe("VoiceSession", () => {
+  it("keeps hello first when the mode changes during connection", async () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const socket = new FakeSocket();
+    const actions: VoiceAction[] = [];
+    const engine = {
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn(),
+      play: vi.fn(),
+      flush: vi.fn(),
+      beginPlayback: vi.fn(),
+    };
+    const session = new VoiceSession({
+      token: "tok",
+      workOrderId: "WO",
+      createSocket: () => socket as unknown as WebSocket,
+      createEngine: () => engine,
+      dispatch: (action) => actions.push(action),
+    });
+    const started = session.start();
+    await vi.waitFor(() => expect(socket.onopen).toBeTruthy());
+    session.setMode("ptt");
+    expect(socket.json).toEqual([]);
+    socket.onopen?.();
+    await started;
+    expect(socket.json).toEqual([
+      { type: "hello", token: "tok", work_order_id: "WO", mode: "ptt" },
+    ]);
+    expect(actions.at(-2)).toEqual({ type: "mode", mode: "ptt" });
+  });
+
   it("releases the microphone when the server closes the socket", async () => {
     const { socket, engine, actions } = await setup();
     socket.onclose?.();

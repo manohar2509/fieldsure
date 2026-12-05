@@ -67,6 +67,7 @@ export class VoiceSession {
         mode: this.mode,
       });
       this.helloSent = true;
+      dispatch({ type: "mode", mode: this.mode });
       dispatch({ type: "open" });
     } catch (error) {
       engine.stop();
@@ -117,7 +118,8 @@ export class VoiceSession {
     this.mode = mode;
     this.pttHeld = false;
     this.options.dispatch({ type: "mode", mode });
-    this.send({ type: "set_mode", mode });
+    this.options.dispatch({ type: "ptt", held: false });
+    if (this.helloSent) this.send({ type: "set_mode", mode });
   }
 
   tapConfirm(draftId: string, version: number, hash: string): void {

@@ -83,7 +83,8 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
   useEffect(() => {
     if (lastMode.current === prefs.micMode) return;
     lastMode.current = prefs.micMode;
-    if (voice.state.connection === "open") voice.setMode(prefs.micMode);
+    // Also update a connecting controller: its hello must use the latest choice.
+    voice.setMode(prefs.micMode);
   }, [prefs.micMode, voice]);
 
   // One open job that needs the technician (a decision, an answer) opens by itself, once.

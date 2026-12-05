@@ -33,6 +33,13 @@ function TalkButton({ voice, copy }: { voice: VoiceHandle; copy: Copy }) {
     }
   }
 
+  function cancel() {
+    pressedAt.current = null;
+    wasLatched.current = false;
+    setLatched(false);
+    voice.pttUp();
+  }
+
   const talking = latched || voice.state.pttHeld;
   return (
     <>
@@ -43,9 +50,10 @@ function TalkButton({ voice, copy }: { voice: VoiceHandle; copy: Copy }) {
         aria-pressed={talking}
         onPointerDown={down}
         onPointerUp={up}
-        onPointerCancel={up}
+        onPointerCancel={cancel}
+        onBlur={cancel}
         onPointerLeave={() => {
-          if (!wasLatched.current && !latched) up();
+          if (pressedAt.current !== null) cancel();
         }}
         onKeyDown={(event) => {
           if ((event.key === " " || event.key === "Enter") && !event.repeat) down();
