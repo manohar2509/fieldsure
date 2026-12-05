@@ -242,7 +242,7 @@ main {
 }
 
 .page-head h1 {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-2xl);
 }
 
 .page-head .sub {
@@ -893,4 +893,95 @@ th.num {
   gap: var(--s-3);
   padding: var(--s-2) var(--s-4);
   font-weight: var(--fw-semibold);
+}
+
+/* ---- One header for every role: ink, with the page title or the tabs on it ---- */
+.app-header {
+  height: auto;
+  min-height: 3.75rem;
+  box-sizing: border-box;
+  padding: var(--s-2) var(--s-3);
+  padding-top: calc(var(--s-2) + env(safe-area-inset-top));
+  background: var(--ink);
+  color: var(--on-ink);
+  border-bottom: 0;
+}
+
+.app-header .brand-mark {
+  color: var(--on-ink);
+}
+
+.app-header .brand-glyph-bg {
+  fill: var(--on-ink);
+}
+
+.app-header .brand-glyph-fg {
+  stroke: var(--ink);
+}
+
+.app-header .icon {
+  background: var(--ink-2);
+  border-color: transparent;
+  color: var(--on-ink);
+}
+
+.app-header .icon:hover:not(:disabled),
+.app-header .user-menu > button:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.app-header :focus-visible {
+  outline-color: var(--on-ink);
+}
+
+/* The title may take two lines, so a client name is never cut in the middle of a word. */
+.app-header .app-title h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  color: var(--on-ink);
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.app-header .app-title .sub {
+  color: var(--on-ink-muted);
+}
+
+.app-header .user-menu > button {
+  color: var(--on-ink);
+}
+
+.app-header .avatar {
+  min-width: 2.125rem;
+  height: 2.125rem;
+  background: var(--ink-2);
+  color: var(--on-ink);
+  border: 1px solid var(--ink-line);
+}
+
+.app-header .menu-pop {
+  color: var(--text);
+}
+
+.app-header .shell-nav a {
+  min-height: 2.75rem;
+  color: var(--on-ink-muted);
+}
+
+.app-header .shell-nav a:hover {
+  color: var(--on-ink);
+}
+
+.app-header .shell-nav a[aria-current="page"] {
+  color: var(--on-ink);
+  border-bottom-color: var(--ink-accent);
+}
+
+.app-header .role-badge {
+  background: var(--ink-2);
+  color: var(--on-ink);
 }

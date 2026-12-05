@@ -42,6 +42,7 @@ describe("colour contrast of the theme tokens", () => {
     ["on-accent", "accent"],
     ["on-ink", "ink"],
     ["on-ink-muted", "ink"],
+    ["on-ink-warn", "ink"],
     ["on-ink", "ink-2"],
     ["on-go", "go"],
     ["on-stop", "stop"],
@@ -74,6 +75,10 @@ describe("colour contrast of the theme tokens", () => {
     for (const [fg, bg] of pairs) {
       expect(contrast(sun[fg]!, sun[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(7);
     }
+  });
+
+  it("keeps the marks on the ink header (progress bar, tab underline) at 3:1", () => {
+    expect(contrast(base["ink-accent"]!, base["ink"]!)).toBeGreaterThanOrEqual(3);
   });
 
   it("keeps borders and focus rings at 3:1 against the page and the card", () => {

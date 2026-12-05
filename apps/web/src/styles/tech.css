@@ -586,12 +586,6 @@ button.job-card:hover:not(:disabled) {
   font-size: var(--fs-md);
 }
 
-.tech-scroll h2.section-label {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-medium);
-  color: var(--muted);
-}
-
 .tech-header button.icon {
   border-color: transparent;
   background: var(--surface-2);
@@ -826,81 +820,9 @@ button.job-card:hover:not(:disabled) {
   font-size: var(--fs-sm);
 }
 
-/* ---- Technician shell: ink header, one action colour, one button size ----
-   Scoped to the phone frame so the manager and Ops screens keep their own header. */
+/* ---- Technician shell: one action colour, one button size ---- */
 .app-shell-phone {
   --primary-h: 3.75rem;
-}
-
-.app-shell-phone .app-header {
-  height: auto;
-  min-height: 3.75rem;
-  box-sizing: border-box;
-  padding: var(--s-2) var(--s-3);
-  padding-top: calc(var(--s-2) + env(safe-area-inset-top));
-  background: var(--ink);
-  color: var(--on-ink);
-  border-bottom: 0;
-}
-
-.app-shell-phone .brand-mark {
-  color: var(--on-ink);
-}
-
-.app-shell-phone .app-header .brand-glyph-bg {
-  fill: var(--on-ink);
-}
-
-.app-shell-phone .app-header .brand-glyph-fg {
-  stroke: var(--ink);
-}
-
-.app-shell-phone .app-header .icon {
-  background: var(--ink-2);
-  border-color: transparent;
-  color: var(--on-ink);
-}
-
-.app-shell-phone .app-header .icon:hover:not(:disabled),
-.app-shell-phone .user-menu > button:hover:not(:disabled) {
-  background: var(--ink-2);
-}
-
-.app-shell-phone .app-header :focus-visible {
-  outline-color: var(--on-ink);
-}
-
-/* The title may take two lines, so a client name is never cut in the middle of a word. */
-.app-shell-phone .app-title h1 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  overflow: hidden;
-  color: var(--on-ink);
-  font-size: var(--fs-lg);
-  overflow-wrap: anywhere;
-}
-
-.app-shell-phone .app-title .sub {
-  color: var(--on-ink-muted);
-}
-
-.app-shell-phone .user-menu > button {
-  color: var(--on-ink);
-}
-
-.app-shell-phone .avatar {
-  min-width: 2.125rem;
-  height: 2.125rem;
-  background: var(--ink-2);
-  color: var(--on-ink);
-  border: 1px solid #3a3a46;
-}
-
-.app-shell-phone .menu-pop {
-  color: var(--text);
 }
 
 /* One action colour: indigo. Red stays for stop and reject only. */
@@ -915,7 +837,7 @@ button.job-card:hover:not(:disabled) {
 
 .app-shell-phone button.primary,
 .app-shell-phone button.stop-small {
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
 }
 
 .app-shell-phone button.primary {
@@ -953,11 +875,11 @@ button.job-card:hover:not(:disabled) {
   content: "";
   height: 3px;
   border-radius: 2px;
-  background: #3a3a46;
+  background: var(--ink-line);
 }
 
 .stage-steps .done::before {
-  background: #8f8bf0;
+  background: var(--ink-accent);
 }
 
 .stage-steps .now {
@@ -969,11 +891,11 @@ button.job-card:hover:not(:disabled) {
 }
 
 .stage-steps .now.back {
-  color: #f2c46d;
+  color: var(--on-ink-warn);
 }
 
 .stage-steps .now.back::before {
-  background: #e0b84a;
+  background: var(--warn-line);
 }
 
 /* ---- The order: a mark, the name, who pays and from where, the quantity ---- */
@@ -988,7 +910,7 @@ button.job-card:hover:not(:disabled) {
   padding: 0;
   background: var(--card);
   border: var(--border) solid var(--line-soft);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -1139,7 +1061,7 @@ button.job-card:hover:not(:disabled) {
   padding: var(--s-3) var(--s-4);
   background: var(--accent-tint);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
   color: var(--info-text);
 }
 
@@ -1182,7 +1104,7 @@ button.job-card:hover:not(:disabled) {
   gap: var(--s-2);
   padding: var(--s-3) var(--s-4);
   border: 1px solid var(--warn-line);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
   background: var(--warn-bg);
   color: var(--warn-text);
   font-size: var(--fs-md);
@@ -1265,7 +1187,7 @@ button.job-card:hover:not(:disabled) {
 
 .tech .banner,
 .tech .notice {
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
 }
 
 .attn .source-options {
@@ -1274,12 +1196,12 @@ button.job-card:hover:not(:disabled) {
 }
 
 .live-band .live-state {
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
 }
 
 .job-card,
 .pool-card {
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
 }
 
 .job-card {
@@ -1300,12 +1222,6 @@ button.job-card:hover:not(:disabled) {
 
 .pool-card button:hover:not(:disabled) {
   background: var(--accent-tint);
-}
-
-.tech-scroll h2.section-label {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
 }
 
 /* ---- Waiting, read-back, saved: the same card and the same colours ---- */
@@ -1343,7 +1259,7 @@ button.job-card:hover:not(:disabled) {
 .phrase {
   border-width: 2px;
   border-color: var(--line-strong);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
 }
 
 .phrase.lit {
@@ -1389,7 +1305,7 @@ button.job-card:hover:not(:disabled) {
 
 .app-shell-phone .readback-shell {
   border-color: var(--accent);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-lg);
 }
 
 .app-shell-phone .phrase.readback-frame.lit .readback-shell {
@@ -1403,4 +1319,14 @@ button.job-card:hover:not(:disabled) {
 .readback-lines .readback-qty {
   white-space: nowrap;
   min-width: 4.5rem;
+}
+
+/* Small labels look the same on every screen: 12 px, semibold, muted, spaced, upper case. */
+.section-label,
+.tech-scroll h2.section-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }

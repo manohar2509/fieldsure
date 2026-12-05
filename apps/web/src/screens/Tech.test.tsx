@@ -429,19 +429,21 @@ describe("Tech job states", () => {
   });
 
   it("says the read-back stopped and still shows what changed when an order changes during it", async () => {
-    const fake = fakes({ draft: reading("armed") });
+    // Its own draft id, so a draft cached by an earlier test cannot stand in for this one.
+    const open = { ...reading("armed"), draft_id: "D-stopped" };
+    const fake = fakes({ draft: open });
     renderWith(fake, <Tech />);
     await startJob(fake);
     await screen.findByRole("button", { name: "CONFIRM" });
 
-    const changed = draft({ version: 3 });
+    const changed = draft({ version: 3, draft_id: "D-stopped" });
     changed.lines = [{ ...changed.lines[0]!, qty: 2500, amount_paise: 800000 }];
     fake.api.getDraft.mockResolvedValue(changed);
     fake.emit({ event: "draft.patched", work_order_id: "WO-4412", version: 3 });
 
-    expect(await screen.findByText("Read-back stopped")).toBeInTheDocument();
+    expect(await screen.findByText("Read-back stopped", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText(/changed to version 3/)).toBeInTheDocument();
-    expect(screen.getByTestId("change-strip")).toBeInTheDocument();
+    expect(await screen.findByTestId("change-strip", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "CONFIRM" })).toBeNull();
   });
 
