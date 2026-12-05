@@ -459,7 +459,7 @@ Written by the dashboards data work (`docs/ux/dashboards-research.md` sections 2
 **Approved by owner:** yes, 5 December 2026 (stated in chat, merged with the dashboards data branch).
 
 
-## 27. `GET /v1/jobs` fails with 500 when a job has no technician (services/core/domain/results.py) - proposed
+## 27. `GET /v1/jobs` fails with 500 when a job has no technician (services/core/domain/results.py) - fixed
 
 Found by the dashboards UI work. After `make reset-demo` (which now loads the dashboard seed with open-pool jobs), `GET /v1/jobs` as Ops answers `500`: `JobSummary.assigned_to` is `str`, and open-pool work orders have `assigned_to = null`, so response validation fails (`ValidationError ... assigned_to Input should be a valid string`). The Ops "Job and draft" card cannot list jobs. A technician's list is unaffected (their jobs are all assigned).
 
@@ -469,4 +469,4 @@ Found by the dashboards UI work. After `make reset-demo` (which now loads the da
 
 **Tests:** a route test for Ops listing jobs with one open-pool order; a positive and a negative (an assigned order still shows its technician).
 
-**Status:** the web branch did not touch `services/`.
+**Status:** fixed in Core on main at dd7b4aa. The web branch did not touch `services/`.
