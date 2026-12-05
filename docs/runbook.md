@@ -966,3 +966,31 @@ Demo data: `make reset-demo` and `make seed-staging` run `python -m services.cor
 - **Context diet:** `docs/strategy/context-diet.md`. Offline tool: `python -m eval.context_diet [--trace CORE.log]` (throwaway Postgres, no Gemini). The headline saving rests on one complete live run and must be repeated before it is quoted.
 - **Recordings:** `docs/recordings.md`, design only.
 - **Agent name:** Vira, set in `apps/web/src/core/copy.ts`, `services/core/voice/prompt.py` and the new-job greeting in `services/core/voice/socket.py`.
+
+## Technician flow follow-up (5 Dec 2026, review branch)
+
+Prepared on `codex/technician-flow-audit` from `d319220`, pending owner merge and deployment.
+The flow maps, root causes, code/test references and live-check list are in
+`docs/technician-flow.md` (sections 1 to 7). That is the single detailed record for this audit.
+
+Decisions: HTTP GET read dependencies use one REPEATABLE READ snapshot so a response cannot
+mix pre-decision and post-decision draft facts. Mutations retain READ COMMITTED and existing
+row-lock ordering. Ops totals inspect current exact decisions and unexpired windows; its
+existing unfinished-draft aggregate includes approved drafts awaiting read-back, now explained
+in the widget. First-open read-back is blocked until fresh actual speech, except for a live
+approval of the exact awaited draft/version. The model must still interpret whether the
+technician asked to continue after that speech. No frozen interface or browser protocol changed.
+
+Checks use local throwaway Postgres databases, fake Gemini and fake ERP; no live calls, deploy,
+staging seed or rehearsal-budget change. Combined results are recorded in the flow doc.
+
+## Technician flow publication to main and staging (5 Dec 2026)
+
+Owner-authorized merge and deployment completed: source `70f1dd8` is on main and origin;
+Cloud Build `b0018e13-44ba-44da-baa6-819759c2bc1c` succeeded. Core, worker and web each serve
+100 percent of traffic on their new Ready revisions. Source upload used an archive of tracked
+files to exclude old session worktrees. No seed reset or production promotion was performed.
+
+Post-merge check counts, service revisions, deployed smoke evidence and current staging
+configuration are recorded once in `docs/technician-flow.md`, section 8. Real Gemini greetings,
+resume, physical microphone controls and ERP delivery acceptance remain open.

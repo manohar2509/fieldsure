@@ -4,7 +4,11 @@ Each milestone ends with a working deploy on staging and a passing smoke test. A
 
 ## Current checkpoint, 5 December 2026
 
-Main also holds the new enterprise UI and dashboards, the action timeline, ablation, the live ERPNext gate, the delivery sweep, the flow audit fixes, the context diet and the agent name Vira. Staging runs it (build `c11e6972`, seeded). Open: three clean rehearsal runs, a live check of the new resume wording, M5 evidence and the M6 submission. Details are in `HANDOVER.md`.
+Main also holds the new enterprise UI and dashboards, the action timeline, ablation, the live ERPNext gate, the delivery sweep, the flow audit fixes, the context diet and the agent name Vira. Staging runs the latest technician-flow build (`b0018e13`) with the existing seed preserved. Open: three clean rehearsal runs, live speech checks, M5 evidence and the M6 submission. Details are in `HANDOVER.md`.
+
+The technician-flow follow-up is now merged and deployed to staging as build `b0018e13`.
+The journey map and publication evidence are in `technician-flow.md`, sections 1 to 8.
+The live speech, physical microphone and ERP checks remain open.
 
 ## Earlier checkpoint, 4 December 2026
 

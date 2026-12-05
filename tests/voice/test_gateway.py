@@ -333,3 +333,109 @@ async def test_a_flood_of_mic_frames_while_the_executor_is_busy_drops_audio_neve
     gw.feed(m.TapConfirm())  # a control message still gets in
     assert gw.dropped_mic_frames > 700
     assert gw._inbox.qsize() <= 256 and gw._inbox.qsize() >= 192
+
+
+@pytest.mark.parametrize("text", ["go on", "<no speech>{pause}"])
+async def test_resume_readback_guard_needs_fresh_real_finished_speech(text):
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        # A final transcript without an observed speech burst cannot unlock read-back.
+        await r.model(m.InputTranscript(text, True))
+        assert r.rt.opening_wait
+        await r.model(m.VoiceActivity(True), m.InputTranscript(text, False))
+        assert r.rt.opening_wait
+        await r.model(m.InputTranscript(text, True))
+        assert r.rt.opening_wait == (text != "go on")
+
+
+@pytest.mark.parametrize("opening_approval,event_version,unlocked", [
+    (None, 2, False), (("D1", 2), 1, False), (("D1", 2), 2, True),
+])
+async def test_only_matching_new_awaited_approval_unlocks_resume_readback(
+    opening_approval, event_version, unlocked
+):
+    from services.core.voice.socket import feed_domain
+
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.opening_approval = opening_approval
+        queue = asyncio.Queue()
+        task = asyncio.create_task(feed_domain(queue, r.gw, r.rt))
+        await queue.put({"event": "approval.decided", "work_order_id": r.rt.work_order_id,
+                         "draft_id": "D1", "version": event_version, "decision": "approved"})
+        await settle()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        assert r.rt.opening_wait is not unlocked
+
+
+async def test_superseded_opening_approval_cannot_unlock_readback_later():
+    from services.core.voice.socket import feed_domain
+
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.opening_approval = ("D1", 2)
+        queue = asyncio.Queue()
+        task = asyncio.create_task(feed_domain(queue, r.gw, r.rt))
+        for kind, version in [("draft.patched", 3), ("approval.decided", 2)]:
+            await queue.put({"event": kind, "work_order_id": r.rt.work_order_id,
+                             "draft_id": "D1", "version": version, "decision": "approved"})
+        await settle()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        assert r.rt.opening_wait
+        assert r.rt.opening_approval is None
+
+
+async def test_long_repair_utterance_unlocks_opening_but_older_turn_does_not():
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        await r.model(m.VoiceActivity(True, at=1),
+                      m.InputTranscript("Replace valve and add refrigerant", True, at=25))
+        assert not r.rt.opening_wait
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        await r.model(m.VoiceActivity(True, at=1), m.VoiceActivity(False, at=2),
+                      m.VoiceActivity(True, at=3), m.InputTranscript("go on", True, at=25))
+        assert r.rt.opening_wait
+
+
+async def test_approval_captured_during_opening_is_replayed_without_lost_unlock():
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.opening_capture = True
+        r.rt.opening_event("approval.decided", "D1", 2, "approved")
+        assert r.rt.opening_wait
+        # Apply the database snapshot after the worker returns, then replay its raced events.
+        r.rt.opening_approval = ("D1", 2)
+        r.rt.opening_capture = False
+        captured, r.rt.opening_events = r.rt.opening_events, []
+        for event in captured:
+            r.rt.opening_event(*event)
+        assert not r.rt.opening_wait
+
+
+async def test_mode_requested_while_adapter_opens_is_applied_after_renewal_completes(monkeypatch):
+    async with Rig() as r:
+        opening = asyncio.Event()
+        release = asyncio.Event()
+        real_open = r.live.open
+
+        async def blocked_open(**kwargs):
+            if kwargs["mode"] is Mode.PTT:
+                opening.set()
+                await release.wait()
+            return await real_open(**kwargs)
+
+        monkeypatch.setattr(r.live, "open", blocked_open)
+        r.gw.feed(m.ModeSwitchRequested(Mode.PTT))
+        await asyncio.wait_for(opening.wait(), 1)
+        # This control reaches the inbox while renewal still shows the previous mode.
+        r.gw.feed(m.ModeSwitchRequested(Mode.LISTENING))
+        release.set()
+        await settle(60)
+        assert [item["mode"] for item in r.live.opened] == [
+            Mode.LISTENING, Mode.PTT, Mode.LISTENING]
+        assert r.gw.state.connected and r.gw.state.mode is Mode.LISTENING

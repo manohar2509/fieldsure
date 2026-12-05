@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserAccount } from "../core/auth";
@@ -494,6 +494,44 @@ describe("Tech voice", () => {
     expect(fake.voice.pttDown).toHaveBeenCalledTimes(1);
     expect(fake.voice.pttUp).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("button", { name: "HOLD AND SPEAK" })).toBeInTheDocument();
+  });
+
+  it("cancels a short push-to-talk gesture without latching the microphone", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch({ type: "mode", mode: "ptt" });
+    const button = await screen.findByRole("button", { name: "HOLD AND SPEAK" });
+    fireEvent.pointerDown(button);
+    fireEvent.pointerCancel(button);
+    expect(fake.voice.pttDown).toHaveBeenCalledTimes(1);
+    expect(fake.voice.pttUp).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "TAP TO SEND" })).not.toBeInTheDocument();
+  });
+
+  it("shows switching and hides push-to-talk until the new mic mode is acknowledged", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch({ type: "mode", mode: "ptt" });
+    fake.voiceDispatch({ type: "mode_pending", pending: true });
+    expect(await screen.findByText(/Switching microphone mode/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "HOLD AND SPEAK" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "STOP" }));
+    expect(fake.voice.stop).toHaveBeenCalled();
+  });
+
+  it("applies a microphone mode change while voice is connecting", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech user={ravi()} />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "connecting" });
+    await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Push to talk" }));
+    expect(fake.voice.setMode).toHaveBeenLastCalledWith("ptt");
   });
 
   it("changes mode only when the technician selects push to talk", async () => {

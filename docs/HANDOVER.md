@@ -1,6 +1,6 @@
 # Handover: read this first
 
-State on 5 Dec 2026, main after the flow-audit, context-diet, recordings-design and Vira merges. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
+State on 5 Dec 2026, main after the flow-audit, context-diet, recordings-design, Vira and technician-flow follow-up merges. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
 
 The hackathon problem statement and our scorecard against it are in [problem-statement.md](problem-statement.md). Check it before choosing what to build next.
 
@@ -53,16 +53,16 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 ## Staging (`vaani-field-copilot-2026`, `asia-south1`)
 
 - Core `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`, worker `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`, web `https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app`.
-- Core, worker and web run Cloud Build `c11e6972` (`make deploy-staging-fast`, SUCCESS, 5 Dec 2026), built from main at `f24acbc`. It includes the new UI, the action view, the delivery sweep, flow-audit (resume says the phase and waits, at most two read-back prompts per version), context-diet (shorter tool replies) and the agent name Vira.
+- Core, worker and web run Cloud Build `b0018e13-44ba-44da-baa6-819759c2bc1c` (`make deploy-staging-fast`, SUCCESS, 5 Dec 2026), built from main at `70f1dd8`. It includes the technician-flow follow-up: explanatory greetings, status-only resume, natural stop commands, microphone-mode acknowledgement and race fixes, consistent read snapshots and accurate Ops counts. All three services are Ready and serve 100 percent of traffic. Publication checks and revision names: `docs/technician-flow.md`, section 8.
 - Deploys: `make deploy-staging` runs the full Cloud Build (lint, unit, integrity tests, images, deploy, about 10 minutes). `make deploy-staging-fast` (`infra/gcp/cloudbuild-fast.yaml`) skips the tests Cloud Build repeats and takes about 4 minutes. Both read `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory they run from; a git worktree has no `.env`, and without them Google Sign-In is off (`/v1/auth/config` shows `google_client_id: null`). Copy or export them first and remove the copy afterwards.
-- Seeded with the synthetic demo data on 5 Dec 2026 after build `33ac6987` (`make seed-staging`, which empties the demo tables); build `c11e6972` only renamed the agent, so the seed is current. Demo login is on in staging only; `deploy.sh` refuses it for prod.
+- Seeded with the synthetic demo data on 5 Dec 2026 after build `33ac6987` (`make seed-staging`, which empties the demo tables). The technician-flow deployment ran migrations without reseeding; existing data and preferences were preserved. Demo login is on in staging only; `deploy.sh` refuses it for prod. Current worker uses fake ERP, its outbox poller is off, and the delivery sweep is paused; the deployment preserved that observed configuration.
 - Google Sign-In works on staging: the web URL is an authorised JavaScript origin of the OAuth client. A new web URL (prod, a custom domain) needs the same console step, and `http://localhost:5300` and `http://localhost:5173` for local sign-in.
 - Cloud Run reserves `/healthz`; the deploy probes `/v1/auth/config` instead.
 
 ## What is still open
 
 - **Agent name: Vira (decided by the owner, 5 Dec 2026).** Applied in app copy, the voice prompt and the new-job greeting; the product stays FieldSure. Not yet done: a check that the name does not clash with an existing product or trademark, and a live Gemini run of the greeting.
-- **Live checks still owed on build `c11e6972`:** the new resume wording (flow-audit), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The rehearsal cap is 30 and 28 are used; only the owner can raise it, in the demo-rehearsal session.
+- **Live checks still owed on build `b0018e13`:** the new greetings, resume wording and microphone controls (`docs/technician-flow.md`), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The rehearsal cap is 30 and 28 are used; only the owner can raise it, in the demo-rehearsal session.
 
 Owner decisions:
 1. **T-8** (default the only in-stock source for a line; changes R07). Plan in `docs/ux/implementation-plan.md`.
@@ -131,3 +131,17 @@ Run at most three at once, each on its own branch or worktree. Merge order: core
 ## Technician consistency: where the details are
 
 The plan ([ux/technician-consistency-plan.md](ux/technician-consistency-plan.md)) is historical: it found the hardcoded Hinglish greeting, no profile language in Live session context, an unreported onboarding language save, no technician profile in the shared header, and missing invitation mail (the SMTP keys were in local `.env` but not bound on the Core staging service, so Core used the no-op notifier). The implementation checkpoint ([ux/technician-consistency-implementation.md](ux/technician-consistency-implementation.md)) has the behaviour, passing checks, rollout steps and measured limits, including real Gemini greetings and session controls tried with synthetic English, Hindi and Telugu audio (one Telugu command was misrecognised) and SMTP authentication tested without sending mail. This work is merged and, as of build `c5cfc26b`, running on staging. Native-script catalogues and extra languages still need native review and an end-to-end safety and audio check before any picker entry is added.
+
+## Technician flow follow-up, 5 Dec 2026 (merged and deployed)
+
+The owner's follow-up audit from `codex/technician-flow-audit` was merged into main at
+`70f1dd8`, pushed and deployed to staging as build `b0018e13`. [technician-flow.md](technician-flow.md) is the reference for
+first-use greeting, resume, transaction phases, preferences, microphone lifecycle and agreement
+between technician, manager and Ops screens. Section 7 records the fixes and evidence.
+
+The follow-up adds an explanatory Vira introduction in the saved language, status-only draft
+resume with an opening read-back guard, natural whole-utterance stop commands, mic-mode and
+PTT gesture fixes, cancelled-start cleanup, resource-response fencing, accurate Ops waiting
+counts and consistent GET snapshots. Live approval events during renewal are preserved.
+The existing live checks remain open; no rehearsal runs were used. Section 8 of the flow doc
+records post-merge checks and the deployed API smoke checks. Remote CI is not asserted.

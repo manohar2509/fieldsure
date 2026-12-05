@@ -118,12 +118,33 @@ class SessionRuntime:
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
     last_utterance: str = ""
+    opening_wait: bool = False  # reset for every Live opening; never model-controlled
+    opening_approval: tuple[str, int] | None = None
+    opening_capture: bool = False
+    opening_events: list[tuple[str, str | None, int | None, str | None]] = field(
+        default_factory=list)
     shown_allowed: list[str] | None = None  # allowed_tools as last shown to the model
     shown_session: str = ""  # the Live session that list was shown in
     # Told before every tool call runs and after it answers (tool name, arguments, reply).
     # Display and audit only: they cannot change a reply, and a failure is logged and ignored.
     on_call: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
     on_tool: Callable[[str, dict[str, Any], dict[str, Any]], Awaitable[None]] | None = None
+
+    def opening_event(self, kind: str, draft_id: str | None, version: int | None,
+                      decision: str | None = None) -> None:
+        if kind not in ("draft.patched", "approval.superseded", "approval.decided"):
+            return
+        if self.opening_capture:
+            self.opening_events.append((kind, draft_id, version, decision))
+            return
+        if self.opening_approval is None:
+            return
+        if kind in ("draft.patched", "approval.superseded"):
+            if draft_id == self.opening_approval[0]:
+                self.opening_approval = None
+        elif decision == "approved" and (draft_id, version) == self.opening_approval:
+            self.opening_wait = False
+            self.opening_approval = None
 
     async def begin_call(self, name: str, args: dict[str, Any]) -> None:
         if self.on_call is not None:
@@ -413,6 +434,12 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     async def prepare_confirmation(expected_version: int) -> dict[str, Any]:
         """Get the server read-back. Speak readback_text exactly, then wait."""
         async with rt.prepare_lock:
+            if rt.opening_wait:
+                return ToolError(
+                    code=ErrorCode.ILLEGAL_STATE,
+                    message=("Resume status only. Wait for fresh technician speech "
+                             "before read-back."),
+                ).model_dump(mode="json")
             barrier = rt.playback_barrier() if rt.playback_barrier else None
             result = await asyncio.to_thread(execute, PrepareConfirmation, "prepare_confirmation",
                                              expected_version)

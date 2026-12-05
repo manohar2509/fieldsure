@@ -65,10 +65,6 @@ class Tap(BaseModel):
     hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-_OPEN_PHASES = frozenset(
-    {"DRAFTING", "AWAITING_APPROVAL", "APPROVED", "READING_BACK", "AWAITING_CONFIRMATION"}
-)
-
 _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
     "en": (
         "English",
@@ -92,7 +88,7 @@ _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
 
 def _status_line(phase: Any, ctx: dict[str, Any], language: str) -> str:
     """The server-written "where am I" sentence the agent says first on a resume."""
-    if not isinstance(phase, str) or phase in ("", "IDLE"):
+    if not isinstance(phase, str) or phase == "":
         return ""
     try:
         line = where_am_i(Phase(phase), ctx.get("draft_version"), language)
@@ -102,7 +98,8 @@ def _status_line(phase: Any, ctx: dict[str, Any], language: str) -> str:
 
 
 def _state_opening(
-    context_json: str, reason: str, draft_summary: str = "", language: str = "en"
+    context_json: str, reason: str, draft_summary: str = "", language: str = "en",
+    has_history: bool = False,
 ) -> str:
     try:
         ctx = json.loads(context_json)
@@ -123,29 +120,40 @@ def _state_opening(
         "Then wait. Do not call validate_draft, request_approval or prepare_confirmation, and do "
         "not ask to confirm, until the technician asks to go on. "
     )
-    if reason != "connect":
-        prefix = (
-            "[system] Reconnected. Say one short line that you are back, then continue "
-            "from this state. Do not list the draft again. "
-            + (status + wait if phase in _OPEN_PHASES else "")
-        )
-        if wo_status == "completed":
-            return prefix + "Note: this work order is ALREADY COMPLETED; do not offer draft edits. "
-        if wo_status == "cancelled":
-            return prefix + "Note: this work order is CANCELLED; no edits are allowed. "
-        return prefix
-
+    prefix = "[system] Reconnected. " if reason != "connect" else "[system] "
     if wo_status == "completed":
         return (
-            "[system] This work order is ALREADY COMPLETED. Greet briefly in 1 short sentence, "
-            "state that it is already completed, and ask if they need a post-completion credit "
-            "note or service report. NEVER ask to add parts or update a repair draft. "
+            prefix + "This work order is ALREADY COMPLETED. State that it is completed in "
+            "one short sentence in the selected language. NEVER ask to add parts or update "
+            "a repair draft. Do not offer a credit note or service report unless asked. "
+            "Do not ask a question. " + wait
         )
     if wo_status == "cancelled":
         return (
-            "[system] This work order is CANCELLED. State clearly in 1 sentence that it is "
-            "cancelled and no edits are allowed. "
+            prefix + "This work order is CANCELLED. State in one short sentence in the selected "
+            "language that it is cancelled and no edits are allowed. Do not ask a question. "
+            + wait
         )
+    if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
+        authorised = {
+            "en": "This repair is already authorised. Parts are reserved.",
+            "hi-en": "Yeh repair pehle hi authorised hai. Parts reserved hain.",
+            "te-en": "Ee repair already authorised. Parts reserve ayyayi.",
+        }.get(language, "This repair is already authorised. Parts are reserved.")
+        version_line = (status if phase == "COMMITTED" and ctx.get("draft_version") is not None
+                        else "")
+        return (
+            prefix + "Repair is ALREADY AUTHORISED and parts are reserved. "
+            + f'Say this status line word for word: "{authorised}" ' + version_line
+            + "Do NOT ask to confirm the old authorisation again. Do not ask a question. " + wait
+        )
+    if reason != "connect":
+        return (
+            prefix + _status_line(phase or "IDLE", ctx, language)
+            + "Do not list the draft again or ask a question. " + wait
+        )
+    if phase in ("COMMITTED", "CLOSED"):
+        return prefix + status + "Do not ask a question. " + wait
     if phase == "AWAITING_APPROVAL":
         return (
             "[system] Draft is ALREADY waiting for manager approval. " + status
@@ -160,36 +168,38 @@ def _state_opening(
     if phase in ("READING_BACK", "AWAITING_CONFIRMATION"):
         return (
             "[system] The draft was ready for read-back when the technician left. The old "
-            "read-back is closed. " + status + "Call prepare_confirmation only when the "
+            "read-back is closed. " + status
+            + "Wait without asking for confirmation. Call prepare_confirmation only when the "
             "technician says to go on, or taps Confirm. "
-        )
-    if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
-        return (
-            "[system] Repair is ALREADY AUTHORISED and parts are reserved. Tell the technician "
-            "briefly that it is authorised, and ask if they want to mark it complete "
-            "(propose_completion) or cancel unused parts (propose_cancellation). Do NOT ask to "
-            "confirm the old authorisation again. "
         )
     if draft_summary:
         return (
             f"[system] Resuming an existing draft ({draft_summary}). " + status
-            + "Summarize briefly what is already in the draft and ask if they want to change "
-            "anything. " + wait
+            + "Do not list the draft or ask a question. " + wait
         )
     if lines:
         return (
             f"[system] Resuming an existing draft with {len(lines)} item(s). " + status
-            + "Summarize briefly what is already in the draft and ask if they want to change "
-            "anything. " + wait
+            + "Do not list the draft or ask a question. " + wait
         )
     if ctx.get("draft_id") or phase == "DRAFTING":
         return (
-            "[system] Resuming an existing draft. " + status + "Summarize briefly what is "
-            "already in the draft and ask if they want to change anything. " + wait
+            "[system] Resuming an existing draft. " + status
+            + "Do not list the draft or ask a question. " + wait
         )
+    if has_history:
+        no_draft = {
+            "en": "We are back on this job. No draft parts are recorded yet.",
+            "hi-en": "Is job par wapas hain. Draft mein abhi parts nahi hain.",
+            "te-en": "Ee job ki tirigi vacham. Draft lo inka parts levu.",
+        }.get(language, "We are back on this job. No draft parts are recorded yet.")
+        return (f'[system] Resuming this work order. Say only: "{no_draft}" '
+                   "Then wait for the technician. Do not call tools or ask for confirmation. ")
     return (
         "[system] New open job with no draft yet. Greet briefly in the selected language, "
-        "say you are Vira, and ask what to change or add. "
+        "introduce yourself as Vira, their FieldSure repair assistant. Say you help record "
+        "parts, check coverage and stock, and send requests for approval when needed. "
+        "Then ask what repair or parts they need. Do not claim a draft or approval exists. "
     )
 
 
@@ -239,7 +249,8 @@ def resume_summary(
     draft_summary: str = "",
 ) -> str:
     """The first turn of a new Live session: the job as Postgres holds it, plus how to resume."""
-    opening = _state_opening(context_json, reason, draft_summary=draft_summary, language=language)
+    opening = _state_opening(context_json, reason, draft_summary=draft_summary, language=language,
+                             has_history=bool(recent_turns))
     selected, examples = _LANGUAGE_SPECS.get(language, _LANGUAGE_SPECS["en"])
     language_rule = (
         f"Server-selected profile language: {selected}. Use it for your greeting and every reply, "
@@ -448,8 +459,12 @@ class SocketPorts:
 
     async def new_live_session(self, reason: str, mode: Mode) -> tuple[str, str]:
         session_id = str(uuid.uuid4())
+        self.rt.opening_wait = True
+        self.rt.opening_approval = None
+        self.rt.opening_capture = True
+        self.rt.opening_events.clear()
 
-        def run() -> str:
+        def run() -> tuple[str, str, tuple[str, int] | None]:
             with self.rt.begin() as conn:
                 if (self.rt.session_id and self.rt.make_fences(conn).active_session(
                         self.rt.actor_id) != self.rt.session_id):
@@ -466,19 +481,30 @@ class SocketPorts:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
-                self.resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
+                resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
+                opening_approval = (
+                    (str(ctx["draft_id"]), int(ctx["draft_version"]))
+                    if (resumed_phase == Phase.AWAITING_APPROVAL.value
+                        and ctx.get("draft_id") and ctx.get("draft_version") is not None)
+                    else None
+                )
                 draft = draft_for_model(conn, self.rt.actor_id, ctx.get("draft_id"))
                 ctx["draft"] = draft
                 items = (draft or {}).get("lines", [])
                 draft_summary = ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in items)
-                return resume_summary(
+                summary = resume_summary(
                     json.dumps(ctx),
                     reason,
                     account["language"],
                     recent_turns=recent,
                     draft_summary=draft_summary,
                 )
-        summary = await asyncio.to_thread(run)
+                return summary, resumed_phase, opening_approval
+        summary, self.resumed_phase, self.rt.opening_approval = await asyncio.to_thread(run)
+        self.rt.opening_capture = False
+        captured, self.rt.opening_events = self.rt.opening_events, []
+        for event in captured:
+            self.rt.opening_event(*event)
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary
 
@@ -637,6 +663,8 @@ async def feed_domain(queue: asyncio.Queue, gateway: Gateway, runtime: SessionRu
                 expires = datetime.fromisoformat(str(payload["expires_at"]))
                 remaining = max(0.0, (expires - datetime.now(UTC)).total_seconds())
                 payload = {**payload, "ttl_s": remaining}
+            runtime.opening_event(payload["event"], payload.get("draft_id"),
+                                  payload.get("version"), payload.get("decision"))
             gateway.feed(m.DomainSignal(payload["event"], payload.get("draft_id"),
                                         payload.get("version"), payload))
 

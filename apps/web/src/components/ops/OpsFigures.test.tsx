@@ -27,6 +27,10 @@ describe("OpsFigures", () => {
     const states = screen.getByRole("region", { name: "Jobs by state" });
     expect(within(states).getByText("Waiting on a manager").nextSibling).toHaveTextContent("4");
     expect(within(states).getByText("34 jobs")).toBeInTheDocument();
+    expect(within(states).getByText("Draft in progress")).toBeInTheDocument();
+    expect(states).toHaveTextContent(
+      "Draft in progress includes approved drafts waiting for read-back.",
+    );
     const voice = screen.getByRole("region", { name: "Voice health" });
     expect(within(voice).getByText("2.0 s")).toBeInTheDocument();
     expect(within(voice).getByText("2.4 s")).toBeInTheDocument();

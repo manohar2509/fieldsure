@@ -89,6 +89,7 @@ export function OpsFigures({
           aside={<span className="muted tnum">{ops.jobs_by_state.total} jobs</span>}
         >
           <JobStates jobs={ops.jobs_by_state} />
+          <p className="muted">Draft in progress includes approved drafts waiting for read-back.</p>
         </Widget>
         <Widget id="techs-heading" title="Technicians now">
           <Technicians rows={ops.technicians} />

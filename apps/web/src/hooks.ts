@@ -107,17 +107,13 @@ export function useResource<T>(
     loadRef.current = load;
     optionsRef.current = options;
   });
-  const run = useRef({ busy: false, again: false, alive: false, key: null as string | null });
 
   // The loader lives as long as the key does; a tick only asks it to run.
   const request = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (key === null) return;
-    const slot = run.current;
-    slot.alive = true;
-    slot.busy = false;
-    slot.again = false;
-    slot.key = key;
+    // A distinct lifetime fences old answers even after A -> B -> A navigation.
+    const slot = { busy: false, again: false, alive: true, key };
     const cached = optionsRef.current.cache?.get(key);
     if (cached !== undefined) {
       setState((old) =>

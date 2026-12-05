@@ -57,7 +57,7 @@ export function clockTime(iso: string | null | undefined): string {
 export const JOB_STATES: { key: keyof JobsByState; label: string; tone: string }[] = [
   { key: "open_pool", label: "In the open pool", tone: "pool" },
   { key: "open", label: "Open", tone: "open" },
-  { key: "drafting", label: "Drafting", tone: "draft" },
+  { key: "drafting", label: "Draft in progress", tone: "draft" },
   { key: "waiting_on_manager", label: "Waiting on a manager", tone: "manager" },
   { key: "waiting_for_confirmation", label: "Waiting for confirmation", tone: "confirm" },
   { key: "authorised", label: "Authorised", tone: "auth" },

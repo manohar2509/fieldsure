@@ -11,7 +11,13 @@ from typing import Literal
 SessionCommand = Literal["pause", "end"]
 
 _COMMANDS: dict[str, SessionCommand] = {
+    "stop": "pause", "pause": "pause", "stop listening": "pause",
+    "stop voice": "pause", "stop talking": "pause", "stop speaking": "pause",
     "pause listening": "pause", "pause voice": "pause",
+    "please stop": "pause", "stop please": "pause",
+    "ruko": "pause", "रुको": "pause", "बस": "pause",
+    "aapu": "pause", "ఆపు": "pause",
+    "vinadam aapandi": "pause", "వినడం ఆపండి": "pause",
     "sunna band karo": "pause", "awaaz pause karo": "pause",
     "सुनना बंद करो": "pause", "वॉइस पॉज़ करो": "pause",
     "vinadam aapu": "pause", "voice pause cheyyi": "pause",

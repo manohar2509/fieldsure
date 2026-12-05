@@ -76,6 +76,25 @@ describe("useResource under a burst of reload requests", () => {
     await waitFor(() => expect(view.result.current.data).toBe(2));
   });
 
+  it("fences a previous visit when returning to the same key", async () => {
+    const pending = [defer<string>(), defer<string>(), defer<string>()];
+    let count = 0;
+    const view = renderHook(({ key }) => useResource(key, () => pending[count++]!.promise, 0), {
+      initialProps: { key: "a" },
+    });
+    view.rerender({ key: "b" });
+    view.rerender({ key: "a" });
+    await act(async () => {
+      pending[2]!.resolve("new A");
+    });
+    expect(view.result.current.data).toBe("new A");
+    await act(async () => {
+      pending[0]!.resolve("old A");
+      pending[1]!.resolve("B");
+    });
+    expect(view.result.current.data).toBe("new A");
+  });
+
   it("drops an answer for another key", async () => {
     const first = defer<string>();
     const second = defer<string>();

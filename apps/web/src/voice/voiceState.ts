@@ -13,6 +13,7 @@ export interface VoiceState {
   sessionControl: "pause" | "end" | null;
   connection: "idle" | "connecting" | "open" | "closed";
   mode: VoiceMode;
+  modePending: boolean;
   pttHeld: boolean;
   modelSpeaking: boolean;
   interrupted: boolean;
@@ -36,6 +37,7 @@ export const initialVoiceState: VoiceState = {
   sessionControl: null,
   connection: "idle",
   mode: "listening",
+  modePending: false,
   pttHeld: false,
   modelSpeaking: false,
   interrupted: false,
@@ -60,7 +62,8 @@ export type VoiceAction =
   | { type: "playback_done" }
   | { type: "barge_in" }
   | { type: "ptt"; held: boolean }
-  | { type: "mode"; mode: VoiceMode };
+  | { type: "mode"; mode: VoiceMode }
+  | { type: "mode_pending"; pending: boolean };
 
 const MAX_TRANSCRIPT_LINES = 12;
 
@@ -108,6 +111,8 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
       return { ...state, modelSpeaking: false, interrupted: true };
     case "ptt":
       return { ...state, pttHeld: action.held };
+    case "mode_pending":
+      return { ...state, modePending: action.pending };
     case "mode":
       return { ...state, mode: action.mode, pttHeld: false };
     case "server": {
