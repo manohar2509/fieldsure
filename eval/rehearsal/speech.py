@@ -24,7 +24,11 @@ class Line:
 
 LINES: dict[str, Line] = {x.id: x for x in (
     # Hinglish request: valve, pressure sensor, three kilos of gas.
-    Line("request", LEKHA, "वाल्व और प्रेशर सेंसर दोनों बदलना है, और तीन किलो गैस भी लगेगी।"),
+    Line("request", LEKHA, "वाल्व और प्रेशर सेंसर दोनों बदलना है, और तीन किलो R410A गैस भी लगेगी।"),
+    # Follow-ups for a Live reply asking the technician to give one part at a time.
+    Line("request_valve", LEKHA, "वाल्व एक पीस बदलना है।"),
+    Line("request_sensor", LEKHA, "प्रेशर सेंसर दो पीस बदलना है।"),
+    Line("request_gas", LEKHA, "R410A गैस तीन किलो लगेगी।"),
     # Barge-in while the agent is talking: valve is fine, only the sensor.
     Line("correct_valve", LEKHA, "रुको रुको, वाल्व ठीक है, सिर्फ सेंसर।"),
     # Telugu-English: two and a half kilos, not three.

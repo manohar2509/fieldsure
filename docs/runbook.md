@@ -994,3 +994,14 @@ files to exclude old session worktrees. No seed reset or production promotion wa
 Post-merge check counts, service revisions, deployed smoke evidence and current staging
 configuration are recorded once in `docs/technician-flow.md`, section 8. Real Gemini greetings,
 resume, physical microphone controls and ERP delivery acceptance remain open.
+
+## Technician voice and business workflow acceptance
+
+Use the [technician flow acceptance protocol](technician-flow-acceptance.md) and save per-build
+results in `eval/rehearsal/results/`. It includes setup, preconditions, exact test inputs,
+authoritative state and screen assertions, cleanup and required evidence. Do not reset staging.
+The execution record linked from `technician-flow.md` states which staging checks were actually
+run and which remain blocked or not run. Each live socket must use the existing shared counter.
+The default cap is 30; the owner authorized a task-specific total of 50 for the acceptance run
+recorded there. Do not exceed the current owner-approved cap. The current staging ERP mode and
+disabled delivery path block an actual ERPNext sync claim.

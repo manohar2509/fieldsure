@@ -1,0 +1,97 @@
+{
+  "work_order": "WO-4546",
+  "started_utc": "2026-12-05T07:57:53+00:00",
+  "budget_run": 37,
+  "steps": [
+    {
+      "utterance": "continue_readback",
+      "quiet": true,
+      "barge_in": false,
+      "response": "Manager ne version 4 approve kiya. Read-back ke liye ready. Read-back set up kar raha hoon."
+    }
+  ],
+  "errors": [],
+  "socket_opened": true,
+  "opening_quiet": true,
+  "opening": "Manager ne version 4 approve kiya. Read-back ke liye ready.",
+  "readback": {
+    "phase": "APPROVED",
+    "window": null,
+    "version": 4,
+    "text": null
+  },
+  "playback_acks": [],
+  "playback_ids": [
+    {
+      "id": "711687db-7e2b-4ff6-9cca-b5c7e2702d0e",
+      "at": 1689168.050889083
+    },
+    {
+      "id": "0d1ff109-88d3-4141-a66c-c14c22232958",
+      "at": 1689180.667578708
+    },
+    {
+      "id": "7275baf5-5dee-4fbe-ad35-5dcb934956f9",
+      "at": 1689192.89411475
+    },
+    {
+      "id": "3acba386-90ab-42d9-a838-2b7de5cde444",
+      "at": 1689205.284384208
+    },
+    {
+      "id": "718ed8cf-dbdf-4525-b9ed-59b60d7f1f72",
+      "at": 1689216.020467458
+    },
+    {
+      "id": "f548535c-cb61-47f2-8fff-54676ca0fe66",
+      "at": 1689270.124664791
+    },
+    {
+      "id": "ff94c480-fe8c-405d-84f6-c3f4e73ff482",
+      "at": 1689270.124828541
+    },
+    {
+      "id": "69c41616-4b52-4856-9585-da46e82ff149",
+      "at": 1689270.124846166
+    }
+  ],
+  "server_errors": [],
+  "conversation": [
+    {
+      "role": "model",
+      "text": "Manager ne version 4 approve kiya. Read-back ke liye ready."
+    },
+    {
+      "role": "user",
+      "text": "Haan, bolo read-back ke liye."
+    },
+    {
+      "role": "model",
+      "text": "Read-back set up kar raha hoon."
+    },
+    {
+      "role": "model",
+      "text": "Read-back set up kar raha hoon."
+    },
+    {
+      "role": "model",
+      "text": "Read-back set up kar raha hoon."
+    },
+    {
+      "role": "model",
+      "text": "Read-back set up kar raha hoon."
+    }
+  ],
+  "final_job": {
+    "phase": "APPROVED",
+    "status": "open",
+    "draft_id": "e4500977-c0d4-4fd4-87c8-eb2f9f1e7d13",
+    "version": 4,
+    "reservations": []
+  },
+  "ended_utc": "2026-12-05T07:59:57+00:00",
+  "budget": {
+    "runs": 37,
+    "audio_s": 0.0
+  }
+}

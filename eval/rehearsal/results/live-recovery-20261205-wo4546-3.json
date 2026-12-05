@@ -1,0 +1,40 @@
+{
+  "work_order": "WO-4546",
+  "started_utc": "2026-12-05T08:04:46+00:00",
+  "budget_run": 38,
+  "steps": [],
+  "opened": true,
+  "opening_quiet": true,
+  "opening": "Manager ne version 4 approve kiya. Read-back ke liye ready.",
+  "reply_quiet": true,
+  "phase": "READING_BACK",
+  "window": "opened",
+  "conversation": [
+    {
+      "role": "model",
+      "text": "Manager ne version 4 approve kiya. Read-back ke liye ready."
+    },
+    {
+      "role": "user",
+      "text": "Parts aur amount ek baar phir check kar suniye."
+    },
+    {
+      "role": "model",
+      "text": "READING_BACK fail hua, review kar raha hoon."
+    }
+  ],
+  "playback_ack_count": 1,
+  "playback_count": 1,
+  "server_errors": [],
+  "final": {
+    "phase": "APPROVED",
+    "status": "open",
+    "draft_version": 4,
+    "confirmation": null
+  },
+  "ended_utc": "2026-12-05T08:05:48+00:00",
+  "budget": {
+    "runs": 38,
+    "audio_s": 0.0
+  }
+}

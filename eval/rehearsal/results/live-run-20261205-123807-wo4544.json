@@ -1,0 +1,128 @@
+{
+ "work_order": "WO-4544",
+ "disconnect_at": "drafting",
+ "beats": [
+  {
+   "name": "setup: new work order, stock present",
+   "ok": true,
+   "seconds": 0.7,
+   "detail": {
+    "stock": {
+     "DEPOT-MADHAPUR/FM-01": 2,
+     "DEPOT-MADHAPUR/PT-01": 1,
+     "DEPOT-SECUNDERABAD/CT-01": 4,
+     "DEPOT-SECUNDERABAD/FD-01": 3,
+     "DEPOT-SECUNDERABAD/FM-01": 2,
+     "DEPOT-SECUNDERABAD/RF-32": 5000,
+     "V-17/PT-01": 0,
+     "V-17/RF-410A": 5000,
+     "V-31/CT-01": 4,
+     "V-31/FM-01": 0,
+     "V-31/RF-32": 5000,
+     "V-33/CT-01": 0,
+     "V-33/FD-01": 6,
+     "V-33/RF-32": 5000,
+     "V-35/FD-01": 6,
+     "V-35/FM-01": 3,
+     "V-37/CT-01": 4
+    }
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796454487.11763,
+   "ended_at": 1796454487.771904
+  },
+  {
+   "name": "open voice session and greeting",
+   "ok": true,
+   "seconds": 14.7,
+   "detail": {
+    "first_audio_after_hello_s": 0.7922369581647217
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "Main Vira hoon, aapki FieldSure repair assistant. Main parts record karti hoon, coverage aur stock check karti hoon, aur zaroorat padne par approval request bhejti hoon. Bataiye, aaj kya repair ya parts chahiye?",
+   "started_at": 1796454487.77192,
+   "ended_at": 1796454502.513036
+  },
+  {
+   "name": "1 Hinglish request makes draft v1",
+   "ok": false,
+   "seconds": 33.3,
+   "detail": {
+    "draft": {}
+   },
+   "problems": [
+    "draft has []",
+    "gas qty None",
+    "phase IDLE"
+   ],
+   "notes": [],
+   "agent_said": "Thoda dheere, ek ek part bolo.",
+   "started_at": 1796454502.513175,
+   "ended_at": 1796454535.78641
+  }
+ ],
+ "first_audio_s": [
+  [
+   "request",
+   1.85
+  ]
+ ],
+ "interrupt_lag_s": [],
+ "voice_sessions": 1,
+ "agent_words": 39,
+ "agent_audio_s": 14.1,
+ "agent_turns": 2,
+ "aborted": "1 Hinglish request makes draft v1: draft has []; gas qty None; phase IDLE",
+ "conversation": [
+  {
+   "t": 12.7,
+   "session": 1,
+   "role": "model",
+   "text": "Main Vira hoon, aapki FieldSure repair assistant. Main parts record karti hoon, coverage aur stock check karti hoon, aur zaroorat padne par approval request bhejti hoon. Bataiye, aaj kya repair ya parts chahiye?"
+  },
+  {
+   "t": 21.6,
+   "session": 1,
+   "role": "user",
+   "text": "Valve aur pressure sensor dono badalna hai aur 3 kilo R410A gas bhi lagegi."
+  },
+  {
+   "t": 24.3,
+   "session": 1,
+   "role": "model",
+   "text": "Thoda dheere, ek ek part bolo."
+  }
+ ],
+ "server_errors": [],
+ "timeline": [
+  {
+   "session": 1,
+   "t": 0.8,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 14.6,
+   "event": "we speak request"
+  },
+  {
+   "session": 1,
+   "t": 14.8,
+   "event": "flush from server"
+  },
+  {
+   "session": 1,
+   "t": 20.3,
+   "event": "end of request"
+  },
+  {
+   "session": 1,
+   "t": 22.2,
+   "event": "agent audio starts"
+  }
+ ],
+ "passed": false
+}

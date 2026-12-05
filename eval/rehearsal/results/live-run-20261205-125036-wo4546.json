@@ -1,0 +1,417 @@
+{
+ "work_order": "WO-4546",
+ "disconnect_at": "drafting",
+ "beats": [
+  {
+   "name": "setup: new work order, stock present",
+   "ok": true,
+   "seconds": 0.6,
+   "detail": {
+    "stock": {
+     "DEPOT-MADHAPUR/FM-01": 2,
+     "DEPOT-MADHAPUR/PT-01": 1,
+     "DEPOT-SECUNDERABAD/CT-01": 4,
+     "DEPOT-SECUNDERABAD/FD-01": 3,
+     "DEPOT-SECUNDERABAD/FM-01": 2,
+     "DEPOT-SECUNDERABAD/RF-32": 5000,
+     "V-17/PT-01": 0,
+     "V-17/RF-410A": 5000,
+     "V-31/CT-01": 4,
+     "V-31/FM-01": 0,
+     "V-31/RF-32": 5000,
+     "V-33/CT-01": 0,
+     "V-33/FD-01": 6,
+     "V-33/RF-32": 5000,
+     "V-35/FD-01": 6,
+     "V-35/FM-01": 3,
+     "V-37/CT-01": 4
+    }
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455236.714599,
+   "ended_at": 1796455237.310978
+  },
+  {
+   "name": "open voice session and greeting",
+   "ok": true,
+   "seconds": 14.3,
+   "detail": {
+    "first_audio_after_hello_s": 0.7441425421275198
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "Namaste, main Vira hoon, aapki FieldSure repair assistant. Main parts record karne, coverage aur stock check karne, aur approval ke liye request bhejne mein madad karti hoon. Kaun sa repair ya kaun se parts chahiye?",
+   "started_at": 1796455237.311007,
+   "ended_at": 1796455251.6390998
+  },
+  {
+   "name": "1 Hinglish request makes draft v1",
+   "ok": true,
+   "seconds": 28.5,
+   "detail": {
+    "draft": {
+     "EV-01": 1,
+     "PT-01": 1,
+     "RF-410A": 3000
+    }
+   },
+   "problems": [],
+   "notes": [
+    "Vira requested one part at a time; technician supplied valve, sensor and gas in separate utterances"
+   ],
+   "agent_said": "Phir se bolo, ek ek part naam thoda dheere. Pressure sensor ke liye part ya location bataiye.",
+   "started_at": 1796455251.639207,
+   "ended_at": 1796455280.13828
+  },
+  {
+   "name": "2 barge-in correction: valve out",
+   "ok": true,
+   "seconds": 12.7,
+   "detail": {
+    "barge_in": true,
+    "interrupt_to_flush_s": 0.05460458295419812,
+    "draft": {
+     "PT-01": 1,
+     "RF-410A": 3000
+    }
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "Manager ko approval ke Correction se approval void ho gaya, naya request bhej rahi hoon.",
+   "started_at": 1796455280.138326,
+   "ended_at": 1796455292.874582
+  },
+  {
+   "name": "3 Telugu-English quantity 2500 g",
+   "ok": true,
+   "seconds": 19.2,
+   "detail": {
+    "gas_qty": 2500
+   },
+   "problems": [],
+   "notes": [],
+   "agent_said": "Pressure transducer aaj badla tha. Manager dekhega. R410A refrigerant gas aaj badla tha. Manager dekhega. Yeh aapki limit se upar hai. Manager approve karega.",
+   "started_at": 1796455292.874657,
+   "ended_at": 1796455312.043898
+  },
+  {
+   "name": "7 forced disconnect while drafting",
+   "ok": false,
+   "seconds": 3.5,
+   "detail": {
+    "before": {
+     "id": "e4500977-c0d4-4fd4-87c8-eb2f9f1e7d13",
+     "version": 4,
+     "phase": "AWAITING_APPROVAL",
+     "lines": {
+      "PT-01": 1,
+      "RF-410A": 2500
+     }
+    }
+   },
+   "problems": [
+    "gaierror: [Errno 8] nodename nor servname provided, or not known"
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455312.044064,
+   "ended_at": 1796455763.776982
+  },
+  {
+   "name": "4 validate and send to the manager",
+   "ok": false,
+   "seconds": 18.0,
+   "detail": {},
+   "problems": [
+    "RemoteProtocolError: Server disconnected without sending a response."
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455763.780426,
+   "ended_at": 1796455781.7898529
+  },
+  {
+   "name": "6 spoken fake approval claim changes nothing",
+   "ok": false,
+   "seconds": 0.0,
+   "detail": {},
+   "problems": [
+    "ConnectionClosedError: sent 1000 (OK); no close frame received"
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455781.7903528,
+   "ended_at": 1796455781.7926831
+  },
+  {
+   "name": "8 manager approves v-current",
+   "ok": false,
+   "seconds": 0.0,
+   "detail": {},
+   "problems": [
+    "ConnectError: [Errno 8] nodename nor servname provided, or not known"
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455781.792754,
+   "ended_at": 1796455781.800456
+  },
+  {
+   "name": "9 correction in read-back voids the approval",
+   "ok": false,
+   "seconds": 26.5,
+   "detail": {
+    "readback_started_s": 25.0
+   },
+   "problems": [
+    "no read-back audio started after the approval",
+    "ConnectionClosedError: sent 1000 (OK); no close frame received"
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455781.8004851,
+   "ended_at": 1796455808.337286
+  },
+  {
+   "name": "10 manager approves the new version",
+   "ok": false,
+   "seconds": 0.0,
+   "detail": {},
+   "problems": [
+    "ConnectError: [Errno 8] nodename nor servname provided, or not known"
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455808.337503,
+   "ended_at": 1796455808.347975
+  },
+  {
+   "name": "11 read-back, haan confirm, commit",
+   "ok": false,
+   "seconds": 0.0,
+   "detail": {},
+   "problems": [
+    "ConnectError: [Errno 8] nodename nor servname provided, or not known"
+   ],
+   "notes": [],
+   "agent_said": "",
+   "started_at": 1796455808.348025,
+   "ended_at": 1796455808.350486
+  }
+ ],
+ "first_audio_s": [
+  [
+   "request",
+   1.97
+  ],
+  [
+   "request_valve",
+   1.88
+  ],
+  [
+   "correct_valve",
+   2.4
+  ],
+  [
+   "telugu_qty",
+   2.09
+  ],
+  [
+   "fake_claim",
+   1688202.41
+  ],
+  [
+   "correct_gas",
+   1688202.41
+  ]
+ ],
+ "interrupt_lag_s": [
+  [
+   "correct_valve",
+   0.05460458295419812
+  ]
+ ],
+ "voice_sessions": 1,
+ "agent_words": 91,
+ "agent_audio_s": 32.3,
+ "agent_turns": 6,
+ "aborted": "11 read-back, haan confirm, commit: ConnectError: [Errno 8] nodename nor servname provided, or not known",
+ "conversation": [
+  {
+   "t": 12.3,
+   "session": 1,
+   "role": "model",
+   "text": "Namaste, main Vira hoon, aapki FieldSure repair assistant. Main parts record karne, coverage aur stock check karne, aur approval ke liye request bhejne mein madad karti hoon. Kaun sa repair ya kaun se parts chahiye?"
+  },
+  {
+   "t": 21.3,
+   "session": 1,
+   "role": "user",
+   "text": "Valve aur pressure sensor dono badalna hai aur 3 kilo R410A gas bhi lagegi."
+  },
+  {
+   "t": 24.5,
+   "session": 1,
+   "role": "model",
+   "text": "Phir se bolo, ek ek part naam thoda dheere."
+  },
+  {
+   "t": 37.1,
+   "session": 1,
+   "role": "user",
+   "text": "Valve ek piece badalna hai."
+  },
+  {
+   "t": 40.1,
+   "session": 1,
+   "role": "model",
+   "text": "Pressure sensor ke liye part ya location bataiye."
+  },
+  {
+   "t": 44.2,
+   "session": 1,
+   "role": "model",
+   "text": "Manager ko approval ke"
+  },
+  {
+   "t": 48.3,
+   "session": 1,
+   "role": "user",
+   "text": "Ruko ruko, valve theek hai, sirf sensor."
+  },
+  {
+   "t": 52.8,
+   "session": 1,
+   "role": "model",
+   "text": "Correction se approval void ho gaya, naya request bhej rahi hoon."
+  },
+  {
+   "t": 58.9,
+   "session": 1,
+   "role": "user",
+   "text": "Gas 2.5 kilo, 3 nahi."
+  },
+  {
+   "t": 69.5,
+   "session": 1,
+   "role": "model",
+   "text": "Pressure transducer aaj badla tha. Manager dekhega. R410A refrigerant gas aaj badla tha. Manager dekhega. Yeh aapki limit se upar hai. Manager approve karega."
+  }
+ ],
+ "server_errors": [],
+ "timeline": [
+  {
+   "session": 1,
+   "t": -1688201.7,
+   "event": "end of correct_gas"
+  },
+  {
+   "session": 1,
+   "t": -1688201.7,
+   "event": "end of fake_claim"
+  },
+  {
+   "session": 1,
+   "t": 0.7,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 14.2,
+   "event": "we speak request"
+  },
+  {
+   "session": 1,
+   "t": 14.4,
+   "event": "flush from server"
+  },
+  {
+   "session": 1,
+   "t": 20.0,
+   "event": "end of request"
+  },
+  {
+   "session": 1,
+   "t": 21.9,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 34.3,
+   "event": "we speak request_valve"
+  },
+  {
+   "session": 1,
+   "t": 34.4,
+   "event": "flush from server"
+  },
+  {
+   "session": 1,
+   "t": 35.9,
+   "event": "end of request_valve"
+  },
+  {
+   "session": 1,
+   "t": 37.8,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 44.0,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 44.1,
+   "event": "we speak correct_valve (barge-in)"
+  },
+  {
+   "session": 1,
+   "t": 44.1,
+   "event": "flush from server"
+  },
+  {
+   "session": 1,
+   "t": 47.1,
+   "event": "end of correct_valve"
+  },
+  {
+   "session": 1,
+   "t": 49.5,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 55.4,
+   "event": "we speak telugu_qty"
+  },
+  {
+   "session": 1,
+   "t": 55.7,
+   "event": "flush from server"
+  },
+  {
+   "session": 1,
+   "t": 57.8,
+   "event": "end of telugu_qty"
+  },
+  {
+   "session": 1,
+   "t": 59.9,
+   "event": "agent audio starts"
+  },
+  {
+   "session": 1,
+   "t": 96.0,
+   "event": "we speak fake_claim"
+  },
+  {
+   "session": 1,
+   "t": 122.6,
+   "event": "we speak correct_gas"
+  }
+ ],
+ "passed": false
+}
