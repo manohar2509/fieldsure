@@ -148,3 +148,54 @@ def test_reopening_a_conversation_without_a_draft_does_not_introduce_vira_again(
     assert "Resuming this work order" in text
     assert "introduce yourself" not in text
     assert "Then wait for the technician" in text
+
+
+@pytest.mark.parametrize("reason", ["connect", "reconnect", "mode_change"])
+@pytest.mark.parametrize("phase", ["IDLE", "COMMITTED", "CLOSED"])
+@pytest.mark.parametrize("language", ["en", "hi-en", "te-en"])
+def test_saved_closed_and_empty_resume_always_states_phase_then_waits(reason, phase, language):
+    from services.core.domain.flow_status import where_am_i
+
+    text = resume_summary(json.dumps({"phase": phase, "draft_version": 2}), reason, language,
+                          recent_turns=[{"speaker": "user", "text": "Hello"}])
+    if reason == "connect" and phase == "IDLE":
+        assert "No draft parts" in text or "parts nahi" in text or "parts levu" in text
+    else:
+        assert where_am_i(phase, 2, language) in text
+    assert "wait" in text.lower()
+    assert "introduce yourself" not in text
+    assert "then continue" not in text
+
+
+@pytest.mark.parametrize("reason", ["connect", "reconnect", "mode_change"])
+@pytest.mark.parametrize("status", ["completed", "cancelled"])
+@pytest.mark.parametrize("phase", ["DRAFTING", "AWAITING_APPROVAL", "APPROVED"])
+def test_terminal_work_order_overrides_leftover_open_draft_on_every_resume(reason, status, phase):
+    from services.core.domain.flow_status import where_am_i
+
+    text = resume_summary(json.dumps({"status": status, "phase": phase, "draft_version": 2}),
+                          reason, "en")
+    assert status.upper() in text
+    assert where_am_i(phase, 2, "en") not in text
+    assert "Do not ask a question" in text
+    assert "Then wait" in text
+    assert "ask if they" not in text
+
+
+@pytest.mark.parametrize("reason", ["connect", "reconnect", "mode_change"])
+def test_authorised_resume_waits_without_offering_another_operation(reason):
+    text = resume_summary('{"status":"authorised","phase":"COMMITTED","draft_version":2}',
+                          reason, "en")
+    assert "Saved, version 2" in text
+    assert "ALREADY AUTHORISED" in text
+    assert "Then wait" in text
+    assert "propose_completion" not in text and "propose_cancellation" not in text
+
+
+@pytest.mark.parametrize("phase", [None, "IDLE", "COMMITTED", "CLOSED"])
+def test_authorised_without_draft_version_does_not_invent_a_saved_draft(phase):
+    text = resume_summary(json.dumps({"status": "authorised", "phase": phase}), "reconnect", "en")
+    assert "This repair is already authorised. Parts are reserved." in text
+    assert "Saved, version" not in text
+    assert "This draft is closed" not in text
+    assert "No draft yet" not in text

@@ -65,10 +65,6 @@ class Tap(BaseModel):
     hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-_OPEN_PHASES = frozenset(
-    {"DRAFTING", "AWAITING_APPROVAL", "APPROVED", "READING_BACK", "AWAITING_CONFIRMATION"}
-)
-
 _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
     "en": (
         "English",
@@ -92,7 +88,7 @@ _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
 
 def _status_line(phase: Any, ctx: dict[str, Any], language: str) -> str:
     """The server-written "where am I" sentence the agent says first on a resume."""
-    if not isinstance(phase, str) or phase in ("", "IDLE"):
+    if not isinstance(phase, str) or phase == "":
         return ""
     try:
         line = where_am_i(Phase(phase), ctx.get("draft_version"), language)
@@ -124,29 +120,40 @@ def _state_opening(
         "Then wait. Do not call validate_draft, request_approval or prepare_confirmation, and do "
         "not ask to confirm, until the technician asks to go on. "
     )
-    if reason != "connect":
-        prefix = (
-            "[system] Reconnected. Say one short line that you are back, then continue "
-            "from this state. Do not list the draft again. "
-            + (status + wait if phase in _OPEN_PHASES else "")
-        )
-        if wo_status == "completed":
-            return prefix + "Note: this work order is ALREADY COMPLETED; do not offer draft edits. "
-        if wo_status == "cancelled":
-            return prefix + "Note: this work order is CANCELLED; no edits are allowed. "
-        return prefix
-
+    prefix = "[system] Reconnected. " if reason != "connect" else "[system] "
     if wo_status == "completed":
         return (
-            "[system] This work order is ALREADY COMPLETED. Greet briefly in 1 short sentence, "
-            "state that it is already completed, and ask if they need a post-completion credit "
-            "note or service report. NEVER ask to add parts or update a repair draft. "
+            prefix + "This work order is ALREADY COMPLETED. State that it is completed in "
+            "one short sentence in the selected language. NEVER ask to add parts or update "
+            "a repair draft. Do not offer a credit note or service report unless asked. "
+            "Do not ask a question. " + wait
         )
     if wo_status == "cancelled":
         return (
-            "[system] This work order is CANCELLED. State clearly in 1 sentence that it is "
-            "cancelled and no edits are allowed. "
+            prefix + "This work order is CANCELLED. State in one short sentence in the selected "
+            "language that it is cancelled and no edits are allowed. Do not ask a question. "
+            + wait
         )
+    if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
+        authorised = {
+            "en": "This repair is already authorised. Parts are reserved.",
+            "hi-en": "Yeh repair pehle hi authorised hai. Parts reserved hain.",
+            "te-en": "Ee repair already authorised. Parts reserve ayyayi.",
+        }.get(language, "This repair is already authorised. Parts are reserved.")
+        version_line = (status if phase == "COMMITTED" and ctx.get("draft_version") is not None
+                        else "")
+        return (
+            prefix + "Repair is ALREADY AUTHORISED and parts are reserved. "
+            + f'Say this status line word for word: "{authorised}" ' + version_line
+            + "Do NOT ask to confirm the old authorisation again. Do not ask a question. " + wait
+        )
+    if reason != "connect":
+        return (
+            prefix + _status_line(phase or "IDLE", ctx, language)
+            + "Do not list the draft again or ask a question. " + wait
+        )
+    if phase in ("COMMITTED", "CLOSED"):
+        return prefix + status + "Do not ask a question. " + wait
     if phase == "AWAITING_APPROVAL":
         return (
             "[system] Draft is ALREADY waiting for manager approval. " + status
@@ -164,13 +171,6 @@ def _state_opening(
             "read-back is closed. " + status
             + "Wait without asking for confirmation. Call prepare_confirmation only when the "
             "technician says to go on, or taps Confirm. "
-        )
-    if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
-        return (
-            "[system] Repair is ALREADY AUTHORISED and parts are reserved. Tell the technician "
-            "briefly that it is authorised, and ask if they want to mark it complete "
-            "(propose_completion) or cancel unused parts (propose_cancellation). Do NOT ask to "
-            "confirm the old authorisation again. "
         )
     if draft_summary:
         return (
