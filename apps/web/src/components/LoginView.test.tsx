@@ -68,7 +68,8 @@ describe("LoginView attempts", () => {
     vi.mocked(loginWithGoogle).mockReturnValue(request.promise);
     const result = view();
     await userEvent.click(screen.getByText("Demo people"));
-    const ravi = screen.getByRole("button", { name: "Ravi" });
+    await userEvent.click(screen.getByRole("radio", { name: /Ravi/ }));
+    const ravi = screen.getByRole("button", { name: "Continue as Ravi" });
     act(() => {
       callbacks[0]!({ credential: "first" });
       callbacks[0]!({ credential: "second" });
@@ -87,7 +88,8 @@ describe("LoginView attempts", () => {
     vi.mocked(loginDemo).mockReturnValue(request.promise);
     const result = view();
     await userEvent.click(screen.getByText("Demo people"));
-    await userEvent.click(screen.getByRole("button", { name: "Ravi" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Ravi/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue as Ravi" }));
     act(() => callbacks[0]!({ credential: "second" }));
     expect(loginDemo).toHaveBeenCalledOnce();
     expect(loginWithGoogle).not.toHaveBeenCalled();
@@ -119,5 +121,30 @@ describe("LoginView attempts", () => {
     window.google = { accounts: { id: { initialize, renderButton: vi.fn() } } };
     act(() => script.dispatchEvent(new Event("load")));
     expect(initialize).not.toHaveBeenCalled();
+  });
+
+  it("shows each demo person with a role, and keeps Continue off until one is chosen", async () => {
+    const result = view();
+    await userEvent.click(screen.getByText("Demo people"));
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getByRole("radio", { name: /Priya.*Manager/ })).toBeInTheDocument();
+    const go = screen.getByRole("button", { name: "Choose a person to continue" });
+    expect(go).toBeDisabled();
+    await userEvent.click(screen.getByRole("radio", { name: /Priya/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue as Priya" }));
+    expect(loginDemo).toHaveBeenCalledExactlyOnceWith("M-03");
+    expect(result.onSignedIn).not.toHaveBeenCalledTimes(2);
+  });
+
+  it("still shows a disabled Google button, with the reason, when Google is not set up", () => {
+    render(
+      <LoginView
+        config={{ google_client_id: null, demo_login_enabled: true }}
+        invitedEmail={null}
+        onSignedIn={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeDisabled();
+    expect(screen.getByText(/Google sign-in is not set up/)).toBeInTheDocument();
   });
 });

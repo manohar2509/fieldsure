@@ -21,11 +21,11 @@ declare global {
 }
 
 // Names only. The ids are what the server needs, not what a person should read.
-const DEMO_USERS = [
-  { id: "T-17", label: "Ravi" },
-  { id: "T-22", label: "Suresh" },
-  { id: "M-03", label: "Priya" },
-  { id: "O-01", label: "Ops Desk" },
+const DEMO_USERS: { id: string; label: string; role: "technician" | "manager" | "ops" }[] = [
+  { id: "T-17", label: "Ravi", role: "technician" },
+  { id: "T-22", label: "Suresh", role: "technician" },
+  { id: "M-03", label: "Priya", role: "manager" },
+  { id: "O-01", label: "Ops Desk", role: "ops" },
 ];
 
 const copy = copyFor("en");
@@ -53,6 +53,7 @@ export function LoginView({
   onSignedIn(session: AuthSession): void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const mounted = useRef(false);
@@ -215,25 +216,46 @@ export function LoginView({
           )}
           {config.google_client_id ? (
             <div ref={googleBtnRef} className="google-signin-slot" />
+          ) : config.demo_login_enabled ? (
+            <div className="stack">
+              <button type="button" disabled className="google-off">
+                {copy.googleButton}
+              </button>
+              <p className="muted">{copy.googleUnavailable}</p>
+            </div>
           ) : (
-            !config.demo_login_enabled && <p className="muted">{copy.signInNotConfigured}</p>
+            <p className="muted">{copy.signInNotConfigured}</p>
           )}
           {config.demo_login_enabled && (
             <details className="demo-login-list" open={!config.google_client_id}>
               <summary>{copy.demoFold}</summary>
               <p className="muted">{copy.demoHelp}</p>
-              <div className="demo-people">
+              <div className="demo-people" role="radiogroup" aria-label={copy.demoPick}>
                 {DEMO_USERS.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleDemo(u.id)}
-                  >
-                    {u.label}
-                  </button>
+                  <label key={u.id} className={`demo-card${picked === u.id ? " on" : ""}`}>
+                    <input
+                      type="radio"
+                      name="demo-person"
+                      value={u.id}
+                      checked={picked === u.id}
+                      disabled={busy}
+                      onChange={() => setPicked(u.id)}
+                    />
+                    <span className="demo-name">{u.label}</span>
+                    <span className="demo-role">{copy.demoRoles[u.role]}</span>
+                  </label>
                 ))}
               </div>
+              <button
+                type="button"
+                className="primary demo-continue"
+                disabled={busy || !picked}
+                onClick={() => picked && void handleDemo(picked)}
+              >
+                {picked
+                  ? copy.demoContinue(DEMO_USERS.find((u) => u.id === picked)!.label)
+                  : copy.demoPickFirst}
+              </button>
             </details>
           )}
         </section>

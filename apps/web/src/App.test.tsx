@@ -121,7 +121,8 @@ describe("App", () => {
     // Demo people are folded away and named by first name only, with no ids or language codes.
     expect(screen.getByText("Demo people").closest("details")).not.toBeNull();
     expect(screen.queryByText(/T-17|hi-en|te-en/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Ravi" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Ravi/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continue as Ravi" }));
     await screen.findAllByText(/Sunrise Hospital/);
 
     // Role isolation: the technician has no screen switcher and no way to /manager or /ops, and
