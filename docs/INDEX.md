@@ -1,0 +1,37 @@
+# Document index: read on demand
+
+Reading every document costs thousands of tokens and most of it is not needed for one task. Read the two required files, then open only the section a task needs. Find a section with `grep -n '^## ' FILE` and read that range, not the whole file.
+
+## Always read (about 190 lines)
+- `AGENTS.md`: rules, ownership, frozen files.
+- `docs/HANDOVER.md`: what is in main, what is staged, what is open.
+
+## Read when the task touches it
+| Task | Read | Skip |
+|---|---|---|
+| Safety, data model, rules R01 to R11 | `docs/spec-v4.2.md` sections for that rule | the rest |
+| Code layout, layers, stack | `docs/architecture.md` section 3a, then the section you change | the rest |
+| A REST route | `docs/api.md` (112 lines) | |
+| A frozen file | `docs/change-requests.md`: only the request you change or add | older requests |
+| Run, test, deploy, measured results | the one `docs/runbook.md` section (31 sections, `grep -n '^## '`) | other sections |
+| Hackathon requirements and our score | `docs/problem-statement.md` section 2, `docs/output-requirements-audit.md` | |
+| What we may claim in the pitch | `docs/strategy/claims.md` | |
+| Voice agent behaviour | `services/core/voice/AGENTS.md`, `docs/voice-resilience.md`, `docs/voice-accuracy.md` | `docs/voice-accuracy-judges.md` |
+| Cost per transaction | `docs/strategy/unit-economics.md` summary table, `docs/strategy/context-diet.md` if present | raw tables |
+| Safety evidence | `docs/ablation-results.md` summary | |
+| Screens, design | `docs/ux/design-language.md`, `docs/ux/foundation/components.md`, then only the mockup for your screen | `docs/ux/*research*`, `*retrospective*`, `*review*` unless asked |
+| Dashboards | `docs/ux/dashboards-research.md` widget table, runbook dashboard section | |
+| Language and settings | `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
+| Plan and milestones | `docs/design.md`, `docs/milestones.md` | only when planning |
+| Strategy and USP | `docs/strategy/README.md` | the rest, unless asked |
+
+## Writing for the next reader
+- Put the answer or the table first, the method after. A summary of five lines at the top of any file over 150 lines.
+- Do not paste results into several files. Write them once and link.
+- A long log or transcript goes in a file under its own folder, not in a runbook section.
+
+## Briefing a sub agent or a new session
+- Give the goal, the done condition, the files it owns, and the paths to read. Do not paste documents into the brief.
+- Name the sections to read (for example "runbook, section 'Demo rehearsal on staging'"), not whole files.
+- Ask for a report that starts with the result and the numbers, and keep it under about 400 words. Detail goes in a doc it commits.
+- Fresh context for a self-contained task. A fork only while the conversation is short.

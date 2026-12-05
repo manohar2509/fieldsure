@@ -5,6 +5,8 @@ This file is for every coding agent: Claude Code, Codex and any other. Claude Co
 FieldSure is a Gemini Live voice agent for commercial HVAC AMC technicians (Hinglish and Telugu-English). A technician speaks a repair request, and the system turns it into an authorised business transaction: contract coverage, repeat-repair flag, stock check, spending caps, manager approval, read-back, "haan confirm", one-transaction commit, ERP sync, voice cancel.
 
 ## Read first
+Read `AGENTS.md` and `docs/HANDOVER.md`, then use `docs/INDEX.md` to open only the documents and sections your task needs. The list below is the full set, not a reading assignment.
+
 1. `docs/HANDOVER.md`: status, decisions already made, what is missing.
 2. `docs/architecture.md`: the final stack, the code layout and layer rules (section 3a), the M2 contract (section 18).
 3. `docs/design.md` (flows and plan) and `docs/spec-v4.2.md` (safety model, data model, rules, tests). If documents disagree: `docs/spec-v4.2.md` wins on safety and data, `docs/architecture.md` wins on stack and implementation, `docs/design.md` wins on plan.
