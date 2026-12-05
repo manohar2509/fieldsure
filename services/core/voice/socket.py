@@ -169,7 +169,7 @@ TURN_CHARS = 160  # one turn
 
 def _history(turns_: list[dict[str, Any]], draft_summarised: bool) -> list[dict[str, Any]]:
     """The newest turns that fit. Capped by size as well as count, and cut to two turns once the
-    draft is summarised in words, because the older turns only repeat it (and may be out of date)."""
+    draft is summarised in words, because older turns only repeat it."""
     limit = HISTORY_TURNS_WITH_DRAFT if draft_summarised else HISTORY_TURNS
     kept: list[dict[str, Any]] = []
     used = 0
