@@ -1,7 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { fakes, renderWith } from "../test/fakes";
+import { ApiError } from "../core/api";
+import { draft, fakes, opsDashboard, renderWith } from "../test/fakes";
 import { Ops } from "./Ops";
 
 describe("Ops screen", () => {
@@ -333,5 +334,76 @@ describe("Ops screen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Disable" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, disable" }));
     expect(fake.api.updateUser).toHaveBeenCalledWith("U-RAVI", { status: "disabled" });
+  });
+});
+
+describe("Ops dashboard", () => {
+  it("shows the figures from the dashboard on the Live tab", async () => {
+    const fake = fakes();
+    fake.api.getDashboard!.mockResolvedValue(opsDashboard());
+    renderWith(fake, <Ops />);
+    expect(await screen.findByRole("region", { name: "Waiting on a manager" })).toHaveTextContent(
+      "4",
+    );
+    expect(screen.getByRole("region", { name: "Jobs by state" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Voice health" })).toBeInTheDocument();
+    expect(screen.getByText("Simulated 503 from the office system")).toBeInTheDocument();
+  });
+
+  it("keeps the safety checks and the demo reset inside their fold", async () => {
+    const fake = fakes();
+    fake.api.getDashboard!.mockResolvedValue(opsDashboard());
+    renderWith(fake, <Ops />);
+    await screen.findByRole("region", { name: "Voice health" });
+    const fold = screen.getByText("Demo & safety checks").closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(fold).getByRole("button", { name: "Reset demo data" })).toBeInTheDocument();
+  });
+
+  it("does not show a manager's note, the approval or an Approve control, even for a draft waiting on a manager", async () => {
+    const fake = fakes({
+      draft: draft({
+        phase: "AWAITING_APPROVAL",
+        approvals: [
+          {
+            version: 2,
+            canonical_hash: "0123456789abcdef0123",
+            decision: "rejected",
+            superseded: false,
+            manager_id: "M-03",
+            decided_at: "2026-12-05T09:00:00Z",
+          },
+        ],
+      }),
+    });
+    fake.api.getDashboard!.mockResolvedValue(opsDashboard());
+    renderWith(fake, <Ops />);
+    await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
+    await screen.findAllByText(/Manager review pending/);
+    expect(screen.queryByText(/Private note/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /approve|reject/i })).not.toBeInTheDocument();
+    expect(fake.api.listApprovals).not.toHaveBeenCalled();
+    expect(fake.api.decideApproval).not.toHaveBeenCalled();
+  });
+
+  it("says 'Not available' with a retry when the dashboard fails, and the rest still works", async () => {
+    const fake = fakes();
+    fake.api.getDashboard!.mockRejectedValue(new ApiError(403, "FORBIDDEN", "No"));
+    renderWith(fake, <Ops />);
+    expect(await screen.findByText(/These figures could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What is happening" })).toBeInTheDocument();
+    fake.api.getDashboard!.mockResolvedValue(opsDashboard());
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("region", { name: "Voice health" })).toBeInTheDocument();
+  });
+
+  it("loads the figures again when the stream resyncs", async () => {
+    const fake = fakes();
+    fake.api.getDashboard!.mockResolvedValue(opsDashboard());
+    renderWith(fake, <Ops />);
+    await screen.findByRole("region", { name: "Voice health" });
+    const before = fake.api.getDashboard!.mock.calls.length;
+    fake.resync();
+    await waitFor(() => expect(fake.api.getDashboard!.mock.calls.length).toBeGreaterThan(before));
   });
 });
