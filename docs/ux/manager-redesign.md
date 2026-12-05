@@ -1,10 +1,22 @@
 # Manager screens: review and plan (5 Dec 2026)
 
-Status: proposal. Nothing is built. Mockup: `docs/ux/mockups/manager-v2.html` (phone and desktop, every state). It builds on `manager-and-ops-ux.md` section 1 (4 Dec), which is still right on the problems it names; this file adds what the current screen looks like after the dashboard work and gives the structure.
+Status: proposal, revised the same day. Nothing is built. Mockup: `docs/ux/mockups/manager-v3.html` (desktop first at 1280 and 1024, then the phone). v2 was phone first; that was wrong for the product and is replaced. It builds on `manager-and-ops-ux.md` section 1 (4 Dec), which is still right on the problems it names; this file adds what the current screen looks like after the dashboard work and gives the structure.
+
+## Device rule (decided in review, 5 Dec 2026)
+
+Technician: phone first. Manager and Ops: desktop first, with 1280 px as the design size and 1024 px required to work. Phone and tablet are fully supported for both, never a cut-down view, because approvals also happen away from the desk. Width changes the layout only; the content, the order of reading and the safety rules stay the same. (The "manager on a second phone" in `spec-v4.2.md` is the hackathon demo script, not the product rule.)
+
+| Width | Layout |
+|---|---|
+| 1100 and up | List (360 px) and request side by side; Context card beside the order; decision bar pinned under the request |
+| 640 to 1099 | Same split with a narrower list (rows drop the reason chips); Context moves under the order |
+| under 640 | One column: list, then request on its own screen with a pinned action bar; bottom tab bar |
+
+Desktop extras: J and K move through the list, Enter opens, the first request opens on arrival, tables for Team and History, no bulk approve (each approval is bound to one exact order, so it stays one click per decision). Ops follows the same rule in its own review.
 
 ## Summary
 
-The manager page does five jobs on one page: decide, see figures, see the team, watch repeat repairs, read history. On a 390 px phone it is about five screens tall and the decision is below four figure tiles. Each request is explained three times (queue card, expanded reasons, decision sheet). The decision sheet leads with an agent log and shows ids, rule codes and a hash. Proposal: three tabs (Approvals, Team, History), a compact queue, one decision page with the amount first, reject reasons, and an explicit "order changed" state.
+The manager page does five jobs on one page: decide, see figures, see the team, watch repeat repairs, read history. On a 390 px phone it is about five screens tall and the decision is below four figure tiles. Each request is explained three times (queue card, expanded reasons, decision sheet). The decision sheet leads with an agent log and shows ids, rule codes and a hash. Proposal (desktop first): three tabs (Approvals, Team, History), a compact queue, one decision page with the amount first, reject reasons, and an explicit "order changed" state.
 
 ## What I saw (local Core, Priya, 4 waiting requests)
 
@@ -30,9 +42,9 @@ Already good and kept: the page title shows the count "(4) Needs your OK", reaso
 | Team | See who has work waiting | One row per technician: name, open jobs, waiting count and amount, or "Nothing waiting". Tap shows their requests. |
 | History | Look back | Three small figures (median time, decisions, authorised against limit). Decided list with filter. Repeat repairs. Customer said no. |
 
-Phone: bottom tab bar with a count badge on Approvals. Desktop: tabs in the ink header, list on the left, detail on the right, no modal sheet.
+Desktop: tabs in the ink header, list on the left, request on the right, no modal sheet; Team and History are tables. Phone: bottom tab bar with a count badge on Approvals.
 
-## The decision page, in reading order
+## The decision page, in reading order (same on every width)
 
 1. Who, where, how long: "Sunrise Hospital · Ravi · VRF-02 · now".
 2. How much: the amount, and in one sentence how far over which limit. One meter for both limits.
@@ -42,7 +54,7 @@ Phone: bottom tab bar with a count badge on Approvals. Desktop: tabs in the ink 
 6. Safety line in small type.
 7. Pinned action bar: Approve with the amount on it (the only filled button), a gap, Reject (outlined red).
 
-Reject opens a sheet with four quick reasons (quantity too high, use another part, check the job first, talk to the customer) and an optional line. The text goes into the decision note, which the technician now sees (change request 28).
+Reject opens a dialog (desktop) or a bottom sheet (phone) with four quick reasons (quantity too high, use another part, check the job first, talk to the customer) and an optional line. The text goes into the decision note, which the technician now sees (change request 28).
 
 States: order changed while open (old card struck, cannot approve, one button to the new request), decided (short result and "Next request"), empty queue, offline ("Do not decide yet", buttons disabled), a request that was already decided elsewhere.
 
@@ -68,7 +80,7 @@ States: order changed while open (old card struck, cannot approve, one button to
 
 1. Tokens and the shared ink header for manager (reuse the technician shell classes).
 2. Approvals: summary line, queue rows, detail page, action bar, reject sheet, changed and decided states.
-3. Desktop split view.
+3. Phone and 1024 px layouts, checked at 320, 390, 768, 1024, 1280 and 1440.
 4. Team tab, History tab (move today's widgets and tables).
 5. Change request for `warehouse_kind` if approved, then friendly source names.
 6. Tests: a positive and a negative for each state (changed, decided, offline, empty, rejected with reason, Ops never sees the note), widths 320 to 1280, three languages, contrast, reduced motion.
