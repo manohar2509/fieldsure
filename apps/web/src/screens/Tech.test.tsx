@@ -482,11 +482,9 @@ describe("Tech voice", () => {
     fake.voiceDispatch({ type: "open" });
     await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
-    await userEvent.click(screen.getByRole("switch", { name: /Noisy place/ }));
     expect(fake.voice.setMode).not.toHaveBeenCalledWith("ptt");
     await userEvent.click(screen.getByRole("button", { name: "Push to talk" }));
     expect(fake.voice.setMode).toHaveBeenLastCalledWith("ptt");
-    expect(JSON.parse(localStorage.getItem("fieldsure.prefs") ?? "{}").noisyPlace).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Hands-free listening" }));
     expect(fake.voice.setMode).toHaveBeenLastCalledWith("listening");
   });
@@ -637,6 +635,38 @@ describe("Tech languages and menu", () => {
     expect(sound).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: /Profile: Ravi/ })).toHaveFocus();
+  });
+
+  async function openSettings() {
+    const fake = fakes();
+    fake.api.updatePreferences = vi.fn();
+    renderWith(fake, <Tech user={ravi()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+  }
+
+  it("offers only settings that do something: no noisy place switch", async () => {
+    await openSettings();
+    expect(screen.queryByRole("switch", { name: /noisy/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Sounds" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Bright sun" })).toBeInTheDocument();
+  });
+
+  it("hides the vibration switch where the phone cannot vibrate", async () => {
+    await openSettings();
+    expect(screen.queryByRole("switch", { name: /Vibration/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the vibration switch, labelled for Android, where the phone can vibrate", async () => {
+    Object.defineProperty(navigator, "vibrate", { value: vi.fn(), configurable: true });
+    await openSettings();
+    expect(screen.getByRole("switch", { name: "Vibration (Android only)" })).toBeInTheDocument();
+  });
+
+  it("says which settings follow the account and which follow the phone", async () => {
+    await openSettings();
+    expect(screen.getByText("These settings are for this phone.")).toBeInTheDocument();
+    expect(screen.getByText("Language follows your account on every phone.")).toBeInTheDocument();
   });
 
   it("closes the menu with Escape", async () => {

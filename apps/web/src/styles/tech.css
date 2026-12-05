@@ -860,3 +860,17 @@ button.job-card:hover:not(:disabled) {
   font-weight: var(--fw-semibold);
   color: var(--muted);
 }
+
+/* ---- First run and profile ---- */
+.step-count {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.device-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
