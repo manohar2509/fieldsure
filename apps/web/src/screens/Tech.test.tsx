@@ -167,7 +167,7 @@ describe("Tech job states", () => {
     const { container } = renderWith(fake, <Tech />);
     await startJob(fake);
     expect(container.querySelector(".app-shell-phone")).toHaveClass("density-comfortable");
-    expect(screen.getByRole("meter")).toBeInTheDocument();
+    expect(container.querySelector(".live-band .live-state")).not.toBeNull();
   });
 
   it("asks the technician to speak when there is no draft yet", async () => {
@@ -427,7 +427,8 @@ describe("Tech voice", () => {
     fake.voiceDispatch({ type: "playback_started" });
     expect(screen.getByText("Speaking")).toBeInTheDocument();
     fake.voiceDispatch({ type: "barge_in" });
-    expect(screen.getByText("Interrupted")).toBeInTheDocument();
+    expect(screen.queryByText("Speaking")).not.toBeInTheDocument();
+    expect(screen.getByText("Listening")).toBeInTheDocument();
   });
 
   it("stops the session with the stop button", async () => {
@@ -530,8 +531,8 @@ describe("Tech voice", () => {
       type: "server",
       message: { type: "transcript", role: "user", text: "do sensor badlo", finished: true },
     });
-    const list = await screen.findByRole("list", { name: "Conversation" });
-    expect(within(list).getByText(/do sensor badlo/)).toBeInTheDocument();
+    const heard = await screen.findByRole("region", { name: "What I heard" });
+    expect(within(heard).getByText(/do sensor badlo/)).toBeInTheDocument();
   });
 
   it("shows a clear banner while reconnecting and the backoff keeps the same job", async () => {
@@ -540,10 +541,12 @@ describe("Tech voice", () => {
     await startJob(fake);
     fake.voiceDispatch({ type: "open" });
     fake.voiceDispatch({ type: "closed" });
-    expect(await screen.findByText("Reconnecting")).toBeInTheDocument();
+    expect(await screen.findByText("Trying again. Your work is saved.")).toBeInTheDocument();
+    expect(screen.getByText("Reconnecting")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "STOP" })).toBeInTheDocument();
     fake.voiceDispatch({ type: "open" });
     expect(screen.queryByText("Reconnecting")).not.toBeInTheDocument();
+    expect(screen.queryByText("Trying again. Your work is saved.")).not.toBeInTheDocument();
   });
 
   it("offers one button when the tries ran out", async () => {
@@ -578,7 +581,7 @@ describe("Tech languages and menu", () => {
       draft: draft({ phase: "AWAITING_APPROVAL" }),
     });
     const { container } = renderWith(fake, <Tech user={ravi({ language: "hi-en" })} />);
-    expect(await screen.findByText("Manager dekh rahe hain")).toBeInTheDocument();
+    expect((await screen.findAllByText("Manager dekh rahe hain")).length).toBeGreaterThan(0);
     expect(container.querySelector("[lang='hi-Latn']")).not.toBeNull();
   });
 

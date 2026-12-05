@@ -147,7 +147,9 @@ export function LiveState({
       </span>
       <span className="live-word">{word}</span>
       {state === "waiting" && waitingSeconds !== undefined && (
-        <span className="live-seconds">{formatSeconds(waitingSeconds)}</span>
+        <span className="live-seconds" aria-hidden="true">
+          {formatSeconds(waitingSeconds)}
+        </span>
       )}
     </div>
   );

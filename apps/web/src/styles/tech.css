@@ -664,23 +664,199 @@ button.job-card:hover:not(:disabled) {
   box-shadow: var(--shadow-1);
 }
 
-.reply-time {
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 .not-sure .heard q {
   quotes: none;
-}
-
-.not-sure .heard b {
-  background: var(--warn-bg);
-  padding: 0 0.15em;
-  border-radius: var(--radius-sm, 4px);
 }
 
 .needs-human {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+/* ---- Job screen: live band, notices, heard line ---- */
+.live-band {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4) 0;
+}
+
+.live-band .live-state {
+  flex: 1;
+  min-height: 3.5rem;
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-xl);
+  padding: var(--s-2) var(--s-4);
+  gap: var(--s-3);
+}
+
+.live-band .chip {
+  flex: none;
+}
+
+.notice {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius-lg);
+  border: var(--border) solid transparent;
+}
+
+.notice p {
+  margin: 0.25rem 0 0;
+}
+
+.notice-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-line);
+}
+
+.notice-stop {
+  background: var(--stop-bg);
+  color: var(--stop-text);
+}
+
+.notice-icon {
+  flex: none;
+  display: inline-flex;
+  padding-top: 0.125rem;
+}
+
+.not-sure .heard b {
+  background: var(--card);
+  padding: 0 0.25em;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 -3px 0 var(--warn-line);
+}
+
+.tech > .notice {
+  flex: none;
+  margin: var(--s-3) var(--s-4) 0;
+}
+
+.heard-card {
+  padding: var(--s-3) var(--s-4);
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-lg);
+}
+
+.heard-card .lbl {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+}
+
+.heard-text {
+  margin: var(--s-1) 0 0;
+  font-size: var(--fs-lg);
+}
+
+/* ---- Draft card: a changed line is marked and moves in once ---- */
+.basket-line.line-changed,
+.basket-line.line-added {
+  background: var(--info-bg);
+  border-radius: var(--radius);
+  animation: line-in var(--dur-base) var(--ease-out);
+}
+
+.basket-line.line-removed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.basket-line .chip {
+  margin-left: auto;
+  flex: none;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- Read-back frame, waiting card, receipt rows ---- */
+.phrase.readback-frame {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.phrase.readback-frame.lit .readback-shell {
+  background: var(--ok-bg);
+}
+
+.ring-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+}
+
+.ring-wrap .ring {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.ring-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.waiting {
+  justify-items: stretch;
+  text-align: center;
+}
+
+.waiting > * {
+  justify-self: center;
+}
+
+.waiting .reasons {
+  justify-self: stretch;
+}
+
+.steps {
+  list-style: none;
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.step-icon {
+  display: inline-flex;
+}
+
+.step-done .step-icon {
+  color: var(--go);
+}
+
+.step-run .step-icon,
+.step-late .step-icon {
+  color: var(--warn-text);
+}
+
+.saved .lbl {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
 }

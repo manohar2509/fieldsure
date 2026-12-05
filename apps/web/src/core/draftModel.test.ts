@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftView } from "./api";
-import { toDraftModel } from "./draftModel";
+import { diffLines, toDraftModel } from "./draftModel";
 
 const view = (over: Partial<DraftView> = {}): DraftView => ({
   ok: true,
@@ -138,5 +138,29 @@ describe("toDraftModel", () => {
       }),
     );
     expect(model.lastDecision).toBe("rejected");
+  });
+});
+
+describe("diffLines", () => {
+  const rows = (over: Partial<DraftView> = {}) => toDraftModel(view(over)).lines;
+
+  it("marks nothing when the lines are the same", () => {
+    const { marks, removed } = diffLines(rows(), rows());
+    expect(marks.size).toBe(0);
+    expect(removed).toEqual([]);
+  });
+
+  it("marks a changed quantity, an added line and a removed line", () => {
+    const before = rows();
+    const after = rows({
+      lines: [
+        { ...view().lines[0]!, qty: 2000, amount_paise: 640000 },
+        { ...view().lines[1]!, part_id: "NEW-1", name: "New part" },
+      ],
+    });
+    const { marks, removed } = diffLines(before, after);
+    expect(marks.get("RF-410A")).toBe("changed");
+    expect(marks.get("NEW-1")).toBe("added");
+    expect(removed.map((l) => l.partId)).toEqual(["PT-01"]);
   });
 });

@@ -15,10 +15,12 @@ export function ReadbackCardShell({
   total,
   phrase,
   phraseHint,
+  phraseHintLang,
   ring,
   tapLabel,
   onTap,
   tapDisabled = false,
+  showTap = true,
   heard,
   heardLabel,
 }: {
@@ -27,11 +29,15 @@ export function ReadbackCardShell({
   /** What to say, in the user's script, for example HAAN CONFIRM. */
   phrase: string;
   phraseHint?: string;
+  /** The `lang` of the hint when it is in another script. */
+  phraseHintLang?: string;
   /** The countdown ring (`ConfirmRing`) with its own label. */
   ring?: ReactNode;
   tapLabel: string;
   onTap(): void;
   tapDisabled?: boolean;
+  /** False when the screen pins the same control in its action bar. */
+  showTap?: boolean;
   /** What was said, shown inline when opened. */
   heard?: string[];
   heardLabel?: string;
@@ -52,12 +58,18 @@ export function ReadbackCardShell({
       <p className="readback-total">{total}</p>
       <div className="readback-say">
         <p className="readback-phrase">{phrase}</p>
-        {phraseHint && <p className="muted">{phraseHint}</p>}
+        {phraseHint && (
+          <p className="muted" lang={phraseHintLang}>
+            {phraseHint}
+          </p>
+        )}
         {ring}
       </div>
-      <button type="button" className="primary go" disabled={tapDisabled} onClick={onTap}>
-        {tapLabel}
-      </button>
+      {showTap && (
+        <button type="button" className="primary go" disabled={tapDisabled} onClick={onTap}>
+          {tapLabel}
+        </button>
+      )}
       {heard && heard.length > 0 && heardLabel && (
         <div>
           <button
