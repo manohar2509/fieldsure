@@ -76,6 +76,26 @@
     "thoughts": 3377
    },
    "session_s": 158.1
+  },
+  "same_day_baseline_with_cancel": {
+   "tokens": {
+    "prompt_text": 245281,
+    "prompt_audio": 27898,
+    "output_text": 1155,
+    "output_audio": 1779,
+    "thoughts": 5431
+   },
+   "session_s": 184.6
+  },
+  "context_diet_with_cancel": {
+   "tokens": {
+    "prompt_text": 118171,
+    "prompt_audio": 26941,
+    "output_text": 1157,
+    "output_audio": 2162,
+    "thoughts": 3109
+   },
+   "session_s": 181.7
   }
  },
  "_scenarios": "Token counts are measured (run 2 and run 3 of 6, local Core, gemini-3.8-live, 5 Dec 2026), cut by beat with eval.unit_economics beats. short = greeting, request, read-back and commit of run 2. standard = run 2 without the cancel. long_with_corrections = run 3 without the cancel (one correction was dropped by the model and had to be repeated). worst = run 3 plus two more reconnects and a repeat of the correction and re-approval. See the doc for the exact beats.",
