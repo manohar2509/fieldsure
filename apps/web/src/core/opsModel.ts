@@ -32,7 +32,7 @@ export function attentionItems(ops: OpsDashboard): AttentionItem[] {
       detail: first
         ? `${first.work_order_id}, ${first.attempts} ${first.attempts === 1 ? "try" : "tries"}. ${first.last_error ?? "No reason recorded."}`
         : "See the list of failed updates.",
-      action: { label: "See failed updates", to: "sync" },
+      action: { label: "See in Insights", to: "sync" },
     });
   }
   const waiting = ops.waiting_on_manager;

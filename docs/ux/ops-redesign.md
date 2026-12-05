@@ -154,7 +154,7 @@ Changes:
 - The four tiles became a quiet health strip: one row, a small status dot, the figure and one line. The label is the link where there is somewhere to go (sync only when something failed, the pool only when jobs are unclaimed, voice always).
 - "Needs attention" is the first card and the only place with actions.
 - The office system updates card only shows when something is pending or failed.
-- Voice health moved into a folded "More figures" area with stock, repeat repairs, cancellations and value by client. Links that point at it open it first.
+- Superseded on 6 Dec 2026 by `docs/ux/ops-insights-redesign.md`: the "More figures" fold is gone and its cards are charts on the Insights tab. Before that, voice health moved into a folded "More figures" area with stock, repeat repairs, cancellations and value by client. Links that point at it open it first.
 - Technicians now shows 5 rows (3 cards on a phone) with "Show all"; the card links to People.
 - The jobs by state legend uses two columns on a phone.
 

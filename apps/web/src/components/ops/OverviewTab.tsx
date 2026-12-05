@@ -1,29 +1,23 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ageLabel, type OpsDashboard } from "../../core/dashboard";
+import {
+  ageLabel,
+  JOB_STATES,
+  stateLabel,
+  type OpsDashboard,
+  type TeamMember,
+} from "../../core/dashboard";
 import { seconds } from "../../core/latency";
 import { attentionItems, WAITING_LATE_SECONDS, type AttentionItem } from "../../core/opsModel";
 import { DashError, Widget } from "../dash/StatTile";
+import { Chip } from "../ui/Chip";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { Skeleton } from "../ui/Skeleton";
 import { useNarrow } from "../ui/useNarrow";
-import {
-  Cancellations,
-  ClientValues,
-  ErpSync,
-  JobStates,
-  Repeats,
-  StockRisk,
-  Technicians,
-  VoiceHealth,
-} from "./OpsFigures";
+import { HBars, StackedBar, type BarItem, type Fill, type Part } from "./charts";
 
-function scrollToCard(id: string) {
-  requestAnimationFrame(() =>
-    document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" }),
-  );
-}
+const INSIGHTS = "/ops/insights";
 
 function Attention({
   items,
@@ -69,14 +63,17 @@ interface HealthItem {
   value: string | number;
   sub: string;
   tone: Tone;
+  // A thin bar under the figure. The number and the words carry the meaning, the bar the shape.
+  bar: Part[] | null;
   // The label is the link: it covers the whole item. A figure with nowhere to go has no link.
-  link?: { to: string } | { scroll: string };
+  to?: string;
 }
 
 function healthItems(ops: OpsDashboard): HealthItem[] {
   const waiting = ops.waiting_on_manager;
   const latency = ops.voice.reply_latency_24h;
   const erpFailed = ops.erp.failed > 0;
+  const jobs = ops.jobs_by_state.total;
   return [
     {
       key: "waiting",
@@ -85,6 +82,15 @@ function healthItems(ops: OpsDashboard): HealthItem[] {
       sub:
         waiting.count === 0 ? "Nothing is waiting" : `Oldest ${ageLabel(waiting.oldest_seconds)}`,
       tone: (waiting.oldest_seconds ?? 0) > WAITING_LATE_SECONDS ? "warn" : "plain",
+      bar:
+        waiting.count === 0
+          ? null
+          : [
+              { label: "Under 5 min", value: waiting.bands.under_5_min, fill: "go" },
+              { label: "5 to 15 min", value: waiting.bands.from_5_to_15_min, fill: "warn" },
+              { label: "Over 15 min", value: waiting.bands.over_15_min, fill: "stop" },
+            ],
+      to: `${INSIGHTS}#manager-wait`,
     },
     {
       key: "sync",
@@ -96,7 +102,12 @@ function healthItems(ops: OpsDashboard): HealthItem[] {
           : `, oldest ${ageLabel(ops.erp.oldest_pending_seconds)}`
       }`,
       tone: erpFailed ? "stop" : ops.erp.pending > 0 ? "warn" : "ok",
-      link: erpFailed ? { scroll: "office-sync" } : undefined,
+      bar: [
+        { label: "Synced", value: ops.erp.synced, fill: "go" },
+        { label: "Pending", value: ops.erp.pending, fill: "warn" },
+        { label: "Failed", value: ops.erp.failed, fill: "stop" },
+      ],
+      to: `${INSIGHTS}#office-sync`,
     },
     {
       key: "voice",
@@ -107,7 +118,22 @@ function healthItems(ops: OpsDashboard): HealthItem[] {
           ? `${ops.voice.reconnects_24h} reconnects in 24 hours`
           : `Reply time ${seconds(latency.p50_ms)}, ${ops.voice.reconnects_24h} reconnects in 24 hours`,
       tone: "plain",
-      link: { scroll: "voice" },
+      bar:
+        ops.voice.sessions_24h === 0
+          ? null
+          : [
+              {
+                label: "Reconnects",
+                value: Math.min(ops.voice.reconnects_24h, ops.voice.sessions_24h),
+                fill: "warn",
+              },
+              {
+                label: "Sessions",
+                value: Math.max(0, ops.voice.sessions_24h - ops.voice.reconnects_24h),
+                fill: "line",
+              },
+            ],
+      to: `${INSIGHTS}#voice`,
     },
     {
       key: "pool",
@@ -116,14 +142,21 @@ function healthItems(ops: OpsDashboard): HealthItem[] {
       sub:
         ops.pool.count === 0 ? "Nothing unclaimed" : `Oldest ${ageLabel(ops.pool.oldest_seconds)}`,
       tone: ops.pool.count > 0 ? "warn" : "plain",
-      link: ops.pool.count > 0 ? { to: "/ops/jobs" } : undefined,
+      bar:
+        ops.pool.count === 0 || jobs === 0
+          ? null
+          : [
+              { label: "Unclaimed", value: ops.pool.count, fill: "warn" },
+              { label: "Other jobs", value: Math.max(0, jobs - ops.pool.count), fill: "line" },
+            ],
+      to: ops.pool.count > 0 ? "/ops/jobs" : undefined,
     },
   ];
 }
 
-// Four quiet figures in one row. The detail and the actions are in the cards below, so these only
-// say how things stand and, where there is somewhere to go, take the person there.
-function HealthStrip({ ops, onScroll }: { ops: OpsDashboard; onScroll(id: string): void }) {
+// Four quiet figures in one row. They say how things stand and, where there is somewhere to go,
+// take the person there.
+function HealthStrip({ ops }: { ops: OpsDashboard }) {
   return (
     <div className="health-strip">
       {healthItems(ops).map((item) => {
@@ -136,28 +169,17 @@ function HealthStrip({ ops, onScroll }: { ops: OpsDashboard; onScroll(id: string
         return (
           <section
             key={item.key}
-            className={`health-item${item.link ? " has-link" : ""}`}
+            className={`health-item${item.to ? " has-link" : ""}`}
             aria-label={item.label}
           >
-            <p className="health-label">
-              {item.link && "to" in item.link ? (
-                <Link to={item.link.to}>{label}</Link>
-              ) : item.link ? (
-                <a
-                  href={`#${item.link.scroll}`}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    onScroll(item.link && "scroll" in item.link ? item.link.scroll : "");
-                  }}
-                >
-                  {label}
-                </a>
-              ) : (
-                label
-              )}
-            </p>
+            <p className="health-label">{item.to ? <Link to={item.to}>{label}</Link> : label}</p>
             <p className={`health-value${item.tone === "stop" ? " is-stop" : ""}`}>{item.value}</p>
             <p className="health-sub">{item.sub}</p>
+            {item.bar && (
+              <div aria-hidden="true">
+                <StackedBar parts={item.bar} thin />
+              </div>
+            )}
           </section>
         );
       })}
@@ -165,14 +187,81 @@ function HealthStrip({ ops, onScroll }: { ops: OpsDashboard; onScroll(id: string
   );
 }
 
-// Five rows on a wide screen, three cards on a phone. The rest are one tap away.
+const STAGE_FILL: Record<string, Fill> = {
+  pool: "muted",
+  open: "line",
+  draft: "accent",
+  manager: "warn",
+  confirm: "accent",
+  auth: "go",
+  review: "accent",
+  done: "muted",
+  cancel: "stop",
+};
+
+// The pipeline in order, one bar each, so the stages can be compared at a glance.
+function JobsByStage({ jobs }: { jobs: OpsDashboard["jobs_by_state"] }) {
+  if (jobs.total === 0) return <p className="muted">There are no jobs yet.</p>;
+  const items: BarItem[] = JOB_STATES.map((state) => ({
+    key: state.key,
+    label: state.label,
+    value: jobs[state.key],
+    text: String(jobs[state.key]),
+    fill: STAGE_FILL[state.tone] ?? "line",
+  }));
+  return (
+    <>
+      <HBars items={items} compact />
+      <p className="muted">Draft in progress includes approved drafts waiting for read-back.</p>
+    </>
+  );
+}
+
+const TECH_FILL: Record<TeamMember["state"], Fill> = {
+  on_call: "go",
+  waiting_on_manager: "warn",
+  idle: "line",
+};
+
+// One bar for the whole team and one chip for each person. Five chips on a wide screen, three on
+// a phone; the rest are one tap away.
 function TechniciansNow({ rows }: { rows: OpsDashboard["technicians"] }) {
   const limit = useNarrow() ? 3 : 5;
   const [all, setAll] = useState(false);
+  if (rows.length === 0) return <p className="muted">No technicians yet.</p>;
   const shown = all ? rows : rows.slice(0, limit);
+  const count = (state: TeamMember["state"]) => rows.filter((row) => row.state === state).length;
+  const parts: Part[] = [
+    { label: "On a call", value: count("on_call"), fill: TECH_FILL.on_call },
+    {
+      label: "Waiting on a manager",
+      value: count("waiting_on_manager"),
+      fill: TECH_FILL.waiting_on_manager,
+    },
+    { label: "Idle", value: count("idle"), fill: TECH_FILL.idle },
+  ];
   return (
     <>
-      <Technicians rows={shown} />
+      <StackedBar parts={parts} />
+      <ul className="tech-chips" aria-label="Technicians">
+        {shown.map((member) => {
+          const state = stateLabel(member.state);
+          return (
+            <li key={member.id} className="tech-chip">
+              <strong>{member.name}</strong>
+              <Chip tone={state.tone}>{state.text}</Chip>
+              <span className="tech-open tnum">
+                {member.open_jobs} open
+                <span className="pips" aria-hidden="true">
+                  {Array.from({ length: Math.min(member.open_jobs, 8) }, (_, i) => (
+                    <span key={i} className={`fill-${TECH_FILL[member.state]}`} />
+                  ))}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
       {rows.length > limit && (
         <div className="show-more">
           <button type="button" onClick={() => setAll((value) => !value)}>
@@ -184,6 +273,7 @@ function TechniciansNow({ rows }: { rows: OpsDashboard["technicians"] }) {
   );
 }
 
+// What needs the person, on one screen. How things are going is on the Insights tab.
 export function OverviewTab({
   ops,
   loading,
@@ -196,91 +286,40 @@ export function OverviewTab({
   onRetry(): void;
 }) {
   const navigate = useNavigate();
-  const [moreOpen, setMoreOpen] = useState(false);
   if (loading) return <Skeleton lines={4} />;
   if (!ops) return failed ? <DashError onRetry={onRetry} /> : null;
 
-  // The reference cards are folded. Anything that points at one opens the fold first.
-  const folded = new Set(["voice", "stock-card"]);
-  function scrollTo(id: string) {
-    if (folded.has(id)) setMoreOpen(true);
-    scrollToCard(id);
-  }
   function go(to: "jobs" | "sync" | "watch") {
     if (to === "jobs") navigate("/ops/jobs");
-    else if (to === "sync") scrollTo("office-sync");
-    else scrollTo("stock-card");
+    else navigate(to === "sync" ? `${INSIGHTS}#office-sync` : `${INSIGHTS}#stock-card`);
   }
-
-  const updatesNeedLook = ops.erp.failed > 0 || ops.erp.pending > 0;
 
   return (
     <div className="stack-lg">
-      <HealthStrip ops={ops} onScroll={scrollTo} />
+      <HealthStrip ops={ops} />
       <div className="dash-grid two">
         <Widget id="attention-heading" title="Needs attention">
           <Attention items={attentionItems(ops)} onAction={go} />
         </Widget>
         <Widget
           id="states-heading"
-          title="Jobs by state"
+          title="Jobs by stage"
           aside={<span className="muted tnum">{ops.jobs_by_state.total} jobs</span>}
         >
-          <JobStates jobs={ops.jobs_by_state} />
-          <p className="muted">Draft in progress includes approved drafts waiting for read-back.</p>
+          <JobsByStage jobs={ops.jobs_by_state} />
         </Widget>
       </div>
-      <div className={updatesNeedLook ? "dash-grid two" : "dash-grid"}>
-        <Widget
-          id="techs-heading"
-          title="Technicians now"
-          aside={
-            <Link className="muted-link" to="/ops/people">
-              People
-            </Link>
-          }
-        >
-          <TechniciansNow rows={ops.technicians} />
-        </Widget>
-        {updatesNeedLook && (
-          <div id="office-sync" className="anchor">
-            <Widget id="erp-heading" title="Office system updates">
-              <ErpSync erp={ops.erp} />
-            </Widget>
-          </div>
-        )}
-      </div>
-      <details
-        id="more"
-        className="fold anchor"
-        open={moreOpen}
-        onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+      <Widget
+        id="techs-heading"
+        title="Technicians now"
+        aside={
+          <Link className="muted-link" to="/ops/people">
+            People
+          </Link>
+        }
       >
-        <summary>
-          More figures: voice, stock, repeat repairs, cancellations, value by client
-        </summary>
-        <div className="dash-grid even">
-          <div id="voice" className="anchor">
-            <Widget id="voice-heading" title="Voice health">
-              <VoiceHealth voice={ops.voice} />
-            </Widget>
-          </div>
-          <div id="stock-card" className="anchor">
-            <Widget id="stock-heading" title="Stock that cannot serve a request">
-              <StockRisk rows={ops.stock_risk} />
-            </Widget>
-          </div>
-          <Widget id="repeats-heading" title="Repeat repairs, 90 days">
-            <Repeats rows={ops.repeats} />
-          </Widget>
-          <Widget id="cancel-heading" title="Cancellations, 7 days">
-            <Cancellations data={ops.cancellations_7d} />
-          </Widget>
-          <Widget id="value-heading" title="Authorised value by client, 30 days">
-            <ClientValues rows={ops.value_by_client_30d} />
-          </Widget>
-        </div>
-      </details>
+        <TechniciansNow rows={ops.technicians} />
+      </Widget>
     </div>
   );
 }

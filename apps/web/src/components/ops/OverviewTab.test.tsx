@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -71,7 +71,7 @@ const quiet = () =>
   });
 
 describe("Overview tab", () => {
-  it("shows the four figures, jobs by state, voice health and the failed updates", () => {
+  it("shows the four figures and jobs by stage, and keeps the detail for Insights", () => {
     show();
     expect(screen.getByRole("region", { name: "Waiting on a manager" })).toHaveTextContent(
       "Oldest 14 min",
@@ -83,14 +83,22 @@ describe("Overview tab", () => {
       "Reply time 2.0 s, 5 reconnects in 24 hours",
     );
     expect(screen.getByRole("region", { name: "Open pool" })).toHaveTextContent("Oldest 1 day");
-    const states = screen.getByRole("region", { name: "Jobs by state" });
-    expect(within(states).getByText("34 jobs")).toBeInTheDocument();
-    expect(within(states).getByText("Draft in progress")).toBeInTheDocument();
-    const erp = screen.getByRole("region", { name: "Office system updates" });
-    expect(within(erp).getByText("Simulated 503 from the office system")).toBeInTheDocument();
-    expect(within(erp).getByText(/Last synced \d+ Dec/)).toBeInTheDocument();
-    const voice = screen.getByRole("region", { name: "Voice health" });
-    expect(within(voice).getByText("66")).toBeInTheDocument();
+    const stages = screen.getByRole("region", { name: "Jobs by stage" });
+    expect(within(stages).getByText("34 jobs")).toBeInTheDocument();
+    const rows = within(stages).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "In the open pool3",
+      "Open5",
+      "Draft in progress2",
+      "Waiting on a manager4",
+      "Waiting for confirmation1",
+      "Authorised6",
+      "Completion review2",
+      "Completed9",
+      "Cancelled2",
+    ]);
+    expect(screen.queryByRole("region", { name: "Office system updates" })).toBeNull();
+    expect(screen.queryByText(/More figures/)).toBeNull();
   });
 
   it("ranks what needs attention: failed update, waiting manager, stock, unclaimed jobs", () => {
@@ -134,26 +142,32 @@ describe("Overview tab", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/ops/jobs");
   });
 
-  it("opens the folded figures from the stock action", async () => {
+  it("sends the stock and failed update actions to Insights", async () => {
     show();
-    const watch = screen.getByText(/^More figures:/).closest("details")!;
-    expect(watch).not.toHaveAttribute("open");
     await userEvent.click(screen.getByRole("button", { name: "See stock" }));
-    await waitFor(() => expect(watch).toHaveAttribute("open"));
+    expect(screen.getByTestId("where")).toHaveTextContent("/ops/insights");
   });
 
   it("links the sync figure to the failed updates only when something failed, and the pool figure only when jobs are unclaimed", () => {
     show();
     expect(screen.getByRole("link", { name: "Office system sync" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open pool" })).toHaveAttribute("href", "/ops/jobs");
-    expect(screen.queryByRole("link", { name: "Waiting on a manager" })).toBeNull();
   });
 
-  it("opens the folded figures from the voice figure", async () => {
+  it("points the sync, voice and waiting figures at their Insights cards", () => {
     show();
-    const more = screen.getByText(/^More figures:/).closest("details")!;
-    await userEvent.click(screen.getByRole("link", { name: "Voice sessions open" }));
-    await waitFor(() => expect(more).toHaveAttribute("open"));
+    expect(screen.getByRole("link", { name: "Office system sync" })).toHaveAttribute(
+      "href",
+      "/ops/insights#office-sync",
+    );
+    expect(screen.getByRole("link", { name: "Voice sessions open" })).toHaveAttribute(
+      "href",
+      "/ops/insights#voice",
+    );
+    expect(screen.getByRole("link", { name: "Waiting on a manager" })).toHaveAttribute(
+      "href",
+      "/ops/insights#manager-wait",
+    );
   });
 
   it("shows five technicians and the rest on request", async () => {
@@ -168,34 +182,35 @@ describe("Overview tab", () => {
       }),
     );
     const card = screen.getByRole("region", { name: "Technicians now" });
-    expect(within(card).getAllByRole("row")).toHaveLength(6);
+    expect(
+      within(within(card).getByRole("list", { name: "Technicians" })).getAllByRole("listitem"),
+    ).toHaveLength(5);
     await userEvent.click(within(card).getByRole("button", { name: "Show all 7" }));
-    expect(within(card).getAllByRole("row")).toHaveLength(8);
+    expect(
+      within(within(card).getByRole("list", { name: "Technicians" })).getAllByRole("listitem"),
+    ).toHaveLength(7);
     await userEvent.click(within(card).getByRole("button", { name: "Show fewer" }));
-    expect(within(card).getAllByRole("row")).toHaveLength(6);
+    expect(
+      within(within(card).getByRole("list", { name: "Technicians" })).getAllByRole("listitem"),
+    ).toHaveLength(5);
   });
 
-  it("hides the office system card when nothing is pending or failed, and shows it otherwise", () => {
-    const ok = {
-      pending: 0,
-      failed: 0,
-      synced: 5,
-      oldest_pending_seconds: null,
-      last_synced_at: null,
-      failures: [],
-    };
-    const { unmount } = render(
-      <MemoryRouter>
-        <OverviewTab ops={figures({ erp: ok })} failed={false} loading={false} onRetry={() => {}} />
-      </MemoryRouter>,
+  it("draws the sync figure as a bar and says no failures when none failed", () => {
+    show(
+      figures({
+        erp: {
+          pending: 0,
+          failed: 0,
+          synced: 5,
+          oldest_pending_seconds: null,
+          last_synced_at: null,
+          failures: [],
+        },
+      }),
     );
-    expect(screen.queryByRole("region", { name: "Office system updates" })).toBeNull();
     expect(screen.getByRole("region", { name: "Office system sync" })).toHaveTextContent(
       "No failures",
     );
-    unmount();
-    show(figures({ erp: { ...ok, pending: 2 } }));
-    expect(screen.getByRole("region", { name: "Office system updates" })).toBeInTheDocument();
   });
 
   it("never shows the money of one request, a manager's note or a decision", () => {
@@ -216,9 +231,6 @@ describe("Overview tab", () => {
     expect(screen.getByText("No failures")).toBeInTheDocument();
     expect(screen.getByText("There are no jobs yet.")).toBeInTheDocument();
     expect(screen.getByText("No technicians yet.")).toBeInTheDocument();
-    expect(screen.getByText("No replies measured in the last 24 hours.")).toBeInTheDocument();
-    expect(screen.getByText("Every van and depot can serve a request.")).toBeInTheDocument();
-    expect(screen.getByText("No cancellations in 7 days.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open pool" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Office system updates" })).toBeNull();
   });
@@ -240,7 +252,6 @@ describe("Overview tab", () => {
     expect(screen.getByRole("region", { name: "Open pool" })).toHaveTextContent(
       "Oldest Not available",
     );
-    expect(screen.getByText(/Last synced Not available/)).toBeInTheDocument();
   });
 
   it("shows 'Not available' with a retry when the figures could not be loaded", async () => {

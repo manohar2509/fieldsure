@@ -454,12 +454,366 @@ button.ops-job-link[aria-current="true"] strong {
   margin: var(--s-2) 0 var(--s-3);
 }
 
-.state-legend + p {
-  margin-top: var(--s-3);
-}
-
 .show-more {
   display: flex;
   justify-content: center;
   margin-top: var(--s-3);
+}
+
+/* ---- Charts: plain CSS and SVG, every colour from tokens.css ---- */
+.fill-go {
+  --fill: var(--go);
+}
+.fill-warn {
+  --fill: var(--warn-line);
+}
+.fill-stop {
+  --fill: var(--stop);
+}
+.fill-accent {
+  --fill: var(--accent);
+}
+.fill-muted {
+  --fill: var(--muted);
+}
+.fill-line {
+  --fill: var(--line);
+}
+
+[class*="fill-"] {
+  background: var(--fill);
+}
+
+.window-tag {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.chart {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+}
+
+.chart-sentence {
+  order: -1;
+  font-weight: var(--fw-semibold);
+}
+
+.chart-art {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  flex: none;
+}
+
+.chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  font-size: var(--fs-sm);
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.chart-legend .num {
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stack-bar {
+  display: flex;
+  height: 0.875rem;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface-3);
+}
+
+.stack-bar.thin {
+  height: 0.25rem;
+  margin-top: var(--s-2);
+}
+
+.stack-bar > span {
+  display: block;
+  min-width: 2px;
+  border-right: 2px solid var(--card);
+}
+
+.stack-bar > span:last-child {
+  border-right: 0;
+}
+
+.hbars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
+  gap: var(--s-2) var(--s-3);
+}
+
+/* Every row shares the columns of the list, so all the bars start and end at the same place. */
+.hbars li {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+
+.hbars.compact {
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto;
+  row-gap: var(--s-1);
+}
+
+.hbars.compact + p {
+  margin-top: var(--s-3);
+}
+
+.hbar-label {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hbar-label small {
+  font-size: var(--fs-xs);
+}
+
+.hbar-track {
+  height: 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.hbar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.hbar-value {
+  min-width: 2rem;
+  text-align: end;
+  font-weight: var(--fw-semibold);
+}
+
+@media (max-width: 39.99rem) {
+  /* The label goes above the bar so the bar can use the full width. */
+  .hbars {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .hbars li .hbar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .hbars.compact {
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
+  }
+
+  .hbars.compact li .hbar-track {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+.range-track {
+  position: relative;
+  height: 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  margin: var(--s-2) 0.5rem;
+}
+
+.range-span {
+  position: absolute;
+  top: 0.125rem;
+  bottom: 0.125rem;
+  background: var(--line-strong);
+}
+
+.range-mark {
+  position: absolute;
+  top: -0.25rem;
+  width: 0.25rem;
+  height: 1.125rem;
+  margin-left: -0.125rem;
+  border-radius: 2px;
+}
+
+.range-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.range-keys .swatch {
+  margin-right: var(--s-1);
+  vertical-align: -1px;
+}
+
+.donut {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  position: relative;
+}
+
+.donut-ring {
+  width: 6.5rem;
+  height: 6.5rem;
+  transform: rotate(-90deg);
+}
+
+.donut-ring circle {
+  fill: none;
+  stroke-width: 4;
+  background: none;
+}
+
+.donut-track {
+  stroke: var(--surface-3);
+}
+
+.donut-part {
+  stroke: var(--fill);
+}
+
+.donut-centre {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 6.5rem;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  margin: 0;
+  line-height: var(--lh-tight);
+}
+
+.donut-centre strong {
+  font-size: var(--fs-xl);
+}
+
+.donut-centre span {
+  font-size: var(--fs-xs);
+}
+
+.donut .chart-legend {
+  display: grid;
+}
+
+.repeat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+
+.repeat-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-3);
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+
+.repeat-list .hbar-value {
+  grid-column: 1 / -1;
+  text-align: start;
+  font-weight: var(--fw-regular);
+  color: var(--muted);
+}
+
+.dots {
+  display: inline-flex;
+  gap: var(--s-1);
+}
+
+.dot-mark {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-pill);
+}
+
+.insights-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.insights-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .insights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tech-chips {
+  list-style: none;
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.tech-chip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-3);
+  align-items: center;
+  padding: var(--s-2) var(--s-3);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+}
+
+.tech-open {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--muted);
+}
+
+.pips {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.pips > span {
+  width: 0.375rem;
+  height: 0.75rem;
+  border-radius: 2px;
 }
