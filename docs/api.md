@@ -59,8 +59,20 @@ that wait. Pre-ready binary input is discarded; only mode selection may be queue
 
 The server records a durable opaque job-conversation identity separately from each
 safety session. This identity is not accepted as client authority or returned in ready.
-Registry allocation does not yet enable ADK history/handle reuse across browser
-connections. Both ends must support ready when deploying this protocol change.
+After a healthy drain, reconnect reuses that job's ADK generation and an eligible,
+compatible Gemini handle. An uncertain old writer gets a linked separate ADK generation.
+Provider-handle values are server-only. Missing/expired/rejected handles use bounded
+labelled ADK text history plus a current business checkpoint, not a complete archive.
+Both ends must support ready when deploying this protocol change.
+
+Fresh-capture control (CR32): the browser sends `{"type":"speech_start"}` when its
+continuous-mode voice detector observes a new utterance after ready. `ptt_start` supplies
+that marker in push-to-talk mode. A restored provider transcript is ignored until a new
+capture marker; read-back clears capture eligibility again. A marker alone is never a
+confirmation. Fresh transcript, playback completion, nonce/version/hash, epoch/turn,
+expiry and transactional commit checks remain mandatory. No historical function call
+may execute again. All progression tools are refused during the opening guard until
+fresh technician speech, or the existing matching awaited-approval event, unlocks it.
 ## fieldsure-worker (OIDC)
 `POST /tasks/sync`, `POST /tasks/report`, `POST /tasks/reconcile`,
 `POST /tasks/stock-refresh`, `GET /healthz`. Task and scheduler requests use the

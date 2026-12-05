@@ -43,3 +43,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - Name the sections to read (for example "runbook, section 'Demo rehearsal on staging'"), not whole files.
 - Ask for a report that starts with the result and the numbers, and keep it under about 400 words. Detail goes in a doc it commits.
 - Fresh context for a self-contained task. A fork only while the conversation is short.
+
+- [Job conversation continuity implementation](session-resumption-completion.md): current reconnect behavior, intercepts, evidence and remaining live/deployment gates.

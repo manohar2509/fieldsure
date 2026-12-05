@@ -1,3 +1,5 @@
+> Updated implementation status: [completion checkpoint](session-resumption-completion.md). The foundation-stage limitations below describe the earlier checkpoint, not the latest local branch.
+
 # Persistent job conversations: first implementation stage
 
 6 Dec 2026. Branch `codex/session-state-analysis`, initially reconciled with origin/main `1d65532`, then with `8b20ca5` after the technician-screen changes landed. Registry/readiness code commit: `9865b97`.

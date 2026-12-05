@@ -1,0 +1,25 @@
+{
+  "logical_conversation_id": "a8b4bb66-82a4-496d-b831-3b445e671de1",
+  "adk_session_id": "a8b4bb66-82a4-496d-b831-3b445e671de1",
+  "generation": 1,
+  "drained": true,
+  "owner_released": true,
+  "handle_present": true,
+  "connection_bindings": 3,
+  "approvals": 0,
+  "draft_version": 1,
+  "draft_quantity": 500,
+  "raw_handle_in_adk_archive": false,
+  "browser": {
+    "ready": 2,
+    "connections_since_page_reload": 2,
+    "binary_frames": 1,
+    "binary_before_ready": 0,
+    "capture_stops": 2
+  },
+  "provider": "fake; no Gemini calls",
+  "server_restart_recovery": true,
+  "live_budget_used": 0,
+  "seeded_fixture_total_operations": 1,
+  "probe_job_operations": 0
+}
