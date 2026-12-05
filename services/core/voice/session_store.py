@@ -9,8 +9,8 @@ managed store is wrapped three times, outside in:
         DeferredCreateSessionService   `create_session` answers at once, the remote session is
                                  created in the background (about 1.6 s on Agent Engine)
 
-One environment variable picks the store: unset means in memory (tests, local runs), a value
-means that Agent Engine instance id.
+FIELDSURE_AGENT_ENGINE_ID selects managed storage. FIELDSURE_ADK_DATABASE_URL selects
+a dedicated local Postgres database. They are mutually exclusive; neither means memory.
 """
 from __future__ import annotations
 
@@ -31,10 +31,12 @@ from google.adk.sessions.base_session_service import (
 )
 from google.adk.sessions.session import Session
 from google.genai import types
+from sqlalchemy.engine import make_url
 
 log = logging.getLogger(__name__)
 
 ENV_AGENT_ENGINE_ID = "FIELDSURE_AGENT_ENGINE_ID"
+ENV_SESSION_DATABASE_URL = "FIELDSURE_ADK_DATABASE_URL"
 DEFAULT_PROJECT = "vaani-field-copilot-2026"
 DEFAULT_LOCATION = "asia-south1"
 
@@ -111,8 +113,8 @@ class DeferredCreateSessionService(BaseSessionService):
 class FailOpenSessionService(BaseSessionService):
     """A failed log write is logged, never raised. The session goes on in memory.
 
-    After the first failed write for a session, that session stops writing to the store, so the
-    log has a clean end instead of gaps. `flush_session` is called when a session ends.
+    After the first failed write for a session, that session stops writing to the store.
+    This is degraded history, not a guarantee that every earlier event was saved.
     """
 
     def __init__(self, inner: BaseSessionService) -> None:
@@ -192,9 +194,37 @@ async def record_server_text(svc: BaseSessionService, session: Session, text: st
 
 
 def create_session_store(env: dict[str, str] | None = None) -> BaseSessionService:
-    """The store chosen by `FIELDSURE_AGENT_ENGINE_ID`. Unset means in memory."""
+    """Choose exactly one persistent backend, or disposable in-memory storage.
+
+    ADK owns its database schema. Require a dedicated Postgres database rather than
+    allowing its automatic schema management into the business database.
+    """
     env = dict(os.environ) if env is None else env
     engine_id = env.get(ENV_AGENT_ENGINE_ID, "").strip()
+    database_url = env.get(ENV_SESSION_DATABASE_URL, "").strip()
+    if database_url:
+        if engine_id:
+            raise ValueError("Choose either managed ADK sessions or an ADK database")
+        try:
+            url = make_url(database_url)
+        except Exception:
+            raise ValueError("Invalid ADK database configuration") from None
+        if url.drivername != "postgresql+psycopg" or not url.database:
+            raise ValueError("ADK storage requires postgresql+psycopg and a dedicated database")
+        business_url = env.get("DATABASE_URL", "").strip()
+        if not business_url:
+            raise ValueError("DATABASE_URL is required to check ADK database isolation")
+        if business_url:
+            try:
+                business = make_url(business_url)
+            except Exception:
+                raise ValueError("Invalid business database configuration") from None
+            # Conservative even for different hosts: aliases must not bypass isolation.
+            if url.database == business.database:
+                raise ValueError("ADK and business storage require different database names")
+        from google.adk.sessions import DatabaseSessionService
+
+        return DatabaseSessionService(db_url=database_url)
     if not engine_id:
         return InMemorySessionService()
     from services.core.voice.platform.gcp.agent_engine import make_agent_engine_sessions

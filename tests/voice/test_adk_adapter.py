@@ -252,6 +252,30 @@ async def test_open_sends_the_summary_as_the_first_turn_and_creates_the_session_
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("fail_flush", [False, True])
+async def test_closing_drains_history_and_disposes_store_once_even_if_flush_fails(fail_flush):
+    calls = []
+
+    class Svc:
+        async def create_session(self, **kw):
+            pass
+
+        async def flush_session(self, **kw):
+            calls.append(("flush", kw))
+            if fail_flush:
+                raise RuntimeError("history unavailable")
+
+        async def close(self):
+            calls.append(("close", None))
+
+    adapter = AdkLiveAdapter(FakeRunner([], hold=True), session_service=Svc(), app_name="fieldsure")
+    conn = await adapter.open(user_id="T-17", session_id="s2", mode=Mode.LISTENING)
+    await asyncio.gather(conn.close(), conn.close())
+    assert calls == [("flush", {"app_name": "fieldsure", "user_id": "T-17", "session_id": "s2"}),
+                     ("close", None)]
+
+
+@pytest.mark.asyncio
 async def test_real_adapter_waits_for_database_turn_before_runner_resumes_tool_execution():
     from services.core.voice.gateway import Gateway
     from services.core.voice.tools import SessionRuntime

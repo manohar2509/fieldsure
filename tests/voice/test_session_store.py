@@ -102,6 +102,25 @@ def test_project_and_location_come_from_the_environment(monkeypatch):
     assert made == {"p": "other", "loc": "us-central1"}
 
 
+@pytest.mark.parametrize("settings", [
+    {"FIELDSURE_AGENT_ENGINE_ID": "1"},
+    {"DATABASE_URL": "postgresql+psycopg://localhost/adk"},
+    {"DATABASE_URL": "postgresql+psycopg://alias/adk"},
+    {"FIELDSURE_ADK_DATABASE_URL": "postgresql://localhost/adk"},
+    {"FIELDSURE_ADK_DATABASE_URL": "sqlite:///adk.db"},
+    {"FIELDSURE_ADK_DATABASE_URL": "invalid-secret-url"},
+    {"DATABASE_URL": "invalid-business-secret-url"},
+    {"DATABASE_URL": ""},
+])
+def test_database_configuration_fails_closed_without_exposing_urls(settings):
+    env = {"FIELDSURE_ADK_DATABASE_URL": "postgresql+psycopg://localhost/adk",
+           "DATABASE_URL": "postgresql+psycopg://localhost/business", **settings}
+    with pytest.raises(ValueError) as caught:
+        create_session_store(env)
+    assert "secret" not in str(caught.value)
+    assert "://" not in str(caught.value)
+
+
 # ---- writes go through, in the background ------------------------------------------------
 
 @pytest.mark.asyncio

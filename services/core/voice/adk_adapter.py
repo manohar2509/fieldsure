@@ -21,7 +21,7 @@ import contextlib
 import logging
 import re
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
 from google.adk.agents import LlmAgent
@@ -157,8 +157,11 @@ class AdkLiveConnection:
         clock: Callable[[], float] = time.monotonic,
         turn_source: Callable[[], int] = lambda: 0,
         on_model_event: Callable[[], None] = lambda: None,
+        on_close: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._on_model_event = on_model_event
+        self._on_close = on_close
+        self._close_task: asyncio.Task[None] | None = None
         self._queue = LiveRequestQueue()
         self._out: asyncio.Queue[Event | None] = asyncio.Queue()
         self._clock = clock
@@ -216,11 +219,21 @@ class AdkLiveConnection:
         self._queue.send_activity_end()
 
     async def close(self) -> None:
+        if self._close_task is None:
+            self._close_task = asyncio.create_task(self._close())
+        await asyncio.shield(self._close_task)
+
+    async def _close(self) -> None:
         self._closing = True
         self._queue.close()
         self._task.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await self._task
+        if self._on_close is not None:
+            try:
+                await asyncio.wait_for(self._on_close(), timeout=5)
+            except Exception:
+                log.warning("ADK session cleanup did not complete", exc_info=True)
 
 
 class AdkLiveAdapter:
@@ -256,10 +269,23 @@ class AdkLiveAdapter:
         conn = AdkLiveConnection(
             self._runner, user_id=user_id, session_id=session_id,
             run_config=build_run_config(mode), clock=self._clock, turn_source=self._turn,
-            on_model_event=self._on_model_event)
+            on_model_event=self._on_model_event,
+            on_close=lambda: self._close_store(user_id, session_id))
         if first_turn:
             await conn.send_text(first_turn)  # the queue holds it until the socket is up
         return conn
+
+    async def _close_store(self, user_id: str, session_id: str) -> None:
+        try:
+            flush = getattr(self._svc, "flush_session", None)
+            if flush is not None:
+                await flush(app_name=self._app, user_id=user_id, session_id=session_id)
+        finally:
+            # DatabaseSessionService owns an async engine. Dispose its idle pool after
+            # this stream; the same service may reconnect on application renewal.
+            close = getattr(self._svc, "close", None)
+            if close is not None:
+                await close()
 
 
 def build_agent(
