@@ -20,6 +20,8 @@ export function ApprovalSheet({
   safetyLine,
   versionKey,
   stale,
+  disabled = false,
+  error,
   onApprove,
   onReject,
   onClose,
@@ -46,6 +48,10 @@ export function ApprovalSheet({
   versionKey?: string;
   /** The banner shown when the order changed under the manager. It stays until `onSeeNew`. */
   stale?: { text: string; seeNewLabel: string; onSeeNew(): void } | null;
+  /** Turns both decision buttons off: saving, no connection, or a request that is no longer open. */
+  disabled?: boolean;
+  /** A problem with the last decision, shown above the buttons where it cannot scroll away. */
+  error?: string | null;
   onApprove(): void;
   onReject(): void;
   onClose(): void;
@@ -83,10 +89,20 @@ export function ApprovalSheet({
         {limit && <div data-static="true">{limit}</div>}
         {note && <div className="approval-note">{note}</div>}
         <footer className="approval-footer" data-static="true">
-          <button type="button" className="reject" onClick={onReject}>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <button type="button" className="reject" disabled={disabled} onClick={onReject}>
             {rejectLabel}
           </button>
-          <button type="button" className="go primary" disabled={guarded} onClick={onApprove}>
+          <button
+            type="button"
+            className="go primary"
+            disabled={guarded || disabled}
+            onClick={onApprove}
+          >
             {approveLabel}
           </button>
           <p className="muted">{safetyLine}</p>

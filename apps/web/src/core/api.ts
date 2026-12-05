@@ -8,6 +8,7 @@ export type DraftLine = components["schemas"]["DraftLine"];
 export type PendingApprovals =
   paths["/v1/approvals"]["get"]["responses"][200]["content"]["application/json"];
 export type ApprovalItem = PendingApprovals["items"][number];
+export type Dashboard = components["schemas"]["Dashboard"];
 export type ApprovalDecision = NonNullable<
   paths["/v1/drafts/{draft_id}/approve"]["post"]["requestBody"]
 >["content"]["application/json"];
@@ -150,6 +151,8 @@ export interface Api {
   createWorkOrder?(body: CreateWorkOrderPayload): Promise<DispatchWorkOrder>;
   getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
   getJobActions?(workOrderId: string): Promise<AgentAction[]>;
+  getDashboard?(): Promise<Dashboard>;
+  getMe?(): Promise<UserAccount>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -212,5 +215,7 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     createWorkOrder: (body) => request("/admin/work-orders", body),
     getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
     getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
+    getDashboard: () => request("/dashboard"),
+    getMe: () => request("/auth/me"),
   };
 }

@@ -15,6 +15,7 @@ import {
   type AuthSession,
   type UserAccount,
 } from "./core/auth";
+import { Profile } from "./components/Profile";
 import { Manager } from "./screens/Manager";
 import { Ops } from "./screens/Ops";
 import { Tech } from "./screens/Tech";
@@ -203,6 +204,14 @@ export function App() {
               ) : (
                 <Navigate to={home} replace />
               )
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <AppShell {...shellFor(user)} frame={user.role === "technician" ? "phone" : "wide"}>
+                <Profile user={user} onUserUpdated={handleUserUpdated} />
+              </AppShell>
             }
           />
           <Route path="*" element={<Navigate to={home} replace />} />

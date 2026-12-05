@@ -6,6 +6,7 @@ import { formatRupeesShort } from "../core/money";
 import { Chip, type Tone } from "./ui/Chip";
 import { DataTable, type Column } from "./ui/DataTable";
 import { EmptyState } from "./ui/EmptyState";
+import { LoadState } from "./dash/LoadState";
 import { Sheet } from "./ui/Sheet";
 import { ToastRegion, useToasts } from "./ui/Toasts";
 
@@ -72,6 +73,7 @@ export function OpsTeamPanel({
   >("all");
 
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
     if (!api.listUsers) return;
@@ -82,9 +84,11 @@ export function OpsTeamPanel({
         if (!active) return;
         setUsers(data.users);
         setWarehouses(data.warehouses);
+        setLoadState("ready");
       })
       .catch((err) => {
         if (!active) return;
+        setLoadState((old) => (old === "ready" ? old : "failed"));
         push(err instanceof Error ? err.message : "Failed to load team", true);
       });
     return () => {
@@ -312,7 +316,16 @@ export function OpsTeamPanel({
                 </button>
               ))}
             </div>
-            {filteredUsers.length === 0 ? (
+            {loadState !== "ready" ? (
+              <LoadState
+                state={loadState}
+                what="The team"
+                onRetry={() => {
+                  setLoadState("loading");
+                  setReloadKey((k) => k + 1);
+                }}
+              />
+            ) : filteredUsers.length === 0 ? (
               <EmptyState icon="users" title="No people in this view">
                 Try another filter or invite a new person.
               </EmptyState>

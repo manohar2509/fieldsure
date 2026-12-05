@@ -1,4 +1,4 @@
-import { useMemo, useReducer, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ActionTimeline } from "../components/ActionTimeline";
 import { DraftCard } from "../components/DraftCard";
 import { JobList } from "../components/JobList";
@@ -6,6 +6,7 @@ import { JobPanel } from "../components/JobPanel";
 import { OpsDispatchPanel } from "../components/OpsDispatchPanel";
 import { OpsTeamPanel } from "../components/OpsTeamPanel";
 import { Sheet } from "../components/ui/Sheet";
+import { OpsFigures } from "../components/ops/OpsFigures";
 import { ReceiptPanel } from "../components/ReceiptPanel";
 import { DataTable, type Column } from "../components/ui/DataTable";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -14,10 +15,11 @@ import { useToasts, ToastRegion } from "../components/ui/Toasts";
 import type { ServiceReport, StressResult } from "../core/api";
 import { toDraftModel } from "../core/draftModel";
 import { addSample, sampleMs, seconds, summarise } from "../core/latency";
-import { shouldReload } from "../core/liveRefresh";
 import { formatRupees } from "../core/money";
 import { addRow, toTraceRow } from "../core/trace";
-import { useCoreEvents, useDraft, useJobContext, useJobs } from "../hooks";
+import { useDashboard } from "../core/useDashboard";
+import { useLiveTick } from "../core/useLiveTick";
+import { useDraft, useJobContext, useJobs } from "../hooks";
 import { useServices } from "../services";
 
 // Each check says what it tries, so a person who has not read the spec can tell what a pass means.
@@ -91,7 +93,6 @@ type Tab = "live" | "dispatch" | "team";
 
 export function Ops() {
   const api = useServices()?.api;
-  const [tick, bump] = useReducer((n: number) => n + 1, 0);
   const [rows, setRows] = useState<ReturnType<typeof toTraceRow>[]>([]);
   const [stressResult, setStressResult] = useState<StressResult | null>(null);
   const [stressError, setStressError] = useState<string | null>(null);
@@ -100,17 +101,19 @@ export function Ops() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [samples, setSamples] = useState<number[]>([]);
   const nextId = useRef(0);
-  const status = useCoreEvents({
-    onEvent: (event) => {
-      // Agent action rows have their own timeline, so they stay out of this event list.
-      if (event.event !== "agent.action")
-        setRows((old) => addRow(old, toTraceRow(nextId.current++, event)));
-      const ms = event.event === "latency.sample" ? sampleMs(event) : null;
-      if (ms !== null) setSamples((old) => addSample(old, ms));
-      if (shouldReload(event)) bump();
-    },
-    onResync: bump,
+  const {
+    tick,
+    status,
+    reload: bump,
+  } = useLiveTick((event) => {
+    // Agent action rows have their own timeline, so they stay out of this event list.
+    if (event.event !== "agent.action")
+      setRows((old) => addRow(old, toTraceRow(nextId.current++, event)));
+    const ms = event.event === "latency.sample" ? sampleMs(event) : null;
+    if (ms !== null) setSamples((old) => addSample(old, ms));
   });
+  const dashboard = useDashboard(tick);
+  const ops = dashboard.data?.ops ?? null;
 
   const jobs = useJobs(tick);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -210,6 +213,12 @@ export function Ops() {
         hidden={tab !== "live"}
         className="stack-lg"
       >
+        <OpsFigures
+          ops={ops}
+          loading={!dashboard.data && !dashboard.error}
+          failed={!ops}
+          onRetry={bump}
+        />
         <div className="ops-grid">
           <section className="card" aria-labelledby="timeline-heading">
             <div className="section-title">
@@ -261,12 +270,18 @@ export function Ops() {
           <ReplyTimes samples={samples} />
           <section className="card" aria-labelledby="state-heading">
             <h2 id="state-heading">Job and draft</h2>
-            {jobs.error && (
-              <p className="error" role="alert">
-                {jobs.error}
-              </p>
+            {jobs.error && !jobs.data && (
+              <div className="skeleton-failed" role="alert">
+                <p>The job list could not be loaded. Nothing was changed.</p>
+                <button type="button" onClick={bump}>
+                  Try again
+                </button>
+              </div>
             )}
             {!jobs.data && !jobs.error && <Skeleton lines={3} />}
+            {jobs.data && jobs.data.length > 0 && !job && (
+              <p className="muted">Pick a job in the list to see its draft.</p>
+            )}
             {jobs.data && <JobList jobs={jobs.data} selectedId={chosen} onSelect={setChosen} />}
           </section>
         </div>

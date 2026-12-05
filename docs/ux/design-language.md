@@ -326,6 +326,20 @@ Effort: S under half a day, M about a day, L two to three days. Risk: low, mediu
 
 Notes on the finished work are in `docs/ux/foundation/README.md` and `components.md`.
 
+### Status of dashboard tasks (branch `claude/dashboards-ui-df3e25`)
+
+| Task | State |
+|---|---|
+| 6 `ApprovalSheet` wired into the manager screen | Done. Cards with `RiskBadge` and `LimitMeter`, decision in the sheet, version and hash bound as before. `CapBar` removed. |
+| 7 `RiskBadge` in rows | Done on the manager cards. Not used on Ops by design: Ops sees no approval content. |
+| 9 Ops board | Partly: figure tiles, jobs by state, technicians, sync, voice health from `GET /v1/dashboard`. No call board or call detail. |
+| 12 Toast rules | Used for a new request and for the result of the manager's own decision. |
+| 13 `LimitMeter` swap | Done. |
+| Profile pages | Done for all three roles at `/profile`. |
+| 8 Ops feed history, 15 dispatch density, 16 Ops dark theme | Not started. Dispatch and Team have loading and retry states. |
+
+Notes and screenshots: `docs/ux/dashboards-ui/README.md`.
+
 ### Suggested order
 
 1. Task 1 and 2 first (no dependency, unlock the rest).

@@ -457,3 +457,16 @@ Written by the dashboards data work (`docs/ux/dashboards-research.md` sections 2
 **Not part of this request:** `GET /v1/audit`, the job timeline route, the risk score, names on `ApprovalItem`, stored stress results (all in the research, each needs its own request).
 
 **Approved by owner:** yes, 5 December 2026 (stated in chat, merged with the dashboards data branch).
+
+
+## 27. `GET /v1/jobs` fails with 500 when a job has no technician (services/core/domain/results.py) - fixed
+
+Found by the dashboards UI work. After `make reset-demo` (which now loads the dashboard seed with open-pool jobs), `GET /v1/jobs` as Ops answers `500`: `JobSummary.assigned_to` is `str`, and open-pool work orders have `assigned_to = null`, so response validation fails (`ValidationError ... assigned_to Input should be a valid string`). The Ops "Job and draft" card cannot list jobs. A technician's list is unaffected (their jobs are all assigned).
+
+**What:** make `JobSummary.assigned_to` `str | None` in `services/core/domain/results.py` (not a frozen file), regenerate the web types. Web already handles a null owner (it does not read the field).
+
+**Why:** a real 500 on a demo path. The web now shows a plain "The job list could not be loaded" with a retry instead of the raw error, but the list stays empty until Core is fixed.
+
+**Tests:** a route test for Ops listing jobs with one open-pool order; a positive and a negative (an assigned order still shows its technician).
+
+**Status:** fixed in Core on main at dd7b4aa. The web branch did not touch `services/`.

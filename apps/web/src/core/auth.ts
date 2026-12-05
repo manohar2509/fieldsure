@@ -21,6 +21,11 @@ export interface UserAccount {
   notify_email: boolean | null;
   created_at?: string | null;
   last_login_at?: string | null;
+  // Names the server adds on GET /v1/auth/me (change request 26).
+  manager_name?: string | null;
+  van_warehouse_name?: string | null;
+  depot_warehouse_name?: string | null;
+  team?: { id: string; name: string }[];
   invite_email_sent?: boolean;
   invite_email_status?: "disabled" | "accepted" | "failed" | "unknown";
 }
