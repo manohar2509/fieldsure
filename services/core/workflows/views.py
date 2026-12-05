@@ -17,7 +17,9 @@ from services.core.domain.results import (
     JobSummary,
 )
 from services.core.domain.state.gate import allowed_tools
+from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import READ_ALL_ROLES
+from services.core.workflows import validation
 
 
 def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
@@ -114,6 +116,10 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
     )
     catalogue = store.load_parts(conn)
     assert wo is not None
+    findings = []
+    if phase not in (Phase.COMMITTED, Phase.CLOSED):
+        # The rule results for this exact draft: they say whether a manager is needed.
+        findings = validation.evaluated(conn, wo, draft)[1].findings
     source_op, reservations, estimate = store.reservation_summary(conn, wo.id)
     return DraftView(
         draft_id=draft.id,
@@ -131,6 +137,7 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
         ],
         notes=draft.body.notes,
         total_paise=sum(ln.amount_paise for ln in draft.body.lines),
+        findings=findings,
         confirmation=ConfirmationView(**confirmation) if confirmation else None,
         approvals=approval_views,
         allowed_tools=allowed_tools(phase, draft.kind),

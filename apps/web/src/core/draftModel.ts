@@ -59,6 +59,10 @@ export interface DraftModel {
   remainingShort: string | null;
   // Codes of the rule findings that explain why the manager is asked.
   findingCodes: string[];
+  // Codes of the findings that ask for a manager (severity warn), and whether the server judged
+  // the draft at all (an empty list from a draft that was not evaluated says nothing).
+  warnCodes: string[];
+  blockCodes: string[];
   // An earlier approval was granted and then voided by a change to the order.
   voidedApproval: boolean;
   // The newest approval decision, "approved" or "rejected", or null when there is none.
@@ -115,6 +119,12 @@ export function toDraftModel(view: DraftView): DraftModel {
     remainingShort:
       view.remaining_total_paise == null ? null : formatRupeesShort(view.remaining_total_paise),
     findingCodes: (view.findings ?? []).flatMap((f) => (f.code ? [f.code] : [])),
+    warnCodes: (view.findings ?? []).flatMap((f) =>
+      f.severity === "warn" && f.code ? [f.code] : [],
+    ),
+    blockCodes: (view.findings ?? []).flatMap((f) =>
+      f.severity === "block" && f.code ? [f.code] : [],
+    ),
     voidedApproval: view.approvals.some((a) => a.decision === "approved" && a.superseded),
     lastDecision: newestDecision(view.approvals),
     notes: view.notes,

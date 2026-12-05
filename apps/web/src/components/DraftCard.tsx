@@ -36,6 +36,13 @@ const COLUMNS: Column<LineRow>[] = [
   },
 ];
 
+const ruleWords = (code: string) =>
+  ({
+    REPEAT_REPAIR: "repeat repair",
+    TECH_CAP_EXCEEDED: "over the technician's limit",
+    NOT_COVERED: "coverage not confirmed",
+  })[code] ?? code;
+
 export function DraftCard({ draft }: { draft: DraftModel }) {
   return (
     <section
@@ -56,6 +63,17 @@ export function DraftCard({ draft }: { draft: DraftModel }) {
             : "Customer declined these quantities. Nothing is released until you confirm."}
         </p>
       )}
+      {draft.kind !== "cancel" &&
+        draft.lines.length > 0 &&
+        draft.blockCodes.length === 0 &&
+        draft.phase !== "COMMITTED" &&
+        draft.phase !== "CLOSED" && (
+          <p className="notice" data-testid="approval-need">
+            {draft.warnCodes.length === 0
+              ? "No approval needed: covered, no repeat repair, under the technician's limit."
+              : `Manager approval needed: ${[...new Set(draft.warnCodes.map(ruleWords))].join("; ")}.`}
+          </p>
+        )}
       {draft.blocking && (
         <p className="banner" role="status">
           Manager review pending. Nothing is committed until the manager decides.

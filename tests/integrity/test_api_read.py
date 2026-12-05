@@ -102,7 +102,7 @@ def test_draft_view_has_priced_lines_total_and_hash(client, draft):
     lines = {ln["part_id"]: ln for ln in body["lines"]}
     assert lines["RF-410A"]["coverage"] == "excluded" and lines["PT-01"]["amount_paise"] == 0
     assert lines["PT-01"]["warehouse_id"] == "DEPOT-MADHAPUR"
-    assert body["findings"] == [] and body["approvals"] == []
+    assert body["findings"] and body["approvals"] == []  # rule results, filled since the flow audit
     assert "validate_draft" in body["allowed_tools"]
 
 
