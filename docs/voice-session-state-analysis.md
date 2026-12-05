@@ -1,6 +1,6 @@
 # Voice sessions, draft persistence and resumption
 
-Analysis dated 5 Dec 2026 against main `8a20ef2`, ADK 2.15.1 and google-genai 2.34.0.
+Analysis dated 5 Dec 2026 against main `8a20ef2`, ADK 2.15.1 and google-genai 2.34.0. Preferred lifecycle updated in [one-job resumption design](job-session-resumption-design.md): retain one job conversation across ordinary disconnects; change the safety epoch, not the ADK identity. That follow-up supersedes lifecycle emphasis here; the observed-code audit remains applicable.
 Drafts already survive voice disconnects in Postgres; conversation continuity is more limited.
 Recommendation: keep Postgres authoritative, add a server-owned ADK state projection, and distinguish a conversation from its voice connections.
 Use a durable ADK database service locally and the existing managed session service on Google Cloud.
