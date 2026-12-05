@@ -32,30 +32,9 @@ const copy = copyFor("en");
 
 const HEADLINE = ["Say the repair.", "We check it.", "You confirm it."];
 
-// One span per word so each can rise in turn. The middle sentence is dimmer.
-const WORDS = HEADLINE.flatMap((sentence, group) =>
-  sentence.split(" ").map((text) => ({ text, dim: group === 1 })),
-);
-
-const SEEN_KEY = "fieldsure.first-page-seen";
-
-// The staged entrance plays once per browser session. Storage can be blocked, so every access is
-// guarded; without it the page simply plays every time.
-function seenThisSession(): boolean {
-  try {
-    return sessionStorage.getItem(SEEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markSeen(): void {
-  try {
-    sessionStorage.setItem(SEEN_KEY, "1");
-  } catch {
-    // Not available: the entrance plays again next time.
-  }
-}
+// One block per sentence so a sentence never breaks across lines, one span per word so each can
+// rise in turn. The middle sentence is dimmer.
+const SENTENCES = HEADLINE.map((sentence) => sentence.split(" "));
 
 function prefersReducedMotion(): boolean {
   return (
@@ -180,11 +159,10 @@ export function LoginView({
     return runLogin(() => loginDemo(userId));
   }
 
-  const [instant] = useState(seenThisSession);
-  useEffect(() => markSeen(), []);
+  const [reducedMotion] = useState(prefersReducedMotion);
 
   return (
-    <main className={`login-page ink-night${instant ? " login-instant" : ""}`}>
+    <main className="login-page ink-night">
       <span className="lp-orb lp-orb-one lp-in" aria-hidden="true" />
       <span className="lp-orb lp-orb-two lp-in" aria-hidden="true" />
       <div className="lp-top">
@@ -197,61 +175,68 @@ export function LoginView({
         <div className="lp-copy">
           <p className="lp-eyebrow lp-in">{copy.ui.firstEyebrow}</p>
           <h1 className="lp-headline" aria-label={HEADLINE.join(" ")}>
-            {WORDS.map((word, index) => (
-              <Fragment key={index}>
-                {index > 0 && " "}
-                <span
-                  aria-hidden="true"
-                  className={`lp-word lp-in${word.dim ? " lp-dim" : ""}`}
-                  style={{ "--i": index } as CSSProperties}
-                >
-                  {word.text}
-                </span>
-              </Fragment>
+            {SENTENCES.map((words, group) => (
+              <span
+                key={group}
+                aria-hidden="true"
+                className={`lp-sentence${group === 1 ? " lp-dim" : ""}`}
+              >
+                {words.map((text, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " "}
+                    <span
+                      className="lp-word lp-in"
+                      style={{ "--i": group * 3 + i } as CSSProperties}
+                    >
+                      {text}
+                    </span>
+                  </Fragment>
+                ))}
+              </span>
             ))}
           </h1>
           <p className="lp-sub lp-in">{copy.ui.firstSub}</p>
-          <section className="lp-signin lp-in" aria-labelledby="signin-title">
-            <div className="stack">
-              <h2 id="signin-title">{copy.signIn}</h2>
-              <p className="muted">{copy.signInHelp}</p>
-            </div>
-            {invitedEmail && (
-              <p className="invited">
-                <strong>{copy.signInAs(invitedEmail)}</strong>
-              </p>
-            )}
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            {config.google_client_id ? (
-              <div ref={googleBtnRef} className="google-signin-slot" />
-            ) : (
-              !config.demo_login_enabled && <p className="muted">{copy.signInNotConfigured}</p>
-            )}
-            {config.demo_login_enabled && (
-              <details className="demo-login-list" open={!config.google_client_id}>
-                <summary>{copy.demoFold}</summary>
-                <p className="muted">{copy.demoHelp}</p>
-                <div className="demo-people">
-                  {DEMO_USERS.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleDemo(u.id)}
-                    >
-                      {u.label}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            )}
-          </section>
         </div>
-        <FirstPageExample copy={copy} instant={instant || prefersReducedMotion()} />
+        <FirstPageExample copy={copy} loop={!reducedMotion} />
+        <section className="lp-signin lp-in" aria-labelledby="signin-title">
+          <div className="stack">
+            <h2 id="signin-title">{copy.signIn}</h2>
+            <p className="muted">{copy.signInHelp}</p>
+          </div>
+          {invitedEmail && (
+            <p className="invited">
+              <strong>{copy.signInAs(invitedEmail)}</strong>
+            </p>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {config.google_client_id ? (
+            <div ref={googleBtnRef} className="google-signin-slot" />
+          ) : (
+            !config.demo_login_enabled && <p className="muted">{copy.signInNotConfigured}</p>
+          )}
+          {config.demo_login_enabled && (
+            <details className="demo-login-list" open={!config.google_client_id}>
+              <summary>{copy.demoFold}</summary>
+              <p className="muted">{copy.demoHelp}</p>
+              <div className="demo-people">
+                {DEMO_USERS.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleDemo(u.id)}
+                  >
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
       </div>
     </main>
   );

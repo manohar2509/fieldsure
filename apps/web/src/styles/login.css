@@ -41,8 +41,12 @@ main.login-page {
 .lp-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-8);
-  align-items: center;
+  grid-template-areas:
+    "copy"
+    "example"
+    "signin";
+  gap: var(--s-6);
+  align-items: start;
   max-width: 75rem;
   margin: 0 auto;
   padding: var(--s-3) var(--s-6) var(--s-10);
@@ -51,14 +55,24 @@ main.login-page {
 @media (min-width: 53.75rem) {
   .lp-grid {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 3.5rem;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "copy example"
+      "signin example";
+    column-gap: 3.5rem;
+    row-gap: var(--s-6);
     padding-top: var(--s-10);
   }
 }
 
 .lp-copy,
-.lp-example {
+.lp-example,
+.lp-signin {
   min-width: 0;
+}
+
+.lp-copy {
+  grid-area: copy;
 }
 
 /* The two soft orbs. Pure CSS, no image. */
@@ -107,17 +121,21 @@ main.login-page {
 }
 
 .lp-headline {
-  margin: 0 0 var(--s-5);
+  margin: 0 0 var(--s-4);
   font-size: var(--fs-display);
   line-height: 1.02;
   font-weight: var(--fw-medium);
   letter-spacing: var(--track-display);
 }
 
+.lp-sentence {
+  display: block;
+}
+
 .lp-word {
   display: inline-block;
-  animation: lp-rise 900ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1))
-    calc(500ms + var(--i, 0) * 80ms) both;
+  animation: lp-rise 700ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1))
+    calc(200ms + var(--i, 0) * 50ms) both;
 }
 
 .lp-dim {
@@ -126,13 +144,14 @@ main.login-page {
 
 .lp-sub {
   max-width: 34ch;
-  margin: 0 0 var(--s-6);
+  margin: 0;
   color: var(--muted);
   font-size: var(--fs-lg);
-  animation: lp-fade 800ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 1500ms both;
+  animation: lp-fade 700ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 700ms both;
 }
 
 .lp-signin {
+  grid-area: signin;
   display: grid;
   gap: var(--s-4);
   max-width: 26rem;
@@ -140,7 +159,7 @@ main.login-page {
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-lg);
-  animation: lp-arrive 720ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 1800ms both;
+  animation: lp-arrive 600ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 900ms both;
 }
 
 .lp-signin h2 {
@@ -149,17 +168,20 @@ main.login-page {
 
 /* ---- The example card ---- */
 .lp-example {
+  grid-area: example;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   background: color-mix(in srgb, var(--card) 85%, transparent);
   border: 1px solid var(--line-soft);
   border-radius: 1.125rem;
   overflow: hidden;
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
-  animation: lp-arrive 900ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 1100ms both;
+  animation: lp-arrive 700ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 500ms both;
 }
 
 .lp-example-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-3);
   padding: var(--s-3) var(--s-4);
@@ -180,6 +202,45 @@ main.login-page {
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   white-space: nowrap;
+}
+
+.lp-example-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.lp-tabs {
+  display: flex;
+  flex: 1;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.lp-tab,
+.lp-pause {
+  min-height: 2.75rem;
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.lp-tab[aria-selected="true"] {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+
+.lp-pause {
+  flex: none;
+  text-decoration: underline;
 }
 
 .lp-example-state {
@@ -276,16 +337,6 @@ main.login-page {
   color: var(--stop-text);
 }
 
-.lp-replay {
-  justify-self: center;
-  margin: 0 0 var(--s-3);
-  min-height: 2.25rem;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  text-decoration: underline;
-}
-
 @keyframes lp-orb-in {
   from {
     opacity: 0;
@@ -326,20 +377,63 @@ main.login-page {
   }
 }
 
-/* Seen this session, or reduced motion: everything is there at once with an 80 ms fade. Specific
-   enough to beat the global reduced motion rule in base.css. */
-.login-instant .lp-in,
-.login-instant .lp-step {
-  animation: lp-fade 80ms linear both !important;
-}
-
+/* Less motion: the page still plays, with fades only and no movement. Specific enough to beat
+   the global reduced motion rule in base.css. */
 @media (prefers-reduced-motion: reduce) {
   main.login-page .lp-in,
   main.login-page .lp-step {
-    animation: lp-fade 80ms linear both !important;
+    animation: lp-fade 200ms linear both !important;
   }
 
   main.login-page .lp-orb {
     animation: none !important;
+  }
+}
+
+/* A phone: tighter type and a shorter card so the example and the start of sign-in share the
+   first screen. */
+@media (max-width: 53.6875rem) {
+  .lp-top {
+    padding: var(--s-4) var(--s-5);
+  }
+
+  .lp-grid {
+    padding: 0 var(--s-5) var(--s-8);
+  }
+
+  .lp-headline {
+    font-size: clamp(2.125rem, 10.5vw, 3rem);
+  }
+
+  .lp-sub {
+    font-size: var(--fs-md);
+  }
+
+  .lp-signin {
+    max-width: none;
+  }
+
+  .lp-example-bar {
+    padding: var(--s-1) var(--s-2);
+  }
+
+  .lp-tab,
+  .lp-pause {
+    padding: 0 var(--s-2);
+  }
+
+  .lp-example-state {
+    min-height: 4rem;
+    padding: var(--s-3) var(--s-4);
+  }
+
+  .lp-heard {
+    min-height: 4.25rem;
+    padding: var(--s-3) var(--s-4);
+    font-size: var(--fs-lg);
+  }
+
+  .lp-steps {
+    height: 11.5rem;
   }
 }
