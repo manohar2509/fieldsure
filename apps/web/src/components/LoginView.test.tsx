@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loginDemo, loginWithGoogle, type AuthSession } from "../core/auth";
+import { getPrefs, resetPrefsCache } from "../core/prefs";
 import { LoginView } from "./LoginView";
 
 vi.mock("../core/auth", () => ({ loginDemo: vi.fn(), loginWithGoogle: vi.fn() }));
@@ -22,6 +23,8 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
+  localStorage.clear();
+  resetPrefsCache();
   vi.resetAllMocks();
   delete window.google;
   document.querySelector('script[src="https://accounts.google.com/gsi/client"]')?.remove();
@@ -146,5 +149,28 @@ describe("LoginView attempts", () => {
     );
     expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeDisabled();
     expect(screen.getByText(/Google sign-in is not set up/)).toBeInTheDocument();
+  });
+
+  it("lets a person who does not read English choose the language of the sign-in section", async () => {
+    render(
+      <LoginView
+        config={{ google_client_id: null, demo_login_enabled: true }}
+        invitedEmail={null}
+        onSignedIn={vi.fn()}
+      />,
+    );
+    const group = screen.getByRole("group", { name: "Language · भाषा · భాష" });
+    expect(group).toHaveTextContent("हिन्दीతెలుగుEnglish");
+    expect(screen.getByRole("heading", { name: "Sign in to FieldSure" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
+    expect(screen.getByRole("heading", { name: "FieldSure में साइन इन करें" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Google से साइन इन करें" })).toBeDisabled();
+    expect(screen.getByText("डेमो के लोग")).toBeInTheDocument();
+    expect(getPrefs().loginLang).toBe("hi-en");
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు" }));
+    expect(screen.getByRole("heading", { name: "FieldSureలో సైన్ ఇన్ చేయండి" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "తెలుగు" })).toHaveAttribute("aria-pressed", "true");
+    // The headline and the example card stay English.
+    expect(screen.getByText("Voice agent for HVAC repair requests")).toBeInTheDocument();
   });
 });

@@ -437,3 +437,23 @@ main.login-page {
     height: 11.5rem;
   }
 }
+
+/* The language of the sign-in section: three small choices, each in its own script. */
+.login-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.login-langs button {
+  min-height: 2.5rem;
+  padding: 0 var(--s-4);
+  border-radius: var(--radius-pill);
+  font-weight: var(--fw-semibold);
+}
+
+.login-langs button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}

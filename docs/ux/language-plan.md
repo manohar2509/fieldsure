@@ -1,6 +1,6 @@
 # Language: native script pages and the language settings (review and plan, 5 Dec 2026)
 
-Status: plan only. Nothing is built. Same method as the other screens: review, plan, owner decides, build, test.
+Status: phase 1 built on branch `codex/ops-overview-v2` (5 Dec 2026) after the owner chose: two settings, native script default with Roman one tap away, phase 1 scope, phase 3 planned after the demo, native review before use. Phases 2 to 4 are not built. Same method as the other screens: review, plan, owner decides, build, test.
 
 ## What I saw
 
@@ -82,3 +82,20 @@ Copy parity test for the new sets; a test that no string in the native sets is L
 2. Phase 1 scope: technician, profile, first run and login. Manager in phase 2?
 3. Phase 3 (native read-back) is a safety-critical change request. Approve planning it now, or leave it after the demo?
 4. Who reviews the Hindi and Telugu wording? The strings will not ship without a native reader.
+
+## What phase 1 built
+
+- Two settings kept apart. Spoken language stays on the server. Script (`native` or `roman`) is a device preference in `fieldsure.prefs`; changing it never calls the server and never touches a voice session. English has no script choice.
+- `core/copyNative.ts`: Hindi in Devanagari and Telugu in Telugu script for every string a technician reads, laid over the Roman sets. Keys with no native wording (manager and dashboard words) keep their Roman form, and a manager never gets native script, so one screen never mixes the two.
+- Tests: the native sets have the same keys and arities as English, cover every technician key, contain no Latin letters except FieldSure, Google, https and the Roman confirm hint, and keep the same numbers as the Roman words.
+- Page `lang` is `hi` or `te` for native script and `hi-Latn` or `te-Latn` for Roman. CSS for `[lang="hi"]` and `[lang="te"]` removes negative letter spacing, raises line height (1.6, Telugu 1.7) and puts the Noto Devanagari and Telugu fonts first.
+- First run: the language question is asked in all three languages at once, then a second question for Hindi and Telugu: write the screens in own script or Roman letters.
+- Sign-in page: three language buttons (हिन्दी, తెలుగు, English) above the sign-in text, which then follows the choice. The headline and example card stay English.
+- Profile: who I am, then three large language cards, the script cards, the phone, Save, and the read-only rows folded under "My details". Role, status and every label are translated. About 850 px on a phone, down from 1,500 px.
+- Settings sheet (technician menu): a script row next to the language row.
+- Confirm phrase: native phrase in the line, Roman phrase as the hint. Core already accepts both (`phrases.py`).
+- Not changed: the read-back text on the ReadbackCard is still server written in Roman letters (phase 3).
+
+Checked in a browser at 390 and 320 px: login, first run, home, a job, profile in both Hindi and Telugu, no sideways scroll, no console errors. Web 700 tests pass.
+
+Not verified: a native reader has not read any wording. Real devices may lack Noto Sans Devanagari or Telugu and use the system font; test on the demo phone.

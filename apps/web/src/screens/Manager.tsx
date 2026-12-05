@@ -22,7 +22,7 @@ import { useServices } from "../services";
 
 export function Manager({ user }: { user?: UserAccount } = {}) {
   return (
-    <CopyProvider language={user?.language ?? "en"}>
+    <CopyProvider language={user?.language ?? "en"} role="manager">
       <ManagerScreen />
     </CopyProvider>
   );

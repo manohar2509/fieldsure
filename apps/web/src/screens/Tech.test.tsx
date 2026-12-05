@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserAccount } from "../core/auth";
-import { markFirstRunDone, resetPrefsCache } from "../core/prefs";
+import { markFirstRunDone, resetPrefsCache, setPrefs } from "../core/prefs";
 import { context, draft, fakes, job, renderWith, type Fakes } from "../test/fakes";
 import { Tech } from "./Tech";
 
@@ -26,7 +26,11 @@ const ravi = (over: Partial<UserAccount> = {}): UserAccount => ({
   ...over,
 });
 
-beforeEach(() => markFirstRunDone("T-17"));
+// The Roman words are tested below; the native script has its own tests at the end of the file.
+beforeEach(() => {
+  markFirstRunDone("T-17");
+  setPrefs({ script: "roman" });
+});
 
 afterEach(() => {
   localStorage.clear();
@@ -675,7 +679,7 @@ describe("Tech languages and menu", () => {
     renderWith(fake, <Tech user={ravi()} onUserUpdated={onUserUpdated} />);
     await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
-    await userEvent.click(screen.getByRole("button", { name: "हिन्दी + English" }));
+    await userEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
     expect(fake.api.updatePreferences).toHaveBeenCalledWith({ language: "hi-en" });
     expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ language: "hi-en" }));
   });
@@ -931,5 +935,47 @@ describe("Tech failure paths", () => {
     });
     expect(await screen.findByText("There is not enough in stock for that.")).toBeInTheDocument();
     expect(screen.getByText("Not allowed")).toBeInTheDocument();
+  });
+});
+
+describe("Tech in native script", () => {
+  beforeEach(() => setPrefs({ script: "native" }));
+
+  it("writes the home in Devanagari and marks it as Hindi", async () => {
+    const { container } = renderWith(fakes(), <Tech user={ravi({ language: "hi-en" })} />);
+    expect(await screen.findByText("नमस्ते Ravi")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "आज का काम" })).toBeInTheDocument();
+    expect(container.querySelector("[lang='hi']")).not.toBeNull();
+    expect(container.querySelector("[lang='hi-Latn']")).toBeNull();
+    expect(screen.queryByText(/Namaste|Aaj ka kaam/)).toBeNull();
+  });
+
+  it("writes the home in Telugu script and marks it as Telugu", async () => {
+    const { container } = renderWith(fakes(), <Tech user={ravi({ language: "te-en" })} />);
+    expect(await screen.findByText("నమస్కారం Ravi")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "ఈరోజు పనులు" })).toBeInTheDocument();
+    expect(container.querySelector("[lang='te']")).not.toBeNull();
+  });
+
+  it("switches to Roman letters from the settings at once, and the server hears nothing", async () => {
+    const fake = fakes();
+    fake.api.updatePreferences = vi.fn();
+    renderWith(fake, <Tech user={ravi({ language: "hi-en" })} />);
+    await userEvent.click(await screen.findByRole("button", { name: /प्रोफ़ाइल: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "भाषा और फ़ोन की सेटिंग" }));
+    expect(screen.getByRole("button", { name: "हिन्दी अक्षर" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "रोमन अक्षर" }));
+    expect(await screen.findByText("Namaste Ravi")).toBeInTheDocument();
+    expect(fake.api.updatePreferences).not.toHaveBeenCalled();
+  });
+
+  it("offers no script choice to an English user, who has only one form", async () => {
+    renderWith(fakes(), <Tech user={ravi({ language: "en" })} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Profile: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
+    expect(screen.queryByText("Write the screens in")).toBeNull();
   });
 });

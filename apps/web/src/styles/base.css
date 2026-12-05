@@ -423,3 +423,46 @@ details > summary::before {
 details[open] > summary::before {
   transform: rotate(45deg);
 }
+
+/* ---- Hindi and Telugu script ----
+   Devanagari and Telugu letters carry marks above and below the line and join into conjuncts.
+   Tight line height clips the marks and negative letter spacing breaks the joins, so both are
+   undone for text marked `hi` or `te` exactly. Roman Hinglish is `hi-Latn` and keeps the Latin settings. Body text is a little larger because the
+   letters are drawn smaller than Latin letters at the same size. */
+[lang="hi"],
+[lang="te"] {
+  font-family:
+    "Noto Sans Devanagari", "Noto Sans Telugu", "Kohinoor Devanagari", "Kohinoor Telugu",
+    "Nirmala UI", var(--font);
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+
+[lang="hi"] :is(h1, h2, h3, h4),
+[lang="te"] :is(h1, h2, h3, h4) {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+[lang="hi"] :is(button, input, select, label, p, li, dd, dt, span),
+[lang="te"] :is(button, input, select, label, p, li, dd, dt, span) {
+  letter-spacing: 0;
+}
+
+[lang="te"] {
+  line-height: 1.7;
+}
+
+[lang="hi"] .muted,
+[lang="te"] .muted,
+[lang="hi"] small,
+[lang="te"] small {
+  font-size: max(var(--fs-sm), 0.9375rem);
+}
+
+/* Server text and the confirm phrase hint inside a native screen stay in Latin letters. */
+[lang="hi-Latn"],
+[lang="te-Latn"] {
+  font-family: var(--font);
+  line-height: var(--lh-body);
+}

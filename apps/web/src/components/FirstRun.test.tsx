@@ -2,12 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyFor } from "../core/copy";
+import { getPrefs, resetPrefsCache } from "../core/prefs";
 import { fakes, renderWith } from "../test/fakes";
 import { Tech } from "../screens/Tech";
 import { FirstRun } from "./FirstRun";
 
 afterEach(() => {
   localStorage.clear();
+  resetPrefsCache();
   Reflect.deleteProperty(navigator, "mediaDevices");
 });
 
@@ -43,24 +45,41 @@ describe("FirstRun", () => {
         }),
     );
     view({ onLanguage: save });
-    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు" }));
     expect(screen.getByRole("status")).toHaveTextContent("Saving language");
     expect(screen.getByRole("button", { name: "English" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "TURN ON MIC" })).not.toBeInTheDocument();
     await act(async () => reject(new Error("network")));
     expect(screen.getByRole("alert")).toHaveTextContent("could not be saved");
     save.mockImplementationOnce(async () => undefined);
-    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు" }));
+    await userEvent.click(screen.getByRole("button", { name: "Own script" }));
     expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
   });
 
   it("offers the three languages in their own script and sets the one chosen", async () => {
     const props = view();
     expect(screen.getByText("Hello Ravi")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "हिन्दी + English" })).toHaveAttribute("lang", "hi");
-    expect(screen.getByRole("button", { name: "తెలుగు + English" })).toHaveAttribute("lang", "te");
-    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    expect(screen.getByRole("button", { name: "हिन्दी" })).toHaveAttribute("lang", "hi");
+    expect(screen.getByRole("button", { name: "తెలుగు" })).toHaveAttribute("lang", "te");
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు" }));
     expect(props.onLanguage).toHaveBeenCalledWith("te-en");
+    // Telugu and Hindi ask once more how the screens should be written. This is the device
+    // setting, so nothing is sent to the server.
+    expect(screen.getByRole("heading", { name: "Write the screens in" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Roman letters" }));
+    expect(getPrefs().script).toBe("roman");
+    expect(props.onLanguage).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
+  });
+
+  it("asks the language question in all three languages, and skips the script question for English", async () => {
+    view();
+    expect(
+      screen.getByRole("heading", { name: "भाषा चुनें · భాష ఎంచుకోండి · Choose language" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.queryByRole("heading", { name: "Write the screens in" })).toBeNull();
     expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
   });
 
@@ -150,18 +169,20 @@ describe("first run inside the technician screen", () => {
         }),
     );
     renderWith(fake, <Tech user={user} />);
-    await userEvent.click(screen.getByRole("button", { name: "తెలుగు + English" }));
+    await userEvent.click(screen.getByRole("button", { name: "తెలుగు" }));
     await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Language and device settings" }));
     for (const button of screen.getAllByRole("button", { name: "English" }))
       expect(button).toBeDisabled();
-    for (const button of screen.getAllByRole("button", { name: "हिन्दी + English" }))
+    for (const button of screen.getAllByRole("button", { name: "हिन्दी" }))
       expect(button).toBeDisabled();
     expect(fake.api.updatePreferences).toHaveBeenCalledTimes(1);
     await act(async () => resolve({ ...user, language: "te-en" }));
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Own script" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Profile: Ravi/ })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Own script" }));
+    expect(screen.getByRole("button", { name: "TURN ON MIC" })).toBeInTheDocument();
   });
 
   it("is shown once, saves the language through the profile, and then never again", async () => {
@@ -171,9 +192,10 @@ describe("first run inside the technician screen", () => {
     fake.api.updatePreferences = vi.fn().mockResolvedValue(updated);
     const onUserUpdated = vi.fn();
     const first = renderWith(fake, <Tech user={user} onUserUpdated={onUserUpdated} />);
-    await userEvent.click(await screen.findByRole("button", { name: "हिन्दी + English" }));
+    await userEvent.click(await screen.findByRole("button", { name: "हिन्दी" }));
     expect(fake.api.updatePreferences).toHaveBeenCalledWith({ language: "hi-en" });
     expect(onUserUpdated).toHaveBeenCalledWith(updated);
+    await userEvent.click(await screen.findByRole("button", { name: "Own script" }));
     await userEvent.click(screen.getByRole("button", { name: "TURN ON MIC" }));
     await userEvent.click(await screen.findByRole("button", { name: "Skip" }));
     expect(await screen.findByRole("heading", { name: "Today's jobs" })).toBeInTheDocument();

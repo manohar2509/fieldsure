@@ -49,7 +49,7 @@ interface Props {
 
 export function Tech(props: Props) {
   return (
-    <CopyProvider language={props.user?.language ?? "en"}>
+    <CopyProvider language={props.user?.language ?? "en"} role="technician">
       <TechScreen {...props} />
     </CopyProvider>
   );

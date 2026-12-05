@@ -129,10 +129,10 @@ describe("App", () => {
     // sees the technician home in their own language.
     expect(screen.queryByRole("navigation", { name: "Screens" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.getByText("Namaste Ravi")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Profile: Ravi/ }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
-    expect(screen.queryByText("Namaste Ravi")).not.toBeInTheDocument();
+    expect(screen.getByText("नमस्ते Ravi")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /प्रोफ़ाइल: Ravi/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "साइन आउट" }));
+    expect(screen.queryByText("नमस्ते Ravi")).not.toBeInTheDocument();
     expect(screen.queryByText("Sign in to FieldSure")).not.toBeInTheDocument();
     await act(async () => finishLogout(new Response(JSON.stringify({ ok: true }))));
     expect(await screen.findByText("Sign in to FieldSure")).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe("App", () => {
         <App />
       </MemoryRouter>,
     );
-    await screen.findByText("Namaste Ravi");
-    await waitFor(() => expect(document.documentElement.lang).toBe("hi-Latn"));
+    await screen.findByText("नमस्ते Ravi");
+    await waitFor(() => expect(document.documentElement.lang).toBe("hi"));
   });
 });
