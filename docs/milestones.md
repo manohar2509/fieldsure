@@ -2,7 +2,11 @@
 
 Each milestone ends with a working deploy on staging and a passing smoke test. Agents: Core, Voice, Worker (worker and platform), Web (web and evidence). Times are targets for the weekend and move with the real deadline.
 
-## Current checkpoint, 4 December 2026
+## Current checkpoint, 5 December 2026
+
+Main also holds the new enterprise UI and dashboards, the action timeline, ablation, the live ERPNext gate, the delivery sweep, the flow audit fixes, the context diet and the agent name Vira. Staging runs it (build `c11e6972`, seeded). Open: three clean rehearsal runs, a live check of the new resume wording, M5 evidence and the M6 submission. Details are in `HANDOVER.md`.
+
+## Earlier checkpoint, 4 December 2026
 
 Main (`be84240` or later) holds M1 to M4 code, enterprise auth, cancellation, dispatch and the open work pool, voice continuity, technician consistency, UX Release 1 and the enterprise UI. Staging runs Cloud Build `c5cfc26b` (seeded; core, worker and web). See `HANDOVER.md` for the open decisions and known gaps.
 

@@ -23,6 +23,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Dashboards | `docs/ux/dashboards-research.md` widget table, runbook dashboard section | |
 | Language and settings | `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
 | Transaction flow, resume, confirm limit, where-am-i | `docs/transaction-flow.md` | |
+| Recordings and replay of past conversations | `docs/recordings.md` summary and decisions | the cost tables |
 | Plan and milestones | `docs/design.md`, `docs/milestones.md` | only when planning |
 | Strategy and USP | `docs/strategy/README.md` | the rest, unless asked |
 

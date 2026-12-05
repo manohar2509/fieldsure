@@ -959,3 +959,10 @@ Demo data: `make reset-demo` and `make seed-staging` run `python -m services.cor
 - The history is written directly with past timestamps, not through the workflows, because the workflows stamp "now". The pending and failed ERP rows are fake: a worker pointed at them would try to sync a payload with no body.
 - Not seeded on purpose: `usage_meter` (would invent a cost), stored stress results, repeat history on VRF-02 beyond the single hero row (a second row would add a second R06 message to the hero script).
 - Run `make test-integrity` for `tests/integrity/test_dashboard.py` and `test_seed_dashboard.py`.
+
+## Flow audit, context diet and recordings (5 Dec 2026)
+
+- **Flow audit:** `docs/transaction-flow.md` (state diagram, scenario table, causes A to C, measured delays). Tests: `tests/voice/test_transaction_flow_pg.py`, `tests/voice/test_unexpected_input.py`. Offline only; no live Gemini run has covered the new resume wording yet.
+- **Context diet:** `docs/strategy/context-diet.md`. Offline tool: `python -m eval.context_diet [--trace CORE.log]` (throwaway Postgres, no Gemini). The headline saving rests on one complete live run and must be repeated before it is quoted.
+- **Recordings:** `docs/recordings.md`, design only.
+- **Agent name:** Vira, set in `apps/web/src/core/copy.ts`, `services/core/voice/prompt.py` and the new-job greeting in `services/core/voice/socket.py`.

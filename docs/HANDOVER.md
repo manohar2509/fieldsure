@@ -1,6 +1,6 @@
 # Handover: read this first
 
-State on 4 Dec 2026, main after the four-session merge. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
+State on 5 Dec 2026, main after the flow-audit, context-diet, recordings-design and Vira merges. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
 
 The hackathon problem statement and our scorecard against it are in [problem-statement.md](problem-statement.md). Check it before choosing what to build next.
 
@@ -29,7 +29,14 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 - **Spoken-quantity check:** `propose_cancellation` and `apply_draft_patch` compare the quantity the model passes with the technician's last finished utterance and answer CLARIFY on a clear conflict (`services/core/voice/tools.py`, `tests/voice/test_spoken_quantity.py`). It is deliberately fail open: with no captured speech, no quantity, or a unit that matches no patched part, the read-back and the technician's confirmation decide. A stricter fail-closed design (per-turn evidence in the reducer) is on branch `wip/codex-m3-voice`; it rewrites the gateway and reducer and was not checked against live Gemini speech, so take it up only together with a live audio run.
 - **Language study:** `docs/ux/language-support.md`.
 - **Web service:** `apps/web/Dockerfile` (Core's OpenAPI, Node build, nginx) and `apps/web/nginx.conf.template` serve the app and forward `/v1` (REST, SSE, voice websocket) to Core so the refresh cookie is first party. Runbook: "Web service on Cloud Run".
-- **Checks on the merged main (4 Dec 2026):** ruff and mypy clean, 1,123 Python tests (real Postgres, fake ERP, voice, unit), 323 web tests, web lint, type check and build pass. Remote CI is not asserted.
+- **Merged on 5 Dec 2026 (all on main, staging runs them):**
+  - **Evidence and caveat closures:** ablation (offline and live arm, `docs/ablation-results.md`), live ERPNext v16 gate (`docs/runbook.md` "Live ERP acceptance gate"), demo rehearsal harness `eval/rehearsal/` (28 of 30 live runs used), ERP marker field, repeat-reason narration, outbox delivery sweep on Cloud Scheduler (staging only), approval and sync race fixes, voice resilience (`docs/voice-resilience.md`), unit economics (`docs/strategy/unit-economics.md`, USD 0.24 to 0.33 per transaction measured).
+  - **New UI (benchmark in `docs/ux/benchmark*.md`, design language in `docs/ux/design-language.md`):** shared shell and components, technician screens, manager and Ops dashboards fed by `GET /v1/dashboard` (change request 26), action timeline from `GET /v1/jobs/{wo}/actions` and the `agent.action` event (change request 25), reply latency badge, exception states.
+  - **Flow audit (`docs/transaction-flow.md`):** the draft view now carries `findings`, so the screen says "No approval needed" or the exact reasons. A resumed session states the phase in one sentence and waits (no "haan confirm" asked again on resume). At most two read-back prompts per draft version, then tap only. `where_am_i` on the server and in the web status line.
+  - **Context diet (`docs/strategy/context-diet.md`, `eval/context_diet.py`):** shorter tool replies. Measured on one complete live run: 51.8 percent fewer prompt tokens and 32.6 percent lower cost against a same-day baseline. One earlier live run failed beat 1, so treat the saving as unconfirmed until more runs.
+  - **Recordings design (`docs/recordings.md`):** design and price only, no code. Owner decisions are listed in that file (retention, who may listen, consent wording).
+  - **Agent name Vira:** in app copy, the voice prompt and the new-job greeting. The product stays FieldSure.
+- **Checks on main (5 Dec 2026, trial merge before the Vira commit):** ruff and mypy clean, 1,439 Python tests on real Postgres, 577 web tests, web type check, lint and build pass. The main checkout counts more Python tests because `tests/unit/test_agent_files.py` also scans nested worktrees. Remote CI is not asserted.
 - **Four independent sessions merged (4 Dec 2026):**
   - **Resume fix:** `get_job_context` and the first turn of a new Live session now carry the draft lines (`draft_for_model` in `services/core/voice/tools.py`), and old turns are marked as possibly out of date. The owner's "nothing in draft" report could not be reproduced (40 live runs, real-Postgres tests in `tests/voice/test_resume_pg.py`); if it still happens, send the work order id and time. See the runbook section on the investigation.
   - **UI polish:** branded sign-in, one mic and state badge on the technician screen, chat-bubble conversation, tidier first run and profile menu, Ops Team tabs fixed at 375 px, script line heights for Devanagari and Telugu (`docs/ux/ui-retrospective.md`). Open: self-hosted font (not done), scroll to the newest turn (needs a logic change in `Tech.tsx`).
@@ -56,10 +63,11 @@ Owner decisions:
 3. **Change request 18, part (a):** the reducer "near-confirm hint" event is still proposed. The language part is done (18b), and the unsupported model hint instruction was removed from the prompt.
 4. UI choices: Approve and Reject stacked on a phone and side by side from 640 px; nav labels "Approvals" and "Operations"; dark theme is not built.
 5. Language claim for the submission: Hindi, Telugu and English; Tamil experimental or left out.
-6. The name of the voice agent (not decided; shortlist was discussed, nothing applied).
+6. Recordings (`docs/recordings.md`): retention, who may listen, consent wording, and whether to build option (a+) for the demo.
+7. Clash check for the name Vira against existing products and trademarks.
 
 Known issues and gaps:
-- The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced or fixed (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
+- The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced; the flow audit (`docs/transaction-flow.md`) made the phase visible and the resume state explicit, but it has had no live Gemini run. If it recurs, send the work order id and time (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
 - M2 live gate is open: a real Gemini audio run of the full flow, native Telugu wording review, speaker and plant-room noise measurements, live ERPNext acceptance. Measured on 4 Dec 2026: the adapter script (`python -m erp.live_gate`) passed authorise, duplicate, lost reply, partial cancel, direct-edit refusal and cleanup on a local v15 site and on the Frappe Cloud site (ERPNext 16.60, now the declared target). Through FieldSure itself (real worker, direct outbox): on the local v15 site authorise PENDING, outage, SYNCED once; on the live site authorise and a partial cancel went SYNCED in order after the worker could not reach the ERP (outage simulated by an unreachable URL), and all test records were removed. Not run: a real outage of the live ERP, staging on a real ERP. The M3 doc now says v16 for the live site; `fieldsure_last_event_id` is deliberately not unique (runbook, Preflight). Details and open points: runbook section "Live ERP acceptance gate". Physical-phone acceptance and native-script catalogues or more languages are also open.
 - Change request 8 (live stock refresh) is open.
 - Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered.
@@ -67,7 +75,7 @@ Known issues and gaps:
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and the M6 submission.
 
 Housekeeping (owner):
-- Merged branches and worktrees that can be removed: `claude/*` (core-m2, voice-m2, web-m2, worker-m2, ux-web-r1, ux-voice-r1, ui-enterprise, mic-path, languages), `impl/core-m1`, `ux/release-1`, `ux/integration-2`, `fix/staging-deploy`, and the older `codex/*` worktrees next to the repository (m2 and m3 tracks, technician-consistency, publish-technician-main). Keep `wip/codex-m3-voice` until the quantity-check idea is taken up or dropped.
+- Merged branches and worktrees that can be removed (owner): every `claude/*` branch (all are merged), `impl/core-m1`, `ux/*`, `fix/staging-deploy`, and the `codex/*` branches (their commits are already in main by patch). The repository folder `.claude/worktrees/` holds many session worktrees; remove them with `git worktree remove` once you no longer need them.
 - The owner's personal email is in older commits. Docs and tests use `ops.owner@example.com`; the real value lives only in the git-ignored `.env`. Check history before making the repository public.
 
 ## How to run it locally
