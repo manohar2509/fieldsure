@@ -35,7 +35,8 @@ export function JobPanel({ job }: { job: JobContext }) {
         {job.work_order_id} · {job.client_name}
       </h3>
       <p className="muted">
-        Asset {job.serial_no} · contract {job.contract_id ?? "none"} · status {job.status}
+        Asset {job.serial_no} · contract {job.contract_id ?? "none"} · work order{" "}
+        {job.status.replaceAll("_", " ")}
       </p>
       <dl className="facts">
         <dt>Technician limit</dt>
