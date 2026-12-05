@@ -17,6 +17,8 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 
 ## What is in main
 
+- **Equipment part selection:** voice suggestions now use the equipment fitted catalogue, generic pressure-transducer names ask for the fitted variant, and resumed draft edits retain part/source IDs. Offline evidence and targeted staging results: [part-selection investigation](../eval/rehearsal/results/part-selection-2026-12-05.md).
+
 - **Core product (M1 to M4):** deterministic rules R01 to R11, revision-bound manager approval, server-written read-back with voice or tap confirmation, one-transaction commit with receipts, ordered outbox and ERP adapters, cancellation with compensation (M3, commit `6b8e666`), completion and credit notes (M4), and the three screens.
 - **Enterprise auth (change request 17):** Ops-invited users, Google Sign-In verified server side, role-isolated `/tech`, `/manager` and `/ops`, in-memory access token plus `HttpOnly` refresh cookie. Refresh-token use is serialised, long sessions renew without losing voice state or sign-out, and language saves are serialised.
 - **Invitations (change request 19):** invite outcome and resend are exposed to Ops. SMTP secrets for staging come from `infra/gcp/setup-mail.sh staging`; they are not in git.

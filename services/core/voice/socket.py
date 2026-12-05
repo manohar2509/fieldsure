@@ -38,6 +38,7 @@ from services.core.voice.tools import (
     lean_tools,
     make_after_tool_callback,
     make_before_tool_callback,
+    scope_job_context,
 )
 from services.core.workflows import confirmation, tools
 
@@ -486,6 +487,7 @@ class SocketPorts:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
+                scope_job_context(conn, self.rt.serial_no, ctx)
                 resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
                 opening_approval = (
                     (str(ctx["draft_id"]), int(ctx["draft_version"]))

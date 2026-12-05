@@ -64,6 +64,9 @@ def compact(reply: dict[str, Any], last_allowed: list[str] | None) -> dict[str, 
     model was last shown in this Live session (None at the start of a session)."""
     out: dict[str, Any] = {}
     for key, value in reply.items():
+        if key == "fitted_parts":
+            out[key] = value  # an empty fitted catalogue is authoritative too
+            continue
         if key in _ALWAYS_DROP or value is None or value == [] or value == {} or value == "":
             continue
         if key == "lines":
