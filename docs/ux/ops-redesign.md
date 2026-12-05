@@ -144,3 +144,18 @@ Differences from the plan, and why:
 ## Checks to run when built
 
 Web lint, type check, build and tests; the Python suite if an endpoint changes; a browser pass at 320, 390, 768, 1024 and 1280 px for every tab and state; no horizontal overflow; Hindi and Telugu strings for every new key.
+
+## Overview, second pass (5 Dec 2026)
+
+Review of the first build: 1,350 px tall on a desktop and 3,353 px on a phone, 13 cards. The same fact showed up to three times (failed sync in a tile, the attention list and the updates table; the open pool and the manager wait in a tile and the list; voice in a tile and a card), and three solid red, amber and yellow tiles looked alarming before anything was read.
+
+Changes:
+
+- The four tiles became a quiet health strip: one row, a small status dot, the figure and one line. The label is the link where there is somewhere to go (sync only when something failed, the pool only when jobs are unclaimed, voice always).
+- "Needs attention" is the first card and the only place with actions.
+- The office system updates card only shows when something is pending or failed.
+- Voice health moved into a folded "More figures" area with stock, repeat repairs, cancellations and value by client. Links that point at it open it first.
+- Technicians now shows 5 rows (3 cards on a phone) with "Show all"; the card links to People.
+- The jobs by state legend uses two columns on a phone.
+
+Result: 1,089 px on a desktop (down 19%) and 2,453 px on a phone (down 27%).

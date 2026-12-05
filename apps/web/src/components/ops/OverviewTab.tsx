@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ageLabel, type OpsDashboard } from "../../core/dashboard";
 import { seconds } from "../../core/latency";
 import { attentionItems, WAITING_LATE_SECONDS, type AttentionItem } from "../../core/opsModel";
-import { DashError, StatTile, Widget } from "../dash/StatTile";
+import { DashError, Widget } from "../dash/StatTile";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { Skeleton } from "../ui/Skeleton";
+import { useNarrow } from "../ui/useNarrow";
 import {
   Cancellations,
   ClientValues,
@@ -60,68 +61,126 @@ function Attention({
   );
 }
 
-function Tiles({ ops, onRetry }: { ops: OpsDashboard; onRetry(): void }) {
-  const erpProblem = ops.erp.failed > 0;
-  const waitingOld = (ops.waiting_on_manager.oldest_seconds ?? 0) > WAITING_LATE_SECONDS;
+type Tone = "plain" | "ok" | "warn" | "stop";
+
+interface HealthItem {
+  key: string;
+  label: string;
+  value: string | number;
+  sub: string;
+  tone: Tone;
+  // The label is the link: it covers the whole item. A figure with nowhere to go has no link.
+  link?: { to: string } | { scroll: string };
+}
+
+function healthItems(ops: OpsDashboard): HealthItem[] {
+  const waiting = ops.waiting_on_manager;
   const latency = ops.voice.reply_latency_24h;
-  const anchor = (id: string, text: string): ReactNode => (
-    <a
-      href={`#${id}`}
-      onClick={(event) => {
-        event.preventDefault();
-        scrollToCard(id);
-      }}
-    >
-      {text}
-    </a>
-  );
+  const erpFailed = ops.erp.failed > 0;
+  return [
+    {
+      key: "waiting",
+      label: "Waiting on a manager",
+      value: waiting.count,
+      sub:
+        waiting.count === 0 ? "Nothing is waiting" : `Oldest ${ageLabel(waiting.oldest_seconds)}`,
+      tone: (waiting.oldest_seconds ?? 0) > WAITING_LATE_SECONDS ? "warn" : "plain",
+    },
+    {
+      key: "sync",
+      label: "Office system sync",
+      value: erpFailed ? `${ops.erp.failed} failed` : "No failures",
+      sub: `${ops.erp.pending} pending${
+        ops.erp.oldest_pending_seconds === null
+          ? ""
+          : `, oldest ${ageLabel(ops.erp.oldest_pending_seconds)}`
+      }`,
+      tone: erpFailed ? "stop" : ops.erp.pending > 0 ? "warn" : "ok",
+      link: erpFailed ? { scroll: "office-sync" } : undefined,
+    },
+    {
+      key: "voice",
+      label: "Voice sessions open",
+      value: ops.voice.open_sessions,
+      sub:
+        latency.samples === 0 || latency.p50_ms === null
+          ? `${ops.voice.reconnects_24h} reconnects in 24 hours`
+          : `Reply time ${seconds(latency.p50_ms)}, ${ops.voice.reconnects_24h} reconnects in 24 hours`,
+      tone: "plain",
+      link: { scroll: "voice" },
+    },
+    {
+      key: "pool",
+      label: "Open pool",
+      value: ops.pool.count,
+      sub:
+        ops.pool.count === 0 ? "Nothing unclaimed" : `Oldest ${ageLabel(ops.pool.oldest_seconds)}`,
+      tone: ops.pool.count > 0 ? "warn" : "plain",
+      link: ops.pool.count > 0 ? { to: "/ops/jobs" } : undefined,
+    },
+  ];
+}
+
+// Four quiet figures in one row. The detail and the actions are in the cards below, so these only
+// say how things stand and, where there is somewhere to go, take the person there.
+function HealthStrip({ ops, onScroll }: { ops: OpsDashboard; onScroll(id: string): void }) {
   return (
-    <div className="stat-grid">
-      <StatTile
-        label="Waiting on a manager"
-        tone={waitingOld ? "stop" : ops.waiting_on_manager.count > 0 ? "warn" : "plain"}
-        value={ops.waiting_on_manager.count}
-        sub={
-          ops.waiting_on_manager.count === 0
-            ? "Nothing is waiting"
-            : `Oldest ${ageLabel(ops.waiting_on_manager.oldest_seconds)}`
-        }
-        onRetry={onRetry}
-      />
-      <StatTile
-        label="Office system sync"
-        tone={erpProblem ? "stop" : ops.erp.pending > 0 ? "warn" : "ok"}
-        value={erpProblem ? `${ops.erp.failed} failed` : "No failures"}
-        sub={`${ops.erp.pending} pending${
-          ops.erp.oldest_pending_seconds === null
-            ? ""
-            : `, oldest ${ageLabel(ops.erp.oldest_pending_seconds)}`
-        }`}
-        action={erpProblem ? anchor("office-sync", "See failed updates") : undefined}
-        onRetry={onRetry}
-      />
-      <StatTile
-        label="Voice sessions open"
-        value={ops.voice.open_sessions}
-        sub={
-          latency.samples === 0 || latency.p50_ms === null
-            ? `${ops.voice.reconnects_24h} reconnects in 24 hours`
-            : `Reply time ${seconds(latency.p50_ms)}, ${ops.voice.reconnects_24h} reconnects in 24 hours`
-        }
-        action={anchor("voice", "Voice details")}
-        onRetry={onRetry}
-      />
-      <StatTile
-        label="Open pool"
-        tone={ops.pool.count > 0 ? "warn" : "plain"}
-        value={ops.pool.count}
-        sub={
-          ops.pool.count === 0 ? "Nothing unclaimed" : `Oldest ${ageLabel(ops.pool.oldest_seconds)}`
-        }
-        action={ops.pool.count > 0 ? <Link to="/ops/jobs">Assign jobs</Link> : undefined}
-        onRetry={onRetry}
-      />
+    <div className="health-strip">
+      {healthItems(ops).map((item) => {
+        const label = (
+          <>
+            <span className={`health-dot health-${item.tone}`} aria-hidden="true" />
+            {item.label}
+          </>
+        );
+        return (
+          <section
+            key={item.key}
+            className={`health-item${item.link ? " has-link" : ""}`}
+            aria-label={item.label}
+          >
+            <p className="health-label">
+              {item.link && "to" in item.link ? (
+                <Link to={item.link.to}>{label}</Link>
+              ) : item.link ? (
+                <a
+                  href={`#${item.link.scroll}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onScroll(item.link && "scroll" in item.link ? item.link.scroll : "");
+                  }}
+                >
+                  {label}
+                </a>
+              ) : (
+                label
+              )}
+            </p>
+            <p className={`health-value${item.tone === "stop" ? " is-stop" : ""}`}>{item.value}</p>
+            <p className="health-sub">{item.sub}</p>
+          </section>
+        );
+      })}
     </div>
+  );
+}
+
+// Five rows on a wide screen, three cards on a phone. The rest are one tap away.
+function TechniciansNow({ rows }: { rows: OpsDashboard["technicians"] }) {
+  const limit = useNarrow() ? 3 : 5;
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, limit);
+  return (
+    <>
+      <Technicians rows={shown} />
+      {rows.length > limit && (
+        <div className="show-more">
+          <button type="button" onClick={() => setAll((value) => !value)}>
+            {all ? "Show fewer" : `Show all ${rows.length}`}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -137,22 +196,27 @@ export function OverviewTab({
   onRetry(): void;
 }) {
   const navigate = useNavigate();
-  const [watchOpen, setWatchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   if (loading) return <Skeleton lines={4} />;
   if (!ops) return failed ? <DashError onRetry={onRetry} /> : null;
 
+  // The reference cards are folded. Anything that points at one opens the fold first.
+  const folded = new Set(["voice", "stock-card"]);
+  function scrollTo(id: string) {
+    if (folded.has(id)) setMoreOpen(true);
+    scrollToCard(id);
+  }
   function go(to: "jobs" | "sync" | "watch") {
     if (to === "jobs") navigate("/ops/jobs");
-    else if (to === "sync") scrollToCard("office-sync");
-    else {
-      setWatchOpen(true);
-      scrollToCard("watch");
-    }
+    else if (to === "sync") scrollTo("office-sync");
+    else scrollTo("stock-card");
   }
+
+  const updatesNeedLook = ops.erp.failed > 0 || ops.erp.pending > 0;
 
   return (
     <div className="stack-lg">
-      <Tiles ops={ops} onRetry={onRetry} />
+      <HealthStrip ops={ops} onScroll={scrollTo} />
       <div className="dash-grid two">
         <Widget id="attention-heading" title="Needs attention">
           <Attention items={attentionItems(ops)} onAction={go} />
@@ -166,32 +230,46 @@ export function OverviewTab({
           <p className="muted">Draft in progress includes approved drafts waiting for read-back.</p>
         </Widget>
       </div>
-      <div className="dash-grid even">
-        <Widget id="techs-heading" title="Technicians now">
-          <Technicians rows={ops.technicians} />
+      <div className={updatesNeedLook ? "dash-grid two" : "dash-grid"}>
+        <Widget
+          id="techs-heading"
+          title="Technicians now"
+          aside={
+            <Link className="muted-link" to="/ops/people">
+              People
+            </Link>
+          }
+        >
+          <TechniciansNow rows={ops.technicians} />
         </Widget>
-        <div id="office-sync" className="anchor">
-          <Widget id="erp-heading" title="Office system updates">
-            <ErpSync erp={ops.erp} />
-          </Widget>
-        </div>
-      </div>
-      <div id="voice" className="anchor">
-        <Widget id="voice-heading" title="Voice health">
-          <VoiceHealth voice={ops.voice} />
-        </Widget>
+        {updatesNeedLook && (
+          <div id="office-sync" className="anchor">
+            <Widget id="erp-heading" title="Office system updates">
+              <ErpSync erp={ops.erp} />
+            </Widget>
+          </div>
+        )}
       </div>
       <details
-        id="watch"
+        id="more"
         className="fold anchor"
-        open={watchOpen}
-        onToggle={(event) => setWatchOpen(event.currentTarget.open)}
+        open={moreOpen}
+        onToggle={(event) => setMoreOpen(event.currentTarget.open)}
       >
-        <summary>Watch: stock, repeat repairs, cancellations, value by client</summary>
+        <summary>
+          More figures: voice, stock, repeat repairs, cancellations, value by client
+        </summary>
         <div className="dash-grid even">
-          <Widget id="stock-heading" title="Stock that cannot serve a request">
-            <StockRisk rows={ops.stock_risk} />
-          </Widget>
+          <div id="voice" className="anchor">
+            <Widget id="voice-heading" title="Voice health">
+              <VoiceHealth voice={ops.voice} />
+            </Widget>
+          </div>
+          <div id="stock-card" className="anchor">
+            <Widget id="stock-heading" title="Stock that cannot serve a request">
+              <StockRisk rows={ops.stock_risk} />
+            </Widget>
+          </div>
           <Widget id="repeats-heading" title="Repeat repairs, 90 days">
             <Repeats rows={ops.repeats} />
           </Widget>
