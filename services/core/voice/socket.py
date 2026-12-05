@@ -28,8 +28,8 @@ from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
 from services.core.voice.action_text import describe_call
 from services.core.voice.gateway import Gateway
-from services.core.voice.model_reply import compact
 from services.core.voice.messages import Mode
+from services.core.voice.model_reply import compact
 from services.core.voice.tools import (
     SessionRuntime,
     draft_for_model,
