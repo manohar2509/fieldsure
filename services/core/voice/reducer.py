@@ -617,8 +617,15 @@ def _on_browser_interrupt(r: _Run, e: m.BrowserInterrupt) -> None:
 
 
 def _on_mode_switch(r: _Run, e: m.ModeSwitchRequested) -> None:
-    if e.mode is not r.s.mode and r.s.renew_reason != "disconnect":
-        r.set(pending_mode=e.mode, renew_reason="switch_mode", renew_deadline=None)
+    # Device preference can change again while confirmation or playback defers renewal.
+    # Keep its latest value without erasing a provider deadline or a disconnect retry.
+    if e.mode is r.s.mode and r.s.pending_mode is None:
+        return
+    # Even a change back to the current mode needs one final acknowledgement, so the
+    # browser can release its capture fence after the safe boundary.
+    r.set(pending_mode=e.mode)
+    if r.s.renew_reason is None:
+        r.set(renew_reason="switch_mode", renew_deadline=None)
 
 
 # ---- handlers: domain events and timers -------------------------------------------------

@@ -1,6 +1,8 @@
 """Renewing the Live connection, disconnects, idle time, mode switch and usage."""
 from dataclasses import replace
 
+import pytest
+
 from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from services.core.voice.messages import Mode
@@ -260,3 +262,37 @@ def test_usage_tokens_add_up_by_kind():
     sim.send(m.Usage(prompt_audio=10, output_text=9))
     assert sim.state.tokens == {"prompt_audio": 155, "prompt_text": 237, "output_audio": 21,
                                 "output_text": 9, "thoughts": 162}
+
+
+@pytest.mark.parametrize("blocking", ["confirmation", "model_busy"])
+@pytest.mark.parametrize("initial,other", [(Mode.LISTENING, Mode.PTT),
+                                          (Mode.PTT, Mode.LISTENING)])
+def test_latest_mode_request_replaces_deferred_switch_and_acknowledges_current(blocking, initial, other):
+    sim = Sim(mode=initial)
+    if blocking == "confirmation":
+        sim.armed_window()
+    else:
+        sim.state = replace(sim.state, model_busy=True)
+    assert not of(sim.send(m.ModeSwitchRequested(other)), m.RenewLive)
+    assert sim.state.pending_mode is other
+    assert not of(sim.send(m.ModeSwitchRequested(initial)), m.RenewLive)
+    assert sim.state.pending_mode is initial and sim.state.renew_reason == "switch_mode"
+    # One renewal acknowledges the latest preference, never the superseded one.
+    sim.state = replace(sim.state, window=None, phase=Phase.DRAFTING, model_busy=False,
+                        playing=False, idle_deadline=None)
+    assert of(sim.send(m.Tick()), m.RenewLive) == [m.RenewLive("switch_mode", initial)]
+
+
+@pytest.mark.parametrize("reason", ["age", "go_away", "disconnect"])
+@pytest.mark.parametrize("latest", [Mode.LISTENING, Mode.PTT])
+def test_mode_requests_keep_required_renewal_reason_and_deadline(reason, latest):
+    sim = Sim()
+    deadline = sim.t + 40 if reason != "disconnect" else None
+    sim.state = replace(sim.state, renew_reason=reason, renew_deadline=deadline,
+                        model_busy=True, committing=(reason == "disconnect"))
+    sim.send(m.ModeSwitchRequested(Mode.PTT))
+    sim.send(m.ModeSwitchRequested(latest))
+    assert sim.state.renew_reason == reason
+    assert sim.state.renew_deadline == deadline
+    sim.state = replace(sim.state, model_busy=False, committing=False)
+    assert of(sim.send(m.Tick()), m.RenewLive) == [m.RenewLive(reason, latest)]
