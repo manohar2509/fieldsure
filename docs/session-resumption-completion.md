@@ -23,7 +23,7 @@ Real Postgres tests cover clean reuse, uncertain takeover, stale writers and tur
 
 Evidence: [local browser results](../eval/rehearsal/results/session-resumption-local-2026-12-06.json). The optional probe is dev-only (`eval/session_resumption_probe.py` and `apps/web/dev/session-acceptance.html`), restricted to disposable database names. It is not live Gemini or microphone evidence.
 
-Pending: separately budgeted real Vertex/Gemini acceptance, physical microphone/browser acceptance, review/merge, staging migration and deployment acceptance. The requested additional live budget is awaiting an answer. No paid connection was used for this implementation acceptance. Production readiness must not be inferred from fake-provider results. Existing timed renewal remains in place.
+Pending: separately budgeted real Vertex/Gemini acceptance, physical microphone/browser acceptance, review/merge, staging migration and deployment acceptance. The separately approved live run is now recorded below; the original fake-provider implementation acceptance used no paid connections. Production readiness must not be inferred from fake-provider results. Existing timed renewal remains in place.
 
 ## Local checks
 
@@ -31,3 +31,9 @@ Ruff and mypy passed (148 source files). Python: 1,545 tests without database de
 
 Latest main (`2f92ec8`, Ops Insights) was merged into this branch as `eba9f3b`. Post-merge web acceptance passed 744 tests, lint, formatting, type checking and production build; Python lint/type checking and 1,545 tests without database dependencies also passed. Implementation commits are `f8e397e` and `cf71d50`. These commits are local and have not been pushed or deployed.
 Post-merge real-Postgres acceptance also passed all 384 integrity tests. Working tree checks passed without whitespace errors.
+
+## Real Vertex acceptance follow-up
+
+Owner approved total cap 54. [Live results](../eval/rehearsal/results/session-resumption-live-2026-12-06.md) record six attempts (49–54), 6.84375 seconds of additional synthetic input including silence, clean same-ADK handle reuse, mode-change reconstruction, invalid-handle fallback and uncertain-writer generation isolation. No probe-job commit or deployment occurred; disposable databases were removed. One first-answer completion assertion is partial due to the harness waiting on a tool-related turn end. The reconnect answer completed. Physical browser/microphone with Gemini, the combined live Runner on managed storage and staging deployment acceptance remain unproven. The cap is exhausted.
+
+The separate [managed storage probe](../eval/rehearsal/results/session-storage-managed-2026-12-06.json) then passed against the existing Agent Engine instance: custom ID preserved, state version 2 and the event retrieved by a new service instance, no degraded writes, disposable session deleted and absence verified. It used zero Gemini attempts. This verifies the backend storage contract; it is not a combined managed-storage/Gemini/browser run. Final checks: 1,548 Python tests without database dependencies, 384 real-Postgres tests, Ruff and mypy passed. The web code is unchanged since its 744-test/build pass.

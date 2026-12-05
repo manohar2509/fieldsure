@@ -1048,3 +1048,9 @@ supersedes the missing-ledger status above. It identifies why Priya had no reque
 voice fixes on deployed source `9d8959e`, and links all targeted live attempts, including failures.
 Use it for the current ledger count and acceptance limits. A failed request is not a pending
 approval; do not bypass the client's preapproval limit or silently change the technician's quantity.
+
+## Session continuity live acceptance, 6 December 2026
+
+[Run evidence](../eval/rehearsal/results/session-resumption-live-2026-12-06.md) records local source `f80d153`, real Vertex/ADK with dedicated local ADK Postgres, attempts 49–54 under owner-approved total cap 54. Clean handle reuse, configuration fallback, rejected-handle fallback and uncertain-writer isolation were observed; first audio-answer completion is partial due to the harness stop condition. Managed storage separately preserved ID/state/history across service instances and was cleaned up. This is not staging deployment or physical microphone acceptance. The cap is exhausted; a future live run requires a separate approval.
+
+The shared budget helper now requires an existing valid ledger and locks updates. Do not initialize a missing ledger in a harness. `eval/session_resumption_live.py` reserves each provider attempt in the platform model callback, including SDK reconnects/fallbacks; do not also charge the same attempt at voice-route entry. The default application model remains unchanged when no metering callback is supplied.
