@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserAccount } from "../core/auth";
+import { CopyProvider } from "../copy";
+import { getPrefs, resetPrefsCache } from "../core/prefs";
 import { fakes, renderWith } from "../test/fakes";
 import { Profile } from "./Profile";
 
@@ -84,7 +86,6 @@ describe("Profile", () => {
     expect(within(list).getByText("Madhapur depot")).toBeInTheDocument();
     expect(within(list).getByText("Madhapur")).toBeInTheDocument();
     expect(within(list).getByText("₹3,000")).toBeInTheDocument();
-    expect(within(list).getByText("हिन्दी + English")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(
       within(list).getByText("Approve a repair, see approvals or Operations."),
@@ -137,7 +138,8 @@ describe("Profile", () => {
     expect(fake.api.updatePreferences).toHaveBeenCalledWith({ phone: "+91 98765 43210" });
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(onUserUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: "M-03" }));
-    await userEvent.selectOptions(screen.getByLabelText("Language"), "te-en");
+    await userEvent.click(screen.getByRole("radio", { name: "తెలుగు" }));
+    expect(screen.getByText(/Changing language stops voice/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(fake.api.updatePreferences).toHaveBeenLastCalledWith({ language: "te-en" });
   });
@@ -146,7 +148,8 @@ describe("Profile", () => {
     show(technician);
     await screen.findByText("EMP-17");
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+    expect(screen.getAllByRole("radio", { name: /हिन्दी|తెలుగు|English/ })).toHaveLength(3);
   });
 
   it("shows the server's problem when saving fails", async () => {
@@ -167,5 +170,82 @@ describe("Profile", () => {
     expect(screen.queryByText("Van 17")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Van 17")).toBeInTheDocument();
+  });
+});
+
+afterEach(() => {
+  localStorage.clear();
+  resetPrefsCache();
+});
+
+describe("Profile language and script", () => {
+  const inLanguage = (me: UserAccount) => {
+    const fake = fakes();
+    fake.api.getMe = vi.fn().mockResolvedValue(me);
+    fake.api.updatePreferences = vi.fn();
+    renderWith(
+      fake,
+      <CopyProvider language={me.language} role={me.role}>
+        <Profile user={me} onUserUpdated={() => {}} />
+      </CopyProvider>,
+    );
+  };
+
+  it("puts the language, the script and the phone first, and the read-only details in a fold", async () => {
+    inLanguage(technician);
+    const language = await screen.findByRole("radio", { name: "हिन्दी" });
+    expect(language).toBeChecked();
+    expect(screen.getByRole("radio", { name: "తెలుగు" })).not.toBeChecked();
+    const fold = screen.getByText("मेरी जानकारी").closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(fold).toContainElement(screen.getByText("EMP-17"));
+    expect(language.closest("details")).toBeNull();
+  });
+
+  it("is written in the person's own script, role and status included", async () => {
+    inLanguage(technician);
+    expect(await screen.findByText("टेक्नीशियन")).toBeInTheDocument();
+    expect(screen.getByText("चालू")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "सेव करें" })).toBeDisabled();
+    expect(screen.queryByText("Active")).toBeNull();
+    expect(screen.getByText("रिपेयर मंज़ूर करना, मंज़ूरियाँ या ऑपरेशंस देखना।")).toBeInTheDocument();
+    expect(document.querySelector("main")?.closest("[lang]")).toHaveAttribute("lang", "hi");
+  });
+
+  it("offers the script choice, applies it at once, and sends nothing to the server", async () => {
+    const fake = fakes();
+    fake.api.getMe = vi.fn().mockResolvedValue(technician);
+    fake.api.updatePreferences = vi.fn();
+    renderWith(
+      fake,
+      <CopyProvider language="hi-en" role="technician">
+        <Profile user={technician} onUserUpdated={() => {}} />
+      </CopyProvider>,
+    );
+    expect(await screen.findByRole("radio", { name: "हिन्दी", checked: true })).toBeInTheDocument();
+    const roman = screen
+      .getAllByRole("radio")
+      .find((radio) => radio.getAttribute("value") === "roman")!;
+    await userEvent.click(roman);
+    expect(getPrefs().script).toBe("roman");
+    expect(await screen.findByRole("button", { name: "Save karo" })).toBeInTheDocument();
+    expect(screen.getByText("Technician")).toBeInTheDocument();
+    expect(fake.api.updatePreferences).not.toHaveBeenCalled();
+  });
+
+  it("has no script choice for English, a manager or Ops", async () => {
+    inLanguage({ ...technician, language: "en" });
+    await screen.findByRole("radio", { name: "English", checked: true });
+    expect(screen.queryByText("Write the screens in")).toBeNull();
+  });
+
+  it("keeps a manager on the Roman words until the manager screens have native ones", async () => {
+    inLanguage({ ...manager, language: "hi-en" });
+    expect(await screen.findByRole("button", { name: "Save karo" })).toBeInTheDocument();
+    expect(screen.queryByText("सेव करें")).toBeNull();
+    expect(screen.getByRole("radio", { name: "हिन्दी", checked: true })).toBeInTheDocument();
+    expect(
+      screen.queryAllByRole("radio").filter((r) => r.getAttribute("name") === "script"),
+    ).toHaveLength(0);
   });
 });

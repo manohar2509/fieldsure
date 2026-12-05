@@ -1,9 +1,22 @@
 import { useState } from "react";
-import { LANGUAGES, LANGUAGE_LABELS, LANGUAGE_TAGS, type Copy, type Lang } from "../core/copy";
+import {
+  hasScriptChoice,
+  LANGUAGES,
+  LANGUAGE_LABELS,
+  LANGUAGE_TAGS,
+  langAttr,
+  type Copy,
+  type Lang,
+} from "../core/copy";
+import { setPrefs } from "../core/prefs";
 import { ActionBar } from "./tech/ActionBar";
 import { Icon } from "./ui/Icon";
 
-type Step = "language" | "mic" | "micRefused" | "practice";
+type Step = "language" | "script" | "mic" | "micRefused" | "practice";
+
+// The question is asked in all three languages, because a person who cannot read one of them
+// cannot answer it in that one.
+const CHOOSE_LANGUAGE = "भाषा चुनें · భాష ఎంచుకోండి · Choose language";
 
 async function askForMicrophone(): Promise<boolean> {
   try {
@@ -36,12 +49,13 @@ export function FirstRun({
   const saving = languageSaving || pending;
   const [error, setError] = useState(false);
   const [practice, setPractice] = useState<0 | 1 | 2>(0);
+  const [languageChosen, setLanguageChosen] = useState<Lang>("en");
 
   async function allow() {
     setStep((await askForMicrophone()) ? "practice" : "micRefused");
   }
 
-  const stepNumber = step === "language" ? 1 : step === "practice" ? 3 : 2;
+  const stepNumber = step === "language" || step === "script" ? 1 : step === "practice" ? 3 : 2;
   return (
     <>
       <div className="tech-scroll first-run">
@@ -49,7 +63,7 @@ export function FirstRun({
         {step === "language" && (
           <>
             <h1>{copy.welcome(name)}</h1>
-            <h2>{copy.chooseLanguage}</h2>
+            <h2 lang="en">{CHOOSE_LANGUAGE}</h2>
             <div className="choice-row">
               {LANGUAGES.map((lang) => (
                 <button
@@ -63,7 +77,8 @@ export function FirstRun({
                     setError(false);
                     try {
                       await onLanguage(lang);
-                      setStep("mic");
+                      setLanguageChosen(lang);
+                      setStep(hasScriptChoice(lang) ? "script" : "mic");
                     } catch {
                       setError(true);
                     } finally {
@@ -77,6 +92,28 @@ export function FirstRun({
             </div>
             {saving && <p role="status">{copy.savingLanguage}</p>}
             {error && <p role="alert">{copy.languageFailed}</p>}
+          </>
+        )}
+        {step === "script" && (
+          <>
+            <h2>{copy.chooseScript}</h2>
+            <div className="choice-row">
+              {(["native", "roman"] as const).map((script) => (
+                <button
+                  key={script}
+                  type="button"
+                  className="primary"
+                  lang={langAttr(languageChosen, script)}
+                  onClick={() => {
+                    setPrefs({ script });
+                    setStep("mic");
+                  }}
+                >
+                  {script === "native" ? copy.scriptNative : copy.scriptRoman}
+                </button>
+              ))}
+            </div>
+            <p className="muted">{copy.scriptNote}</p>
           </>
         )}
         {step === "mic" && (

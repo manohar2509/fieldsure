@@ -4,11 +4,18 @@
 // the people who use this say them that way. The Hinglish and Telugu-English wording is a proposal
 // and is listed in docs/ux/native-review-list.md until a native speaker has reviewed it.
 
+import { hiNative, overlay, teNative } from "./copyNative";
+
 export type Lang = "en" | "hi-en" | "te-en";
 
+// How the screens are written. Native is Devanagari or Telugu script, Roman is Hinglish or
+// Telugu-English in Latin letters. English has only one form. The language the agent speaks is
+// `Lang` and lives on the server; the script is only how text looks and lives on the phone.
+export type Script = "native" | "roman";
+
 export const LANGUAGE_LABELS = {
-  "hi-en": "हिन्दी + English",
-  "te-en": "తెలుగు + English",
+  "hi-en": "हिन्दी",
+  "te-en": "తెలుగు",
   en: "English",
 };
 export const LANGUAGE_TAGS = { "hi-en": "hi", "te-en": "te", en: "en" };
@@ -19,8 +26,24 @@ export function asLang(value: string | null | undefined): Lang {
   return value === "hi-en" || value === "te-en" ? value : "en";
 }
 
-// The `lang` attribute for text in this catalogue. Romanised Hindi and Telugu are Latin script.
+// The `lang` attribute for text from the server and for the Roman catalogue: Romanised Hindi and
+// Telugu are Latin script.
 export const LANG_ATTR: Record<Lang, string> = { en: "en", "hi-en": "hi-Latn", "te-en": "te-Latn" };
+
+// The `lang` attribute for the screens, which depends on the script they are written in. The
+// browser picks fonts and line breaking from it, so native script must say `hi` or `te`.
+export function langAttr(lang: Lang, script: Script): string {
+  if (script === "native" && lang === "hi-en") return "hi";
+  if (script === "native" && lang === "te-en") return "te";
+  return LANG_ATTR[lang];
+}
+
+// English has one form. Hindi and Telugu have a native and a Roman one.
+export const hasScriptChoice = (lang: Lang): boolean => lang !== "en";
+
+// Native script is the default for Hindi and Telugu: a person who cannot read Latin letters
+// cannot reach the setting that would fix it.
+export const DEFAULT_SCRIPT: Script = "native";
 
 const en = {
   appName: "FieldSure",
@@ -437,6 +460,54 @@ const en = {
   googleButton: "Sign in with Google",
   googleUnavailable: "Google sign-in is not set up on this server. Use a demo person below.",
   restoring: "Opening FieldSure…",
+  // Script: how the screens are written. The spoken language is a separate setting.
+  scriptTitle: "Write the screens in",
+  chooseScript: "Write the screens in",
+  scriptNative: "Own script",
+  scriptRoman: "Roman letters",
+  scriptNote: "This only changes how the screens look on this phone.",
+  profilePage: {
+    back: "Back",
+    myDetails: "My details",
+    email: "Email",
+    phone: "Phone",
+    employeeCode: "Employee code",
+    territory: "Territory",
+    manager: "Manager",
+    van: "Van",
+    depot: "Depot",
+    limitPerVisit: "Limit per visit",
+    region: "Region",
+    approvalLimit: "Approval limit",
+    team: "Team",
+    noLimit: "No limit set",
+    noTeam: "No technicians are mapped to you yet",
+    lastSignIn: "Last sign-in",
+    notSet: "Not set",
+    partial: "Some details could not be loaded. What is shown comes from your sign-in.",
+    tryAgain: "Try again",
+    languageCard: "Language",
+    phoneField: "Phone",
+    ownedByOps: "Everything else on this page is set by your Ops team.",
+    save: "Save",
+    saving: "Saving…",
+    saved: "Saved.",
+    saveFailed: "Could not save. Try again.",
+    canTitle: "Can do",
+    cannotTitle: "Cannot do",
+    status: { active: "Active", invited: "Invited", disabled: "Disabled" },
+    roles: { technician: "Technician", manager: "Manager", ops: "Ops" },
+    can: {
+      technician: "Speak a repair request, check stock, confirm the read-back.",
+      manager: "Approve or reject repairs from your technicians.",
+      ops: "Invite people, post and assign jobs, watch the system.",
+    },
+    cannot: {
+      technician: "Approve a repair, see approvals or Operations.",
+      manager: "Act as a technician, post jobs or open Operations.",
+      ops: "Approve repairs, see a manager's decisions, act as a technician.",
+    },
+  },
   // Manager
   mgrTitle: (n: number) => `Needs your OK (${n})`,
   mgrNone: "Nothing is waiting for you.",
@@ -863,6 +934,53 @@ const hiEn: Copy = {
   googleButton: "Google se sign in karein",
   googleUnavailable: "Is server par Google sign-in set nahi hai. Neeche se demo vyakti chuniye.",
   restoring: "FieldSure khul raha hai…",
+  scriptTitle: "Screen kis lipi mein dikhe",
+  chooseScript: "Screen kis lipi mein dikhe",
+  scriptNative: "Hindi lipi (हिन्दी)",
+  scriptRoman: "Roman letters (Hinglish)",
+  scriptNote: "Isse sirf is phone par screen ka likha badalta hai.",
+  profilePage: {
+    back: "Wapas",
+    myDetails: "Meri jaankari",
+    email: "Email",
+    phone: "Phone",
+    employeeCode: "Employee code",
+    territory: "Area",
+    manager: "Manager",
+    van: "Van",
+    depot: "Depot",
+    limitPerVisit: "Ek visit ki limit",
+    region: "Region",
+    approvalLimit: "Manzoori ki limit",
+    team: "Team",
+    noLimit: "Limit set nahi",
+    noTeam: "Abhi koi technician aapse jura nahi",
+    lastSignIn: "Aakhri sign-in",
+    notSet: "Set nahi",
+    partial: "Kuch jaankari nahi aayi. Jo dikh raha hai woh sign-in se hai.",
+    tryAgain: "Phir koshish karo",
+    languageCard: "Bhasha",
+    phoneField: "Phone",
+    ownedByOps: "Baaki sab Ops team set karti hai.",
+    save: "Save karo",
+    saving: "Save ho raha hai…",
+    saved: "Save ho gaya.",
+    saveFailed: "Save nahi hua. Phir koshish karo.",
+    canTitle: "Kar sakte hain",
+    cannotTitle: "Nahi kar sakte",
+    status: { active: "Chalu", invited: "Bulaya gaya", disabled: "Band" },
+    roles: { technician: "Technician", manager: "Manager", ops: "Ops" },
+    can: {
+      technician: "Repair bolna, stock dekhna, read-back confirm karna.",
+      manager: "Apne technicians ki repair approve ya reject karna.",
+      ops: "Log bulana, job post aur assign karna, system dekhna.",
+    },
+    cannot: {
+      technician: "Repair approve karna, approvals ya Operations dekhna.",
+      manager: "Technician ban ke kaam karna, job post karna ya Operations kholna.",
+      ops: "Repair approve karna, manager ke faisle dekhna, technician ban ke kaam karna.",
+    },
+  },
   mgrTitle: (n) => `Manzoori chahiye (${n})`,
   mgrNone: "Abhi kuch baaki nahi hai.",
   mgrAgentDid: "Agent ne kya kiya",
@@ -1291,6 +1409,53 @@ const teEn: Copy = {
   googleUnavailable:
     "Ee server lo Google sign-in set cheyyaledu. Krinda demo vyakthini enchukondi.",
   restoring: "FieldSure teruchukuntondi…",
+  scriptTitle: "Screen ye lipi lo kanipinchaali",
+  chooseScript: "Screen ye lipi lo kanipinchaali",
+  scriptNative: "Telugu lipi (తెలుగు)",
+  scriptRoman: "Roman letters",
+  scriptNote: "Idi ee phone lo screen ela kanipisthundo matrame maarustundi.",
+  profilePage: {
+    back: "Venaka",
+    myDetails: "Naa vivaralu",
+    email: "Email",
+    phone: "Phone",
+    employeeCode: "Employee code",
+    territory: "Area",
+    manager: "Manager",
+    van: "Van",
+    depot: "Depot",
+    limitPerVisit: "Oka visit limit",
+    region: "Region",
+    approvalLimit: "Anumathi limit",
+    team: "Team",
+    noLimit: "Limit ledu",
+    noTeam: "Ippudu mee ku technicians evaru ledu",
+    lastSignIn: "Chivari sign-in",
+    notSet: "Set cheyyaledu",
+    partial: "Konni vivaralu raaledu. Chupisthunnadi sign-in nundi.",
+    tryAgain: "Malli try cheyyandi",
+    languageCard: "Bhasha",
+    phoneField: "Phone",
+    ownedByOps: "Migatha anni Ops team set chesthundi.",
+    save: "Save cheyyandi",
+    saving: "Save avutondi…",
+    saved: "Save ayyindi.",
+    saveFailed: "Save kaaledu. Malli try cheyyandi.",
+    canTitle: "Cheyyagalaru",
+    cannotTitle: "Cheyyaledu",
+    status: { active: "Active", invited: "Aahwaninchaaru", disabled: "Aapesaru" },
+    roles: { technician: "Technician", manager: "Manager", ops: "Ops" },
+    can: {
+      technician: "Repair cheppadam, stock chudadam, read-back confirm cheyyadam.",
+      manager: "Mee technicians repairs approve leda reject cheyyadam.",
+      ops: "Vyakthulanu aahwaninchadam, jobs post, assign cheyyadam, system chudadam.",
+    },
+    cannot: {
+      technician: "Repair approve cheyyadam, approvals leda Operations chudadam.",
+      manager: "Technician laaga pani cheyyadam, jobs post cheyyadam, Operations teravadam.",
+      ops: "Repairs approve cheyyadam, manager nirnayalu chudadam, technician laaga pani cheyyadam.",
+    },
+  },
   mgrTitle: (n) => `Meeru ok cheppali (${n})`,
   mgrNone: "Meeru chese pani emi ledu.",
   mgrAgentDid: "Agent em chesindi",
@@ -1314,9 +1479,18 @@ const teEn: Copy = {
 
 const CATALOGUE: Record<Lang, Copy> = { en, "hi-en": hiEn, "te-en": teEn };
 
-export function copyFor(lang: Lang): Copy {
-  return CATALOGUE[lang];
+// Native script laid over the Roman words. A key with no native wording yet (the manager and
+// dashboard words) keeps its Roman form.
+const NATIVE: Record<Lang, Copy> = {
+  en,
+  "hi-en": overlay<Copy>(hiEn, hiNative),
+  "te-en": overlay<Copy>(teEn, teNative),
+};
+
+export function copyFor(lang: Lang, script: Script = "roman"): Copy {
+  return (script === "native" ? NATIVE : CATALOGUE)[lang];
 }
 
 // For the native review list and for the test that every language has every key.
 export const ALL_COPY = CATALOGUE;
+export const ALL_NATIVE_COPY = NATIVE;

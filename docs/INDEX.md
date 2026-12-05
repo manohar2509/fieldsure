@@ -24,7 +24,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Manager screens | `docs/ux/manager-redesign.md` (decisions and what was built), `docs/ux/consistency.md` | the mockup unless asked |
 | Ops portal | `docs/ux/ops-redesign.md` (plan), `docs/ux/consistency.md` | |
 | Dashboards | `docs/ux/dashboards-research.md` widget table, runbook dashboard section | |
-| Language and settings | `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
+| Language and settings | `docs/ux/language-plan.md` (native script plan), `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
 | Transaction flow, resume, confirm limit, where-am-i | `docs/transaction-flow.md` | |
 | Technician journey, greeting, resume, preferences, microphone and cross-screen state | `docs/technician-flow.md` sections 1 to 6, then section 7 for audit evidence | |
 | Deployed technician voice and business workflow acceptance | `docs/technician-flow-acceptance.md` and its linked execution record | |

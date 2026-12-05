@@ -262,8 +262,8 @@ describe("Manager approvals", () => {
   it("matches the badge on the tab to the list", async () => {
     show(fakes());
     await request();
-    expect(pendingCount.get()).toBe(1);
-    expect(document.title).toBe("(1) Needs your OK");
+    await waitFor(() => expect(pendingCount.get()).toBe(1));
+    await waitFor(() => expect(document.title).toBe("(1) Needs your OK"));
   });
 });
 

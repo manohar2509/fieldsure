@@ -1,5 +1,14 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { copyFor } from "../core/copy";
+import {
+  copyFor,
+  LANGUAGES,
+  LANGUAGE_LABELS,
+  LANGUAGE_TAGS,
+  langAttr,
+  type Lang,
+} from "../core/copy";
+import { DEFAULT_SCRIPT } from "../core/copy";
+import { setPrefs, usePrefs } from "../core/prefs";
 import { BrandMark } from "./ui/BrandMark";
 import { FirstPageExample } from "./FirstPageExample";
 import { loginDemo, loginWithGoogle, type AuthConfig, type AuthSession } from "../core/auth";
@@ -28,7 +37,9 @@ const DEMO_USERS: { id: string; label: string; role: "technician" | "manager" | 
   { id: "O-01", label: "Ops Desk", role: "ops" },
 ];
 
-const copy = copyFor("en");
+// The hero and the example card are English. The sign-in section follows the language chosen on
+// this phone, so a person who does not read English can still sign in.
+const english = copyFor("en");
 
 const HEADLINE = ["Say the repair.", "We check it.", "You confirm it."];
 
@@ -54,6 +65,8 @@ export function LoginView({
 }) {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const prefs = usePrefs();
+  const copy = copyFor(prefs.loginLang, DEFAULT_SCRIPT);
   const [error, setError] = useState<string | null>(null);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const mounted = useRef(false);
@@ -174,7 +187,7 @@ export function LoginView({
       </div>
       <div className="lp-grid">
         <div className="lp-copy">
-          <p className="lp-eyebrow lp-in">{copy.ui.firstEyebrow}</p>
+          <p className="lp-eyebrow lp-in">{english.ui.firstEyebrow}</p>
           <h1 className="lp-headline" aria-label={HEADLINE.join(" ")}>
             {SENTENCES.map((words, group) => (
               <span
@@ -196,10 +209,27 @@ export function LoginView({
               </span>
             ))}
           </h1>
-          <p className="lp-sub lp-in">{copy.ui.firstSub}</p>
+          <p className="lp-sub lp-in">{english.ui.firstSub}</p>
         </div>
-        <FirstPageExample copy={copy} loop={!reducedMotion} />
-        <section className="lp-signin lp-in" aria-labelledby="signin-title">
+        <FirstPageExample copy={english} loop={!reducedMotion} />
+        <section
+          className="lp-signin lp-in"
+          aria-labelledby="signin-title"
+          lang={langAttr(prefs.loginLang, DEFAULT_SCRIPT)}
+        >
+          <div className="login-langs" role="group" aria-label="Language · भाषा · భాష">
+            {LANGUAGES.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={prefs.loginLang === id}
+                lang={LANGUAGE_TAGS[id]}
+                onClick={() => setPrefs({ loginLang: id as Lang })}
+              >
+                {LANGUAGE_LABELS[id]}
+              </button>
+            ))}
+          </div>
           <div className="stack">
             <h2 id="signin-title">{copy.signIn}</h2>
             <p className="muted">{copy.signInHelp}</p>

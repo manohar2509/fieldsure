@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { LANGUAGES, LANGUAGE_TAGS, type Copy, type Lang } from "../../core/copy";
+import {
+  hasScriptChoice,
+  LANGUAGES,
+  LANGUAGE_TAGS,
+  langAttr,
+  type Copy,
+  type Lang,
+} from "../../core/copy";
 import { setPrefs, type Prefs } from "../../core/prefs";
 import { Sheet } from "../ui/Sheet";
 
@@ -90,6 +97,25 @@ export function MenuSheet({
           {saving && <p role="status">{copy.savingLanguage}</p>}
           {outcome === "saved" && <p role="status">{copy.savedLanguage}</p>}
           {outcome === "failed" && <p role="alert">{copy.languageFailed}</p>}
+        </fieldset>
+      )}
+      {hasScriptChoice(language) && (
+        <fieldset>
+          <legend>{copy.scriptTitle}</legend>
+          <div className="choice-row">
+            {(["native", "roman"] as const).map((script) => (
+              <button
+                key={script}
+                type="button"
+                aria-pressed={prefs.script === script}
+                lang={langAttr(language, script)}
+                onClick={() => setPrefs({ script })}
+              >
+                {script === "native" ? copy.scriptNative : copy.scriptRoman}
+              </button>
+            ))}
+          </div>
+          <p className="muted">{copy.scriptNote}</p>
         </fieldset>
       )}
       <fieldset>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { asLang, copyFor, LANG_ATTR } from "./core/copy";
+import { asLang, copyFor, langAttr, type Copy } from "./core/copy";
+import { CopyProvider, scriptFor } from "./copy";
 import { usePrefs } from "./core/prefs";
 import { useSessionRefresh } from "./core/useSessionRefresh";
 import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
@@ -28,12 +29,6 @@ const ROLE_NAV: Record<UserAccount["role"], { to: string; label: string }> = {
   ops: { to: "/ops", label: "Operations" },
 };
 
-const ROLE_BADGE: Record<UserAccount["role"], string> = {
-  technician: "Technician",
-  manager: "Manager",
-  ops: "Ops",
-};
-
 export function App() {
   const [searchParams] = useSearchParams();
   const [config, setConfig] = useState<AuthConfig>({
@@ -45,7 +40,7 @@ export function App() {
   const [bootError, setBootError] = useState(false);
   const [bootAttempt, setBootAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState<"pending" | "failed" | null>(null);
-  const [exitLanguage, setExitLanguage] = useState("en");
+  const [exitCopy, setExitCopy] = useState<Copy>(() => copyFor("en"));
   const refreshRetrying = useSessionRefresh(session, setSession);
 
   useEffect(() => {
@@ -73,12 +68,19 @@ export function App() {
   }, [prefs.brightSun]);
 
   const signedInLanguage = session?.user.language;
+  const signedInRole = session?.user.role;
   useEffect(() => {
-    document.documentElement.lang = LANG_ATTR[asLang(signedInLanguage)];
-  }, [signedInLanguage]);
+    document.documentElement.lang = langAttr(
+      asLang(signedInLanguage),
+      scriptFor(signedInRole, prefs.script),
+    );
+  }, [signedInLanguage, signedInRole, prefs.script]);
 
   async function handleSignOut() {
-    if (session) setExitLanguage(session.user.language);
+    if (session)
+      setExitCopy(
+        copyFor(asLang(session.user.language), scriptFor(session.user.role, prefs.script)),
+      );
     setSigningOut("pending");
     setSession(null);
     try {
@@ -99,10 +101,10 @@ export function App() {
   const home = user ? roleHomePath(user.role) : "/login";
 
   function shellFor(person: UserAccount) {
-    const copy = copyFor(asLang(person.language));
+    const copy = copyFor(asLang(person.language), scriptFor(person.role, prefs.script));
     return {
       copy,
-      user: { name: person.name, roleLabel: ROLE_BADGE[person.role] },
+      user: { name: person.name, roleLabel: copy.profilePage.roles[person.role] },
       nav:
         person.role === "manager"
           ? [
@@ -124,21 +126,17 @@ export function App() {
     >
       {refreshRetrying && (
         <p className="banner" role="status">
-          {copyFor(asLang(user?.language)).sessionRetrying}
+          {copyFor(asLang(user?.language), scriptFor(user?.role, prefs.script)).sessionRetrying}
         </p>
       )}
       {signingOut ? (
         <main>
           <p role={signingOut === "failed" ? "alert" : "status"}>
-            {
-              copyFor(asLang(exitLanguage))[
-                signingOut === "failed" ? "signOutFailed" : "signingOut"
-              ]
-            }
+            {exitCopy[signingOut === "failed" ? "signOutFailed" : "signingOut"]}
           </p>
           {signingOut === "failed" && (
             <button type="button" onClick={() => void handleSignOut()}>
-              {copyFor(asLang(exitLanguage)).tryAgain}
+              {exitCopy.tryAgain}
             </button>
           )}
         </main>
@@ -221,7 +219,9 @@ export function App() {
             path="/profile"
             element={
               <AppShell {...shellFor(user)} frame={user.role === "technician" ? "phone" : "wide"}>
-                <Profile user={user} onUserUpdated={handleUserUpdated} />
+                <CopyProvider language={user.language} role={user.role}>
+                  <Profile user={user} onUserUpdated={handleUserUpdated} />
+                </CopyProvider>
               </AppShell>
             }
           />

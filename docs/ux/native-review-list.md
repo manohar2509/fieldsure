@@ -1,5 +1,7 @@
 # Native review list
 
+**Update 5 Dec 2026:** the technician screens now also exist in Devanagari and Telugu script, in `apps/web/src/core/copyNative.ts`. Those strings are drafts and need a native reader too, in the same way as the Roman words below. Read the script versions on a phone, with the real device fonts.
+
 Every technician-facing string that is not plain English, for a Hindi speaker and a Telugu speaker to check. The words are romanised (Latin script) on purpose, the way technicians type and read on a phone. Mark each row ok or write the better wording. Placeholders like {a} are filled in by the app. The strings live in `apps/web/src/core/copy.ts`, and a test checks that all three languages have the same keys.
 
 Things to check beyond wording:

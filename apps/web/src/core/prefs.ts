@@ -2,6 +2,7 @@
 // every access is guarded, because storage can be missing or blocked.
 
 import { useSyncExternalStore } from "react";
+import { DEFAULT_SCRIPT, asLang, type Lang, type Script } from "./copy";
 
 export interface Prefs {
   micMode: "listening" | "ptt";
@@ -9,6 +10,10 @@ export interface Prefs {
   vibration: boolean;
   noisyPlace: boolean;
   brightSun: boolean;
+  // How Hindi and Telugu screens are written. Only this phone; the spoken language is on the server.
+  script: Script;
+  // The language of the sign-in page on this phone, before anyone is signed in.
+  loginLang: Lang;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -17,6 +22,8 @@ export const DEFAULT_PREFS: Prefs = {
   vibration: true,
   noisyPlace: false,
   brightSun: false,
+  script: DEFAULT_SCRIPT,
+  loginLang: "en",
 };
 
 const KEY = "fieldsure.prefs";
@@ -34,6 +41,8 @@ function read(): Prefs {
         vibration: parsed.vibration ?? DEFAULT_PREFS.vibration,
         noisyPlace: parsed.noisyPlace ?? DEFAULT_PREFS.noisyPlace,
         brightSun: parsed.brightSun ?? DEFAULT_PREFS.brightSun,
+        script: parsed.script === "roman" ? "roman" : DEFAULT_SCRIPT,
+        loginLang: asLang(parsed.loginLang),
       };
     }
   } catch {
