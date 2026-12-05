@@ -47,7 +47,7 @@ class TeamMember(Model):
     voice_open: bool
     open_jobs: int
     waiting_count: int
-    waiting_paise: Paise
+    waiting_paise: Paise | None  # null for Ops: the money of one request is the manager's
     last_activity_at: str | None
 
 

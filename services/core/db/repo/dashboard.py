@@ -187,7 +187,8 @@ def technicians(conn: Connection, manager_id: str | None) -> list[dict[str, Any]
             "territory": p.territory, "manager_id": p.manager_id,
             "state": ("waiting_on_manager" if mine else "on_call" if p.id in on_call else "idle"),
             "voice_open": p.id in on_call, "open_jobs": int(jobs.get(p.id, 0)),
-            "waiting_count": len(mine), "waiting_paise": sum(mine),
+            "waiting_count": len(mine),
+            "waiting_paise": sum(mine) if manager_id is not None else None,
             "last_activity_at": _iso(last.get(p.id)),
         })
     rows.sort(key=lambda r: (r["last_activity_at"] is None, _neg(r["last_activity_at"]), r["id"]))
