@@ -335,3 +335,18 @@ Notes on the finished work are in `docs/ux/foundation/README.md` and `components
 5. Task 8 as the first Ops step, because an empty feed is the second biggest gap. Raise the change request early so the owner can decide while the UI work runs.
 
 Verification for any task: `make web-lint`, `make web-test`, `make web-build`, then check 375x812 and 1280x800 for sideways scroll (`document.documentElement.scrollWidth` equals the window width), target sizes from section 3, and reduced motion turned on in the browser.
+
+### Status of the technician screens (branch `claude/tech-screens-ba920d`)
+
+| Item | State |
+|---|---|
+| 3 `LiveState` placed | Done: `LiveBand` under the header, driven by the voice reducer, the measured mic level, the draft phase. "Checking" is not wired (no signal). |
+| 10 Read-back card hierarchy | Done: `ReadbackCardShell` with a labelled ring, never fades, arming logic untouched. |
+| 11 Receipt timeline | Done as three rows (saved, stock reserved, office). |
+| 12, 14 | Done: waiting card never fades, "Other job" replaces START while waiting with the mic off. |
+| Draft change marks (UI-6) | Done: changed, new and removed lines carry a word, a static highlight and one polite announcement. |
+| Recovery states (UI-7) | Done: one card for mic blocked, no mic, lost, no network, server; paused and ended with a resume. en, hi-en, te-en, tested. |
+| Honest settings (UI-3) | Done: Noisy place hidden, vibration only where it works, two notes. |
+| Not done | Job brief (UI-4), noisy mode (UI-9), room check (UI-10), moment cards (UI-11), action timeline on the phone, repeat flag on the job card. |
+
+Differences from the mockups and screenshots: `docs/ux/tech-screens/README.md`.

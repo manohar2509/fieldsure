@@ -301,3 +301,7 @@ Things to check beyond wording:
 ## UI foundation strings (5 Dec 2026), `ui` group in `core/copy.ts`
 
 All hi-en and te-en lines below are drafts and need a native speaker: live state words (`liveConnecting` to `liveFailed`), risk words (`riskClear`, `riskReview`, `riskStop`, `riskWhy`), `limitUsed`, `limitOver`, `toastDismiss`, `skeletonFailed`, `retry`, and the first page lines `exampleLabel`, `firstEyebrow`, `firstSub`, `replay`, `exampleHeard`, `exampleSayRepair`, `exampleChecks`. The first page is shown in English today because nobody is signed in yet.
+
+## Technician screens strings (5 Dec 2026), `home` and `job` groups in `core/copy.ts`
+
+All hi-en and te-en lines are drafts and need a native speaker. `home`: needsNow, noJobsTitle, noJobsNext, loadFailed, repeat, claimTitle, claimHint, claim, claiming, claimFailed, priority, openJob. `job`: heardTitle, checkNumber, changedTag, addedTag, removedTag, lineChanged, lineAdded, lineRemoved, pausedTitle, pausedBody, endedTitle, resume, secLeft, stepSaved, stepStock, receiptTitle, otherJob, blockedTitle, blockedNext, workSafe, failTitle (six lines), reconnectBody, stepOf, deviceNote, languageNote, vibrationAndroid.

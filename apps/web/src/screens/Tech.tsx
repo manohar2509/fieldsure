@@ -3,6 +3,7 @@ import { FirstRun } from "../components/FirstRun";
 import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
+import { ActionBar } from "../components/tech/ActionBar";
 import { Basket } from "../components/tech/Basket";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -436,8 +437,21 @@ function JobScreen({
 
       {!draftLoading && stage === "waiting" && model && (
         <>
-          <WaitingView draft={model} copy={copy} seconds={waitingSeconds} onOtherJob={onBack} />
-          <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+          <WaitingView
+            draft={model}
+            copy={copy}
+            seconds={waitingSeconds}
+            onOtherJob={voice.active ? onBack : undefined}
+          />
+          {voice.active ? (
+            <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+          ) : (
+            <ActionBar>
+              <button type="button" className="primary" onClick={onBack}>
+                {copy.job.otherJob}
+              </button>
+            </ActionBar>
+          )}
         </>
       )}
 

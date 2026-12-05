@@ -221,7 +221,7 @@ button.job-card:hover:not(:disabled) {
 
 .basket-qty {
   flex: none;
-  min-width: 4rem;
+  min-width: 5.5rem;
   font-size: var(--fs-xl);
   font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
@@ -878,4 +878,21 @@ button.job-card:hover:not(:disabled) {
 .notice-info {
   background: var(--info-bg);
   color: var(--info-text);
+}
+
+.readback-lines li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  column-gap: var(--s-2);
+  align-items: baseline;
+}
+
+.readback-lines .readback-qty {
+  grid-row: span 2;
+  margin: 0;
+}
+
+.readback-lines .readback-source {
+  grid-column: 2;
+  font-size: var(--fs-sm);
 }
