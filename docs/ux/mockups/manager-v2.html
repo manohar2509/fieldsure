@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure manager screens, proposal v2</title>
+<style>
+  :root {
+    --bg:#f7f5f0; --card:#fff; --text:#15151a; --muted:#55535c; --line:#8a8794; --soft:#dcd9d0; --s2:#efede6;
+    --accent:#3b36c9; --tint:#ecebfb; --on-accent:#fff; --ink:#15151a; --ink2:#23232b; --on-ink:#f4f3f8; --on-ink-m:#b7b5c4;
+    --ok-bg:#e3f3e8; --ok:#0f6b34; --warn-bg:#fff1cc; --warn:#5c3b00; --warn-line:#e0b84a; --stop:#b42318; --stop-bg:#fdeceb; --stop-text:#8a1a12;
+    --font:"Inter Variable",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 64px;background:#e5e2d9;color:var(--text);font:15px/1.45 var(--font)}
+  h1{font-size:24px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em} h2.sec{font-size:20px;margin:40px 0 4px}
+  .note{margin:0 0 16px;color:var(--muted);max-width:80ch}
+  .grid{display:flex;flex-wrap:wrap;gap:28px 24px;align-items:flex-start}
+  figure{margin:0;display:grid;gap:8px;width:390px;max-width:100%} figure.wide{width:1100px}
+  figcaption{font-size:13px;font-weight:600;color:var(--muted)} figcaption b{color:var(--text)}
+  .phone{height:780px;background:var(--bg);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px #c9c5b9,0 18px 40px rgb(21 21 26/.12);position:relative}
+  .desk{height:640px;background:var(--bg);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px #c9c5b9,0 18px 40px rgb(21 21 26/.12)}
+  p{margin:0} .muted{color:var(--muted)}
+  /* header: same ink as technician */
+  .head{flex:none;display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;background:var(--ink);color:var(--on-ink)}
+  .head .brand{display:flex;align-items:center;gap:8px;font-weight:600}
+  .mk{width:26px;height:26px;border-radius:7px;background:var(--on-ink)}
+  .tabs{display:flex;gap:2px;margin-left:12px}
+  .tabs a{padding:8px 14px;border-radius:8px;color:var(--on-ink-m);font-weight:500;font-size:14px;display:flex;gap:8px;align-items:center}
+  .tabs a.on{background:var(--ink2);color:var(--on-ink)}
+  .cnt{background:#e0b84a;color:#15151a;border-radius:99px;font-size:12px;font-weight:700;padding:0 7px;min-width:20px;text-align:center}
+  .sp{flex:1} .av{width:32px;height:32px;border-radius:50%;background:var(--ink2);border:1px solid #3a3a46;display:grid;place-items:center;font-size:13px;font-weight:600}
+  .back{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;font-size:22px}
+  .ht strong{display:block;font-size:16px} .ht span{font-size:12.5px;color:var(--on-ink-m)}
+  /* bottom tab bar (phone) */
+  .bar{flex:none;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--soft);padding:6px 6px max(10px,env(safe-area-inset-bottom))}
+  .bar a{display:grid;justify-items:center;gap:2px;padding:6px 0;font-size:12px;font-weight:600;color:var(--muted);border-radius:10px;position:relative}
+  .bar a.on{color:var(--accent);background:var(--tint)} .bar i{font-style:normal;font-size:18px;line-height:1}
+  .bar .cnt{position:absolute;top:2px;right:26%}
+  .body{flex:1;min-height:0;overflow:hidden;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+  h2{font-size:20px;font-weight:600;margin:0;letter-spacing:-.01em} .eyebrow{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--muted)}
+  /* summary strip */
+  .strip{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--card);border:1px solid var(--soft);border-radius:14px;font-size:14px}
+  .strip b{font-size:20px;font-variant-numeric:tabular-nums} .strip .sep{width:1px;align-self:stretch;background:var(--soft)}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600;background:var(--tint);color:#2d2aa0;white-space:nowrap}
+  .chip.warn{background:var(--warn-bg);color:var(--warn)} .chip.stop{background:var(--stop-bg);color:var(--stop-text)} .chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.off{background:var(--s2);color:var(--muted)}
+  /* queue row */
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:12px 14px;background:var(--card);border:1px solid var(--soft);border-radius:14px}
+  .row.sel{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+  .row.old{box-shadow:inset 4px 0 0 var(--warn-line)}
+  .row strong{font-size:16px;font-weight:600} .row .amt{font-size:17px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+  .row .sub{font-size:13.5px;color:var(--muted)} .row .why{grid-column:1/-1;font-size:14px;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  .row .age{justify-self:end;font-size:13px;font-weight:600}
+  /* limit meter */
+  .meter{display:grid;gap:6px}
+  .track{position:relative;height:10px;border-radius:6px;background:var(--s2);overflow:visible}
+  .fill{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--accent)}
+  .over{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,#b42318 0 4px,#e8a39d 4px 8px);border-radius:0 6px 6px 0}
+  .mark{position:absolute;top:-4px;width:2px;height:18px;background:var(--text)}
+  .ml{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+  /* detail */
+  .card{background:var(--card);border:1px solid var(--soft);border-radius:14px;overflow:hidden}
+  .card>h3{margin:0;padding:12px 14px 0;font-size:12px;letter-spacing:.03em;color:var(--muted);font-weight:600;text-transform:uppercase}
+  .big{padding:14px;display:grid;gap:4px} .big .n{font-size:28px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .big .s{color:var(--stop-text);font-weight:500}
+  .why li,.lines li{list-style:none} ul{margin:0;padding:0}
+  .r{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;padding:12px 14px;border-top:1px solid var(--soft);align-items:start}
+  .card>h3+.r{border-top:0}
+  .m{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700}
+  .m.ok{background:var(--ok-bg);color:var(--ok)} .m.warn{background:var(--warn-bg);color:var(--warn)} .m.stop{background:var(--stop-bg);color:var(--stop)}
+  .r strong{display:block;font-size:15.5px;font-weight:600} .r small{display:block;color:var(--muted);font-size:13px}
+  .r .q{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums} .r .q small{font-weight:400}
+  details.fold{border-top:1px solid var(--soft);padding:10px 14px;font-size:14px} details.fold summary{font-weight:600;color:var(--accent)}
+  .safe{font-size:13px;color:var(--muted);text-align:center;padding:2px 8px}
+  /* action bar */
+  .act{flex:none;display:grid;gap:10px;padding:12px 16px max(14px,env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--soft)}
+  .primary{min-height:60px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:600 17px var(--font);width:100%}
+  .ghost{min-height:48px;border-radius:12px;border:1px solid var(--stop);background:#fff;color:var(--stop);font:600 15px var(--font);width:100%}
+  .gap{height:6px}
+  /* sheet */
+  .scrim{position:absolute;inset:0;background:rgb(21 21 26/.45)} .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:16px;display:grid;gap:10px}
+  .sheet h3{margin:0;font-size:18px} .rs{display:flex;flex-wrap:wrap;gap:8px} .rs span{border:1px solid var(--line);border-radius:99px;padding:10px 14px;font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center}
+  .rs span.on{background:var(--tint);border-color:var(--accent);color:#2d2aa0}
+  .ta{border:1px solid var(--line);border-radius:10px;min-height:56px;padding:10px;color:var(--muted)}
+  .banner{border-radius:14px;padding:12px 14px;display:grid;gap:4px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn)}
+  .banner.ok{border-color:#b9dfc6;background:var(--ok-bg);color:var(--ok)} .banner h4{margin:0;font-size:15px}
+  .center{display:grid;place-items:center;gap:10px;text-align:center;padding:40px 20px;flex:1}
+  .bigtick{width:64px;height:64px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;font-size:30px}
+  /* team + history */
+  .tech{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:var(--card);border:1px solid var(--soft);border-radius:14px}
+  .tav{width:40px;height:40px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-weight:600}
+  .fig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .fig div{background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:10px 12px} .fig b{font-size:20px;display:block;font-variant-numeric:tabular-nums} .fig span{font-size:12.5px;color:var(--muted)}
+  .seg{display:flex;gap:6px} .seg span{padding:8px 14px;border-radius:99px;border:1px solid var(--soft);background:#fff;font-weight:600;font-size:14px} .seg span.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .hr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 14px;background:var(--card);border:1px solid var(--soft);border-radius:14px}
+  .hr strong{font-weight:600} .hr small{color:var(--muted);font-size:13px;grid-column:1/-1}
+  /* desktop */
+  .ms{display:grid;grid-template-columns:400px 1fr;flex:1;min-height:0}
+  .ms>.l{overflow:hidden;padding:14px;display:flex;flex-direction:column;gap:10px;border-right:1px solid var(--soft);background:var(--bg)}
+  .ms>.r2{overflow:hidden;padding:18px 22px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-content:start}
+  .ms .r2 .full{grid-column:1/-1} .actrow{display:grid;grid-template-columns:1fr 200px;gap:20px;align-items:center}
+  .tbl{width:100%;border-collapse:collapse;font-size:14px} .tbl th{font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--soft)} .tbl td{padding:10px;border-bottom:1px solid var(--soft)}
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;max-width:1100px;margin:10px 0}
+  .legend>div{background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:12px;display:grid;gap:6px;font-size:13.5px}
+  table.map{border-collapse:collapse;background:#fff;border:1px solid var(--soft);border-radius:12px;overflow:hidden;max-width:1100px;font-size:14px;width:100%}
+  table.map th,table.map td{padding:10px 12px;border-bottom:1px solid var(--soft);text-align:left;vertical-align:top} table.map th{background:var(--s2);font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>Manager screens, proposal v2</h1>
+<p class="note">Review only, nothing is built. The manager has one job: decide fast and correctly. Today everything sits on one page (four figure tiles, the queue, the team, repeat repairs, a decided table) and each request is shown three times. This proposal gives each job its own place: <b>Approvals</b> (decide), <b>Team</b> (who is waiting), <b>History</b> (what was decided, figures, repeat repairs). Same ink header as the technician screens. Every figure and sentence is already produced by the server; the screen computes no money and no approval.</p>
+
+<h2 class="sec">A. Phone (390 px)</h2>
+<div class="grid">
+
+<figure><div class="phone">
+ <div class="head"><span class="brand"><span class="mk"></span>FieldSure</span><span class="sp"></span><span class="av">P</span></div>
+ <div class="body">
+  <div><h2>Needs your OK</h2><p class="muted">Hyderabad · 3 technicians</p></div>
+  <div class="strip"><b>4</b><span>waiting</span><span class="sep"></span><span>oldest <b style="font-size:16px">14 min</b></span></div>
+  <div class="row old"><strong>Orion Data Centre</strong><span class="amt">₹12,000</span><span class="sub">Asha · DC-02</span><span class="age" style="color:var(--warn)">14 min</span><div class="why"><span class="chip warn">Over Asha’s limit</span><span class="chip warn">3 more</span></div></div>
+  <div class="row"><strong>Lakeview Mall</strong><span class="amt">₹2,800</span><span class="sub">Suresh · LM-01</span><span class="age">6 min</span><div class="why"><span class="chip warn">Replaced twice in 90 days</span></div></div>
+  <div class="row"><strong>Lakeview Mall</strong><span class="amt">₹3,000</span><span class="sub">Asha · LM-02</span><span class="age">1 min</span><div class="why"><span class="chip warn">At Asha’s limit</span></div></div>
+  <div class="row"><strong>Sunrise Hospital</strong><span class="amt">₹6,400</span><span class="sub">Ravi · VRF-02</span><span class="age">now</span><div class="why"><span class="chip warn">Replaced 19 days ago</span><span class="chip warn">Over Ravi’s limit</span></div></div>
+ </div>
+ <div class="bar"><a class="on"><i>✓</i>Approvals<span class="cnt">4</span></a><a><i>☷</i>Team</a><a><i>↺</i>History</a></div>
+</div><figcaption><b>1. Approvals queue.</b> One summary line, then the requests. Oldest first, the oldest carries an amber edge. Each row answers: where, who, how much, why you. No limit meters and no buttons here; tapping the row opens the decision.</figcaption></figure>
+
+<figure><div class="phone">
+ <div class="head"><span class="back">‹</span><div class="ht"><strong>Sunrise Hospital</strong><span>Ravi · VRF-02 · Job 4412 · now</span></div><span class="sp"></span><span class="av">P</span></div>
+ <div class="body" style="gap:10px">
+  <div class="card"><div class="big"><span class="eyebrow">CUSTOMER PAYS</span><span class="n">₹6,400</span><span class="s">₹3,400 over Ravi’s limit of ₹3,000</span></div>
+   <div style="padding:0 14px 14px" class="meter"><div class="track"><div class="fill" style="width:30%"></div><div class="over" style="left:30%;width:34%"></div><div class="mark" style="left:30%"></div><div class="mark" style="left:80%"></div></div><div class="ml"><span>Ravi ₹3,000</span><span>Client ₹8,000</span></div></div></div>
+  <div class="card"><h3>Why it needs you</h3>
+   <div class="r"><span class="m warn">!</span><div><strong>This part was replaced recently</strong><small>Pressure transducer, 19 days ago on job 4301</small></div><span></span></div>
+   <div class="r"><span class="m warn">!</span><div><strong>More than Ravi’s limit</strong><small>₹6,400 against ₹3,000</small></div><span></span></div></div>
+  <div class="card"><h3>What is on the order</h3>
+   <div class="r"><span class="m ok">✓</span><div><strong>Pressure transducer</strong><small>Covered by contract · from depot</small></div><div class="q">1 pc<small>₹0</small></div></div>
+   <div class="r"><span class="m ok">✓</span><div><strong>R410A gas</strong><small>Customer pays · from van</small></div><div class="q">2 kg<small>₹6,400</small></div></div>
+   <details class="fold"><summary>What the agent did (2 steps)</summary><p class="muted" style="margin-top:6px">18:52 Order written, version 1<br>18:52 Ravi asked you to approve</p></details></div>
+  <p class="safe">You approve exactly this order. If it changes, the approval ends.</p>
+ </div>
+ <div class="act"><button class="primary">Approve ₹6,400</button><div class="gap"></div><button class="ghost">Reject</button></div>
+</div><figcaption><b>2. Decision.</b> Order of reading: how much and how far over, why, what, then the buttons. The two limits are one meter. Approve is the only filled button, 60 px, with the amount on it; Reject is outlined red with a clear gap. Part ids, rule codes, version and hash are gone from view and still sent with the decision. The agent log is folded.</figcaption></figure>
+
+<figure><div class="phone">
+ <div class="head"><span class="back">‹</span><div class="ht"><strong>Sunrise Hospital</strong><span>Ravi · VRF-02 · Job 4412</span></div><span class="sp"></span><span class="av">P</span></div>
+ <div class="body" style="opacity:.35"><div class="card"><div class="big"><span class="n">₹6,400</span></div></div></div>
+ <div class="scrim"></div>
+ <div class="sheet"><h3>Why are you rejecting?</h3><p class="muted">Ravi will see this on his screen.</p>
+  <div class="rs"><span class="on">Quantity too high</span><span>Use another part</span><span>Check the job first</span><span>Talk to the customer</span></div>
+  <div class="ta">Add a few words (optional)</div>
+  <button class="primary" style="background:var(--stop)">Reject this order</button><button class="ghost" style="border-color:var(--line);color:var(--text)">Back</button></div>
+</div><figcaption><b>3. Reject.</b> A sheet with four quick reasons and an optional line. The words go into the decision note, which the technician now sees (change request 28). Nothing is sent until the red button is pressed.</figcaption></figure>
+
+<figure><div class="phone">
+ <div class="head"><span class="back">‹</span><div class="ht"><strong>Sunrise Hospital</strong><span>Ravi · VRF-02 · Job 4412</span></div><span class="sp"></span><span class="av">P</span></div>
+ <div class="body">
+  <div class="banner"><h4>Ravi changed the order</h4><p>The version you opened no longer counts. You cannot approve it.</p></div>
+  <div class="card" style="opacity:.55"><div class="big"><span class="eyebrow">CUSTOMER PAYS</span><span class="n" style="text-decoration:line-through">₹6,400</span></div></div>
+  <div class="card"><h3>What changed</h3>
+   <div class="r"><span class="m warn" style="background:var(--tint);color:var(--accent)">↔</span><div><strong>R410A gas</strong><small>2 kg → 1 kg</small></div><div class="q">₹3,200</div></div></div>
+ </div>
+ <div class="act"><button class="primary">Open the new request</button></div>
+</div><figcaption><b>4. The order changed while open.</b> The old card is struck and cannot be approved. One button opens the new version. This replaces today’s card that keeps saying “Approved” after the order moved on.</figcaption></figure>
+
+<figure><div class="phone">
+ <div class="head"><span class="brand"><span class="mk"></span>FieldSure</span><span class="sp"></span><span class="av">P</span></div>
+ <div class="center"><span class="bigtick">✓</span><h2>Approved</h2><p class="muted">Ravi has been told. He can read the order back and confirm.</p><p class="muted">3 more waiting, oldest 14 min.</p></div>
+ <div class="act"><button class="primary">Next request</button></div>
+</div><figcaption><b>5. After a decision.</b> A short result at the thumb, with the next step. When the queue is empty it says “Nothing waiting” with the time of the last decision.</figcaption></figure>
+
+<figure><div class="phone">
+ <div class="head"><span class="brand"><span class="mk"></span>FieldSure</span><span class="sp"></span><span class="av">P</span></div>
+ <div class="body">
+  <div><h2>Team</h2><p class="muted">3 technicians</p></div>
+  <div class="tech"><span class="tav">A</span><div><strong>Asha</strong><div class="muted" style="font-size:13px">5 open jobs · EMP-31</div></div><span class="chip warn">2 waiting · ₹15,000</span></div>
+  <div class="tech"><span class="tav">S</span><div><strong>Suresh</strong><div class="muted" style="font-size:13px">4 open jobs · EMP-22</div></div><span class="chip warn">1 waiting · ₹2,800</span></div>
+  <div class="tech"><span class="tav">R</span><div><strong>Ravi</strong><div class="muted" style="font-size:13px">3 open jobs · EMP-17</div></div><span class="chip warn">1 waiting · ₹6,400</span></div>
+  <div class="tech"><span class="tav">K</span><div><strong>Kiran</strong><div class="muted" style="font-size:13px">2 open jobs · EMP-40</div></div><span class="chip off">Nothing waiting</span></div>
+  <p class="muted" style="font-size:13px">Tap a technician to see their waiting requests.</p>
+ </div>
+ <div class="bar"><a><i>✓</i>Approvals<span class="cnt">4</span></a><a class="on"><i>☷</i>Team</a><a><i>↺</i>History</a></div>
+</div><figcaption><b>6. Team.</b> Who has work waiting on you. The state column that said “Waiting on you” for everyone is replaced by a count and an amount, or “Nothing waiting”.</figcaption></figure>
+
+<figure><div class="phone">
+ <div class="head"><span class="brand"><span class="mk"></span>FieldSure</span><span class="sp"></span><span class="av">P</span></div>
+ <div class="body">
+  <div><h2>History</h2><p class="muted">Last 7 days</p></div>
+  <div class="fig"><div><b>3 min</b><span>median to decide</span></div><div><b>6</b><span>decisions</span></div><div><b>₹7,600</b><span>of ₹50,000 limit</span></div></div>
+  <div class="seg"><span class="on">All</span><span>Approved</span><span>Rejected</span></div>
+  <div class="hr"><strong>Job 4522 · Asha</strong><span><span class="chip ok">Approved</span></span><small>₹2,800 · waited 3 min · “OK, go ahead”</small></div>
+  <div class="hr"><strong>Job 4501 · Asha</strong><span><span class="chip stop">Rejected</span></span><small>₹2,800 · waited 5 min · “Need to see the job”</small></div>
+  <div class="hr"><strong>Job 4524 · Suresh</strong><span><span class="chip ok">Approved</span></span><small>₹0 · waited 4 min · “Fine. Keep the old part for me.”</small></div>
+  <p class="muted" style="font-size:13px">Repeat repairs to watch (1) and Customer said no (3) are two more lists under the filter.</p>
+ </div>
+ <div class="bar"><a><i>✓</i>Approvals<span class="cnt">4</span></a><a><i>☷</i>Team</a><a class="on"><i>↺</i>History</a></div>
+</div><figcaption><b>7. History.</b> The figures move here, three small ones instead of four tiles. Decisions are a filterable list with the note. Repeat repairs and customer cancellations live here too.</figcaption></figure>
+
+</div>
+
+<h2 class="sec">B. Desktop (1280 px): list and detail side by side</h2>
+<div class="grid"><figure class="wide"><div class="desk">
+ <div class="head"><span class="brand"><span class="mk"></span>FieldSure</span><div class="tabs"><a class="on">Approvals <span class="cnt">4</span></a><a>Team</a><a>History</a></div><span class="sp"></span><span class="chip ok" style="background:#1d3b2a;color:#9fe0b5">Live</span><span class="av">P</span></div>
+ <div class="ms">
+  <div class="l"><div class="strip"><b>4</b><span>waiting</span><span class="sep"></span><span>oldest <b style="font-size:16px">14 min</b></span></div>
+   <div class="row old"><strong>Orion Data Centre</strong><span class="amt">₹12,000</span><span class="sub">Asha · DC-02</span><span class="age" style="color:var(--warn)">14 min</span><div class="why"><span class="chip warn">Over Asha’s limit</span></div></div>
+   <div class="row"><strong>Lakeview Mall</strong><span class="amt">₹2,800</span><span class="sub">Suresh · LM-01</span><span class="age">6 min</span></div>
+   <div class="row"><strong>Lakeview Mall</strong><span class="amt">₹3,000</span><span class="sub">Asha · LM-02</span><span class="age">1 min</span></div>
+   <div class="row sel"><strong>Sunrise Hospital</strong><span class="amt">₹6,400</span><span class="sub">Ravi · VRF-02</span><span class="age">now</span></div></div>
+  <div class="r2">
+   <div class="full"><h2>Sunrise Hospital · VRF-02</h2><p class="muted">Ravi · Job 4412 · waiting now</p></div>
+   <div class="card"><div class="big"><span class="eyebrow">CUSTOMER PAYS</span><span class="n">₹6,400</span><span class="s">₹3,400 over Ravi’s limit of ₹3,000</span></div>
+     <div style="padding:0 14px 14px" class="meter"><div class="track"><div class="fill" style="width:30%"></div><div class="over" style="left:30%;width:34%"></div><div class="mark" style="left:30%"></div><div class="mark" style="left:80%"></div></div><div class="ml"><span>Ravi ₹3,000</span><span>Client ₹8,000</span></div></div></div>
+   <div class="card"><h3>Why it needs you</h3>
+    <div class="r"><span class="m warn">!</span><div><strong>Replaced recently</strong><small>Pressure transducer, 19 days ago</small></div><span></span></div>
+    <div class="r"><span class="m warn">!</span><div><strong>More than Ravi’s limit</strong><small>₹6,400 against ₹3,000</small></div><span></span></div></div>
+   <div class="card full"><h3>What is on the order</h3>
+    <div class="r"><span class="m ok">✓</span><div><strong>Pressure transducer</strong><small>Covered by contract · from depot</small></div><div class="q">1 pc<small>₹0</small></div></div>
+    <div class="r"><span class="m ok">✓</span><div><strong>R410A gas</strong><small>Customer pays · from van</small></div><div class="q">2 kg<small>₹6,400</small></div></div></div>
+   <div class="full actrow"><p class="safe" style="text-align:left">You approve exactly this order. If it changes, the approval ends.</p><div style="display:grid;gap:8px"><button class="primary">Approve ₹6,400</button><button class="ghost">Reject</button></div></div>
+  </div>
+ </div>
+</div><figcaption><b>8. Desktop.</b> No modal sheet. The list stays on the left, the open request fills the right, and the next request is one click away. Tabs sit in the header; there is no bottom bar.</figcaption></figure></div>
+
+<h2 class="sec">C. Where every piece of today’s screen goes</h2>
+<table class="map">
+<tr><th>Today (one page)</th><th>Problem</th><th>Proposed</th></tr>
+<tr><td>Four figure tiles on top</td><td>Push the queue below the fold on a phone; “Authorised 7 days” prints the same number twice</td><td>One summary line on Approvals; three small figures on History</td></tr>
+<tr><td>Queue card with limit meter, reason chip, “Review, N reasons”, “Review and decide”</td><td>The same request is explained three times (card, expand, sheet)</td><td>Compact row: where, who, amount, why you, age</td></tr>
+<tr><td>Decision sheet: why, what, agent log, limits, note, buttons</td><td>Agent log first; ids, rule codes, hash; two buttons adjacent; no reasons for a no</td><td>Detail: amount over limit, why, what, then buttons; log folded; reject reasons</td></tr>
+<tr><td>Your team table</td><td>Every state reads “Waiting on you”; ids shown</td><td>Team tab: count and amount per technician</td></tr>
+<tr><td>Repeat repairs, Decided recently, Customer said no</td><td>Long tables under the queue</td><td>History tab with a filter</td></tr>
+<tr><td>Card still says approved after the order changed (review of 4 Dec)</td><td>Dangerous</td><td>Screen 4</td></tr>
+</table>
+
+<h2 class="sec">D. Marks (shared with the technician screens)</h2>
+<div class="legend">
+ <div><span class="chip warn">! needs attention</span><span>Amber mark with the reason in words.</span></div>
+ <div><span class="chip ok">✓ fine</span><span>Green tick. Status only, never an action.</span></div>
+ <div><span class="chip stop">✕ blocked or rejected</span><span>Red mark with words.</span></div>
+ <div><span class="chip">↔ changed</span><span>Indigo mark, old value struck, as on the technician screen.</span></div>
+</div>
+</body>
+</html>
