@@ -1,10 +1,15 @@
 import type { DispatchWorkOrder, JobSummary } from "../../core/api";
 import type { Copy } from "../../core/copy";
+import { ATTENTION_PHASES } from "../../core/techStage";
+import { EmptyState } from "../ui/EmptyState";
+import { Chip } from "../ui/Chip";
 import { ActionBar } from "./ActionBar";
 import { JobCard } from "./JobCards";
 
 // Jobs the technician can still work on. Everything else is under the fold.
 export const isOpenJob = (job: JobSummary) => job.status === "open";
+
+const needsTechnician = (job: JobSummary) => ATTENTION_PHASES.includes(job.phase);
 
 export function HomeView({
   jobs,
@@ -26,44 +31,80 @@ export function HomeView({
   onClaim?(workOrderId: string): void;
 }) {
   const open = jobs.filter(isOpenJob);
+  const now = open.filter(needsTechnician);
+  const rest = open.filter((job) => !needsTechnician(job));
   const past = jobs.filter((job) => !isOpenJob(job));
   const only = open.length === 1 ? open[0] : undefined;
+  const pool = availableJobs ?? [];
   return (
     <>
       <div className="tech-scroll">
-        <h2 className="section-label">{copy.homeTitle}</h2>
-        {open.length === 0 && <p className="empty">{copy.noJobs}</p>}
-        <ul className="job-cards">
-          {open.map((job) => (
-            <li key={job.work_order_id}>
-              <JobCard job={job} copy={copy} onOpen={only ? undefined : onOpen} />
-            </li>
-          ))}
-        </ul>
-        {availableJobs && availableJobs.length > 0 && onClaim && (
-          <section className="fold" aria-labelledby="pool-heading">
-            <h3 id="pool-heading">Available to claim ({availableJobs.length})</h3>
+        {open.length === 0 && (
+          <EmptyState icon="inbox" title={copy.home.noJobsTitle}>
+            {copy.home.noJobsNext}
+          </EmptyState>
+        )}
+        {now.length > 0 && (
+          <section aria-labelledby="now-heading" className="job-section">
+            <h2 id="now-heading" className="section-label section-now">
+              {copy.home.needsNow}
+            </h2>
+            <ul className="job-cards">
+              {now.map((job) => (
+                <li key={job.work_order_id}>
+                  <JobCard job={job} copy={copy} attention onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {rest.length > 0 && (
+          <section aria-labelledby="rest-heading" className="job-section">
+            <h2 id="rest-heading" className="section-label">
+              {now.length > 0 ? copy.otherJobs(rest.length) : copy.homeTitle}
+            </h2>
+            <ul className="job-cards">
+              {rest.map((job) => (
+                <li key={job.work_order_id}>
+                  <JobCard job={job} copy={copy} onOpen={onOpen} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {pool.length > 0 && onClaim && (
+          <section aria-labelledby="pool-heading" className="job-section pool">
+            <h2 id="pool-heading" className="section-label">
+              {copy.home.claimTitle(pool.length)}
+            </h2>
+            <p className="muted">{copy.home.claimHint}</p>
             {claimError && (
               <p className="error" role="alert">
-                {claimError}
+                {copy.home.claimFailed}
               </p>
             )}
             <ul className="job-cards">
-              {availableJobs.map((job) => (
-                <li key={job.work_order_id} className="job-card">
-                  <div className="job-card-head">
+              {pool.map((job) => (
+                <li key={job.work_order_id} className="pool-card">
+                  <span className="pool-main">
                     <strong>{job.client_name}</strong>
-                    <span className="muted">
-                      {job.work_order_id} · {job.serial_no} · {job.priority}
+                    <span className="job-card-equipment">
+                      {job.serial_no} · {copy.jobNumber(job.work_order_id)}
                     </span>
-                  </div>
+                    <Chip
+                      tone={
+                        job.priority === "urgent" || job.priority === "high" ? "warn" : "neutral"
+                      }
+                    >
+                      {copy.home.priority[job.priority]}
+                    </Chip>
+                  </span>
                   <button
                     type="button"
-                    className="brand sm"
                     disabled={claimingId === job.work_order_id}
                     onClick={() => onClaim(job.work_order_id)}
                   >
-                    {claimingId === job.work_order_id ? "Claiming…" : "Claim job"}
+                    {claimingId === job.work_order_id ? copy.home.claiming : copy.home.claim}
                   </button>
                 </li>
               ))}

@@ -53,6 +53,10 @@ describe("colour contrast of the theme tokens", () => {
     ["speak", "speak-bg"],
     ["muted", "card"],
     ["muted", "bg"],
+    ["warn-text", "card"],
+    ["info-text", "card"],
+    ["ok-text", "card"],
+    ["stop-text", "card"],
   ];
 
   it("keeps all text and button colours at 4.5:1 or better, and primary text at 7:1", () => {

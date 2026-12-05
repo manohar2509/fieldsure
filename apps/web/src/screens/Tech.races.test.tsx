@@ -60,7 +60,7 @@ describe("approval reaches the technician screen", () => {
   it("S2 approve while the technician has left and come back: no empty screen on return", async () => {
     const fake = await openWaiting();
     await userEvent.click(screen.getByRole("button", { name: /back/i }));
-    await screen.findByRole("heading", { name: "Today's jobs" });
+    await screen.findByRole("heading", { name: "Needs you now" });
     // The manager answers while the technician is on the list.
     fake.api.getDraft.mockResolvedValue(approved());
     fake.api.listJobs.mockResolvedValue([job({ phase: "APPROVED" })]);

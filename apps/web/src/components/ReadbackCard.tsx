@@ -9,7 +9,8 @@ import { useCopy, useLang } from "../copy";
 import { useServices } from "../services";
 import { ConfirmRing } from "./ConfirmRing";
 import { ActionBar } from "./tech/ActionBar";
-import { Basket } from "./tech/Basket";
+import { Basket, moneyText, sourceText } from "./tech/Basket";
+import { ReadbackCardShell } from "./ui/ReadbackShell";
 
 // A refusal after which the window can never be used again.
 const CLOSING_CODES = [
@@ -119,22 +120,40 @@ export function ReadbackCard({
           {cancel && <span aria-hidden="true">⚠ </span>}
           {cancel ? copy.cancelHeading : copy.listenAndLook}
         </h2>
-        <Basket draft={model} kinds={warehouseKinds(context)} copy={copy} />
-        {!cancel && <p className="muted">{copy.repairNotDone}</p>}
-        {ready && (
-          <div className={`phrase ${armed ? "lit" : ""}`}>
-            <p>{copy.sayPhrase}</p>
-            <p className="phrase-chip">
-              <strong>&ldquo;{copy.phrase}&rdquo;</strong>
-            </p>
-            {copy.phraseScript && (
-              <p className="phrase-script" lang={copy.phraseLang}>
-                {copy.phraseScript}
-              </p>
-            )}
-            <ConfirmRing secondsLeft={secondsLeft} copy={copy} armed={armed} />
+        {ready ? (
+          <div className={`phrase readback-frame ${armed ? "lit" : ""}`}>
+            <ReadbackCardShell
+              lines={model.lines.map((line) => {
+                const source = line.warehouseId
+                  ? sourceText(copy, warehouseKinds(context)[line.warehouseId])
+                  : "";
+                return {
+                  quantity: line.qtyText,
+                  name: line.name,
+                  source: [moneyText(copy, line, cancel), source].filter(Boolean).join(" · "),
+                };
+              })}
+              total={
+                cancel ? copy.cancelLine(model.totalShort) : copy.customerTotal(model.totalShort)
+              }
+              phrase={`\u201c${copy.phrase}\u201d`}
+              phraseHint={copy.phraseScript || undefined}
+              phraseHintLang={copy.phraseLang}
+              ring={
+                <div className="ring-wrap">
+                  <ConfirmRing secondsLeft={secondsLeft} copy={copy} armed={armed} />
+                  <span className="ring-label">{copy.job.secLeft}</span>
+                </div>
+              }
+              tapLabel={cancel ? copy.cancelButton : copy.confirm}
+              onTap={() => void confirm()}
+              showTap={false}
+            />
           </div>
+        ) : (
+          <Basket draft={model} kinds={warehouseKinds(context)} copy={copy} />
         )}
+        {!cancel && <p className="muted">{copy.repairNotDone}</p>}
         <details className="readout">
           <summary>{copy.readbackHeading}</summary>
           <p lang={LANG_ATTR[lang]}>{window.readback_text}</p>

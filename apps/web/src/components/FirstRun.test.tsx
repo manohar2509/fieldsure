@@ -187,6 +187,6 @@ describe("first run inside the technician screen", () => {
   it("is not shown to someone with no jobs in a way that blocks the empty state", async () => {
     localStorage.setItem("fieldsure.firstRun.T-17", "1");
     renderWith(fakes({ jobs: [] }), <Tech user={user} />);
-    expect(await screen.findByText("No job now. Ask the office.")).toBeInTheDocument();
+    expect(await screen.findByText("No job right now")).toBeInTheDocument();
   });
 });

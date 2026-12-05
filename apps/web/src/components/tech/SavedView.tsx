@@ -6,11 +6,57 @@ import { Icon } from "../ui/Icon";
 import { ActionBar } from "./ActionBar";
 import { sourceText } from "./Basket";
 
-function syncText(copy: Copy, receipt: ReceiptView | null): string {
-  if (!receipt) return "";
-  if (receipt.erp.status === "SYNCED") return copy.syncOk;
-  if (receipt.erp.status === "FAILED") return copy.syncLate;
-  return copy.syncPending;
+type StepTone = "done" | "run" | "late";
+
+function syncStep(
+  copy: Copy,
+  receipt: ReceiptView | null,
+): { text: string; tone: StepTone } | null {
+  if (!receipt) return null;
+  if (receipt.erp.status === "SYNCED") return { text: copy.syncOk, tone: "done" };
+  if (receipt.erp.status === "FAILED") return { text: copy.syncLate, tone: "late" };
+  return { text: copy.syncPending, tone: "run" };
+}
+
+const STEP_ICON = { done: "check", run: "clock", late: "warning" } as const;
+
+// What the server did after the confirmation, as rows: saved, stock reserved, office updated.
+// Rows are only ever added. The office row is the one that can still change.
+function ReceiptSteps({
+  copy,
+  receipt,
+  cancel,
+}: {
+  copy: Copy;
+  receipt: ReceiptView | null;
+  cancel: boolean;
+}) {
+  const sync = syncStep(copy, receipt);
+  const savedAt = receipt
+    ? new Date(receipt.committed_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : "";
+  const rows: { text: string; tone: StepTone }[] = [
+    { text: savedAt ? copy.job.stepSaved(savedAt) : copy.confirmSaved, tone: "done" },
+    ...(cancel ? [] : [{ text: copy.job.stepStock, tone: "done" as const }]),
+    ...(sync ? [sync] : []),
+  ];
+  return (
+    <section aria-labelledby="receipt-title">
+      <p className="lbl" id="receipt-title">
+        {copy.job.receiptTitle}
+      </p>
+      <ol className="steps" role="status">
+        {rows.map((row) => (
+          <li key={row.text} className={`step step-${row.tone}`}>
+            <span className="step-icon" aria-hidden="true">
+              <Icon name={STEP_ICON[row.tone]} size={18} />
+            </span>
+            {row.text}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 // After the server saved the order or the cancellation. The receipt number, the office sync and
@@ -47,7 +93,7 @@ export function SavedView({
         <p className="tick" aria-hidden="true">
           <Icon name="check" size={28} />
         </p>
-        <h2 aria-live="polite">{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
+        <h2>{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
         <ul className="plain-list">
           {draft.lines.map((line) => {
             const from = line.warehouseId ? sourceText(copy, kinds[line.warehouseId]) : "";
@@ -74,9 +120,7 @@ export function SavedView({
             <p className="muted">{copy.sayCancel}</p>
           </>
         )}
-        <p className="muted" role="status">
-          {syncText(copy, receipt)}
-        </p>
+        <ReceiptSteps copy={copy} receipt={receipt} cancel={cancel} />
         <button type="button" onClick={onDetails}>
           {copy.details}
         </button>

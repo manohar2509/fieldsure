@@ -3,15 +3,18 @@ import { FirstRun } from "../components/FirstRun";
 import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
+import { ActionBar } from "../components/tech/ActionBar";
 import { Basket } from "../components/tech/Basket";
 import { AppShell } from "../components/ui/AppShell";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
 import { SavedView } from "../components/tech/SavedView";
-import { VoiceNotices } from "../components/tech/VoiceNotices";
+import { RecoveryCard, StoppedCard } from "../components/tech/RecoveryCard";
+import { HeardLine, VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
 import { ReadbackCard } from "../components/ReadbackCard";
-import { MicLevel } from "../components/MicLevel";
-import { seconds } from "../core/latency";
-import { VoiceBar, voiceStatus } from "../components/VoicePanel";
+import { LiveBand } from "../components/tech/LiveBand";
+import { VoiceBar } from "../components/VoicePanel";
 import { CopyProvider, useCopy, useLang } from "../copy";
 import type { DispatchWorkOrder, JobSummary, WorkOrderTurn } from "../core/api";
 import type { UserAccount } from "../core/auth";
@@ -32,6 +35,7 @@ import {
 } from "../hooks";
 import { useServices } from "../services";
 import { useVoice, type VoiceHandle } from "../voice/useVoice";
+import { MIC_PROBLEMS } from "../voice/voiceState";
 
 interface Props {
   user?: UserAccount;
@@ -193,10 +197,33 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
         ) : (
           <>
             <h1 className="tech-greeting">{user ? copy.greeting(user.name) : copy.appName}</h1>
-            {jobs.error && (
+            {jobs.error && !list && (
+              <div className="tech-scroll">
+                <EmptyState
+                  icon="warning"
+                  title={copy.home.loadFailed}
+                  action={
+                    <button type="button" onClick={reload}>
+                      {copy.tryAgain}
+                    </button>
+                  }
+                />
+              </div>
+            )}
+            {jobs.error && list && (
               <p className="error" role="alert">
                 {jobs.error}
               </p>
+            )}
+            {!list && !jobs.error && (
+              <div className="tech-scroll">
+                <Skeleton
+                  lines={3}
+                  onRetry={reload}
+                  failedText={copy.ui.skeletonFailed}
+                  retryLabel={copy.ui.retry}
+                />
+              </div>
             )}
             {status === "closed" && <p className="banner">{copy.liveUpdatesOff}</p>}
             {list && (
@@ -231,6 +258,22 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
       </main>
     </AppShell>
   );
+}
+
+// Seconds since the draft started waiting for a manager, on this phone's clock. One counter feeds
+// the live band and the waiting card, so they never disagree.
+function useWaitingSeconds(active: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const started = Date.now();
+    const timer = setInterval(() => setCount(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => {
+      clearInterval(timer);
+      setCount(0);
+    };
+  }, [active]);
+  return active ? count : 0;
 }
 
 function JobScreen({
@@ -291,6 +334,7 @@ function JobScreen({
     tick,
   );
   const { state } = voice;
+  const waitingSeconds = useWaitingSeconds(stage === "waiting");
 
   const cues = useCuePlayer();
   useCueOnChange(
@@ -313,18 +357,18 @@ function JobScreen({
       (a) => a.decision === "rejected" && !a.superseded && a.version === draft.data?.version,
     );
   const needsTap = state.tapReason !== null && !!model;
-  const voiceProblem =
-    state.errorCode !== null && !state.reconnecting && !state.gaveUp
-      ? copy.micFix[state.errorCode]
+  // When the tries ran out, a microphone cause still names the microphone.
+  const failure = state.gaveUp
+    ? state.errorCode !== null && MIC_PROBLEMS.includes(state.errorCode)
+      ? state.errorCode
+      : "gaveUp"
+    : state.errorCode !== null && !state.reconnecting
+      ? state.errorCode
       : null;
 
   return (
     <>
-      {state.reconnecting && (
-        <p className="banner" role="status">
-          {copy.reconnecting}
-        </p>
-      )}
+      {state.reconnecting && <p className="banner">{copy.job.reconnectBody}</p>}
       {!online && (
         <p className="banner" role="status">
           {copy.noNetwork}
@@ -338,22 +382,16 @@ function JobScreen({
             : "This work order is cancelled."}
         </p>
       )}
-      <MicLevel
-        state={state}
+      <LiveBand
+        voice={state}
         copy={copy}
-        waitingForManager={model?.phase === "AWAITING_APPROVAL"}
-        statusText={state.sessionControl ? voiceStatus(voice, copy) : undefined}
+        waitingForManager={stage === "waiting"}
+        readback={stage === "decide"}
       />
-      {state.latencyMs !== null && state.connection === "open" && (
-        <p className="muted reply-time" role="status">
-          {copy.replyTime(seconds(state.latencyMs))}
-        </p>
-      )}
       <VoiceNotices refusal={state.refusal} copy={copy} />
-      {voiceProblem && (
-        <p className="error" role="alert">
-          {voiceProblem}
-        </p>
+      {failure && <RecoveryCard kind={failure} copy={copy} />}
+      {!failure && state.sessionControl && (
+        <StoppedCard control={state.sessionControl} copy={copy} />
       )}
       {needsTap && (
         <p className="banner" role="status">
@@ -399,8 +437,21 @@ function JobScreen({
 
       {!draftLoading && stage === "waiting" && model && (
         <>
-          <WaitingView draft={model} copy={copy} />
-          <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+          <WaitingView
+            draft={model}
+            copy={copy}
+            seconds={waitingSeconds}
+            onOtherJob={voice.active ? onBack : undefined}
+          />
+          {voice.active ? (
+            <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
+          ) : (
+            <ActionBar>
+              <button type="button" className="primary" onClick={onBack}>
+                {copy.job.otherJob}
+              </button>
+            </ActionBar>
+          )}
         </>
       )}
 
@@ -448,17 +499,11 @@ function JobScreen({
                 <p className="muted">{copy.nothingYet}</p>
               </div>
             )}
-            {state.transcript.length > 0 && (
-              <ol className="transcript" aria-label={copy.conversation}>
-                {state.transcript.slice(-2).map((line, index) => (
-                  <li key={index} className={`bubble ${line.role === "user" ? "user" : "agent"}`}>
-                    <span className="bubble-who">
-                      {line.role === "user" ? copy.you : copy.agent}
-                    </span>
-                    {line.text}
-                  </li>
-                ))}
-              </ol>
+            {!state.refusal && (
+              <HeardLine
+                copy={copy}
+                text={[...state.transcript].reverse().find((l) => l.role === "user")?.text ?? ""}
+              />
             )}
             {turns.data && turns.data.length > 0 && (
               <details className="fold conversation-fold">

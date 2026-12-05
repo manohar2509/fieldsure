@@ -121,3 +121,30 @@ export function toDraftModel(view: DraftView): DraftModel {
     allowedTools: view.allowed_tools,
   };
 }
+
+export type LineChange = "added" | "changed";
+
+export interface LineDiff {
+  marks: Map<string, LineChange>;
+  removed: LineRow[];
+}
+
+const sameLine = (a: LineRow, b: LineRow) =>
+  a.qty === b.qty &&
+  a.warehouseId === b.warehouseId &&
+  a.coverageCode === b.coverageCode &&
+  a.amount === b.amount;
+
+// What changed between two versions of the same draft's lines, for the card that marks it. Display
+// only: it says nothing about money or approval.
+export function diffLines(previous: LineRow[], next: LineRow[]): LineDiff {
+  const before = new Map(previous.map((line) => [line.partId, line]));
+  const marks = new Map<string, LineChange>();
+  for (const line of next) {
+    const old = before.get(line.partId);
+    if (!old) marks.set(line.partId, "added");
+    else if (!sameLine(old, line)) marks.set(line.partId, "changed");
+  }
+  const kept = new Set(next.map((line) => line.partId));
+  return { marks, removed: previous.filter((line) => !kept.has(line.partId)) };
+}

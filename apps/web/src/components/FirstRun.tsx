@@ -41,9 +41,11 @@ export function FirstRun({
     setStep((await askForMicrophone()) ? "practice" : "micRefused");
   }
 
+  const stepNumber = step === "language" ? 1 : step === "practice" ? 3 : 2;
   return (
     <>
       <div className="tech-scroll first-run">
+        <p className="step-count">{copy.job.stepOf(stepNumber, 3)}</p>
         {step === "language" && (
           <>
             <h1>{copy.welcome(name)}</h1>

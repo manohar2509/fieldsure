@@ -3,6 +3,10 @@ import { LANGUAGES, LANGUAGE_TAGS, type Copy, type Lang } from "../../core/copy"
 import { setPrefs, type Prefs } from "../../core/prefs";
 import { Sheet } from "../ui/Sheet";
 
+// iOS Safari has no vibrate API, so a vibration switch there would do nothing.
+const canVibrate = () =>
+  typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+
 function Switch({
   label,
   checked,
@@ -81,6 +85,7 @@ export function MenuSheet({
               </button>
             ))}
           </div>
+          <p className="muted">{copy.job.languageNote}</p>
           <p className="muted">{copy.languageRenew}</p>
           {saving && <p role="status">{copy.savingLanguage}</p>}
           {outcome === "saved" && <p role="status">{copy.savedLanguage}</p>}
@@ -107,17 +112,15 @@ export function MenuSheet({
         </div>
         <p className="muted">{copy.handsFreeHint}</p>
       </fieldset>
-      <Switch
-        label={copy.noisyPlace}
-        checked={prefs.noisyPlace}
-        onChange={(noisyPlace) => setPrefs({ noisyPlace })}
-      />
+      <p className="muted device-note">{copy.job.deviceNote}</p>
       <Switch label={copy.sound} checked={prefs.sound} onChange={(sound) => setPrefs({ sound })} />
-      <Switch
-        label={copy.vibration}
-        checked={prefs.vibration}
-        onChange={(vibration) => setPrefs({ vibration })}
-      />
+      {canVibrate() && (
+        <Switch
+          label={copy.job.vibrationAndroid}
+          checked={prefs.vibration}
+          onChange={(vibration) => setPrefs({ vibration })}
+        />
+      )}
       <Switch
         label={copy.brightSun}
         checked={prefs.brightSun}

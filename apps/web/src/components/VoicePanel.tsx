@@ -1,18 +1,11 @@
 import { useRef, useState } from "react";
 import type { Copy } from "../core/copy";
 import type { VoiceHandle } from "../voice/useVoice";
-import { micKey } from "../voice/voiceState";
 import { ActionBar } from "./tech/ActionBar";
 
 // A press shorter than this is a tap: it starts talking and the next tap sends. A longer press is
 // a hold: letting go sends. Both use the same two socket messages, ptt_start and ptt_stop.
 export const TAP_MS = 350;
-
-export function voiceStatus(voice: VoiceHandle, copy: Copy): string {
-  if (voice.state.sessionControl)
-    return voice.state.sessionControl === "pause" ? copy.paused : copy.ended;
-  return copy.connection[micKey(voice.state)];
-}
 
 function TalkButton({ voice, copy }: { voice: VoiceHandle; copy: Copy }) {
   const [latched, setLatched] = useState(false);
@@ -82,9 +75,12 @@ export function VoiceBar({
   if (!voice.active) {
     return (
       <ActionBar>
-        {state.gaveUp && <p className="error">{copy.reconnectFailed}</p>}
         <button type="button" className="primary go" onClick={() => voice.start(workOrderId)}>
-          {state.gaveUp ? copy.tryAgain : copy.start}
+          {state.gaveUp
+            ? copy.tryAgain
+            : state.sessionControl === "pause"
+              ? copy.job.resume
+              : copy.start}
         </button>
       </ActionBar>
     );
