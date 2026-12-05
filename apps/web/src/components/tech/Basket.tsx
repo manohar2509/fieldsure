@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { diffLines, type DraftModel, type LineDiff, type LineRow } from "../../core/draftModel";
 import type { Copy } from "../../core/copy";
 import type { SourceKind } from "../../core/techStage";
+import { lineStatuses, type LineStatus } from "../../core/lineStatus";
 import { Chip } from "../ui/Chip";
+import { Icon, type IconName } from "../ui/Icon";
 
 const VISIBLE_LINES = 4;
-const NO_CHANGE: LineDiff = { marks: new Map(), removed: [] };
+const NO_CHANGE: LineDiff = { marks: new Map(), before: new Map(), removed: [] };
 
 export function sourceText(copy: Copy, kind: SourceKind | undefined): string {
   if (kind === "van") return copy.fromVan;
@@ -19,14 +21,33 @@ export function moneyText(copy: Copy, line: LineRow, cancel: boolean): string {
   return line.coverageCode === "covered" ? copy.covered : copy.chargeYou(line.amountShort);
 }
 
+interface Changes {
+  diff: LineDiff;
+  message: string;
+  version: number;
+  previousTotal: string | null;
+}
+
+const NOTHING: Changes = { diff: NO_CHANGE, message: "", version: 0, previousTotal: null };
+
 // What changed since the version before, for the same draft. The marks stay until the next
 // change, so with reduced motion they are a static mark and not a flash.
-function useLineChanges(draft: DraftModel, copy: Copy): { diff: LineDiff; message: string } {
-  const last = useRef<{ id: string; version: number; lines: LineRow[] } | null>(null);
-  const [state, setState] = useState({ diff: NO_CHANGE, message: "" });
+function useLineChanges(draft: DraftModel, copy: Copy): Changes {
+  const last = useRef<{
+    id: string;
+    version: number;
+    lines: LineRow[];
+    total: string;
+  } | null>(null);
+  const [state, setState] = useState<Changes>(NOTHING);
   useEffect(() => {
     const before = last.current;
-    last.current = { id: draft.draftId, version: draft.version, lines: draft.lines };
+    last.current = {
+      id: draft.draftId,
+      version: draft.version,
+      lines: draft.lines,
+      total: draft.totalShort,
+    };
     if (!before || before.id !== draft.draftId || before.version === draft.version) return;
     const diff = diffLines(before.lines, draft.lines);
     const said = [
@@ -38,13 +59,39 @@ function useLineChanges(draft: DraftModel, copy: Copy): { diff: LineDiff; messag
       }),
       ...diff.removed.map((line) => copy.job.lineRemoved(line.name)),
     ];
-    setState({ diff, message: said.join(". ") });
+    setState({
+      diff,
+      message: said.join(". "),
+      version: draft.version,
+      previousTotal: before.total !== draft.totalShort ? before.total : null,
+    });
   }, [draft, copy]);
   return state;
 }
 
-// What is on the order, in plain words: quantity, name, who pays, where from. No ids. A line that
-// changed in the newest version carries a word as well as a highlight.
+const MARK_ICON: Record<"ok" | "warn" | "stop" | "added" | "changed" | "removed", IconName> = {
+  ok: "check",
+  warn: "alert",
+  stop: "close",
+  added: "plus",
+  changed: "swap",
+  removed: "close",
+};
+
+// The mark in front of a line. A problem outranks a change: a line that is blocked says so even
+// when it is also new.
+function markOf(status: LineStatus, change: "added" | "changed" | undefined) {
+  if (status.tone !== "ok") return status.tone;
+  return change ?? "ok";
+}
+
+function sourceLabel(copy: Copy, kinds: Record<string, SourceKind>, id: string | null): string {
+  return id ? sourceText(copy, kinds[id]) : "";
+}
+
+// What is on the order, in plain words: a mark, the name, who pays, where from, the quantity. No
+// ids. A line that changed in the newest version says so with a mark, a word and a line style, and
+// keeps the old value struck through; a removed line stays, struck through, until the next change.
 export function Basket({
   draft,
   kinds,
@@ -55,37 +102,114 @@ export function Basket({
   copy: Copy;
 }) {
   const cancel = draft.kind === "cancel";
-  const { diff, message } = useLineChanges(draft, copy);
+  const { diff, message, version, previousTotal } = useLineChanges(draft, copy);
+  const statuses = lineStatuses(draft);
+  const changed = diff.marks.size > 0 || diff.removed.length > 0;
   return (
-    <div className="basket-wrap">
-      <ul className="basket">
-        {draft.lines.map((line) => {
-          const source = line.warehouseId ? sourceText(copy, kinds[line.warehouseId]) : "";
-          const mark = diff.marks.get(line.partId);
-          return (
-            <li key={line.partId} className={`basket-line${mark ? ` line-${mark}` : ""}`}>
-              <span className="basket-qty">{line.qtyText}</span>
-              <span className="basket-body">
-                <strong>{line.name}</strong>
+    <div className="order-wrap">
+      {changed && (
+        <div className="change-strip" data-testid="change-strip">
+          <h3>{copy.job.changeStrip(version)}</h3>
+          <ul>
+            {draft.lines.flatMap((line) => {
+              const mark = diff.marks.get(line.partId);
+              if (!mark) return [];
+              const old = diff.before.get(line.partId);
+              return [
+                <li key={line.partId}>
+                  <b aria-hidden="true">{mark === "added" ? "+" : "↔"}</b>
+                  <span>
+                    {mark === "added" ? copy.job.addedTag : copy.job.changedTag}:{" "}
+                    <strong className="u">{line.name}</strong>{" "}
+                    {old && old.qty !== line.qty && (
+                      <>
+                        <s>{old.qtyText}</s> → <span className="u">{line.qtyText}</span>
+                      </>
+                    )}
+                    {!old && line.qtyText}
+                  </span>
+                </li>,
+              ];
+            })}
+            {diff.removed.map((line) => (
+              <li key={`gone-${line.partId}`} className="rm">
+                <b aria-hidden="true">✕</b>
                 <span>
-                  {moneyText(copy, line, cancel)}
-                  {source ? ` · ${source}` : ""}
+                  {copy.job.removedTag}: <s>{line.name}</s>
                 </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ul className="order-card">
+        {draft.lines.map((line) => {
+          const status = statuses.get(line.partId) ?? { tone: "ok" as const, reason: null };
+          const change = diff.marks.get(line.partId);
+          const old = diff.before.get(line.partId);
+          const source = sourceLabel(copy, kinds, line.warehouseId);
+          const oldSource = old && old.warehouseId !== line.warehouseId ? old.warehouseId : null;
+          const detail =
+            status.reason === "stock"
+              ? copy.job.stockLine
+              : [
+                  status.reason === "repeat" ? copy.job.repeatLine : null,
+                  moneyText(copy, line, cancel),
+                  source || null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+          const mark = markOf(status, change);
+          return (
+            <li
+              key={line.partId}
+              className={`order-line tone-${status.tone}${change ? ` line-${change}` : ""}`}
+            >
+              <span className={`order-mark mark-${mark}`} aria-hidden="true">
+                <Icon name={MARK_ICON[mark]} size={16} />
               </span>
-              {mark && (
+              <span className="order-body">
+                <strong className={change === "added" ? "u" : undefined}>{line.name}</strong>
+                <small className={status.reason === "stock" ? "bad" : undefined}>
+                  {detail}
+                  {oldSource && (
+                    <>
+                      {" · "}
+                      <s>{sourceLabel(copy, kinds, oldSource)}</s>
+                    </>
+                  )}
+                </small>
+              </span>
+              <span className="order-qty">
+                {old && old.qty !== line.qty ? (
+                  <>
+                    <s>{old.qtyText}</s>
+                    <span className="to" aria-hidden="true">
+                      →
+                    </span>
+                    <span className="ud">{line.qtyText}</span>
+                  </>
+                ) : (
+                  line.qtyText
+                )}
+              </span>
+              {change && (
                 <Chip tone="info">
-                  {mark === "added" ? copy.job.addedTag : copy.job.changedTag}
+                  {change === "added" ? copy.job.addedTag : copy.job.changedTag}
                 </Chip>
               )}
             </li>
           );
         })}
         {diff.removed.map((line) => (
-          <li key={`gone-${line.partId}`} className="basket-line line-removed">
-            <span className="basket-qty">{line.qtyText}</span>
-            <span className="basket-body">
+          <li key={`gone-${line.partId}`} className="order-line line-removed">
+            <span className="order-mark mark-removed" aria-hidden="true">
+              <Icon name="close" size={16} />
+            </span>
+            <span className="order-body">
               <strong>{line.name}</strong>
             </span>
+            <span className="order-qty">{line.qtyText}</span>
             <Chip>{copy.job.removedTag}</Chip>
           </li>
         ))}
@@ -93,9 +217,13 @@ export function Basket({
       {draft.lines.length > VISIBLE_LINES && (
         <p className="muted basket-more">{copy.moreLines(draft.lines.length - VISIBLE_LINES)}</p>
       )}
-      <p className="basket-total">
-        {cancel ? copy.cancelLine(draft.totalShort) : copy.customerTotal(draft.totalShort)}
+      <p className="order-total">
+        {previousTotal && <s>{previousTotal}</s>}
+        <span>
+          {cancel ? copy.cancelLine(draft.totalShort) : copy.customerTotal(draft.totalShort)}
+        </span>
       </p>
+      {diff.removed.length > 0 && <p className="muted">{copy.job.removedHint}</p>}
       <p className="visually-hidden" role="status">
         {message}
       </p>

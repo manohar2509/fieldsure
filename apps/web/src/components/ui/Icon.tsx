@@ -59,6 +59,9 @@ const PATHS: Record<string, ReactNode> = {
   ),
   warning: <path d="M12 4l9 16H3zM12 10v4.5M12 17.5h.01" />,
   pulse: <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />,
+  plus: <path d="M12 6v12M6 12h12" />,
+  swap: <path d="M5 9h13l-3-3M19 15H6l3 3" />,
+  alert: <path d="M12 6.5v7M12 17.4h.01" strokeWidth="2.6" />,
 };
 
 export type IconName = keyof typeof PATHS;

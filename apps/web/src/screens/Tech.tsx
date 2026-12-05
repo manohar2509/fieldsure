@@ -4,7 +4,9 @@ import { DetailsSheet } from "../components/tech/DetailsSheet";
 import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { ActionBar } from "../components/tech/ActionBar";
+import { AttentionCard } from "../components/tech/AttentionCard";
 import { Basket } from "../components/tech/Basket";
+import { StageSteps } from "../components/tech/StageSteps";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -12,7 +14,6 @@ import { SavedView } from "../components/tech/SavedView";
 import { RecoveryCard, StoppedCard } from "../components/tech/RecoveryCard";
 import { HeardLine, VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
-import { ApprovalNote } from "../components/tech/ApprovalNote";
 import { StatusLine } from "../components/tech/StatusLine";
 import { ReadbackCard } from "../components/ReadbackCard";
 import { LiveBand } from "../components/tech/LiveBand";
@@ -370,6 +371,11 @@ function JobScreen({
 
   return (
     <>
+      <StageSteps
+        stage={stage}
+        copy={copy}
+        back={rejected || (!!model?.voidedApproval && stage === "basket")}
+      />
       {state.reconnecting && <p className="banner">{copy.job.reconnectBody}</p>}
       {!online && (
         <p className="banner" role="status">
@@ -494,7 +500,7 @@ function JobScreen({
               <>
                 <h2>{model.kind === "cancel" ? copy.cancelHeading : copy.writing}</h2>
                 <Basket draft={model} kinds={kinds} copy={copy} />
-                <ApprovalNote draft={model} copy={copy} />
+                <AttentionCard draft={model} kinds={kinds} copy={copy} />
                 <p className="muted">{copy.wrongHint}</p>
               </>
             ) : (

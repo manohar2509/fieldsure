@@ -25,6 +25,12 @@
   --on-brand-deep: #ffffff;
   --brand-soft: #c2d3f2;
 
+  /* The technician header: the first page's ink, so the product reads as one thing. */
+  --ink: #15151a;
+  --ink-2: #23232b;
+  --on-ink: #f4f3f8;
+  --on-ink-muted: #b7b5c4;
+
   /* Semantic */
   --go: #0f6b34;
   --go-hover: #0e6230;

@@ -189,60 +189,6 @@ button.job-card:hover:not(:disabled) {
   color: var(--muted);
 }
 
-/* ---- Basket: what is on the order ---- */
-.basket-wrap {
-  display: grid;
-  gap: var(--s-3);
-}
-
-.basket {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  background: var(--card);
-  border: var(--border) solid var(--line-soft);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
-  overflow: hidden;
-}
-
-.basket-line {
-  display: flex;
-  gap: var(--s-4);
-  align-items: center;
-  min-height: 3.5rem;
-  padding: var(--s-3) var(--s-4);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.basket-line:last-child {
-  border-bottom: 0;
-}
-
-.basket-qty {
-  flex: none;
-  min-width: 5.5rem;
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.basket-body {
-  display: grid;
-  min-width: 0;
-}
-
-.basket-body > span {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-.basket-total {
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
 .basket-more {
   font-size: var(--fs-sm);
 }
@@ -758,23 +704,6 @@ button.job-card:hover:not(:disabled) {
 }
 
 /* ---- Draft card: a changed line is marked and moves in once ---- */
-.basket-line.line-changed,
-.basket-line.line-added {
-  background: var(--info-bg);
-  border-radius: var(--radius);
-  animation: line-in var(--dur-base) var(--ease-out);
-}
-
-.basket-line.line-removed {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
-.basket-line .chip {
-  margin-left: auto;
-  flex: none;
-}
-
 @keyframes line-in {
   from {
     opacity: 0.4;
@@ -895,4 +824,484 @@ button.job-card:hover:not(:disabled) {
 .readback-lines .readback-source {
   grid-column: 2;
   font-size: var(--fs-sm);
+}
+
+/* ---- Technician shell: ink header, one action colour, one button size ----
+   Scoped to the phone frame so the manager and Ops screens keep their own header. */
+.app-shell-phone {
+  --primary-h: 3.75rem;
+}
+
+.app-shell-phone .app-header {
+  height: auto;
+  min-height: 3.75rem;
+  box-sizing: border-box;
+  padding: var(--s-2) var(--s-3);
+  padding-top: calc(var(--s-2) + env(safe-area-inset-top));
+  background: var(--ink);
+  color: var(--on-ink);
+  border-bottom: 0;
+}
+
+.app-shell-phone .brand-mark {
+  color: var(--on-ink);
+}
+
+.app-shell-phone .app-header .brand-glyph-bg {
+  fill: var(--on-ink);
+}
+
+.app-shell-phone .app-header .brand-glyph-fg {
+  stroke: var(--ink);
+}
+
+.app-shell-phone .app-header .icon {
+  background: var(--ink-2);
+  border-color: transparent;
+  color: var(--on-ink);
+}
+
+.app-shell-phone .app-header .icon:hover:not(:disabled),
+.app-shell-phone .user-menu > button:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.app-shell-phone .app-header :focus-visible {
+  outline-color: var(--on-ink);
+}
+
+/* The title may take two lines, so a client name is never cut in the middle of a word. */
+.app-shell-phone .app-title h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  color: var(--on-ink);
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.app-shell-phone .app-title .sub {
+  color: var(--on-ink-muted);
+}
+
+.app-shell-phone .user-menu > button {
+  color: var(--on-ink);
+}
+
+.app-shell-phone .avatar {
+  min-width: 2.125rem;
+  height: 2.125rem;
+  background: var(--ink-2);
+  color: var(--on-ink);
+  border: 1px solid #3a3a46;
+}
+
+.app-shell-phone .menu-pop {
+  color: var(--text);
+}
+
+/* One action colour: indigo. Red stays for stop and reject only. */
+.app-shell-phone button.go {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.app-shell-phone button.go:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.app-shell-phone button.primary,
+.app-shell-phone button.stop-small {
+  border-radius: 0.75rem;
+}
+
+.app-shell-phone button.primary {
+  letter-spacing: 0.005em;
+}
+
+.app-shell-phone .action-bar {
+  padding: var(--s-3) var(--s-4);
+  padding-bottom: max(var(--s-4), env(safe-area-inset-bottom));
+}
+
+/* ---- Where the job is: four steps under the ink header ---- */
+.stage-steps {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+  list-style: none;
+  margin: 0;
+  padding: var(--s-1) var(--s-4) var(--s-3);
+  background: var(--ink);
+  color: var(--on-ink-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.stage-steps li {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stage-steps li::before {
+  content: "";
+  height: 3px;
+  border-radius: 2px;
+  background: #3a3a46;
+}
+
+.stage-steps .done::before {
+  background: #8f8bf0;
+}
+
+.stage-steps .now {
+  color: var(--on-ink);
+}
+
+.stage-steps .now::before {
+  background: var(--on-ink);
+}
+
+.stage-steps .now.back {
+  color: #f2c46d;
+}
+
+.stage-steps .now.back::before {
+  background: #e0b84a;
+}
+
+/* ---- The order: a mark, the name, who pays and from where, the quantity ---- */
+.order-wrap {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.order-card {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: 0.875rem;
+  overflow: hidden;
+}
+
+.order-line {
+  display: grid;
+  grid-template-columns: 1.625rem minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  align-items: start;
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.order-line:last-child {
+  border-bottom: 0;
+}
+
+.order-line .chip {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
+.order-mark {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-top: 1px;
+  border-radius: 50%;
+}
+
+.mark-ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.mark-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.mark-stop,
+.mark-removed {
+  background: var(--stop-bg);
+  color: var(--stop-text);
+}
+
+.mark-added,
+.mark-changed {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.order-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.order-body strong {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.order-body small {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.order-body small.bad {
+  color: var(--stop-text);
+  font-weight: var(--fw-medium);
+}
+
+.order-qty {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.order-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-total s {
+  color: var(--muted);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+}
+
+/* Changes. Every mark has a symbol, a word and a line style, so colour is never the only signal. */
+.order-line.line-changed,
+.order-line.line-added {
+  background: var(--accent-tint);
+  box-shadow: inset 3px 0 0 var(--accent);
+  animation: line-in var(--dur-base) var(--ease-out);
+}
+
+.order-line.line-removed {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.order-line.line-removed strong {
+  text-decoration: line-through;
+}
+
+.order-wrap s {
+  color: var(--muted);
+  font-weight: var(--fw-regular);
+}
+
+.order-wrap .u,
+.order-wrap .ud {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.order-wrap .ud {
+  text-decoration-style: dotted;
+}
+
+.order-qty .to {
+  padding: 0 var(--s-1);
+  color: var(--muted);
+}
+
+.change-strip {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  background: var(--accent-tint);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 0.875rem;
+  color: var(--info-text);
+}
+
+.change-strip h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.change-strip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-1);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.change-strip li {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+}
+
+.change-strip li b {
+  flex: none;
+  width: 1rem;
+  text-align: center;
+  color: var(--accent);
+}
+
+.change-strip li.rm b {
+  color: var(--stop);
+}
+
+/* ---- What needs attention: the server's findings in words ---- */
+.attn {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--warn-line);
+  border-radius: 0.875rem;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: var(--fs-md);
+}
+
+.attn h3,
+.attn strong {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.attn ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.attn-stop {
+  border-color: color-mix(in srgb, var(--stop) 35%, transparent);
+  background: var(--stop-bg);
+  color: var(--stop-text);
+}
+
+.attn-ok {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  border-color: color-mix(in srgb, var(--go) 30%, transparent);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-weight: var(--fw-medium);
+}
+
+.attn-choice {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.attn-choice p,
+.attn p {
+  margin: 0;
+}
+
+.source-options {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.attn-hint {
+  font-size: var(--fs-sm);
+}
+
+/* ---- Technician polish: one radius, one rhythm ---- */
+.app-shell-phone .shell-spacer {
+  display: none;
+}
+
+.app-shell-phone .app-title {
+  flex: 1;
+}
+
+.app-shell-phone .app-title .sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tech > .status-line {
+  flex: none;
+  margin: var(--s-2) 0 0;
+  padding: 0 var(--s-4);
+  font-size: var(--fs-sm);
+}
+
+.tech .banner,
+.tech .notice {
+  border-radius: 0.875rem;
+}
+
+.attn .source-options {
+  display: flex;
+  padding: 0;
+}
+
+.live-band .live-state {
+  border-radius: 0.875rem;
+}
+
+.job-card,
+.pool-card {
+  border-radius: 0.875rem;
+}
+
+.job-card {
+  box-shadow: none;
+}
+
+.job-card-attention {
+  border-left-width: var(--border);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.pool-card button {
+  border-color: var(--accent);
+  background: var(--card);
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+
+.pool-card button:hover:not(:disabled) {
+  background: var(--accent-tint);
+}
+
+.tech-scroll h2.section-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
 }

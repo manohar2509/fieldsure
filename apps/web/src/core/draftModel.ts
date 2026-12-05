@@ -42,6 +42,16 @@ export interface LineRow {
   warehouseId: string | null;
 }
 
+// A rule result as the server sent it. The wording a technician reads comes from the code, not
+// from `message`.
+export interface FindingRow {
+  rule: string;
+  severity: "info" | "warn" | "block";
+  code: string | null;
+  message: string;
+  options: string[];
+}
+
 export interface DraftModel {
   kind: string;
   draftId: string;
@@ -63,6 +73,7 @@ export interface DraftModel {
   // the draft at all (an empty list from a draft that was not evaluated says nothing).
   warnCodes: string[];
   blockCodes: string[];
+  findings: FindingRow[];
   // An earlier approval was granted and then voided by a change to the order.
   voidedApproval: boolean;
   // The newest approval decision, "approved" or "rejected", or null when there is none.
@@ -125,6 +136,13 @@ export function toDraftModel(view: DraftView): DraftModel {
     blockCodes: (view.findings ?? []).flatMap((f) =>
       f.severity === "block" && f.code ? [f.code] : [],
     ),
+    findings: (view.findings ?? []).map((f) => ({
+      rule: f.rule,
+      severity: f.severity,
+      code: f.code ?? null,
+      message: f.message,
+      options: f.options ?? [],
+    })),
     voidedApproval: view.approvals.some((a) => a.decision === "approved" && a.superseded),
     lastDecision: newestDecision(view.approvals),
     notes: view.notes,
@@ -136,6 +154,8 @@ export type LineChange = "added" | "changed";
 
 export interface LineDiff {
   marks: Map<string, LineChange>;
+  // The line as it was in the version before, for a line that changed.
+  before: Map<string, LineRow>;
   removed: LineRow[];
 }
 
@@ -150,11 +170,15 @@ const sameLine = (a: LineRow, b: LineRow) =>
 export function diffLines(previous: LineRow[], next: LineRow[]): LineDiff {
   const before = new Map(previous.map((line) => [line.partId, line]));
   const marks = new Map<string, LineChange>();
+  const changedFrom = new Map<string, LineRow>();
   for (const line of next) {
     const old = before.get(line.partId);
     if (!old) marks.set(line.partId, "added");
-    else if (!sameLine(old, line)) marks.set(line.partId, "changed");
+    else if (!sameLine(old, line)) {
+      marks.set(line.partId, "changed");
+      changedFrom.set(line.partId, old);
+    }
   }
   const kept = new Set(next.map((line) => line.partId));
-  return { marks, removed: previous.filter((line) => !kept.has(line.partId)) };
+  return { marks, before: changedFrom, removed: previous.filter((line) => !kept.has(line.partId)) };
 }

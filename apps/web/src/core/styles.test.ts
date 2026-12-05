@@ -103,8 +103,8 @@ describe("technician screens: targets and motion", () => {
   });
 
   it("marks a changed line with a background that does not depend on the animation", () => {
-    expect(rule(".basket-line.line-changed,\n.basket-line.line-added")).toContain(
-      "background: var(--info-bg)",
+    expect(rule(".order-line.line-changed,\n.order-line.line-added")).toContain(
+      "background: var(--accent-tint)",
     );
   });
 });
