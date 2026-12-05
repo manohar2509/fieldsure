@@ -49,6 +49,7 @@ from services.core.domain.vocab import DraftKind
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
+from services.core.voice.model_reply import compact
 from services.core.workflows import tools, views
 
 
@@ -116,6 +117,8 @@ class SessionRuntime:
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
     last_utterance: str = ""
+    shown_allowed: list[str] | None = None  # allowed_tools as last shown to the model
+    shown_session: str = ""  # the Live session that list was shown in
     # Told before every tool call runs and after it answers (tool name, arguments, reply).
     # Display and audit only: they cannot change a reply, and a failure is logged and ignored.
     on_call: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
@@ -234,6 +237,25 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
         return reply
 
     return before_tool_callback
+
+
+def make_after_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
+    """Gives the model the smaller copy of each reply (`model_reply.compact`). The full reply
+    has already gone to the screen and the timeline, and the reducer still reads `phase`."""
+
+    async def after_tool_callback(
+        tool: Any, args: dict[str, Any], tool_context: Any, tool_response: Any
+    ) -> dict | None:
+        if not isinstance(tool_response, dict):
+            return None
+        if rt.shown_session != rt.session_id:
+            rt.shown_session, rt.shown_allowed = rt.session_id, None
+        shown = compact(tool_response, rt.shown_allowed)
+        if tool_response.get("allowed_tools"):
+            rt.shown_allowed = list(tool_response["allowed_tools"])
+        return shown
+
+    return after_tool_callback
 
 
 def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:

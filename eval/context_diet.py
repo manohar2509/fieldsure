@@ -30,6 +30,7 @@ from services.core.db.repo.sessions import PgFences
 from services.core.db.tables import confirmations
 from services.core.domain.contracts import ToolError
 from services.core.domain.results import ApprovalDecisionRequest, ConfirmRequest
+from services.core.voice.model_reply import compact
 from services.core.voice.prompt import INSTRUCTION
 from services.core.voice.tools import LineIn, SessionRuntime, make_tools
 from services.core.workflows import approvals, commit, confirmation
@@ -52,6 +53,7 @@ def schema_sizes() -> dict[str, int]:
     out = {}
     for fn in make_tools(rt):
         decl = FunctionTool(fn)._get_declaration()
+        assert decl is not None
         body = json.dumps(decl.model_dump(exclude_none=True, mode="json"), separators=(",", ":"))
         out[fn.__name__] = len(body)
     return out
@@ -65,11 +67,17 @@ async def scenario(engine: Any) -> list[dict[str, Any]]:
     rt = SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", engine.begin, PgFences)
     by = {fn.__name__: fn for fn in make_tools(rt)}
     log: list[dict[str, Any]] = []
+    shown: dict[str, Any] = {"allowed": None}
 
     async def call(beat: str, name: str, **kw: Any) -> dict[str, Any]:
         reply = await by[name](**kw)
         chars, tokens = size(reply)
-        log.append({"beat": beat, "tool": name, "chars": chars, "tokens": tokens, "reply": reply})
+        seen = compact(reply, shown["allowed"])
+        if reply.get("allowed_tools"):
+            shown["allowed"] = list(reply["allowed_tools"])
+        m_chars, m_tokens = size(seen)
+        log.append({"beat": beat, "tool": name, "full_chars": chars, "full_tokens": tokens,
+                    "chars": m_chars, "tokens": m_tokens, "reply": seen})
         return reply
 
     await call("1 request", "get_job_context")
@@ -93,21 +101,20 @@ async def scenario(engine: Any) -> list[dict[str, Any]]:
     with engine.begin() as conn:
         cur = store.current_draft(conn, "WO-4412")
         assert cur is not None
-        draft = {"draft_id": cur.id, "version": cur.state.version,
-                 "canonical_hash": cur.state.canonical_hash}
-        dec = approvals.decide(conn, "M-03", str(draft["draft_id"]), ApprovalDecisionRequest(
-            version=draft["version"], hash=draft["canonical_hash"], decision="approved"))
+        draft_id, draft_version = cur.id, cur.state.version
+        dec = approvals.decide(conn, "M-03", draft_id, ApprovalDecisionRequest(
+            version=draft_version, hash=cur.state.canonical_hash, decision="approved"))
         assert not isinstance(dec, ToolError), dec
     await call("11 read-back", "get_operation_status")
     prep = await call("11 read-back", "prepare_confirmation", expected_version=ver)
     with engine.begin() as conn:
         win = conn.execute(select(confirmations).where(
-            confirmations.c.draft_id == str(draft["draft_id"]),
+            confirmations.c.draft_id == draft_id,
             confirmations.c.closed.is_(False))).mappings().one()
         assert confirmation.arm_window(conn, "T-17", win["nonce"], 0, PgFences(conn))["ok"]
         turn = sessions.advance_turn(conn, "s1")
     receipt = commit.confirm_and_commit(engine.begin, "T-17", ConfirmRequest(
-        draft_id=str(draft["draft_id"]), version=draft["version"], nonce=win["nonce"],
+        draft_id=draft_id, version=draft_version, nonce=win["nonce"],
         channel="voice", session_id="s1", turn=turn))
     assert not isinstance(receipt, ToolError), receipt
     rt.turn = rt.response_turn = turn
@@ -119,7 +126,8 @@ async def scenario(engine: Any) -> list[dict[str, Any]]:
                original_operation_id=receipt.receipt.operation_id, expected_work_order_version=2,
                part_ids=["RF-410A"], quantities={"RF-410A": 1500})
     log.append({"beat": "11 read-back", "tool": "(read-back text)", "tokens": est_tokens(
-        prep.get("readback_text", "")), "chars": len(prep.get("readback_text", ""))})
+        prep.get("readback_text", "")), "chars": len(prep.get("readback_text", "")),
+                "full_tokens": est_tokens(prep.get("readback_text", ""))})
     return log
 
 
@@ -130,6 +138,8 @@ def report(log: list[dict[str, Any]]) -> dict[str, Any]:
         "schema_chars": sch, "schema_tokens": est_tokens("x" * sum(sch.values())),
         "replies": [{k: v for k, v in e.items() if k != "reply"} for e in log],
         "reply_tokens_total": sum(e["tokens"] for e in log if e["tool"] != "(read-back text)"),
+        "reply_tokens_full_total": sum(
+            e["full_tokens"] for e in log if e["tool"] != "(read-back text)"),
     }
 
 
@@ -156,7 +166,7 @@ def rebill_weights(path: str) -> dict[str, dict[str, int]]:
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--json", action="store_true")
-    p.add_argument("--trace", help="Core log with fieldsure.usage trace lines (VOICE_USAGE_TRACE=1)")
+    p.add_argument("--trace", help="Core log with fieldsure.usage trace lines"))
     p.add_argument("--show", help="print the full reply of the first call to this tool")
     a = p.parse_args(argv)
     admin_url = os.environ["FIELDSURE_TEST_PG_ADMIN_URL"]
@@ -185,10 +195,11 @@ def main(argv: list[str]) -> int:
           f"{rep['schema_tokens']} tokens")
     for n, c in sorted(rep["schema_chars"].items(), key=lambda kv: -kv[1]):
         print(f"  {n}: {c} chars")
-    print("| Beat | Tool | chars | est tokens |\n|---|---|---|---|")
+    print("| Beat | Tool | full tokens | model sees (tokens) |\n|---|---|---|---|")
     for e in sorted(rep["replies"], key=lambda e: -e["tokens"]):
-        print(f"| {e['beat']} | {e['tool']} | {e['chars']} | {e['tokens']} |")
-    print(f"total reply tokens in one pass: {rep['reply_tokens_total']}")
+        print(f"| {e['beat']} | {e['tool']} | {e['full_tokens']} | {e['tokens']} |")
+    print(f"total reply tokens in one pass: full {rep['reply_tokens_full_total']}, "
+          f"model sees {rep['reply_tokens_total']}")
     if a.trace:
         per_tool: dict[str, list[int]] = {}
         for e in rep["replies"]:

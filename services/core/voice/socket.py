@@ -32,6 +32,7 @@ from services.core.voice.messages import Mode
 from services.core.voice.tools import (
     SessionRuntime,
     draft_for_model,
+    make_after_tool_callback,
     make_before_tool_callback,
     make_tools,
 )
@@ -488,7 +489,8 @@ def build_adapter(runtime: SessionRuntime):
     agent = build_agent(model=make_live_model(os.environ.get("GEMINI_LIVE_MODEL") or
                         os.environ.get("FIELDSURE_VOICE_MODEL", "gemini-3.8-live")),
                         instruction=INSTRUCTION, tools=make_tools(runtime),
-                        before_tool_callback=make_before_tool_callback(runtime))
+                        before_tool_callback=make_before_tool_callback(runtime),
+                        after_tool_callback=make_after_tool_callback(runtime))
     runner = Runner(agent=agent, app_name=APP_NAME, session_service=service)
     return AdkLiveAdapter(runner, session_service=service, app_name=APP_NAME,
                           turn_source=lambda: runtime.response_turn,
