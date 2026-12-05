@@ -541,15 +541,19 @@ From the Ops portal plan (`docs/ux/ops-redesign.md`). The Ops activity list only
 
 **Approved by owner:** yes, 5 December 2026 ("go ahead with the recommended answers").
 
-## 32. Durable job conversation registry and connection readiness - proposed, not applied
+## 32. Durable job conversation registry and connection readiness - approved, staged implementation
 
-6 Dec 2026. Owner authorised starting the first implementation stage; approval to the specific frozen schema/API changes below is requested before applying them, as required by AGENTS.md.
+6 Dec 2026. Owner approved the frozen schema/API work in chat ("approve").
 
 **What:** add persistent conversation/ownership/provider-checkpoint mapping in the business schema and a reviewed migration; describe readiness and retry/error semantics for voice websocket messages in docs/api.md. Exact fields, uniqueness and takeover constraints are proposed in [session-registry-implementation.md](session-registry-implementation.md). Review a business context revision covering manager decisions with unchanged draft version. Existing business transaction/confirmation contracts remain authoritative.
 
 **Why:** current live_sessions IDs represent temporary safety authority, not durable per-job ADK identity. Reusing ADK history without a durable authorised mapping and exclusive writer handoff risks cross-job context, concurrent runners and stale confirmation. Browser websocket-open currently precedes server/provider readiness.
 
 **Delivered without changing frozen interfaces:** opt-in dedicated local ADK Postgres storage, dependency support, bounded session cleanup and storage retrieval tests. Runtime job conversation reuse is not enabled.
+
+**Registry/readiness stage:** migration 0009 adds voice_conversations and voice_connections. Each application safety session is bound to an authorised persistent job/actor/backend namespace; cleanup conditionally releases its own owner. Existing live_sessions remains safety authority. The browser waits for ready and resets retry attempts only after five stable seconds. ADK production readiness requires provider activity and an ownership/account/assignment recheck. Provider initialization failures close 1013; policy refusal closes 1008 and stops automatic retries. docs/api.md describes the protocol. schema.sql stays the historical baseline, with changes applied by migration as in previous revisions.
+
+**Still to implement under this approval:** safe cross-process ADK writer handoff, provider checkpoint storage/reuse, bounded history selection, immutable tool invocation binding across renewal, and current-business checkpoint projection. The registry owner pointer is not a remote-provider lease. Registry identity is not yet passed as the ADK session ID; existing fresh-session behavior continues until those gates pass.
 
 **Acceptance:** concurrent allocation/takeover, old writer/cleanup rejection, per-user/job isolation, current approval checkpoint, read-back invalidation, bounded retries and no stale speech accepted. No staging or live-run change authorised by this request.
 

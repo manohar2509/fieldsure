@@ -17,7 +17,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Hackathon requirements and our score | `docs/problem-statement.md` section 2, `docs/output-requirements-audit.md` | |
 | What we may claim in the pitch | `docs/strategy/claims.md` | |
 | Voice agent behaviour | `services/core/voice/AGENTS.md`, `docs/voice-resilience.md`, `docs/voice-accuracy.md` | `docs/voice-accuracy-judges.md` |
-| ADK state, draft persistence, local session database and Live resumption | `docs/session-registry-implementation.md` (foundation and proposed registry); `docs/job-session-resumption-design.md` (one-job design); `docs/session-resumption-readiness-review.md` (gates); `docs/voice-session-state-analysis.md` (original audit) | Storage foundation is on the analysis branch; job reuse remains proposed |
+| ADK state, draft persistence, local session database and Live resumption | `docs/session-registry-implementation.md` (storage, registry and readiness); `docs/job-session-resumption-design.md` (one-job design); `docs/session-resumption-readiness-review.md` (gates); `docs/voice-session-state-analysis.md` (original audit) | Foundation is on the analysis branch; cross-connection ADK reuse remains pending |
 | Cost per transaction | `docs/strategy/unit-economics.md` summary table, `docs/strategy/context-diet.md` if present | raw tables |
 | Safety evidence | `docs/ablation-results.md` summary | |
 | Screens, design | `docs/ux/design-language.md`, `docs/ux/foundation/components.md`, then only the mockup for your screen | `docs/ux/*research*`, `*retrospective*`, `*review*` unless asked |

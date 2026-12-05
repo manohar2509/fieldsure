@@ -19,6 +19,7 @@ export type ClientMessage =
   | { type: "set_mode"; mode: VoiceMode };
 
 export type ServerMessage =
+  | { type: "ready" }
   | { type: "session_control"; action: "pause" | "end"; reason?: "waiting_timeout" }
   | { type: "playback"; id: string }
   | { type: "mode"; mode: VoiceMode }
@@ -30,6 +31,7 @@ export type ServerMessage =
   | { type: "error"; code: string; message: string };
 
 const SERVER_TYPES = [
+  "ready",
   "session_control",
   "mode",
   "flush",

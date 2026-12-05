@@ -201,6 +201,24 @@ async def test_a_broken_stream_becomes_a_disconnect_not_an_exception():
 
 
 @pytest.mark.asyncio
+async def test_readiness_requires_provider_activity_and_ending_before_it_is_an_error():
+    conn = AdkLiveConnection(FakeRunner([], hold=True), user_id="u", session_id="s",
+                             run_config=build_run_config(Mode.LISTENING))
+    waiting = asyncio.create_task(conn.wait_ready())
+    await asyncio.sleep(0)
+    assert not waiting.done()
+    await conn.close()
+    with pytest.raises(ConnectionError, match="before readiness"):
+        await waiting
+
+    conn = AdkLiveConnection(FakeRunner([ev(content=audio())], hold=True),
+                             user_id="u", session_id="s2",
+                             run_config=build_run_config(Mode.LISTENING))
+    await asyncio.wait_for(conn.wait_ready(), 1)
+    await conn.close()
+
+
+@pytest.mark.asyncio
 async def test_our_calls_reach_the_request_queue():
     runner = FakeRunner([], hold=True)
     conn = AdkLiveConnection(runner, user_id="u", session_id="s",

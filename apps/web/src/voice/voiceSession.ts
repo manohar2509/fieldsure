@@ -31,6 +31,8 @@ export class VoiceSession {
   private playbackId: string | null = null;
   private playbackFailed = false;
   private helloSent = false;
+  private ready = false;
+  private startupTimer: ReturnType<typeof setTimeout> | null = null;
   private cancelStart: (() => void) | null = null;
 
   constructor(private readonly options: VoiceSessionOptions) {}
@@ -54,6 +56,11 @@ export class VoiceSession {
       const socket = this.options.createSocket();
       socket.binaryType = "arraybuffer";
       this.socket = socket;
+      this.startupTimer = setTimeout(() => {
+        if (this.socket !== socket || this.ready) return;
+        this.stop();
+        dispatch({ type: "closed", code: "network", error: "Voice initialization timed out." });
+      }, 30000);
       socket.onmessage = (event) => {
         if (this.socket === socket) this.onSocketMessage(event);
       };
@@ -61,14 +68,23 @@ export class VoiceSession {
         this.cancelStart = () => reject(new Error("Voice connection closed while starting."));
         socket.onopen = () => resolve();
         socket.onerror = () => reject(new Error("Could not reach the voice service."));
-        socket.onclose = () => {
+        socket.onclose = (event) => {
           if (this.socket !== socket) return;
           if (!this.helloSent) {
             reject(new Error("Voice connection closed while starting. Start again."));
             return;
           }
           this.stop();
-          dispatch({ type: "closed" });
+          dispatch(
+            event?.code === 1008
+              ? {
+                  type: "closed",
+                  code: "server",
+                  error:
+                    "Voice access was refused. Start again after checking your sign-in and job assignment.",
+                }
+              : { type: "closed" },
+          );
         };
       });
       this.cancelStart = null;
@@ -82,7 +98,6 @@ export class VoiceSession {
       });
       this.helloSent = true;
       dispatch({ type: "mode", mode: this.mode });
-      dispatch({ type: "open" });
     } catch (error) {
       // Explicit Stop or replacement owns its state; this old start must stay silent.
       if (this.engine !== engine) return;
@@ -97,6 +112,9 @@ export class VoiceSession {
   }
 
   stop(): void {
+    if (this.startupTimer !== null) clearTimeout(this.startupTimer);
+    this.startupTimer = null;
+    this.ready = false;
     this.cancelStart?.();
     this.cancelStart = null;
     this.engine?.stop();
@@ -121,7 +139,7 @@ export class VoiceSession {
   }
 
   pttDown(): void {
-    if (this.mode !== "ptt" || this.modePending) return;
+    if (!this.ready || this.mode !== "ptt" || this.modePending) return;
     this.pttHeld = true;
     this.engine?.flush();
     this.speaking = false;
@@ -167,7 +185,7 @@ export class VoiceSession {
       onFrame: (samples) => {
         const sending = !this.modePending && (this.mode === "listening" || this.pttHeld);
         micLevel.push(sending ? frameLevel(samples) : 0);
-        if (this.helloSent && sending && this.socket?.readyState === WebSocket.OPEN) {
+        if (this.ready && sending && this.socket?.readyState === WebSocket.OPEN) {
           this.socket.send(int16ToBytes(samples));
         }
       },
@@ -223,7 +241,13 @@ export class VoiceSession {
     }
     const message = typeof event.data === "string" ? parseServerMessage(event.data) : null;
     if (!message) return;
-    if (message.type === "session_control") {
+    if (message.type === "ready") {
+      if (!this.helloSent || this.ready) return;
+      this.ready = true;
+      if (this.startupTimer !== null) clearTimeout(this.startupTimer);
+      this.startupTimer = null;
+      this.options.dispatch({ type: "open" });
+    } else if (message.type === "session_control") {
       this.stop();
     } else if (message.type === "flush") {
       this.engine?.flush();

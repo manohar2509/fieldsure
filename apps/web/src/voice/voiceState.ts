@@ -120,6 +120,8 @@ export function voiceReducer(state: VoiceState, action: VoiceAction): VoiceState
     case "server": {
       const message = action.message;
       switch (message.type) {
+        case "ready":
+          return state; // VoiceSession emits open after validating this connection's ready.
         case "session_control":
           return {
             ...state,

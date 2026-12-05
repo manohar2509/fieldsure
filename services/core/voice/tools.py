@@ -135,6 +135,8 @@ class SessionRuntime:
     on_call: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
     on_tool: Callable[[str, dict[str, Any], dict[str, Any]], Awaitable[None]] | None = None
     stock_refresher: StockRefresher | None = None
+    conversation_id: str | None = None  # persistent identity, never a safety fence
+    transport_ready: bool = False
 
     def opening_event(self, kind: str, draft_id: str | None, version: int | None,
                       decision: str | None = None) -> None:

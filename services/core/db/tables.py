@@ -238,6 +238,16 @@ live_sessions = _table("live_sessions", _text("id", primary_key=True),
                        _int("turn", nullable=False, server_default=sa.text("0")),
                        _ts("started_at", nullable=False, server_default=_NOW), _ts("closed_at"))
 
+voice_conversations = _table(
+    "voice_conversations", _text("id", primary_key=True), _text("namespace", nullable=False),
+    _text("work_order_id", nullable=False), _text("actor_id", nullable=False),
+    _text("owner_session_id"), _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("updated_at", nullable=False, server_default=_NOW))
+
+voice_connections = _table(
+    "voice_connections", _text("session_id", primary_key=True),
+    _text("conversation_id", nullable=False), _ts("released_at"))
+
 reservation_lines = _table(
     "reservation_lines",
     _text("reservation_id", primary_key=True),

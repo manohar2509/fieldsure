@@ -56,13 +56,34 @@ async function setup(acknowledgeHello = true) {
   await vi.waitFor(() => expect(socket.onopen).toBeTruthy());
   socket.onopen?.();
   await started;
-  if (acknowledgeHello) socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+  if (acknowledgeHello) {
+    socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+    socket.receive(JSON.stringify({ type: "ready" }));
+  }
   return { session, socket, engine, events, actions };
 }
 
 const frame = Int16Array.from([1, 2, 3]);
 
 describe("VoiceSession", () => {
+  it("bounds startup without readiness and ignores late ready and captured audio", async () => {
+    vi.useFakeTimers();
+    try {
+      const { session, socket, events, actions, engine } = await setup(false);
+      expect(actions.some((action) => action.type === "open")).toBe(false);
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(actions.at(-1)).toMatchObject({ type: "closed", code: "network" });
+      expect(engine.stop).toHaveBeenCalled();
+      socket.receive(JSON.stringify({ type: "ready" }));
+      events.onFrame(frame);
+      expect(socket.audio).toHaveLength(0);
+      expect(actions.some((action) => action.type === "open")).toBe(false);
+      session.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps hello first when the mode changes during connection", async () => {
     vi.stubGlobal("WebSocket", FakeSocket);
     const socket = new FakeSocket();
@@ -90,7 +111,8 @@ describe("VoiceSession", () => {
     expect(socket.json).toEqual([
       { type: "hello", token: "tok", work_order_id: "WO", mode: "ptt" },
     ]);
-    expect(actions.at(-2)).toEqual({ type: "mode", mode: "ptt" });
+    expect(actions.at(-1)).toEqual({ type: "mode", mode: "ptt" });
+    expect(actions.some((action) => action.type === "open")).toBe(false);
   });
 
   it.each(["stop", "close", "error"] as const)(
@@ -236,6 +258,9 @@ describe("VoiceSession", () => {
     socket.onopen?.();
     await starting;
     events.onFrame(frame);
+    expect(socket.sent.map((d) => typeof d)).toEqual(["string"]);
+    socket.receive(JSON.stringify({ type: "ready" }));
+    events.onFrame(frame);
     expect(socket.sent.map((d) => typeof d)).toEqual(["string", "object"]);
   });
 
@@ -303,6 +328,9 @@ describe("VoiceSession", () => {
     expect(socket.audio).toHaveLength(0);
     expect(socket.json.map((message) => message.type)).toEqual(["hello"]);
     socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    socket.receive(JSON.stringify({ type: "ready" }));
     events.onFrame(frame);
     expect(socket.audio).toHaveLength(1);
     expect(socket.json.map((message) => message.type)).toEqual(["hello"]);

@@ -15,6 +15,7 @@ a dedicated local Postgres database. They are mutually exclusive; neither means 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import os
 import time
@@ -39,6 +40,22 @@ ENV_AGENT_ENGINE_ID = "FIELDSURE_AGENT_ENGINE_ID"
 ENV_SESSION_DATABASE_URL = "FIELDSURE_ADK_DATABASE_URL"
 DEFAULT_PROJECT = "vaani-field-copilot-2026"
 DEFAULT_LOCATION = "asia-south1"
+
+
+def session_namespace(env: dict[str, str] | None = None) -> str:
+    """Opaque backend scope for job mapping; never store credentials in business rows."""
+    env = dict(os.environ) if env is None else env
+    database_url = env.get(ENV_SESSION_DATABASE_URL, "").strip()
+    if database_url:
+        url = make_url(database_url)
+        backend = repr((url.drivername, url.host, url.port, url.database))
+    else:
+        backend = ":".join((env.get("GOOGLE_CLOUD_PROJECT")
+                            or env.get("GCP_PROJECT", DEFAULT_PROJECT),
+                            env.get("GOOGLE_CLOUD_LOCATION")
+                            or env.get("GCP_REGION", DEFAULT_LOCATION),
+                            env.get(ENV_AGENT_ENGINE_ID, "").strip() or "memory"))
+    return hashlib.sha256(backend.encode()).hexdigest()
 
 
 def _key(app_name: str, user_id: str, session_id: str) -> tuple[str, str, str]:

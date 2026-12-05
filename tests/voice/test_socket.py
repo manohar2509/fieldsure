@@ -34,14 +34,23 @@ def app(monkeypatch):
                     FakeClock(time.monotonic()))
     app.state.voice_adapter_factory = lambda runtime: live
     monkeypatch.setattr("services.core.voice.socket.auth.get_user_account",
-                        lambda conn, actor: {"language": "en"})
+                        lambda conn, actor: {"language": "en", "status": "active",
+                                             "role": "technician"})
     monkeypatch.setattr("services.core.voice.socket.store.get_user",
                         lambda conn, actor: User(actor, "technician"))
     monkeypatch.setattr("services.core.voice.socket.store.get_work_order", lambda conn, job:
                         WorkOrder(job, "open", "CL-01", "VRF-02", "T-17", 650000))
     monkeypatch.setattr("services.core.voice.socket.scope_job_context",
                         lambda conn, serial_no, reply: reply.update(fitted_parts=[]))
-    monkeypatch.setattr("services.core.voice.socket.sessions.open_session", lambda *args: 1)
+    active = {}
+    def opened(conn, actor, session):
+        active[actor] = session
+        return 1
+    monkeypatch.setattr("services.core.voice.socket.sessions.open_session", opened)
+    monkeypatch.setattr("services.core.voice.socket.sessions.PgFences.active_session",
+                        lambda self, actor: active.get(actor))
+    monkeypatch.setattr("services.core.voice.socket.conversations.bind", lambda *a, **kw: "C-1")
+    monkeypatch.setattr("services.core.voice.socket.conversations.release", lambda *a: None)
     monkeypatch.setattr("services.core.voice.socket.confirmation.close_open_windows",
                         lambda *args: 0)
     monkeypatch.setattr("services.core.voice.socket.sessions.close_session", lambda *args: None)
@@ -59,6 +68,7 @@ def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
     with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
         ws.send_json(hello())
         assert ws.receive_json() == {"type": "mode", "mode": "listening"}
+        assert ws.receive_json() == {"type": "ready"}
         assert ws.receive_json() == {"type": "transcript", "role": "model",
                                      "text": "Ready", "finished": True}
         assert ws.receive_bytes() == b"\0\0"
@@ -81,6 +91,7 @@ def test_a_marker_only_transcript_is_sent_empty_so_no_bubble_shows(app):
     with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
         ws.send_json(hello())
         assert ws.receive_json() == {"type": "mode", "mode": "listening"}
+        assert ws.receive_json() == {"type": "ready"}
         assert ws.receive_json() == {"type": "transcript", "role": "model", "text": "",
                                      "finished": True}
         assert ws.receive_json()["text"] == "Ready"
@@ -170,17 +181,81 @@ def test_a_first_connect_greets_and_a_reconnect_does_not_say_back():
     assert "never call anything confirmed or approved" in first
 
 
+@pytest.mark.parametrize("error", [TimeoutError, ConnectionError])
+def test_provider_initialization_failure_never_reports_ready(app, monkeypatch, error):
+    async def unavailable(self):
+        raise error("provider unavailable")
+    monkeypatch.setattr("services.core.voice.socket.Gateway.wait_ready", unavailable)
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        assert ws.receive_json()["type"] == "mode"
+        with pytest.raises(WebSocketDisconnect) as caught:
+            ws.receive_json()
+        assert caught.value.code == 1013
+
+
+def test_registry_refusal_closes_before_model_start(app, monkeypatch):
+    from services.core.domain.contracts import ErrorCode, ToolError
+
+    monkeypatch.setattr("services.core.voice.socket.conversations.bind", lambda *a, **kw:
+                        ToolError(code=ErrorCode.STALE_SESSION, message="Replaced"))
+    live = app.state.voice_adapter_factory(None)
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        with pytest.raises(WebSocketDisconnect) as caught:
+            ws.receive_json()
+        assert caught.value.code == 1008
+    assert live.opened == []
+
+
+def test_takeover_during_provider_initialization_never_reports_ready(app, monkeypatch):
+    async def replaced(self):
+        monkeypatch.setattr("services.core.voice.socket.sessions.PgFences.active_session",
+                            lambda self, actor: "replacement")
+    monkeypatch.setattr("services.core.voice.socket.Gateway.wait_ready", replaced)
+    with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
+        ws.send_json(hello())
+        assert ws.receive_json()["type"] == "mode"
+        with pytest.raises(WebSocketDisconnect) as caught:
+            ws.receive_json()
+        assert caught.value.code == 1008
+
+
+def test_browser_disconnect_cancels_provider_readiness_wait(app, monkeypatch):
+    import asyncio
+    from threading import Event
+
+    entered, cancelled = Event(), Event()
+
+    async def waiting(self):
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    monkeypatch.setattr("services.core.voice.socket.Gateway.wait_ready", waiting)
+    with TestClient(app) as client:
+        with client.websocket_connect("/v1/voice") as ws:
+            ws.send_json(hello())
+            assert ws.receive_json()["type"] == "mode"
+            assert entered.wait(timeout=2)
+        assert cancelled.wait(timeout=2)
+
+
 @pytest.mark.parametrize("language, label", [
     ("en", "English"), ("hi-en", "Hindi with English technical terms"),
     ("te-en", "Telugu with English technical terms"),
 ])
 def test_saved_profile_language_is_trusted_first_model_context(app, monkeypatch, language, label):
     monkeypatch.setattr("services.core.voice.socket.auth.get_user_account",
-                        lambda conn, actor: {"language": language})
+                        lambda conn, actor: {"language": language, "status": "active",
+                                             "role": "technician"})
     live = app.state.voice_adapter_factory(None)
     with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
         ws.send_json(hello())
         assert ws.receive_json()["type"] == "mode"
+        assert ws.receive_json()["type"] == "ready"
         assert ws.receive_json()["type"] == "transcript"
         summary = live.opened[0]["first_turn"]
         assert f"Server-selected profile language: {label}." in summary
@@ -204,6 +279,7 @@ def test_voice_end_protocol_arrives_before_socket_closes_and_fences_model(app, m
     with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
         ws.send_json(hello())
         assert ws.receive_json() == {"type": "mode", "mode": "listening"}
+        assert ws.receive_json() == {"type": "ready"}
         assert ws.receive_json()["type"] == "transcript"
         assert ws.receive_json() == {"type": "flush"}
         assert ws.receive_json() == {"type": "session_control", "action": "end"}

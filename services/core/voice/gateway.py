@@ -155,6 +155,12 @@ class Gateway:
                 self._inbox.task_done()
         await self.stop()
 
+    async def wait_ready(self) -> None:
+        """Production ADK confirms provider activity; disposable fakes may open immediately."""
+        wait = getattr(self._conn, "wait_ready", None)
+        if wait is not None:
+            await wait()
+
     async def stop(self) -> None:
         self._done.set()
         self.usage.close()

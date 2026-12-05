@@ -167,6 +167,8 @@ class AdkLiveConnection:
         self._clock = clock
         self._turn = turn_source
         self._closing = False
+        self._ready = asyncio.Event()
+        self._ready_error: str | None = None
         self._task = asyncio.create_task(
             self._pump(runner, user_id, session_id, run_config), name=f"live-{session_id}")
 
@@ -177,6 +179,12 @@ class AdkLiveConnection:
                 user_id=user_id, session_id=session_id, live_request_queue=self._queue,
                 run_config=cfg,
             ):
+                if ev.error_code or ev.error_message:
+                    self._ready_error = "Live provider rejected initialization"
+                    self._ready.set()
+                elif (_is_model_output(ev) or ev.live_session_resumption_update is not None
+                      or ev.usage_metadata is not None or ev.turn_complete):
+                    self._ready.set()
                 if _is_model_output(ev):
                     self._on_model_event()  # ADK runs a tool only after we let go of the event
                 for item in translate(ev, self._clock(), self._turn()):
@@ -192,9 +200,18 @@ class AdkLiveConnection:
             log.warning("live stream failed: %r", exc)
             reason = f"error: {exc!r}"
         finally:
+            if not self._ready.is_set():
+                self._ready_error = "Live provider ended before readiness"
+                self._ready.set()
             await self._out.put(m.LiveDisconnected("closed" if self._closing else reason,
                                                    self._clock()))
             await self._out.put(None)
+
+    async def wait_ready(self) -> None:
+        """Require provider-origin evidence, not just a scheduled run_live task."""
+        await asyncio.wait_for(self._ready.wait(), timeout=20)
+        if self._ready_error is not None:
+            raise ConnectionError(self._ready_error)
 
     async def events(self) -> AsyncIterator[Event]:
         while (item := await self._out.get()) is not None:
