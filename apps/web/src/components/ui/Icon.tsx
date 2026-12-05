@@ -32,6 +32,31 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M2.5 20a6.5 6.5 0 0113 0M16 5.2a3.5 3.5 0 010 6.6M18 14.5a6 6 0 013.5 5.5" />
     </>
   ),
+  micOff: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M4 4l16 16" />
+    </>
+  ),
+  hearing: <path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2" />,
+  speaker: (
+    <>
+      <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
+      <path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" />
+    </>
+  ),
+  dots: <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3.5" />,
+  ring: <path d="M12 3.5a8.5 8.5 0 108.5 8.5" />,
+  ringBroken: (
+    <path d="M12 3.5a8.5 8.5 0 016.5 3M20 11a8.5 8.5 0 01-2 6.5M14 20.3A8.5 8.5 0 013.7 14M3.5 10a8.5 8.5 0 013-5" />
+  ),
+  checkRing: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8 12.5l3 3 5-6" />
+    </>
+  ),
+  warning: <path d="M12 4l9 16H3zM12 10v4.5M12 17.5h.01" />,
   pulse: <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />,
 };
 

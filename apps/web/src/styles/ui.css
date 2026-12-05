@@ -1,0 +1,300 @@
+/* Shared components added with the new foundation: LiveState, RiskBadge, LimitMeter,
+   ApprovalSheet, ReadbackCardShell. Colours come from tokens only. */
+
+/* ---- LiveState ---- */
+.live-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-headline);
+  background: var(--surface-2);
+  color: var(--text);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.live-compact {
+  padding: var(--s-1) var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0;
+}
+
+.live-icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.live-accent {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.live-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.live-speak {
+  background: var(--speak-bg);
+  color: var(--speak);
+}
+
+.live-go {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.live-stop {
+  background: var(--stop-bg);
+  color: var(--stop-text);
+}
+
+.live-muted {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.live-seconds {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The loops stop when the state ends because the element is replaced. */
+.live-icon-connecting svg,
+.live-icon-reconnecting svg {
+  animation: live-turn 1.2s linear infinite;
+}
+
+.live-icon-checking svg {
+  animation: live-step 1.2s steps(3) infinite;
+}
+
+.live-state[data-state="listening"] .live-icon {
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--level, 0) * 3px) currentcolor;
+}
+
+.live-state[data-level="1"] .live-icon {
+  --level: 1;
+}
+
+.live-state[data-level="2"] .live-icon {
+  --level: 2;
+}
+
+.live-state[data-level="3"] .live-icon {
+  --level: 3;
+}
+
+@keyframes live-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes live-step {
+  0% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-icon svg {
+    animation: none !important;
+  }
+}
+
+/* ---- Chip, skeleton, risk ---- */
+.chip-speak {
+  background: var(--speak-bg);
+  color: var(--speak);
+  border-color: transparent;
+}
+
+.skeleton-failed {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background: var(--surface-3);
+  }
+}
+
+.risk-badge {
+  display: inline-grid;
+  gap: var(--s-2);
+  align-items: start;
+}
+
+.risk-toggle {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.risk-reasons {
+  margin: 0;
+  padding-left: var(--s-5);
+  font-size: var(--fs-sm);
+}
+
+.risk-rule {
+  color: var(--muted);
+}
+
+/* ---- LimitMeter ---- */
+.limit-meter {
+  position: relative;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.limit-labels {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 0;
+}
+
+.limit-label {
+  position: absolute;
+  transform: translateX(-2px);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.limit-label-end {
+  transform: translateX(calc(-100% + 2px));
+}
+
+.limit-track {
+  position: relative;
+  height: 0.625rem;
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+.limit-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+.limit-over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, var(--stop) 0 3px, var(--stop-bg) 3px 6px);
+}
+
+.limit-mark {
+  position: absolute;
+  top: -0.3125rem;
+  bottom: -0.3125rem;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.limit-total {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* ---- ApprovalSheet ---- */
+.approval-sheet {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.approval-block {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.approval-total {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-headline);
+}
+
+.approval-footer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-6);
+  padding: var(--s-3) 0;
+  background: var(--card);
+  border-top: 1px solid var(--line-soft);
+}
+
+.approval-footer button.go {
+  min-height: 3.5rem;
+}
+
+.approval-footer button.reject {
+  min-height: 3rem;
+}
+
+.approval-footer p {
+  grid-column: 1 / -1;
+  font-size: var(--fs-sm);
+}
+
+/* ---- ReadbackCardShell: no entrance, no exit animation ---- */
+.readback-shell {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--card);
+  border: 2px solid var(--go);
+  border-radius: var(--radius-lg);
+}
+
+.readback-lines {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readback-qty {
+  margin-right: var(--s-2);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-headline);
+}
+
+.readback-total {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+}
+
+.readback-phrase {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  color: var(--ok-text);
+}
+
+.readback-heard {
+  margin: var(--s-2) 0 0;
+  padding-left: var(--s-5);
+  font-size: var(--fs-sm);
+}

@@ -69,6 +69,14 @@
   --track-body: -0.003em;
   --fs-display: clamp(2.5rem, 7vw, 4.75rem);
 
+  /* Motion, control tier. Arrival and exit tiers are added with the modal motion. */
+  --dur-instant: 80ms;
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
   /* Space: 4 px base, 8 px steps */
   --s-1: 0.25rem;
   --s-2: 0.5rem;

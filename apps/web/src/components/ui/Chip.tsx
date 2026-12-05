@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type Tone = "neutral" | "ok" | "warn" | "stop" | "info";
+export type Tone = "neutral" | "ok" | "warn" | "stop" | "info" | "speak";
 
 const CLASS: Record<Tone, string> = {
   neutral: "chip",
@@ -8,6 +8,7 @@ const CLASS: Record<Tone, string> = {
   warn: "chip chip-warn",
   stop: "chip chip-stop",
   info: "chip chip-info",
+  speak: "chip chip-speak",
 };
 
 // A status chip. The words carry the meaning; the colour only backs them up.
