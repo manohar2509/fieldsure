@@ -489,6 +489,19 @@ describe("Tech voice", () => {
     expect(screen.queryByRole("button", { name: "TAP TO SEND" })).not.toBeInTheDocument();
   });
 
+  it("shows switching and hides push-to-talk until the new mic mode is acknowledged", async () => {
+    const fake = fakes();
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    fake.voiceDispatch({ type: "open" });
+    fake.voiceDispatch({ type: "mode", mode: "ptt" });
+    fake.voiceDispatch({ type: "mode_pending", pending: true });
+    expect(await screen.findByText(/Switching microphone mode/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "HOLD AND SPEAK" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "STOP" }));
+    expect(fake.voice.stop).toHaveBeenCalled();
+  });
+
   it("applies a microphone mode change while voice is connecting", async () => {
     const fake = fakes();
     renderWith(fake, <Tech user={ravi()} />);

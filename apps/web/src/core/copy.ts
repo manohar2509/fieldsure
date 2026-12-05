@@ -314,6 +314,8 @@ const en = {
   microphoneMode: "Microphone mode",
   handsFree: "Hands-free listening",
   pushToTalk: "Push to talk",
+  modeSwitching:
+    "Switching microphone mode. Mic is paused until Vira finishes the current reply or confirmation. Stop pauses immediately.",
   handsFreeHint:
     "Start once before working. Keep this page open. Say “pause listening” or “end voice session”. After pausing, tap Start to listen again.",
   ended: "Voice session ended. Your draft is kept.",
@@ -411,6 +413,8 @@ const hiEn: Copy = {
   microphoneMode: "Mic ka mode",
   handsFree: "Bina dabaye sunna",
   pushToTalk: "Dabake bolo",
+  modeSwitching:
+    "Mic ka mode badal raha hai. Vira ka jawab ya confirmation khatam hone tak mic ruka hai. Stop turant rokta hai.",
   handsFreeHint:
     "Kaam se pehle ek baar shuru karein. Page khula rakhein. Bolein: “sunna band karo” ya “voice session band karo”. Pause ke baad shuru dabayein.",
   ended: "Voice session band hai. Draft safe hai.",
@@ -770,6 +774,8 @@ const teEn: Copy = {
   microphoneMode: "Mic mode",
   handsFree: "Dabakunda vinadam",
   pushToTalk: "Dabbi maatladandi",
+  modeSwitching:
+    "Mic mode maarutondi. Vira reply leda confirmation mugise varaku mic pause lo untundi. Stop ventane aaputundi.",
   handsFreeHint:
     "Pani mundu okasari start cheyyandi. Page terichi unchandi. “vinadam aapu” leda “voice session aapey” ani cheppandi. Pause taruvatha start nokkandi.",
   ended: "Voice session mugisindi. Draft safe ga undi.",

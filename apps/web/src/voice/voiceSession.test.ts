@@ -30,7 +30,7 @@ class FakeSocket {
   }
 }
 
-async function setup() {
+async function setup(acknowledgeHello = true) {
   vi.stubGlobal("WebSocket", FakeSocket);
   const socket = new FakeSocket();
   const engine = {
@@ -56,6 +56,7 @@ async function setup() {
   await vi.waitFor(() => expect(socket.onopen).toBeTruthy());
   socket.onopen?.();
   await started;
+  if (acknowledgeHello) socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
   return { session, socket, engine, events, actions };
 }
 
@@ -247,7 +248,7 @@ describe("VoiceSession", () => {
       mode: "listening",
     });
     expect(engine.start).toHaveBeenCalled();
-    expect(actions.at(-1)).toEqual({ type: "open" });
+    expect(actions).toContainEqual({ type: "open" });
   });
 
   it("sends microphone frames as binary while listening", async () => {
@@ -259,6 +260,7 @@ describe("VoiceSession", () => {
   it("sends audio in push-to-talk only while the button is held", async () => {
     const { session, socket, events } = await setup();
     session.setMode("ptt");
+    socket.receive(JSON.stringify({ type: "mode", mode: "ptt" }));
     events.onFrame(frame);
     expect(socket.audio).toHaveLength(0);
     session.pttDown();
@@ -267,6 +269,97 @@ describe("VoiceSession", () => {
     events.onFrame(frame);
     expect(socket.audio).toHaveLength(1);
     expect(socket.json.map((m) => m.type)).toEqual(["hello", "set_mode", "ptt_start", "ptt_stop"]);
+  });
+
+  it("keeps effective listening mode until the server acknowledges push-to-talk", async () => {
+    const { session, socket, events, actions } = await setup();
+    session.setMode("ptt");
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    expect(actions.filter((action) => action.type === "mode").at(-1)).toEqual({
+      type: "mode",
+      mode: "listening",
+    });
+    socket.receive(JSON.stringify({ type: "mode", mode: "ptt" }));
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    expect(actions.at(-1)).toEqual({ type: "server", message: { type: "mode", mode: "ptt" } });
+  });
+
+  it("does not interrupt playback from microphone activity while switching modes", async () => {
+    const { session, socket, engine, events } = await setup();
+    events.onPlaybackStart();
+    session.setMode("ptt");
+    events.onVoice("start");
+    expect(engine.flush).not.toHaveBeenCalled();
+    expect(socket.json.some((message) => message.type === "interrupt")).toBe(false);
+  });
+
+  it("queues mode choices until the initial hello acknowledgment to avoid confusing it with renewal", async () => {
+    const { session, socket, events } = await setup(false);
+    session.setMode("ptt");
+    session.setMode("listening");
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    expect(socket.json.map((message) => message.type)).toEqual(["hello"]);
+    socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(1);
+    expect(socket.json.map((message) => message.type)).toEqual(["hello"]);
+  });
+
+  it("keeps capture paused through old acknowledgments until the latest mode is acknowledged", async () => {
+    const { session, socket, events, actions } = await setup();
+    session.setMode("ptt");
+    socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    expect(actions).toContainEqual({ type: "mode_pending", pending: true });
+    session.setMode("listening");
+    socket.receive(JSON.stringify({ type: "mode", mode: "ptt" }));
+    session.pttDown();
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    expect(socket.json.map((message) => message.type)).toEqual(["hello", "set_mode", "set_mode"]);
+    socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(1);
+    expect(actions).toContainEqual({ type: "mode_pending", pending: false });
+  });
+
+  it("ends a held PTT burst before switching to listening", async () => {
+    const { session, socket, events, actions } = await setup();
+    session.setMode("ptt");
+    socket.receive(JSON.stringify({ type: "mode", mode: "ptt" }));
+    session.pttDown();
+    session.setMode("listening");
+    expect(socket.json.slice(-2)).toEqual([
+      { type: "ptt_stop" },
+      { type: "set_mode", mode: "listening" },
+    ]);
+    expect(actions).toContainEqual({ type: "ptt", held: false });
+    session.pttUp();
+    expect(socket.json.filter((message) => message.type === "ptt_stop")).toHaveLength(1);
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(0);
+    socket.receive(JSON.stringify({ type: "mode", mode: "listening" }));
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(1);
+  });
+
+  it("keeps a held burst active when the same mode is selected again", async () => {
+    const { session, socket, events, actions } = await setup();
+    session.setMode("ptt");
+    socket.receive(JSON.stringify({ type: "mode", mode: "ptt" }));
+    session.pttDown();
+    const before = actions.length;
+    session.setMode("ptt");
+    expect(actions).toHaveLength(before);
+    expect(socket.json.at(-1)).toEqual({ type: "ptt_start" });
+    events.onFrame(frame);
+    expect(socket.audio).toHaveLength(1);
+    session.pttUp();
+    expect(socket.json.at(-1)).toEqual({ type: "ptt_stop" });
   });
 
   it("flushes playback first and then tells the server when the technician speaks over the reply", async () => {

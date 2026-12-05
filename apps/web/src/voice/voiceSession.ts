@@ -22,6 +22,10 @@ export class VoiceSession {
   private socket: WebSocket | null = null;
   private engine: AudioEngine | null = null;
   private mode: VoiceMode = "listening";
+  private requestedMode: VoiceMode = "listening";
+  private modeRequest: VoiceMode | null = null;
+  private helloAcknowledged = false;
+  private modePending = false;
   private pttHeld = false;
   private speaking = false;
   private playbackId: string | null = null;
@@ -110,11 +114,14 @@ export class VoiceSession {
     this.playbackId = null;
     this.playbackFailed = false;
     this.helloSent = false;
+    this.modeRequest = null;
+    this.helloAcknowledged = false;
+    this.modePending = false;
     micLevel.reset();
   }
 
   pttDown(): void {
-    if (this.mode !== "ptt") return;
+    if (this.mode !== "ptt" || this.modePending) return;
     this.pttHeld = true;
     this.engine?.flush();
     this.speaking = false;
@@ -131,11 +138,24 @@ export class VoiceSession {
   }
 
   setMode(mode: VoiceMode): void {
-    this.mode = mode;
-    this.pttHeld = false;
-    this.options.dispatch({ type: "mode", mode });
-    this.options.dispatch({ type: "ptt", held: false });
-    if (this.helloSent) this.send({ type: "set_mode", mode });
+    if (mode === this.requestedMode) return;
+    this.requestedMode = mode;
+    // Finish the held speech burst before asking the server to renew in another mode.
+    if (this.pttHeld && this.helloSent) this.pttUp();
+    if (this.helloSent) {
+      // The server may defer renewal until speech or confirmation finishes.
+      // Capture and the talk button follow its acknowledgment, not this request.
+      this.modePending = true;
+      this.options.dispatch({ type: "mode_pending", pending: true });
+      if (this.helloAcknowledged) {
+        this.modeRequest = mode;
+        this.send({ type: "set_mode", mode });
+      }
+    } else {
+      this.mode = mode;
+      this.pttHeld = false;
+      this.options.dispatch({ type: "mode", mode });
+    }
   }
 
   tapConfirm(draftId: string, version: number, hash: string): void {
@@ -145,7 +165,7 @@ export class VoiceSession {
   private engineEvents(): AudioEngineEvents {
     return {
       onFrame: (samples) => {
-        const sending = this.mode === "listening" || this.pttHeld;
+        const sending = !this.modePending && (this.mode === "listening" || this.pttHeld);
         micLevel.push(sending ? frameLevel(samples) : 0);
         if (this.helloSent && sending && this.socket?.readyState === WebSocket.OPEN) {
           this.socket.send(int16ToBytes(samples));
@@ -160,7 +180,7 @@ export class VoiceSession {
         });
       },
       onVoice: (change) => {
-        if (change === "start" && this.mode === "listening" && this.speaking) {
+        if (change === "start" && !this.modePending && this.mode === "listening" && this.speaking) {
           this.engine?.flush();
           this.speaking = false;
           this.options.dispatch({ type: "barge_in" });
@@ -217,6 +237,17 @@ export class VoiceSession {
       this.engine?.beginPlayback(message.id);
     } else if (message.type === "mode") {
       this.mode = message.mode;
+      if (!this.helloAcknowledged) {
+        this.helloAcknowledged = true;
+        if (this.requestedMode !== this.mode) {
+          this.modeRequest = this.requestedMode;
+          this.send({ type: "set_mode", mode: this.requestedMode });
+        }
+      } else if (this.modeRequest === message.mode) {
+        this.modeRequest = null;
+      }
+      this.modePending = this.modeRequest !== null;
+      this.options.dispatch({ type: "mode_pending", pending: this.modePending });
     }
     this.options.dispatch({ type: "server", message });
   }
