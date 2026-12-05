@@ -96,7 +96,7 @@ describe("Tech home", () => {
       jobs: [job({ status: "authorised", phase: "COMMITTED" })],
     });
     renderWith(fake, <Tech />);
-    expect(await screen.findByText("No job now. Ask the office.")).toBeInTheDocument();
+    expect(await screen.findByText("No job right now")).toBeInTheDocument();
     expect(screen.getByText("Past jobs (1)")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "START" })).not.toBeInTheDocument();
   });
@@ -710,5 +710,17 @@ describe("Tech cues and wake lock", () => {
     await startJob(fake);
     fake.voiceDispatch({ type: "open" });
     expect(await screen.findByText("Listening")).toBeInTheDocument();
+  });
+});
+
+describe("Tech home loading and failure", () => {
+  it("shows a retry when the job list cannot load", async () => {
+    const fake = fakes();
+    fake.api.listJobs.mockRejectedValue(new Error("down"));
+    renderWith(fake, <Tech />);
+    expect(await screen.findByText("Jobs did not load.")).toBeInTheDocument();
+    fake.api.listJobs.mockResolvedValue([job()]);
+    await userEvent.click(screen.getByRole("button", { name: "TRY AGAIN" }));
+    expect(await screen.findByText("Aurora Mall")).toBeInTheDocument();
   });
 });

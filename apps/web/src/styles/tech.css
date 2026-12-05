@@ -92,14 +92,22 @@ button.primary-choice {
   gap: var(--s-2);
 }
 
+.job-section {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.job-section .section-now {
+  color: var(--accent);
+}
+
 .job-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.125rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
   width: 100%;
-  min-height: 4.5rem;
-  justify-items: start;
-  align-content: center;
+  min-height: 5rem;
   padding: var(--s-3) var(--s-4);
   text-align: left;
   background: var(--card);
@@ -110,14 +118,33 @@ button.primary-choice {
   font-weight: var(--fw-regular);
 }
 
+.job-card-attention {
+  border-left: 4px solid var(--accent);
+}
+
 button.job-card:hover:not(:disabled) {
   background: var(--card);
   border-color: var(--accent);
 }
 
-.job-card strong {
+.job-card-main,
+.pool-main {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  min-width: 0;
+}
+
+.job-card strong,
+.pool-card strong {
   font-weight: var(--fw-semibold);
   font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.job-card-equipment {
+  font-size: var(--fs-sm);
+  color: var(--muted);
 }
 
 .job-card .meta {
@@ -125,8 +152,32 @@ button.job-card:hover:not(:disabled) {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
-  font-size: var(--fs-sm);
+}
+
+.job-card-go {
   color: var(--muted);
+  display: inline-flex;
+}
+
+.pool .section-label {
+  color: var(--muted);
+}
+
+.pool-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  background: transparent;
+  border: var(--border) dashed var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.pool-card button {
+  min-height: 3rem;
+  min-width: 4.5rem;
+  flex: none;
 }
 
 .fold {

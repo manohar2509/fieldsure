@@ -5,6 +5,8 @@ import { HomeView, isOpenJob } from "../components/tech/HomeView";
 import { MenuSheet } from "../components/tech/MenuSheet";
 import { Basket } from "../components/tech/Basket";
 import { AppShell } from "../components/ui/AppShell";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
 import { SavedView } from "../components/tech/SavedView";
 import { VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
@@ -193,10 +195,33 @@ function TechScreen({ user, onUserUpdated, onSignOut }: Props) {
         ) : (
           <>
             <h1 className="tech-greeting">{user ? copy.greeting(user.name) : copy.appName}</h1>
-            {jobs.error && (
+            {jobs.error && !list && (
+              <div className="tech-scroll">
+                <EmptyState
+                  icon="warning"
+                  title={copy.home.loadFailed}
+                  action={
+                    <button type="button" onClick={reload}>
+                      {copy.tryAgain}
+                    </button>
+                  }
+                />
+              </div>
+            )}
+            {jobs.error && list && (
               <p className="error" role="alert">
                 {jobs.error}
               </p>
+            )}
+            {!list && !jobs.error && (
+              <div className="tech-scroll">
+                <Skeleton
+                  lines={3}
+                  onRetry={reload}
+                  failedText={copy.ui.skeletonFailed}
+                  retryLabel={copy.ui.retry}
+                />
+              </div>
             )}
             {status === "closed" && <p className="banner">{copy.liveUpdatesOff}</p>}
             {list && (
