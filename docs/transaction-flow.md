@@ -1,0 +1,92 @@
+# Transaction flow audit (5 Dec 2026)
+
+Summary: the owner's three reports have these causes. **A**: a covered, non-repeat, under-cap request needs no manager by design (rules R05, R06, R08, R10 only), and the screens never said so; worse, the draft view's `findings` was always empty, so even the technician's "waiting for manager" screen never showed a reason. **B**: on resume the agent was told to "validate" or, for an approved draft, to "immediately call prepare_confirmation", and a read-back window left open by the dead session was still counted as live. **C**: only failed read-backs were limited; there was no limit on prompts per draft version. Measured: manager notification 0.1 ms, manager list 7.7 ms (local, 20 runs). Fixes are in main-ready commits with tests. Live Gemini runs used: 0.
+
+## State diagram (phase, from `services/core/domain/state/phase.py`)
+
+```
+IDLE --patch--> DRAFTING --validate: no warn finding--------------------------> (prepare_confirmation)
+                   |  \--validate: warn (R05/R06/R08/R10)--request_approval--> AWAITING_APPROVAL
+                   |                                   manager rejects -> DRAFTING (same version dead)
+                   |                                   manager approves -> APPROVED
+                   |      any material patch in any phase -> DRAFTING, new version, approvals and windows void
+APPROVED / DRAFTING --prepare_confirmation (server writes read-back)--> READING_BACK (window, 120 s)
+READING_BACK --playback ends, text matches--> AWAITING_CONFIRMATION (armed, 30 s)
+AWAITING_CONFIRMATION --one fresh "haan confirm" or tap--> COMMITTED (one transaction, outbox, receipt)
+any window --barge-in, other speech, expiry, reconnect, resume--> window closed, back to DRAFTING or APPROVED
+COMMITTED --propose_cancellation / completion / credit note--> a new draft of its own kind
+```
+
+## Rules added by this audit
+
+- **Approval needed (A).** `DraftView.findings` now carries the rule results for open drafts. The technician screen shows "No approval needed: covered, no repeat repair, under your limit" or the exact reasons (repeat repair, over your limit, coverage not confirmed); Ops' draft card shows the same in English. Strings: `apps/web/src/core/copy.ts` (`noApproval`, `approvalBecause`, `reason*`), en, hi-en, te-en.
+- **Resume (B).** A new Live session first closes read-back windows the old session opened (they can never arm for a new session). The first turn then says the phase in one server-written sentence and waits: no validate, no request, no read-back until the technician asks to go on or taps Confirm. A live approval decision still starts the read-back at once. A new socket now starts the reducer from the stored phase.
+- **Confirm limit (C).** At most two read-back prompts per draft version (one prompt is one agent turn; repeats inside a turn count once). The third `prepare_confirmation` returns `tap_only`, an empty `readback_text` and a spoken line ("I have read it twice. Please tap Confirm."), the window opens tap-only and the Confirm button stays. A new version resets the count. A committed or superseded version cannot be prepared (gate). A bare "haan" never confirms. Code: `services/core/workflows/confirmation.py` (`prior_prompts`), `services/core/domain/flow_status.py`.
+- **Where am I (E).** `where_am_i(phase, version, language)` (Python, spoken on resume) and `copy.whereAmI` (web `StatusLine`, shown on the technician job screen) give the same sentence: drafting, waiting for the manager, approved, read-back ready, waiting for confirmation, saved, closed, each with the version, in three languages.
+
+## Scenario table
+
+Status: **T** tested here, **E** already covered by an earlier test (named), **M** model behaviour, not testable without Gemini (see "Not covered").
+
+| # | Scenario | What the agent or server should do | Test | Status |
+|---|---|---|---|---|
+| 1 | Ops creates a work order, assigns or leaves it in the pool, technician claims | Idempotent post, atomic claim, version-fenced assign | `tests/integrity/test_dispatch_and_hierarchy.py` | E |
+| 2 | Voice session starts, no draft | Fresh-job greeting | `test_a_job_with_no_draft_resumes_as_a_fresh_job` | T |
+| 3 | Drafting, validation | Patch with expected_version, rules run | `tests/integrity/test_apply_patch.py` | E |
+| 4 | No approval needed, commit | No manager, no approval row, outbox row | `test_covered_under_cap_request_commits_with_no_manager_at_all` | T |
+| 5 | Approval needed | Read-back refused until approved | `test_a_draft_that_needs_a_manager_cannot_be_read_back_until_it_is_approved` | T |
+| 6 | Manager approves, rejects, two approvals at once, stale approval | Exact version and hash, one decision | `tests/integrity/test_approval_sync.py` (s1, s4, s6, s7) | E |
+| 7 | Reject, then corrected version | Old version stays dead, new request | `test_rejection_then_a_corrected_version_asks_again...` | T |
+| 8 | Correction after approval | Approval and window void, old card stale | `test_s5_correction_voids_the_approval...`, `test_patch_supersedes_approval_and_window` | E |
+| 9 | Read-back, confirm by voice and by tap | Server text, arms after playback, one fresh utterance | `tests/voice/test_reducer_confirmation.py`, `test_browser_exact_approval_readback_tap_and_receipt` | E |
+| 10 | Third read-back of one version | Tap only, plain line | `test_third_prompt_for_one_version_is_tap_only_with_a_plain_line` and three siblings | T |
+| 11 | Tap on a tap-only window | Commits | `test_the_tap_only_window_still_confirms_by_tap` | T |
+| 12 | Commit, ERP outbox, receipt, retry | One transaction, same receipt on retry | `test_hero_commit_and_idempotent_retry`, `tests/erp` | E |
+| 13 | Cancellation with compensation, completion, credit note | Own draft kinds | `tests/integrity/test_m3_cancellation.py`, `test_m4_lifecycle.py` | E |
+| 14 | Kill the socket: drafting | Status line, wait, no validate | `test_resume_while_drafting_says_the_status_and_does_not_start_a_read_back` | T |
+| 15 | Kill: waiting for manager | Status line, silent wait | `test_resume_waiting_for_the_manager_waits` | T |
+| 16 | Kill: approved | Says approved, reads back only on "go on" | `test_resume_after_approval_does_not_read_back_by_itself` | T |
+| 17 | Kill: window open, or armed | Window closed, old nonce cannot commit, no "haan confirm" | `test_resume_with_an_open_window...`, `test_killed_while_armed_...` | T |
+| 18 | Kill: after commit | "Already authorised", no confirm | `test_killed_after_the_commit_resume_never_asks_to_confirm` | T |
+| 19 | Kill in each manager phase (loop) | No read-back started | `test_killed_in_each_manager_phase_resume_does_not_start_a_read_back` | T |
+| 20 | Reconnect (renewal) in a read-back phase | Does not restart the read-back | `test_reconnect_in_a_read_back_phase_does_not_restart_it` | T |
+| 21 | Reducer after resume | Starts from the stored phase | `test_a_resume_in_the_approved_phase_...`, `..._waiting_for_the_manager_keeps_that_phase` | T |
+| 22 | Filler ("umm"), bare "haan", "ji", "okay", "avunu" | Not a confirmation | `test_nothing_but_a_clear_confirmation_commits` (15 phrases) | T |
+| 23 | "nahi nahi", "cancel karo", "wapas jao" in the window | Window closes, nothing commits, must read back again | `test_a_non_confirmation_closes_the_window_...` | T |
+| 24 | "haan par ek kilo aur", "haan confirm nahi" | Not a confirmation | same parametrized test | T |
+| 25 | Two confirmations in one breath, two utterances | One commit at most, second closes window | `test_confirm_said_twice...`, `test_two_utterances_in_a_row...` | T |
+| 26 | Silence | Window expires, nothing commits | `test_silence_lets_the_window_expire...` | T |
+| 27 | Utterance after commit, tap without window | Ignored | `test_confirm_after_commit_is_ignored`, `test_a_tap_with_no_window_does_nothing` | T |
+| 28 | Speech while a tool runs, patch during window | Never confirms, window void | `test_speech_while_a_tool_runs...`, `test_a_patch_during_the_window_voids_it` | T |
+| 29 | Commit rejected | Window gone, no new confirm | `test_a_rejected_commit_returns_to_the_phase_before...` | T |
+| 30 | Numbers in words or digits, quantity conflict | Magnitude and spoken-quantity checks | `tests/voice/test_numbers.py`, `test_spoken_quantity.py` | E |
+| 31 | Wrong language mid-sentence, two items in one breath, contradictory repeats | Model understanding; each material patch is a new version and a read-back follows | `docs/voice-accuracy.md` runs | M |
+| 32 | The draft view's reasons | Findings in the view; none for committed drafts | `tests/integrity/test_approval_need_in_view.py` | T |
+| 33 | Screens | No-approval line, reasons, where-am-i in en, hi-en, te-en | `apps/web/src/components/tech/FlowLines.test.tsx` | T |
+
+## Root causes
+
+**A. "No approval request, job in progress".** Not a lost event. `needs_manager` is true only for warn findings: R05 (coverage unknown), R06 (repeat repair within 90 days), R08 (over the technician cap), R10 (completion differs). A covered, non-repeat, under-cap draft goes straight to read-back. Independently, `GET /v1/drafts/{id}` returned `findings: []` always (the model comment said "arrive with M2"), so the technician screen could never name a reason and the Ops card never said "no approval". Fixed in `workflows/views.py`.
+
+**B. "haan confirm" on every resume.** Four things, all in the resume turn and its state: (1) the first turn for a drafting job asked to "validate", and `prepare_confirmation` is legal in DRAFTING, so a validated no-manager draft went to read-back each time; (2) for an approved draft the first turn said to call `prepare_confirmation` "immediately"; (3) a window opened by the dead socket stayed open in Postgres up to 120 s, so the phase read READING_BACK and matched no resume branch; (4) the new reducer started at DRAFTING regardless of the stored phase. I could not reproduce the live model's wording (no live run), but the instructions above were deterministic causes.
+
+**C. Too many prompts.** `MAX_READBACK_TRIES` limited only failed read-backs inside one socket. Nothing counted prompts per version across sockets. Now counted in Postgres from `confirmations` (no schema change).
+
+## Measured delays
+
+Local Core and Postgres 16, 20 runs of "technician requests approval" (script kept outside the repo):
+
+| Step | Median | Max |
+|---|---|---|
+| request_approval commit to NOTIFY received by the listener | 0.1 ms | 0.3 ms |
+| commit to the manager's pending list containing it | 7.7 ms | 10.7 ms |
+
+The manager screen reloads on each SSE event and on a 60 s timer (`useLiveTick`), so a lost event costs at most 60 s. Scoping: a technician with a `manager_id` is visible only to that manager; with none, every manager sees the request. SSE fan-out and Cloud Run were not measured (staging not touched).
+
+## Not covered
+
+- No live Gemini run (0 of 10 used). The new resume wording is untested against the real model; the old cause list above comes from code and tests. A staging rehearsal should kill and resume at each phase once.
+- Rows 22 to 31: the reducer and server rules are tested, but whether Gemini transcribes a phrase correctly is the voice-accuracy harness' job.
+- The extra "Confirm" card on a tap-only window uses the existing read-back card; no new screen.
+- `docs/api.md` is unchanged: `findings` was already documented on the draft view, and `tap_only` and `say_aloud` are on a tool reply only.
+- Two items in one breath and wrong-language mid-sentence depend on the model's patch calls; the server guarantee is that every patch is versioned and read back.
