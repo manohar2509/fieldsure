@@ -80,3 +80,31 @@ describe("touch targets and layout rules in the stylesheet", () => {
     expect(tokens).toContain("Nirmala UI");
   });
 });
+
+describe("technician screens: targets and motion", () => {
+  it("keeps job cards and the claim button at 48 px or more", () => {
+    expect(rule(".job-card")).toContain("min-height: 5rem");
+    expect(rule(".pool-card button")).toContain("min-height: 3rem");
+  });
+
+  it("has all motion in CSS and cancels it for reduced motion", () => {
+    const base = file("base.css");
+    const reduced = base.slice(base.indexOf("prefers-reduced-motion: reduce"));
+    expect(reduced).toContain("animation: none !important");
+    expect(reduced).toContain("transition: none !important");
+  });
+
+  it("animates a changed line with opacity and transform only", () => {
+    const start = css.indexOf("@keyframes line-in");
+    const frames = css.slice(start, css.indexOf("\n}\n", start));
+    expect(frames).toMatch(/opacity/);
+    expect(frames).toMatch(/transform/);
+    expect(frames).not.toMatch(/height|width|top|left|margin/);
+  });
+
+  it("marks a changed line with a background that does not depend on the animation", () => {
+    expect(rule(".basket-line.line-changed,\n.basket-line.line-added")).toContain(
+      "background: var(--info-bg)",
+    );
+  });
+});
