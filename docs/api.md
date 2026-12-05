@@ -13,6 +13,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/jobs/{work_order_id}/turns` | any | Recent voice conversation turns for this work order |
 | GET | `/v1/jobs/{work_order_id}/actions` | any | The agent action timeline for this work order, oldest first: what was heard, each tool call, each server decision, each human step. Same access as `/turns` (change request 25) |
 | GET | `/v1/drafts/{id}` | any | Draft, findings, version, hash |
+| GET | `/v1/dashboard` | manager, ops | Role-scoped read-only figures: `{generated_at, role, manager?, ops?}` (change request 26). A manager sees only technicians mapped to them; Ops sees organisation figures and no manager notes; a technician gets 403. Fields: runbook section "Dashboard endpoint" |
 | GET | `/v1/approvals` | manager | Pending approvals routed to this manager, oldest first |
 | POST | `/v1/drafts/{id}/approve` | manager | Body: version, hash, decision |
 | POST | `/v1/drafts/{id}/confirm` | technician | Tap confirm: version, hash |
