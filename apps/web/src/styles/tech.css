@@ -811,7 +811,7 @@ button.job-card:hover:not(:disabled) {
 
 .readback-lines li {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   column-gap: var(--s-2);
   align-items: baseline;
 }
@@ -1398,4 +1398,9 @@ button.job-card:hover:not(:disabled) {
 
 .app-shell-phone .readback-phrase {
   color: var(--accent);
+}
+
+.readback-lines .readback-qty {
+  white-space: nowrap;
+  min-width: 4.5rem;
 }

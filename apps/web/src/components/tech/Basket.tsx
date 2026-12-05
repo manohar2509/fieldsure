@@ -21,7 +21,7 @@ export function moneyText(copy: Copy, line: LineRow, cancel: boolean): string {
   return line.coverageCode === "covered" ? copy.covered : copy.chargeYou(line.amountShort);
 }
 
-interface Changes {
+export interface Changes {
   diff: LineDiff;
   message: string;
   version: number;
@@ -32,7 +32,7 @@ const NOTHING: Changes = { diff: NO_CHANGE, message: "", version: 0, previousTot
 
 // What changed since the version before, for the same draft. The marks stay until the next
 // change, so with reduced motion they are a static mark and not a flash.
-function useLineChanges(draft: DraftModel, copy: Copy): Changes {
+export function useLineChanges(draft: DraftModel | null, copy: Copy): Changes {
   const last = useRef<{
     id: string;
     version: number;
@@ -41,6 +41,7 @@ function useLineChanges(draft: DraftModel, copy: Copy): Changes {
   } | null>(null);
   const [state, setState] = useState<Changes>(NOTHING);
   useEffect(() => {
+    if (!draft) return;
     const before = last.current;
     last.current = {
       id: draft.draftId,
@@ -104,15 +105,19 @@ export function Basket({
   kinds,
   copy,
   announce = true,
+  changes,
 }: {
   draft: DraftModel;
   kinds: Record<string, SourceKind>;
   copy: Copy;
+  /** Changes tracked by the screen, so they survive a swap between read-back and the order. */
+  changes?: Changes;
   /** False on screens that must have no live region (the waiting screen's seconds). */
   announce?: boolean;
 }) {
   const cancel = draft.kind === "cancel";
-  const { diff, message, version, previousTotal } = useLineChanges(draft, copy);
+  const own = useLineChanges(draft, copy);
+  const { diff, message, version, previousTotal } = changes ?? own;
   const statuses = lineStatuses(draft);
   const changed = diff.marks.size > 0 || diff.removed.length > 0;
   return (

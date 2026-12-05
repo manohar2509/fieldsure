@@ -6,7 +6,7 @@ import { MenuSheet } from "../components/tech/MenuSheet";
 import { ActionBar } from "../components/tech/ActionBar";
 import { Icon } from "../components/ui/Icon";
 import { AttentionCard } from "../components/tech/AttentionCard";
-import { Basket } from "../components/tech/Basket";
+import { Basket, useLineChanges } from "../components/tech/Basket";
 import { StageSteps } from "../components/tech/StageSteps";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -23,9 +23,9 @@ import { CopyProvider, useCopy, useLang } from "../copy";
 import type { DispatchWorkOrder, JobSummary, WorkOrderTurn } from "../core/api";
 import type { UserAccount } from "../core/auth";
 import type { Lang } from "../core/copy";
-import { toDraftModel } from "../core/draftModel";
+import { toDraftModel, type DraftModel } from "../core/draftModel";
 import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
-import { ATTENTION_PHASES, stageOf, warehouseKinds } from "../core/techStage";
+import { ATTENTION_PHASES, stageOf, warehouseKinds, type Stage } from "../core/techStage";
 import {
   useCueOnChange,
   useCuePlayer,
@@ -281,6 +281,24 @@ function useWaitingSeconds(active: boolean): number {
   return active ? count : 0;
 }
 
+// True while the order is back on screen because a change closed a read-back that was open for an
+// earlier version. It remembers the version a read-back was last shown for, so a brief step in
+// between does not hide it, and clears when the order moves on to another step.
+function useReadbackStopped(model: DraftModel | null, stage: Stage): boolean {
+  const [shown, setShown] = useState<{ id: string; version: number } | null>(null);
+  // State adjusted while rendering, so no effect has to set it.
+  if (model && stage === "decide") {
+    if (shown?.id !== model.draftId || shown.version !== model.version) {
+      setShown({ id: model.draftId, version: model.version });
+    }
+  } else if (shown && (!model || (stage !== "basket" && stage !== "approved"))) {
+    setShown(null);
+  }
+  return (
+    stage === "basket" && !!model && shown?.id === model.draftId && model.version > shown.version
+  );
+}
+
 function JobScreen({
   job,
   voice,
@@ -339,6 +357,8 @@ function JobScreen({
     tick,
   );
   const { state } = voice;
+  const changes = useLineChanges(model, copy);
+  const stopped = useReadbackStopped(model, stage);
   const waitingSeconds = useWaitingSeconds(stage === "waiting");
 
   const cues = useCuePlayer();
@@ -481,6 +501,15 @@ function JobScreen({
       {!draftLoading && (stage === "basket" || stage === "ready") && (
         <>
           <div className="tech-scroll">
+            {stopped && (
+              <div className="attn" role="status">
+                <h3>
+                  <Icon name="alert" size={18} />
+                  {copy.job.readbackStoppedTitle}
+                </h3>
+                <p>{copy.job.readbackStoppedBody(model?.version ?? 0)}</p>
+              </div>
+            )}
             {rejected && (
               <div className="attn attn-stop" role="status">
                 <h3>
@@ -505,7 +534,7 @@ function JobScreen({
             {stage === "basket" && model ? (
               <>
                 <h2>{model.kind === "cancel" ? copy.cancelHeading : copy.writing}</h2>
-                <Basket draft={model} kinds={kinds} copy={copy} />
+                <Basket draft={model} kinds={kinds} copy={copy} changes={changes} />
                 <AttentionCard draft={model} kinds={kinds} copy={copy} />
                 <p className="muted">{copy.wrongHint}</p>
               </>

@@ -428,6 +428,23 @@ describe("Tech job states", () => {
     expect(await screen.findByText("2.5 kg")).toBeInTheDocument();
   });
 
+  it("says the read-back stopped and still shows what changed when an order changes during it", async () => {
+    const fake = fakes({ draft: reading("armed") });
+    renderWith(fake, <Tech />);
+    await startJob(fake);
+    await screen.findByRole("button", { name: "CONFIRM" });
+
+    const changed = draft({ version: 3 });
+    changed.lines = [{ ...changed.lines[0]!, qty: 2500, amount_paise: 800000 }];
+    fake.api.getDraft.mockResolvedValue(changed);
+    fake.emit({ event: "draft.patched", work_order_id: "WO-4412", version: 3 });
+
+    expect(await screen.findByText("Read-back stopped")).toBeInTheDocument();
+    expect(screen.getByText(/changed to version 3/)).toBeInTheDocument();
+    expect(screen.getByTestId("change-strip")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "CONFIRM" })).toBeNull();
+  });
+
   it("reloads state on resync", async () => {
     const fake = fakes();
     renderWith(fake, <Tech />);
