@@ -270,12 +270,18 @@ export function Ops() {
           <ReplyTimes samples={samples} />
           <section className="card" aria-labelledby="state-heading">
             <h2 id="state-heading">Job and draft</h2>
-            {jobs.error && (
-              <p className="error" role="alert">
-                {jobs.error}
-              </p>
+            {jobs.error && !jobs.data && (
+              <div className="skeleton-failed" role="alert">
+                <p>The job list could not be loaded. Nothing was changed.</p>
+                <button type="button" onClick={bump}>
+                  Try again
+                </button>
+              </div>
             )}
             {!jobs.data && !jobs.error && <Skeleton lines={3} />}
+            {jobs.data && jobs.data.length > 0 && !job && (
+              <p className="muted">Pick a job in the list to see its draft.</p>
+            )}
             {jobs.data && <JobList jobs={jobs.data} selectedId={chosen} onSelect={setChosen} />}
           </section>
         </div>

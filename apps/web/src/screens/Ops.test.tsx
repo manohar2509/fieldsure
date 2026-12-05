@@ -447,3 +447,27 @@ describe("Ops Dispatch and Team loading", () => {
     expect(await screen.findByText("Ravi")).toBeInTheDocument();
   });
 });
+
+describe("Ops job and draft card", () => {
+  it("asks for a pick, and makes no draft or context request, until a job is chosen", async () => {
+    const fake = fakes();
+    renderWith(fake, <Ops />);
+    expect(await screen.findByText("Pick a job in the list to see its draft.")).toBeInTheDocument();
+    expect(fake.api.getDraft).not.toHaveBeenCalled();
+    expect(fake.api.getJob).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /WO-4412/ }));
+    await waitFor(() => expect(fake.api.getDraft).toHaveBeenCalled());
+    expect(screen.queryByText("Pick a job in the list to see its draft.")).not.toBeInTheDocument();
+  });
+
+  it("says plainly, with a retry, when the job list fails to load", async () => {
+    const fake = fakes();
+    fake.api.listJobs.mockRejectedValueOnce(new ApiError(500, null, "Internal Server Error"));
+    renderWith(fake, <Ops />);
+    expect(await screen.findByText(/job list could not be loaded/i)).toBeInTheDocument();
+    expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument();
+    const card = screen.getByRole("heading", { name: "Job and draft" }).closest("section")!;
+    await userEvent.click(within(card).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /WO-4412/ })).toBeInTheDocument();
+  });
+});
