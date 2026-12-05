@@ -12,6 +12,8 @@ import { SavedView } from "../components/tech/SavedView";
 import { RecoveryCard, StoppedCard } from "../components/tech/RecoveryCard";
 import { HeardLine, VoiceNotices } from "../components/tech/VoiceNotices";
 import { WaitingView } from "../components/tech/WaitingView";
+import { ApprovalNote } from "../components/tech/ApprovalNote";
+import { StatusLine } from "../components/tech/StatusLine";
 import { ReadbackCard } from "../components/ReadbackCard";
 import { LiveBand } from "../components/tech/LiveBand";
 import { VoiceBar } from "../components/VoicePanel";
@@ -410,6 +412,8 @@ function JobScreen({
         </p>
       )}
 
+      {!draftLoading && stage !== "ready" && <StatusLine draft={model} copy={copy} />}
+
       {!draftLoading && stage === "decide" && draft.data && (
         <ReadbackCard
           key={`${draft.data.draft_id}:${draft.data.version}:${draft.data.confirmation?.expires_at ?? "none"}`}
@@ -490,6 +494,7 @@ function JobScreen({
               <>
                 <h2>{model.kind === "cancel" ? copy.cancelHeading : copy.writing}</h2>
                 <Basket draft={model} kinds={kinds} copy={copy} />
+                <ApprovalNote draft={model} copy={copy} />
                 <p className="muted">{copy.wrongHint}</p>
               </>
             ) : (

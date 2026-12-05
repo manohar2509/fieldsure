@@ -23,6 +23,8 @@ from services.core.app.auth import decode_token
 from services.core.db.repo import actions, audit, auth, bus, sessions, store, turns
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
+from services.core.domain.flow_status import where_am_i
+from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import Role
 from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
@@ -35,7 +37,7 @@ from services.core.voice.tools import (
     make_before_tool_callback,
     make_tools,
 )
-from services.core.workflows import tools
+from services.core.workflows import confirmation, tools
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -61,6 +63,10 @@ class Tap(BaseModel):
     hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+_OPEN_PHASES = frozenset(
+    {"DRAFTING", "AWAITING_APPROVAL", "APPROVED", "READING_BACK", "AWAITING_CONFIRMATION"}
+)
+
 _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
     "en": (
         "English",
@@ -82,7 +88,20 @@ _LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
 }
 
 
-def _state_opening(context_json: str, reason: str, draft_summary: str = "") -> str:
+def _status_line(phase: Any, ctx: dict[str, Any], language: str) -> str:
+    """The server-written "where am I" sentence the agent says first on a resume."""
+    if not isinstance(phase, str) or phase in ("", "IDLE"):
+        return ""
+    try:
+        line = where_am_i(Phase(phase), ctx.get("draft_version"), language)
+    except ValueError:
+        return ""
+    return f'Say this status line first, word for word: "{line}" '
+
+
+def _state_opening(
+    context_json: str, reason: str, draft_summary: str = "", language: str = "en"
+) -> str:
     try:
         ctx = json.loads(context_json)
     except Exception:
@@ -97,10 +116,16 @@ def _state_opening(context_json: str, reason: str, draft_summary: str = "") -> s
     draft: dict[str, Any] = raw_draft if isinstance(raw_draft, dict) else {}
     lines = draft.get("lines") if isinstance(draft.get("lines"), list) else []
 
+    status = _status_line(phase, ctx, language)
+    wait = (
+        "Then wait. Do not call validate_draft, request_approval or prepare_confirmation, and do "
+        "not ask to confirm, until the technician asks to go on. "
+    )
     if reason != "connect":
         prefix = (
             "[system] Reconnected. Say one short line that you are back, then continue "
             "from this state. Do not list the draft again. "
+            + (status + wait if phase in _OPEN_PHASES else "")
         )
         if wo_status == "completed":
             return prefix + "Note: this work order is ALREADY COMPLETED; do not offer draft edits. "
@@ -121,15 +146,20 @@ def _state_opening(context_json: str, reason: str, draft_summary: str = "") -> s
         )
     if phase == "AWAITING_APPROVAL":
         return (
-            "[system] Draft is ALREADY waiting for manager approval. Tell the technician in 1 "
-            "short sentence that it is waiting for manager approval, and wait silently unless "
-            "they ask to modify it (which voids approval). "
+            "[system] Draft is ALREADY waiting for manager approval. " + status
+            + "Wait silently unless they ask to modify it (which voids approval). "
         )
     if phase == "APPROVED":
         return (
-            "[system] Manager has ALREADY APPROVED this draft. Tell the technician in 1 short "
-            "sentence that it is approved, and immediately call prepare_confirmation so the "
-            "server can read it back. Do NOT ask what to change. "
+            "[system] Manager has ALREADY APPROVED this draft. " + status
+            + "Do NOT ask what to change. Call prepare_confirmation only when the technician "
+            "says to go on, then speak its read-back. "
+        )
+    if phase in ("READING_BACK", "AWAITING_CONFIRMATION"):
+        return (
+            "[system] The draft was ready for read-back when the technician left. The old "
+            "read-back is closed. " + status + "Call prepare_confirmation only when the "
+            "technician says to go on, or taps Confirm. "
         )
     if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
         return (
@@ -140,18 +170,20 @@ def _state_opening(context_json: str, reason: str, draft_summary: str = "") -> s
         )
     if draft_summary:
         return (
-            f"[system] Resuming an existing draft ({draft_summary}). Summarize briefly "
-            "what is already in the draft and ask if they want to change anything or validate. "
+            f"[system] Resuming an existing draft ({draft_summary}). " + status
+            + "Summarize briefly what is already in the draft and ask if they want to change "
+            "anything. " + wait
         )
     if lines:
         return (
-            f"[system] Resuming an existing draft with {len(lines)} item(s). Summarize briefly "
-            "what is already in the draft and ask if they want to change anything or validate. "
+            f"[system] Resuming an existing draft with {len(lines)} item(s). " + status
+            + "Summarize briefly what is already in the draft and ask if they want to change "
+            "anything. " + wait
         )
     if ctx.get("draft_id") or phase == "DRAFTING":
         return (
-            "[system] Resuming an existing draft. Summarize briefly what is already in the "
-            "draft and ask if they want to change anything or validate. "
+            "[system] Resuming an existing draft. " + status + "Summarize briefly what is "
+            "already in the draft and ask if they want to change anything. " + wait
         )
     return (
         "[system] New open job with no draft yet. Greet briefly in the selected language "
@@ -167,7 +199,7 @@ def resume_summary(
     draft_summary: str = "",
 ) -> str:
     """The first turn of a new Live session: the job as Postgres holds it, plus how to resume."""
-    opening = _state_opening(context_json, reason, draft_summary=draft_summary)
+    opening = _state_opening(context_json, reason, draft_summary=draft_summary, language=language)
     selected, examples = _LANGUAGE_SPECS.get(language, _LANGUAGE_SPECS["en"])
     language_rule = (
         f"Server-selected profile language: {selected}. Use it for your greeting and every reply, "
@@ -208,6 +240,7 @@ class SocketPorts:
         self.socket = socket
         self.rt = runtime
         self.gateway: Gateway | None = None
+        self.resumed_phase = Phase.IDLE.value  # the phase Postgres holds when a session opens
         self._send_lock = asyncio.Lock()
         self._playback_ready: asyncio.Future[None] | None = None
         runtime.playback_barrier = self.playback_barrier
@@ -295,8 +328,6 @@ class SocketPorts:
         return await asyncio.to_thread(run)
 
     async def arm_window(self, action: m.ArmWindow) -> None:
-        from services.core.workflows import confirmation
-
         def run():
             with self.rt.begin() as conn:
                 fences = self.rt.make_fences(conn)
@@ -314,8 +345,6 @@ class SocketPorts:
             await self.error(result)
 
     async def close_window(self, action: m.CloseWindow) -> None:
-        from services.core.workflows import confirmation
-
         def run():
             with self.rt.begin() as conn:
                 reason = {"competing_utterance": "barge_in", "not_a_confirmation": "barge_in",
@@ -387,6 +416,9 @@ class SocketPorts:
                         self.rt.actor_id) != self.rt.session_id):
                     raise PermissionError("Session was replaced")
                 sessions.open_session(conn, self.rt.actor_id, session_id)
+                # A window opened by the old session can never arm for this one, so it is not
+                # "still valid". Close it, and the resume goes back to the real phase.
+                confirmation.close_open_windows(conn, self.rt.actor_id, self.rt.work_order_id)
                 context = tools.get_job_context(conn, self.rt.actor_id, self.rt.work_order_id)
                 if isinstance(context, ToolError):
                     raise PermissionError(context.message)
@@ -395,6 +427,7 @@ class SocketPorts:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
+                self.resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
                 draft = draft_for_model(conn, self.rt.actor_id, ctx.get("draft_id"))
                 ctx["draft"] = draft
                 items = (draft or {}).get("lines", [])
@@ -619,6 +652,7 @@ async def voice(socket: WebSocket) -> None:
             gateway = Gateway(adapter, ports, runtime, user.id, mode=mode,
                               usage_trace=os.environ.get("VOICE_USAGE_TRACE") == "1")
             ports.gateway = gateway
+            gateway.feed(m.PhaseObserved(ports.resumed_phase))
             await gateway.start(summary)
             tasks = [asyncio.create_task(gateway.run()),
                      asyncio.create_task(receive_controls(socket, gateway, ports)),

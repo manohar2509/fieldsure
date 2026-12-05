@@ -22,6 +22,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Screens, design | `docs/ux/design-language.md`, `docs/ux/foundation/components.md`, then only the mockup for your screen | `docs/ux/*research*`, `*retrospective*`, `*review*` unless asked |
 | Dashboards | `docs/ux/dashboards-research.md` widget table, runbook dashboard section | |
 | Language and settings | `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
+| Transaction flow, resume, confirm limit, where-am-i | `docs/transaction-flow.md` | |
 | Plan and milestones | `docs/design.md`, `docs/milestones.md` | only when planning |
 | Strategy and USP | `docs/strategy/README.md` | the rest, unless asked |
 

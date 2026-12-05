@@ -174,6 +174,8 @@ class ApprovalReply(Model):
 class ConfirmationReply(ConfirmationPrompt):
     phase: str
     allowed_tools: list[str]
+    tap_only: bool = False  # two read-backs of this version are spent: the Confirm button only
+    say_aloud: str | None = None  # set with tap_only: the one line to speak instead
 
 
 class ConfirmRequest(Model):

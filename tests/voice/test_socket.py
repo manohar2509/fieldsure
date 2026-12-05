@@ -40,6 +40,8 @@ def app(monkeypatch):
     monkeypatch.setattr("services.core.voice.socket.store.get_work_order", lambda conn, job:
                         WorkOrder(job, "open", "CL-01", "VRF-02", "T-17", 650000))
     monkeypatch.setattr("services.core.voice.socket.sessions.open_session", lambda *args: 1)
+    monkeypatch.setattr("services.core.voice.socket.confirmation.close_open_windows",
+                        lambda *args: 0)
     monkeypatch.setattr("services.core.voice.socket.sessions.close_session", lambda *args: None)
     monkeypatch.setattr("services.core.voice.socket.tools.get_job_context", lambda *args:
                         SimpleNamespace(model_dump_json=lambda: '{"work_order_id":"WO-4412"}'))
