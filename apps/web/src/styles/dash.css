@@ -252,15 +252,33 @@
   border-right: 2px solid var(--card);
 }
 
-.tone-pool { background: var(--muted); }
-.tone-open { background: var(--line); }
-.tone-draft { background: var(--accent); }
-.tone-manager { background: var(--warn-line); }
-.tone-confirm { background: var(--speak); }
-.tone-auth { background: var(--go); }
-.tone-review { background: var(--info-text); }
-.tone-done { background: var(--text); }
-.tone-cancel { background: var(--stop); }
+.tone-pool {
+  background: var(--muted);
+}
+.tone-open {
+  background: var(--line);
+}
+.tone-draft {
+  background: var(--accent);
+}
+.tone-manager {
+  background: var(--warn-line);
+}
+.tone-confirm {
+  background: var(--speak);
+}
+.tone-auth {
+  background: var(--go);
+}
+.tone-review {
+  background: var(--info-text);
+}
+.tone-done {
+  background: var(--text);
+}
+.tone-cancel {
+  background: var(--stop);
+}
 
 .state-legend {
   list-style: none;

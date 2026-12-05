@@ -301,3 +301,7 @@ Things to check beyond wording:
 ## UI foundation strings (5 Dec 2026), `ui` group in `core/copy.ts`
 
 All hi-en and te-en lines below are drafts and need a native speaker: live state words (`liveConnecting` to `liveFailed`), risk words (`riskClear`, `riskReview`, `riskStop`, `riskWhy`), `limitUsed`, `limitOver`, `toastDismiss`, `skeletonFailed`, `retry`, and the first page lines `exampleLabel`, `firstEyebrow`, `firstSub`, `replay`, `exampleHeard`, `exampleSayRepair`, `exampleChecks`. The first page is shown in English today because nobody is signed in yet.
+
+## Manager dashboard strings (5 Dec 2026), `dash` group in `core/copy.ts`
+
+All hi-en and te-en lines in the `dash` group are drafts and need a native speaker. The Ops screens and the profile page are English only.
