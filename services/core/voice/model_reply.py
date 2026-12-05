@@ -1,9 +1,9 @@
 """What the model is shown of a tool reply.
 
-The tool functions return the full reply (the screen, the timeline and the tests read it). Live
-bills every token of the context again on each model turn, so the model gets a smaller copy: only the
-ids it passes back, the facts it may speak, the version and the legal next tools. Never sent:
-money (the server prices and only the read-back says amounts), hashes, draft ids (the server
+The tool functions return the full reply (the screen, the timeline and the tests read it).
+Live bills every token of the context again on each model turn, so the model gets a smaller copy:
+only the ids it passes back, the facts it may speak, the version and the legal next tools. Never
+sent: money (the server prices and only the read-back says amounts), hashes, draft ids (the server
 injects the draft), null and empty fields, and what a reply already said earlier in the session.
 `say_aloud`, `readback_text`, `version`, `phase` and every error field are copied unchanged.
 """
