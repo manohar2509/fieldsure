@@ -648,7 +648,7 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
             r.set(phase=Phase.APPROVED, approved=True)
             r.queue_injection(
                 f"[system] approval granted for draft v{e.version}. "
-                "Call get_operation_status before speaking, then prepare_confirmation if allowed.",
+                "Call prepare_confirmation before speaking.",
                               f"{key}:approved")
         else:
             r.set(phase=Phase.DRAFTING, approved=False)
@@ -671,7 +671,7 @@ def _on_domain(r: _Run, e: m.DomainSignal) -> None:
     elif e.kind == "erp.sync" and e.data.get("state") == "synced":
         operation = e.data.get("operation_id", e.draft_id)
         r.queue_injection(f"[system] ERP sync completed for operation {operation}. "
-                          "Call get_operation_status before speaking.", f"erp.synced:{operation}")
+                          "Tell the technician in one short line.", f"erp.synced:{operation}")
     elif e.kind == "erp.sync" and e.data.get("state") == "failed":
         r.queue_injection(f"[system] sync failed for draft v{e.version}", f"{key}:sync-failed")
 

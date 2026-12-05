@@ -11,8 +11,8 @@ def test_an_approval_is_injected_when_everything_is_quiet():
     sim = Sim()
     acts = sim.send(approved())
     assert of(acts, m.InjectText) == [
-        m.InjectText("[system] approval granted for draft v7. Call get_operation_status "
-                                  "before speaking, then prepare_confirmation if allowed.", "approval.decided:D1:7:approved")]
+        m.InjectText("[system] approval granted for draft v7. Call prepare_confirmation "
+                                  "before speaking.", "approval.decided:D1:7:approved")]
 
 
 def test_a_rejection_carries_the_reason_code():

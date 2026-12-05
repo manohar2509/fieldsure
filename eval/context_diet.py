@@ -59,7 +59,7 @@ def schema_sizes() -> dict[str, int]:
     return out
 
 
-async def scenario(engine: Any) -> list[dict[str, Any]]:
+async def scenario(engine: Any, old_flow: bool = False) -> list[dict[str, Any]]:
     """Replies in the order the model sees them. `beat` is the rehearsal beat they belong to."""
     with engine.begin() as conn:
         seed.reset(conn)
@@ -80,22 +80,29 @@ async def scenario(engine: Any) -> list[dict[str, Any]]:
                     "chars": m_chars, "tokens": m_tokens, "reply": seen})
         return reply
 
-    await call("1 request", "get_job_context")
-    for spoken in ("expansion valve", "pressure sensor", "R410A gas"):
-        await call("1 request", "resolve_part", spoken_name=spoken, expected_version=0)
+    if old_flow:
+        await call("1 request", "get_job_context")
+        for spoken in ("expansion valve", "pressure sensor", "R410A gas"):
+            await call("1 request", "resolve_part", spoken_name=spoken, expected_version=0)
+    else:
+        await call("1 request", "resolve_part", spoken_name="expansion valve",
+                   expected_version=0, also=["pressure sensor", "R410A gas"])
     v1 = await call("1 request", "apply_draft_patch", expected_version=0, add=[
         LineIn(part_id="EV-01", qty=1, warehouse_id="PROCUREMENT"),
         LineIn(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR"),
         LineIn(part_id="RF-410A", qty=2000, warehouse_id="V-17")])
     ver = v1["version"]
-    val = await call("1 request", "validate_draft", expected_version=ver)
+    val = v1
+    if old_flow:
+        val = await call("1 request", "validate_draft", expected_version=ver)
     chosen = await call("1 request", "choose_option", expected_version=ver,
                         part_id="RF-410A", warehouse_id="V-17")
     ver = chosen.get("version", ver)
     v2 = await call("2 correction", "apply_draft_patch", expected_version=ver,
                     remove_part_ids=["EV-01"])
     ver = v2["version"]
-    await call("2 correction", "validate_draft", expected_version=ver)
+    if old_flow:
+        await call("2 correction", "validate_draft", expected_version=ver)
     ra = await call("4 approval", "request_approval", expected_version=ver)
     assert ra.get("ok"), (ra, val)
     with engine.begin() as conn:
@@ -105,7 +112,8 @@ async def scenario(engine: Any) -> list[dict[str, Any]]:
         dec = approvals.decide(conn, "M-03", draft_id, ApprovalDecisionRequest(
             version=draft_version, hash=cur.state.canonical_hash, decision="approved"))
         assert not isinstance(dec, ToolError), dec
-    await call("11 read-back", "get_operation_status")
+    if old_flow:
+        await call("11 read-back", "get_operation_status")
     prep = await call("11 read-back", "prepare_confirmation", expected_version=ver)
     with engine.begin() as conn:
         win = conn.execute(select(confirmations).where(
@@ -166,6 +174,8 @@ def rebill_weights(path: str) -> dict[str, dict[str, int]]:
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--json", action="store_true")
+    p.add_argument("--old-flow", action="store_true",
+                   help="replay the call sequence of the baseline (one call per step)")
     p.add_argument("--trace", help="Core log with fieldsure.usage trace lines")
     p.add_argument("--show", help="print the full reply of the first call to this tool")
     a = p.parse_args(argv)
@@ -178,7 +188,7 @@ def main(argv: list[str]) -> int:
     try:
         migrate(url)
         engine = create_engine(url)
-        log = asyncio.run(scenario(engine))
+        log = asyncio.run(scenario(engine, a.old_flow))
         engine.dispose()
     finally:
         with admin.connect() as c:
@@ -198,6 +208,7 @@ def main(argv: list[str]) -> int:
     print("| Beat | Tool | full tokens | model sees (tokens) |\n|---|---|---|---|")
     for e in sorted(rep["replies"], key=lambda e: -e["tokens"]):
         print(f"| {e['beat']} | {e['tool']} | {e['full_tokens']} | {e['tokens']} |")
+    print(f"tool calls in one pass: {sum(1 for e in rep['replies'] if e['tool'][0] != '(')}")
     print(f"total reply tokens in one pass: full {rep['reply_tokens_full_total']}, "
           f"model sees {rep['reply_tokens_total']}")
     if a.trace:

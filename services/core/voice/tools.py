@@ -164,6 +164,12 @@ class LineIn(BaseModel):
     warehouse_id: str | None = Field(default=None, description="Stock source, only if named")
 
 
+class SourceChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    part_id: str
+    warehouse_id: str
+
+
 def _json(result: BaseModel, phase: Phase, draft_kind: str | None = None) -> dict[str, Any]:
     """A tool reply for the model, always with the phase and the legal next tools."""
     out = result.model_dump(mode="json")
@@ -279,14 +285,25 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
-    async def resolve_part(spoken_name: str, expected_version: int | None = None) -> dict[str, Any]:
-        """Turn a spoken part name into a part id. Ask the technician if the answer is ambiguous."""
+    async def resolve_part(spoken_name: str, expected_version: int | None = None,
+                           also: list[str] | None = None) -> dict[str, Any]:
+        """Turn a spoken part name into a part id. Put every other part named in the same
+        request in `also`. Ask the technician if an answer is ambiguous."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
-                call = ResolvePart(ctx=ctx(draft_id, expected_version), spoken_name=spoken_name)
-                result = tools.resolve_part(conn, call, serial_no=rt.serial_no)
-                return _json(result, phase, draft_kind)
+                replies = []
+                for name in [spoken_name, *(also or [])]:
+                    call = ResolvePart(ctx=ctx(draft_id, expected_version), spoken_name=name)
+                    replies.append(_json(tools.resolve_part(conn, call, serial_no=rt.serial_no),
+                                         phase, draft_kind))
+                if not also:
+                    return replies[0]
+                for reply in replies:
+                    reply.pop("allowed_tools", None)
+                    reply.pop("phase", None)
+                return {"ok": all(r.get("ok") for r in replies), "results": replies,
+                        "phase": phase.value, "allowed_tools": allowed_tools(phase, draft_kind)}
 
         return await asyncio.to_thread(run)
 
@@ -297,7 +314,8 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         set_qty: dict[str, int] | None = None,
         notes: str | None = None,
     ) -> dict[str, Any]:
-        """Change the draft. Pass expected_version from the last reply, or 0 for the first draft."""
+        """Change the draft, then check it. Pass expected_version from the last reply, or 0 for the
+        first draft. The reply has findings, needs_manager and say_aloud."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
@@ -321,7 +339,13 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     conn, rt.actor_id, rt.work_order_id, patch, rt.make_fences(conn))
                 if isinstance(result, ToolError):
                     return _json(result, phase, draft_kind)
-                return _json(result, Phase(result.phase), draft_kind)
+                reply = _json(result, Phase(result.phase), draft_kind)
+            if reply.get("changed"):
+                checked = validate_reply(reply["version"])
+                for key in ("findings", "needs_manager", "say_aloud"):
+                    if key in checked:  # blocking findings come with ok False: keep them
+                        reply[key] = checked[key]
+            return reply
 
         return await asyncio.to_thread(run)
 
@@ -334,28 +358,40 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
             return _json(result, phase, draft_kind)
 
+    def validate_reply(version: int) -> dict[str, Any]:
+        reply = execute(ValidateDraft, "validate_draft", version)
+        if reply.get("ok") and reply.get("findings"):
+            with rt.begin() as conn:
+                account = auth.get_user_account(conn, rt.actor_id)
+                names = {pid: part.name for pid, part in store.load_parts(conn).items()}
+            note = spoken_notes.say_aloud(
+                reply["findings"], names, account["language"] if account else None)
+            if note:
+                reply["say_aloud"] = note
+        return reply
+
     async def validate_draft(expected_version: int) -> dict[str, Any]:
         """Check coverage, stock, repeat repairs and spending caps for this draft version.
         If the reply has say_aloud, speak it word for word."""
+        return await asyncio.to_thread(validate_reply, expected_version)
+
+    async def choose_option(expected_version: int, part_id: str, warehouse_id: str,
+                            also: list[SourceChoice] | None = None) -> dict[str, Any]:
+        """Choose a stock source offered by validate_draft for a part. Put the other parts to
+        choose for in `also`."""
         def run() -> dict[str, Any]:
-            reply = execute(ValidateDraft, "validate_draft", expected_version)
-            if reply.get("ok") and reply.get("findings"):
-                with rt.begin() as conn:
-                    account = auth.get_user_account(conn, rt.actor_id)
-                    names = {pid: part.name for pid, part in store.load_parts(conn).items()}
-                note = spoken_notes.say_aloud(
-                    reply["findings"], names, account["language"] if account else None)
-                if note:
-                    reply["say_aloud"] = note
+            version = expected_version
+            reply = execute(ChooseOption, "choose_option", version,
+                            part_id=part_id, warehouse_id=warehouse_id)
+            for extra in also or []:
+                if not reply.get("ok"):
+                    break  # the first refusal ends the batch; the reply says why
+                version = reply["version"]
+                reply = execute(ChooseOption, "choose_option", version,
+                                part_id=extra.part_id, warehouse_id=extra.warehouse_id)
             return reply
 
         return await asyncio.to_thread(run)
-
-    async def choose_option(expected_version: int, part_id: str,
-                            warehouse_id: str) -> dict[str, Any]:
-        """Choose a stock source offered by validate_draft for one part."""
-        return await asyncio.to_thread(execute, ChooseOption, "choose_option", expected_version,
-                                       part_id=part_id, warehouse_id=warehouse_id)
 
     async def request_approval(expected_version: int) -> dict[str, Any]:
         """Ask a manager to review this exact draft version. This never grants approval."""
