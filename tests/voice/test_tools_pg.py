@@ -208,3 +208,49 @@ async def test_validate_draft_has_no_sentence_without_a_flag(rt):
     reply = await tools["validate_draft"](patched["version"])
     assert reply["ok"] and not any(f["rule"] == "R06" for f in reply["findings"])
     assert "say_aloud" not in reply
+
+
+# ---- fewer model turns: batched calls and the check that follows a patch --------------------
+
+@pytest.mark.asyncio
+async def test_resolve_part_takes_every_part_of_the_request_in_one_call(tools):
+    reply = await tools["resolve_part"]("expansion valve", 0, also=["pressure sensor", "gas"])
+    assert reply["ok"] and [r["status"] for r in reply["results"]] == ["resolved"] * 3
+    assert [r["candidates"][0]["part_id"] for r in reply["results"]] == [
+        "EV-01", "PT-01", "RF-410A"]
+    assert reply["phase"] == "IDLE" and reply["allowed_tools"]
+
+
+@pytest.mark.asyncio
+async def test_a_patch_reply_already_carries_the_check_result(tools):
+    reply = await first_draft(tools)
+    assert reply["ok"] and reply["version"] == 1
+    # no stock source is chosen yet, so the check blocks and says where stock is
+    assert any(f["severity"] == "block" and f["options"] for f in reply["findings"])
+    checked = await tools["validate_draft"](reply["version"])  # the version did not move
+    assert checked["findings"] == reply["findings"]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_patch_has_no_check_result(tools):
+    reply = await tools["apply_draft_patch"](expected_version=5, add=[LineIn(
+        part_id="PT-01", qty=1)])
+    assert reply["ok"] is False and "findings" not in reply
+
+
+@pytest.mark.asyncio
+async def test_choose_option_applies_each_choice_in_order_and_stops_at_the_first_refusal(tools):
+    from services.core.voice.tools import SourceChoice
+
+    v1 = await tools["apply_draft_patch"](expected_version=0, add=[
+        LineIn(part_id="RF-410A", qty=2000), LineIn(part_id="PT-01", qty=1)])
+    done = await tools["choose_option"](v1["version"], "RF-410A", "V-17",
+                                        also=[SourceChoice(part_id="PT-01",
+                                                           warehouse_id="DEPOT-MADHAPUR")])
+    assert done["ok"]
+    got = {ln["part_id"]: ln["warehouse_id"] for ln in done["lines"]}
+    assert got == {"RF-410A": "V-17", "PT-01": "DEPOT-MADHAPUR"}
+    refused = await tools["choose_option"](done["version"], "RF-410A", "NOPE",
+                                           also=[SourceChoice(part_id="PT-01",
+                                                              warehouse_id="PROCUREMENT")])
+    assert refused["ok"] is False

@@ -193,8 +193,8 @@ async def test_a_duplicate_server_event_is_injected_once():
         await rig.model(m.TurnComplete())
         rig.gw.feed(signal)
         await settle()
-        assert rig.conn.texts() == ["[system] approval granted for draft v7. Call get_operation_status "
-                                  "before speaking, then prepare_confirmation if allowed."]
+        assert rig.conn.texts() == ["[system] approval granted for draft v7. Call prepare_confirmation "
+                                  "before speaking."]
 
 
 async def test_nothing_is_injected_while_the_model_is_speaking():
@@ -204,8 +204,8 @@ async def test_nothing_is_injected_while_the_model_is_speaking():
         await settle()
         assert rig.conn.texts() == []
         await rig.model(m.TurnComplete())
-        assert rig.conn.texts() == ["[system] approval granted for draft v7. Call get_operation_status "
-                                  "before speaking, then prepare_confirmation if allowed."]
+        assert rig.conn.texts() == ["[system] approval granted for draft v7. Call prepare_confirmation "
+                                  "before speaking."]
 
 
 async def test_haan_confirm_starts_the_commit_without_blocking_the_audio_loop():

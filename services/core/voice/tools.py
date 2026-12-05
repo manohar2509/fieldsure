@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Literal
 
+from google.adk.tools import FunctionTool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
@@ -49,6 +50,7 @@ from services.core.domain.vocab import DraftKind
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
+from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
 
 
@@ -116,6 +118,8 @@ class SessionRuntime:
     response_turn: int = 0  # the generation the model's current response started under
     response_open: bool = False
     last_utterance: str = ""
+    shown_allowed: list[str] | None = None  # allowed_tools as last shown to the model
+    shown_session: str = ""  # the Live session that list was shown in
     # Told before every tool call runs and after it answers (tool name, arguments, reply).
     # Display and audit only: they cannot change a reply, and a failure is logged and ignored.
     on_call: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
@@ -153,12 +157,18 @@ class SessionRuntime:
 
 
 class LineIn(BaseModel):
-    """A line the model may add. No coverage, rate, amount or billable flag: the server prices."""
+    """A line to add."""
 
     model_config = ConfigDict(extra="forbid")
-    part_id: str = Field(description="Part id from resolve_part")
-    qty: int = Field(description="Integer base units: grams for gas, pieces for parts")
-    warehouse_id: str | None = Field(default=None, description="Stock source, only if named")
+    part_id: str = Field(description="from resolve_part")
+    qty: int = Field(description="grams for gas, pieces for parts")
+    warehouse_id: str | None = Field(default=None, description="only if named")
+
+
+class SourceChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    part_id: str
+    warehouse_id: str
 
 
 def _json(result: BaseModel, phase: Phase, draft_kind: str | None = None) -> dict[str, Any]:
@@ -236,6 +246,39 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     return before_tool_callback
 
 
+class LeanFunctionTool(FunctionTool):
+    """A function tool whose schema leaves out titles and null defaults (billed on every turn)."""
+
+    def _get_declaration(self) -> Any:
+        decl = super()._get_declaration()
+        if decl is not None and decl.parameters_json_schema is not None:
+            decl.parameters_json_schema = lean_schema(decl.parameters_json_schema)
+        return decl
+
+
+def lean_tools(rt: SessionRuntime) -> list[FunctionTool]:
+    return [LeanFunctionTool(fn) for fn in make_tools(rt)]
+
+
+def make_after_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
+    """Gives the model the smaller copy of each reply (`model_reply.compact`). The full reply
+    has already gone to the screen and the timeline, and the reducer still reads `phase`."""
+
+    async def after_tool_callback(
+        tool: Any, args: dict[str, Any], tool_context: Any, tool_response: Any
+    ) -> dict | None:
+        if not isinstance(tool_response, dict):
+            return None
+        if rt.shown_session != rt.session_id:
+            rt.shown_session, rt.shown_allowed = rt.session_id, None
+        shown = compact(tool_response, rt.shown_allowed)
+        if tool_response.get("allowed_tools"):
+            rt.shown_allowed = list(tool_response["allowed_tools"])
+        return shown
+
+    return after_tool_callback
+
+
 def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     """The tool functions for one session. ADK builds each schema from the signature and the
     docstring, so both stay short: the context is billed again on every turn."""
@@ -245,7 +288,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                            draft_id=draft_id, expected_version=expected_version)
 
     async def get_job_context(expected_version: int | None = None) -> dict[str, Any]:
-        """Read this job: coverage, stock, spending caps and the current draft with its lines."""
+        """Read this job: coverage, stock and the current draft."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 result = tools.get_job_context(conn, rt.actor_id, rt.work_order_id)
@@ -257,14 +300,24 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
-    async def resolve_part(spoken_name: str, expected_version: int | None = None) -> dict[str, Any]:
-        """Turn a spoken part name into a part id. Ask the technician if the answer is ambiguous."""
+    async def resolve_part(spoken_name: str, expected_version: int | None = None,
+                           also: list[str] | None = None) -> dict[str, Any]:
+        """Turn spoken part names (no quantities) into part ids. Other parts go in `also`."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
-                call = ResolvePart(ctx=ctx(draft_id, expected_version), spoken_name=spoken_name)
-                result = tools.resolve_part(conn, call, serial_no=rt.serial_no)
-                return _json(result, phase, draft_kind)
+                replies = []
+                for name in [spoken_name, *(also or [])]:
+                    call = ResolvePart(ctx=ctx(draft_id, expected_version), spoken_name=name)
+                    replies.append(_json(tools.resolve_part(conn, call, serial_no=rt.serial_no),
+                                         phase, draft_kind))
+                if not also:
+                    return replies[0]
+                for reply in replies:
+                    reply.pop("allowed_tools", None)
+                    reply.pop("phase", None)
+                return {"ok": all(r.get("ok") for r in replies), "results": replies,
+                        "phase": phase.value, "allowed_tools": allowed_tools(phase, draft_kind)}
 
         return await asyncio.to_thread(run)
 
@@ -275,7 +328,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         set_qty: dict[str, int] | None = None,
         notes: str | None = None,
     ) -> dict[str, Any]:
-        """Change the draft. Pass expected_version from the last reply, or 0 for the first draft."""
+        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
@@ -299,7 +352,13 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     conn, rt.actor_id, rt.work_order_id, patch, rt.make_fences(conn))
                 if isinstance(result, ToolError):
                     return _json(result, phase, draft_kind)
-                return _json(result, Phase(result.phase), draft_kind)
+                reply = _json(result, Phase(result.phase), draft_kind)
+            if reply.get("changed"):
+                checked = validate_reply(reply["version"])
+                for key in ("findings", "needs_manager", "say_aloud"):
+                    if key in checked:  # blocking findings come with ok False: keep them
+                        reply[key] = checked[key]
+            return reply
 
         return await asyncio.to_thread(run)
 
@@ -312,36 +371,47 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
             return _json(result, phase, draft_kind)
 
+    def validate_reply(version: int) -> dict[str, Any]:
+        reply = execute(ValidateDraft, "validate_draft", version)
+        if reply.get("ok") and reply.get("findings"):
+            with rt.begin() as conn:
+                account = auth.get_user_account(conn, rt.actor_id)
+                names = {pid: part.name for pid, part in store.load_parts(conn).items()}
+            note = spoken_notes.say_aloud(
+                reply["findings"], names, account["language"] if account else None)
+            if note:
+                reply["say_aloud"] = note
+        return reply
+
     async def validate_draft(expected_version: int) -> dict[str, Any]:
         """Check coverage, stock, repeat repairs and spending caps for this draft version.
         If the reply has say_aloud, speak it word for word."""
+        return await asyncio.to_thread(validate_reply, expected_version)
+
+    async def choose_option(expected_version: int, part_id: str, warehouse_id: str,
+                            also: list[SourceChoice] | None = None) -> dict[str, Any]:
+        """Choose a stock source offered in the findings. Put other parts in `also`."""
         def run() -> dict[str, Any]:
-            reply = execute(ValidateDraft, "validate_draft", expected_version)
-            if reply.get("ok") and reply.get("findings"):
-                with rt.begin() as conn:
-                    account = auth.get_user_account(conn, rt.actor_id)
-                    names = {pid: part.name for pid, part in store.load_parts(conn).items()}
-                note = spoken_notes.say_aloud(
-                    reply["findings"], names, account["language"] if account else None)
-                if note:
-                    reply["say_aloud"] = note
+            version = expected_version
+            reply = execute(ChooseOption, "choose_option", version,
+                            part_id=part_id, warehouse_id=warehouse_id)
+            for extra in also or []:
+                if not reply.get("ok"):
+                    break  # the first refusal ends the batch; the reply says why
+                version = reply["version"]
+                reply = execute(ChooseOption, "choose_option", version,
+                                part_id=extra.part_id, warehouse_id=extra.warehouse_id)
             return reply
 
         return await asyncio.to_thread(run)
 
-    async def choose_option(expected_version: int, part_id: str,
-                            warehouse_id: str) -> dict[str, Any]:
-        """Choose a stock source offered by validate_draft for one part."""
-        return await asyncio.to_thread(execute, ChooseOption, "choose_option", expected_version,
-                                       part_id=part_id, warehouse_id=warehouse_id)
-
     async def request_approval(expected_version: int) -> dict[str, Any]:
-        """Ask a manager to review this exact draft version. This never grants approval."""
+        """Ask a manager to review this draft version."""
         return await asyncio.to_thread(execute, RequestApproval, "request_approval",
                                        expected_version)
 
     async def prepare_confirmation(expected_version: int) -> dict[str, Any]:
-        """Get the final server read-back. Speak readback_text exactly, then wait for the user."""
+        """Get the server read-back. Speak readback_text exactly, then wait."""
         async with rt.prepare_lock:
             barrier = rt.playback_barrier() if rt.playback_barrier else None
             result = await asyncio.to_thread(execute, PrepareConfirmation, "prepare_confirmation",
@@ -365,7 +435,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         quantities: dict[str, int] | None = None,
         reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED",
     ) -> dict[str, Any]:
-        """Propose or revise cancelling unused reserved parts after authorisation."""
+        """Cancel unused reserved parts after authorisation."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
@@ -422,7 +492,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         return await asyncio.to_thread(run)
 
     async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
-        """Read this job's approval, confirmation, receipt and ERP status."""
+        """Read approval, confirmation, receipt and ERP status."""
         def run() -> dict[str, Any]:
             from services.core.domain.operations import operation_id_for
 
@@ -440,7 +510,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         expected_version: int,
         actual_lines: list[LineIn],
     ) -> dict[str, Any]:
-        """Propose job completion with actual parts and quantities consumed."""
+        """Complete the job with the parts actually used."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
@@ -465,7 +535,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         reason: str,
         credit_rupees: int | None = None,
     ) -> dict[str, Any]:
-        """Propose a post-completion credit note (requires manager approval)."""
+        """Credit note after completion (needs manager approval)."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
