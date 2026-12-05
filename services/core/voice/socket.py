@@ -28,6 +28,7 @@ from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
 from services.core.voice.action_text import describe_call
 from services.core.voice.gateway import Gateway
+from services.core.voice.model_reply import compact
 from services.core.voice.messages import Mode
 from services.core.voice.tools import (
     SessionRuntime,
@@ -160,6 +161,44 @@ def _state_opening(context_json: str, reason: str, draft_summary: str = "") -> s
     )
 
 
+HISTORY_TURNS = 8  # without a draft summary: the last few turns, up to the size cap
+HISTORY_TURNS_WITH_DRAFT = 2  # the draft summary already says where things stand
+HISTORY_CHARS = 600  # all kept turns together
+TURN_CHARS = 160  # one turn
+
+
+def _history(turns_: list[dict[str, Any]], draft_summarised: bool) -> list[dict[str, Any]]:
+    """The newest turns that fit. Capped by size as well as count, and cut to two turns once the
+    draft is summarised in words, because the older turns only repeat it (and may be out of date)."""
+    limit = HISTORY_TURNS_WITH_DRAFT if draft_summarised else HISTORY_TURNS
+    kept: list[dict[str, Any]] = []
+    used = 0
+    for t in reversed(turns_[-limit:]):
+        text = str(t.get("text", ""))[:TURN_CHARS]
+        if used + len(text) > HISTORY_CHARS and kept:
+            break
+        used += len(text)
+        kept.append({**t, "text": text})
+    return list(reversed(kept))
+
+
+def _model_context(context_json: str) -> str:
+    """The job context in the compact form tool replies use. The draft object and its id stay,
+    so a resumed model never reads the draft as empty (docs/voice-resilience.md). Text that is
+    not a JSON object is passed on unchanged."""
+    try:
+        ctx = json.loads(context_json)
+    except ValueError:
+        return context_json
+    if not isinstance(ctx, dict):
+        return context_json
+    shown = compact(ctx, None)
+    for key in ("draft_id", "draft"):
+        if ctx.get(key):
+            shown[key] = ctx[key]
+    return json.dumps(shown, separators=(",", ":"), ensure_ascii=False)
+
+
 def resume_summary(
     context_json: str,
     reason: str = "reconnect",
@@ -179,10 +218,9 @@ def resume_summary(
         "technician to Profile; it does not change this preference. "
     )
     history = ""
-    if recent_turns:
-        snippets = " | ".join(
-            f"{t.get('speaker', 'user')}: {t.get('text', '')}" for t in recent_turns[-8:]
-        )
+    kept = _history(recent_turns or [], draft_summarised=bool(draft_summary))
+    if kept:
+        snippets = " | ".join(f"{t.get('speaker', 'user')}: {t.get('text', '')}" for t in kept)
         history = (
             f"Earlier conversation on this work order (it may be out of date; the job context "
             f"below is current): {snippets}. "
@@ -200,7 +238,7 @@ def resume_summary(
         + draft_note
         + "A read-back that was open is closed: never call anything "
         "confirmed or approved unless this context says so. Authoritative job context: "
-        + context_json
+        + _model_context(context_json)
     )
 
 

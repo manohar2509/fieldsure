@@ -152,7 +152,7 @@ def test_the_resume_summary_carries_the_context_and_the_resume_rules():
 
     text = resume_summary('{"phase": "AWAITING_APPROVAL"}')
     assert text.startswith("[system] Reconnected.")
-    assert '{"phase": "AWAITING_APPROVAL"}' in text
+    assert '{"phase":"AWAITING_APPROVAL"}' in text
     assert "never call anything confirmed or approved" in text
     assert "Do not list the draft again" in text
 
@@ -206,3 +206,23 @@ def test_voice_end_protocol_arrives_before_socket_closes_and_fences_model(app, m
             ws.receive_json()
         assert exc.value.code == 1000
     assert closed and live.connections[0].closed
+
+
+def test_resume_history_is_capped_by_size_and_cut_once_the_draft_is_summarised():
+    from services.core.voice.socket import HISTORY_CHARS, TURN_CHARS, resume_summary
+
+    turns = [{"speaker": "user", "text": f"turn {i} " + "x" * 400} for i in range(8)]
+    text = resume_summary('{"phase": "IDLE"}', "reconnect", "en", recent_turns=turns)
+    assert text.count("user: turn") * 1 <= HISTORY_CHARS // 10 and "turn 7" in text
+    assert "x" * (TURN_CHARS + 1) not in text
+    assert "turn 0" not in text  # the oldest turns are the ones that go
+    with_draft = resume_summary('{"phase": "DRAFTING"}', "reconnect", "en", recent_turns=turns,
+                                draft_summary="2 pc Valve")
+    assert with_draft.count("user: turn") == 2 and "turn 7" in with_draft
+
+
+def test_the_newest_turn_is_kept_even_when_it_alone_exceeds_the_size_cap():
+    from services.core.voice.socket import _history
+
+    kept = _history([{"speaker": "user", "text": "y" * 1000}], draft_summarised=False)
+    assert len(kept) == 1 and len(kept[0]["text"]) == 160
