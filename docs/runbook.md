@@ -929,3 +929,29 @@ Reply latency (on main after this branch): the voice gateway stamps the end of t
 Action timeline (needs change request 25 approved): open `/ops`, pick a job. "What the agent did" lists, oldest first with times, what was heard, each tool call, each server decision (a refusal shows the reason in plain words and the code), each human step, the confirmation, the save and the office system sync. The manager card shows the last five rows. The same rows come from `GET /v1/jobs/{wo}/actions` (token required; a technician sees only their own jobs). To see rows without Gemini: `make db-up`, `make migrate`, `make reset-demo`, then run `tests/integrity/test_agent_actions.py`, which drives a whole transaction.
 
 Tests: `make test`, `FIELDSURE_TEST_PG_ADMIN_URL=... pytest -m integrity` (rows in the same transaction, role isolation), `make web-test`.
+
+## Dashboard endpoint and demo seed (5 Dec 2026)
+
+Change request 26 in `docs/change-requests.md` (proposed: the route and the `/v1/auth/me` names are marked "pending owner approval"). Read only, no schema change. Windows are rolling (24 hours, 7 days, 90 days from the database clock). Money is integer paise, ages are seconds, a figure that cannot be computed is `null`, every list has at most 20 rows. Response models: `services/core/domain/dashboard.py`; queries: `services/core/db/repo/dashboard.py`.
+
+| Route | Who | Example reply (shortened) |
+|---|---|---|
+| `GET /v1/dashboard` | manager | `{"role":"manager","manager":{"waiting":{"count":3,"oldest_seconds":840,"bands":{"under_5_min":1,"from_5_to_15_min":2,"over_15_min":0},"value_paise":1500000},"decided_24h":{"approved":1,"rejected":0},"median_decide_seconds_7d":210,"decisions_7d":6,"authorised_7d_paise":760000,"limit_paise":5000000,"team":[{"id":"T-31","name":"Asha","state":"waiting_on_manager","open_jobs":3,...}],"repeats":[{"serial_no":"LM-01","part_id":"FD-01","times":2,"last_work_order_id":"WO-4534",...}],"history":[{"work_order_id":"WO-4522","decision":"approved","note":"Approved","wait_seconds":180,...}]},"ops":null}` |
+| `GET /v1/dashboard` | ops | `{"role":"ops","manager":null,"ops":{"jobs_by_state":{"open_pool":3,"waiting_on_manager":5,...,"total":35},"waiting_on_manager":{"count":5,"oldest_seconds":840,...},"erp":{"pending":2,"failed":1,"synced":29,"oldest_pending_seconds":180,"failures":[...]},"voice":{"open_sessions":4,"sessions_24h":18,"reconnects_24h":5,"reply_latency_24h":{"samples":66,"p50_ms":1972,"p90_ms":2362}},"pool":{"count":3,"oldest_seconds":86400},"technicians":[...],"stock_risk":[{"warehouse_id":"V-17","part_id":"PT-01","available":0,"status":"out",...}],"repeats":[...],"cancellations_7d":{"count":3,"released_paise":440000,"credit_notes":2,"credit_note_paise":440000},"value_by_client_30d":[...],"team_health":{"active":10,"invited":1,"disabled":1,...}}}` |
+| `GET /v1/dashboard` | technician | `403 {"ok":false,"code":"FORBIDDEN",...}` |
+| `GET /v1/auth/me` | any | technician adds `"manager_name":"Priya","van_warehouse_name":"Van 17","depot_warehouse_name":"Madhapur depot"`; manager adds `"team":[{"id":"T-17","name":"Ravi"}]`; Ops adds nothing |
+
+Role rules, all tested on real Postgres: a manager's figures cover only technicians mapped to them (technicians with no manager are not counted, unlike `GET /v1/approvals`); Ops never gets a manager's note, a decision, a limit, or the money of one request (`waiting_paise` is `null` for Ops); a technician and a caller with no token are refused.
+
+Definitions to show honestly in the UI:
+- `stock_risk` lists stock that cannot serve the largest request one repair may make (`available` below `parts.max_qty`). It is not a reorder level, none is stored. `status` is `out` at zero, else `low`.
+- `reconnects_24h` counts sessions that started within two minutes of the same technician's previous session closing.
+- `reply_latency_24h` is the median and p90 of saved `latency.sample` rows, `null` with no samples. Cost per workflow is not measured (nothing writes `usage_meter`), so it is not offered.
+- `value_by_client_30d.visit_cap_paise` is the client's limit per visit, not a monthly limit.
+- `authorised_7d_paise` counts billable lines of authorisations this manager approved. Lines covered by contract are worth 0.
+
+Demo data: `make reset-demo` and `make seed-staging` run `python -m services.core.db.seed`, which now loads the small fixture and then `services/core/db/seed_dashboard.py` (35 work orders in every state, 4 managers' worth of history over 70 days, 23 approvals, repeat repairs on DC-02 and LM-01, 3 cancellations, 37 ERP rows with 2 pending and 1 failed, 30 voice sessions with 4 open, 66 reply times, saved turns and agent action rows). Deterministic and safe to run twice. Tests and `seed.reset()` still load only the small fixture, so no existing test changed. Notes:
+- Ops "Reset demo" and the stress buttons use `seed.reset()` and remove the history. Run `make reset-demo` (or the staging seed, owner only) to bring it back.
+- The history is written directly with past timestamps, not through the workflows, because the workflows stamp "now". The pending and failed ERP rows are fake: a worker pointed at them would try to sync a payload with no body.
+- Not seeded on purpose: `usage_meter` (would invent a cost), stored stress results, repeat history on VRF-02 beyond the single hero row (a second row would add a second R06 message to the hero script).
+- Run `make test-integrity` for `tests/integrity/test_dashboard.py` and `test_seed_dashboard.py`.
