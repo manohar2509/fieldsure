@@ -27,6 +27,7 @@ export class VoiceSession {
   private playbackId: string | null = null;
   private playbackFailed = false;
   private helloSent = false;
+  private cancelStart: (() => void) | null = null;
 
   constructor(private readonly options: VoiceSessionOptions) {}
 
@@ -49,15 +50,24 @@ export class VoiceSession {
       const socket = this.options.createSocket();
       socket.binaryType = "arraybuffer";
       this.socket = socket;
-      socket.onmessage = (event) => this.onSocketMessage(event);
-      socket.onclose = () => {
-        this.stop();
-        dispatch({ type: "closed" });
+      socket.onmessage = (event) => {
+        if (this.socket === socket) this.onSocketMessage(event);
       };
       await new Promise<void>((resolve, reject) => {
+        this.cancelStart = () => reject(new Error("Voice connection closed while starting."));
         socket.onopen = () => resolve();
         socket.onerror = () => reject(new Error("Could not reach the voice service."));
+        socket.onclose = () => {
+          if (this.socket !== socket) return;
+          if (!this.helloSent) {
+            reject(new Error("Voice connection closed while starting. Start again."));
+            return;
+          }
+          this.stop();
+          dispatch({ type: "closed" });
+        };
       });
+      this.cancelStart = null;
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN)
         throw new Error("Voice connection closed while starting. Start again.");
       this.send({
@@ -70,7 +80,8 @@ export class VoiceSession {
       dispatch({ type: "mode", mode: this.mode });
       dispatch({ type: "open" });
     } catch (error) {
-      engine.stop();
+      // Explicit Stop or replacement owns its state; this old start must stay silent.
+      if (this.engine !== engine) return;
       this.stop();
       const kind = micKindOf(error);
       dispatch({
@@ -82,10 +93,15 @@ export class VoiceSession {
   }
 
   stop(): void {
+    this.cancelStart?.();
+    this.cancelStart = null;
     this.engine?.stop();
     this.engine = null;
     if (this.socket) {
       this.socket.onclose = null;
+      this.socket.onopen = null;
+      this.socket.onerror = null;
+      this.socket.onmessage = null;
       this.socket.close();
       this.socket = null;
     }

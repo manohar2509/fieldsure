@@ -92,6 +92,47 @@ describe("VoiceSession", () => {
     expect(actions.at(-2)).toEqual({ type: "mode", mode: "ptt" });
   });
 
+  it.each(["stop", "close", "error"] as const)(
+    "settles pending startup on %s without duplicate or late events",
+    async (outcome) => {
+      vi.stubGlobal("WebSocket", FakeSocket);
+      const socket = new FakeSocket();
+      socket.readyState = 0;
+      const actions: VoiceAction[] = [];
+      const engine = {
+        start: vi.fn().mockResolvedValue(undefined),
+        stop: vi.fn(),
+        play: vi.fn(),
+        flush: vi.fn(),
+        beginPlayback: vi.fn(),
+      };
+      const session = new VoiceSession({
+        token: "t",
+        workOrderId: "WO",
+        createSocket: () => socket as unknown as WebSocket,
+        createEngine: () => engine,
+        dispatch: (action) => actions.push(action),
+      });
+      const started = session.start();
+      await vi.waitFor(() => expect(socket.onopen).toBeTruthy());
+      const lateMessage = socket.onmessage!;
+      if (outcome === "stop") session.stop();
+      else if (outcome === "close") socket.onclose?.();
+      else socket.onerror?.();
+      await started;
+      expect(engine.stop).toHaveBeenCalledTimes(1);
+      expect(actions.filter((action) => action.type === "closed")).toHaveLength(
+        outcome === "stop" ? 0 : 1,
+      );
+      expect(actions.some((action) => action.type === "open")).toBe(false);
+      const count = actions.length;
+      lateMessage({ data: JSON.stringify({ type: "mode", mode: "ptt" }) } as MessageEvent);
+      expect(actions).toHaveLength(count);
+      expect(socket.onmessage).toBeNull();
+      expect(socket.onclose).toBeNull();
+    },
+  );
+
   it("releases the microphone when the server closes the socket", async () => {
     const { socket, engine, actions } = await setup();
     socket.onclose?.();
