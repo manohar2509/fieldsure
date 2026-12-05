@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from services.core.db import tables as t
 from services.core.domain.dashboard import LIST_LIMIT
 from services.core.domain.vocab import (
+    CLOSED_STATUSES,
     ApprovalDecision,
     DraftKind,
     DraftStatus,
@@ -279,13 +280,28 @@ def decision_history(conn: Connection, manager_id: str, limit: int = LIST_LIMIT)
 def jobs_by_state(conn: Connection) -> dict[str, int]:
     """Every work order is counted once, so the states add up to the total."""
     w, d = t.work_orders.c, t.drafts.c
+    ap, c = t.approvals.c, t.confirmations.c
+    # A decision does not change the coarse draft status. Match the exact revision,
+    # as derive_phase does, instead of counting an answered request as still waiting.
+    decided = exists().where(
+        ap.draft_id == d.id, ap.version == d.version,
+        ap.canonical_hash == d.canonical_hash, ap.superseded.is_(False))
+    window = exists().where(
+        c.draft_id == d.id, c.version == d.version,
+        c.canonical_hash == d.canonical_hash, c.closed.is_(False),
+        c.accepted_at.is_(None), c.expires_at > func.now())
     rank = case(
-        (d.status == DraftStatus.AWAITING_CONFIRMATION, 3),
-        (d.status == DraftStatus.AWAITING_APPROVAL, 2), else_=1)
-    live = (select(d.work_order_id, func.max(rank).label("rank"))
-            .where(d.status.in_((DraftStatus.OPEN, DraftStatus.AWAITING_APPROVAL,
-                                 DraftStatus.AWAITING_CONFIRMATION)))
-            .group_by(d.work_order_id).subquery("live"))
+        (d.status == DraftStatus.COMMITTED, 0),
+        (window, 3),
+        (and_(d.status == DraftStatus.AWAITING_APPROVAL, ~decided), 2), else_=1)
+    # Only the newest non-closed draft governs the job, just as current_draft does.
+    ranked = (select(d.work_order_id, rank.label("rank"),
+                     func.row_number().over(
+                         partition_by=d.work_order_id,
+                         order_by=(d.created_at.desc(), d.id.desc())).label("position"))
+              .where(d.status.not_in(tuple(CLOSED_STATUSES))).subquery("ranked"))
+    live = select(ranked.c.work_order_id, ranked.c.rank).where(
+        ranked.c.position == 1).subquery("live")
     out = dict.fromkeys(
         ("open_pool", "open", "drafting", "waiting_on_manager", "waiting_for_confirmation",
          "authorised", "completion_review", "completed", "cancelled"), 0)

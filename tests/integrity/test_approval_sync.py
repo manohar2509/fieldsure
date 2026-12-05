@@ -82,11 +82,19 @@ def reads(base, draft):
     return listing, context, view
 
 
+def ops_counts(base):
+    response = httpx.get(f"{base}/v1/dashboard", headers=headers("O-01", "ops"))
+    assert response.status_code == 200
+    return response.json()["ops"]["jobs_by_state"]
+
+
 def test_s1_approval_is_the_same_in_all_three_reads_and_keeps_the_version(waiting, base):
+    assert ops_counts(base)["waiting_on_manager"] == 1
     before = reads(base, waiting)
     assert {r["phase"] for r in (before[0], before[1], before[2])} == {"AWAITING_APPROVAL"}
     assert decide(base, waiting).status_code == 200
     listing, context, view = reads(base, waiting)
+    assert ops_counts(base)["waiting_on_manager"] == 0
     assert listing["phase"] == context["phase"] == view["phase"] == "APPROVED"
     assert listing["draft_id"] == context["draft_id"] == view["draft_id"] == waiting.draft_id
     # An approval is a new fact about the same version: the screen must accept an equal version.
@@ -97,7 +105,9 @@ def test_s1_approval_is_the_same_in_all_three_reads_and_keeps_the_version(waitin
 
 
 def test_s4_reject_returns_to_drafting_and_cannot_be_flipped(waiting, base):
+    assert ops_counts(base)["waiting_on_manager"] == 1
     assert decide(base, waiting, "rejected").status_code == 200
+    assert ops_counts(base)["waiting_on_manager"] == 0
     listing, context, view = reads(base, waiting)
     assert listing["phase"] == context["phase"] == view["phase"] == "DRAFTING"
     assert view["approvals"][-1]["decision"] == "rejected"
@@ -214,8 +224,11 @@ def test_s11_window_closing_by_the_clock_has_no_event_but_a_plain_read_shows_it(
     listing, _, view = reads(base, waiting)
     assert view["phase"] == "READING_BACK" and view["confirmation"]["state"] == "opened"
     assert listing["phase"] == "READING_BACK"
+    assert ops_counts(base)["waiting_for_confirmation"] == 1
     with engine.begin() as conn:
         conn.execute(text("UPDATE confirmations SET expires_at = now() - interval '1 second'"))
     listing, context, view = reads(base, waiting)
     assert view["confirmation"] is None
     assert listing["phase"] == context["phase"] == view["phase"] == "APPROVED"
+    assert ops_counts(base)["waiting_for_confirmation"] == 0
+    assert ops_counts(base)["waiting_on_manager"] == 0
