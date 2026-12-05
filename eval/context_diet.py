@@ -32,7 +32,7 @@ from services.core.domain.contracts import ToolError
 from services.core.domain.results import ApprovalDecisionRequest, ConfirmRequest
 from services.core.voice.model_reply import compact
 from services.core.voice.prompt import INSTRUCTION
-from services.core.voice.tools import LineIn, SessionRuntime, make_tools
+from services.core.voice.tools import LeanFunctionTool, LineIn, SessionRuntime, make_tools
 from services.core.workflows import approvals, commit, confirmation
 
 CHARS_PER_TOKEN = 4
@@ -47,12 +47,12 @@ def size(reply: Any) -> tuple[int, int]:
     return len(body), est_tokens(body)
 
 
-def schema_sizes() -> dict[str, int]:
+def schema_sizes(lean: bool = True) -> dict[str, int]:
     rt = SessionRuntime("T-17", "WO-4412", "VRF-02", "s1", begin=lambda: None,  # type: ignore
                         make_fences=lambda c: None)  # type: ignore
     out = {}
     for fn in make_tools(rt):
-        decl = FunctionTool(fn)._get_declaration()
+        decl = (LeanFunctionTool if lean else FunctionTool)(fn)._get_declaration()
         assert decl is not None
         body = json.dumps(decl.model_dump(exclude_none=True, mode="json"), separators=(",", ":"))
         out[fn.__name__] = len(body)
@@ -141,7 +141,9 @@ async def scenario(engine: Any, old_flow: bool = False) -> list[dict[str, Any]]:
 
 def report(log: list[dict[str, Any]]) -> dict[str, Any]:
     sch = schema_sizes()
+    plain = schema_sizes(lean=False)
     return {
+        "schema_chars_plain": plain,
         "prompt_chars": len(INSTRUCTION), "prompt_tokens": est_tokens(INSTRUCTION),
         "schema_chars": sch, "schema_tokens": est_tokens("x" * sum(sch.values())),
         "replies": [{k: v for k, v in e.items() if k != "reply"} for e in log],
@@ -202,7 +204,8 @@ def main(argv: list[str]) -> int:
         return 0
     print(f"prompt: {rep['prompt_chars']} chars, about {rep['prompt_tokens']} tokens")
     print(f"tool schemas: {sum(rep['schema_chars'].values())} chars, about "
-          f"{rep['schema_tokens']} tokens")
+          f"{rep['schema_tokens']} tokens (without LeanFunctionTool: "
+          f"{sum(rep['schema_chars_plain'].values())} chars)")
     for n, c in sorted(rep["schema_chars"].items(), key=lambda kv: -kv[1]):
         print(f"  {n}: {c} chars")
     print("| Beat | Tool | full tokens | model sees (tokens) |\n|---|---|---|---|")

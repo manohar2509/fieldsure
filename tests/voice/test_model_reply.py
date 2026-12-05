@@ -81,3 +81,22 @@ def test_job_context_keeps_the_ids_the_model_passes_back():
     assert out["coverage"] == {"covered": ["A"], "not_covered": ["B"]}
     assert out["stock"] == ["A Alpha (pc): V-17 5"]
     assert "tech_cap_paise" not in out and "contract_id" not in out
+
+
+def test_lean_schema_drops_titles_and_null_defaults_but_keeps_names_types_and_required():
+    from services.core.voice.model_reply import lean_schema
+
+    schema = {
+        "title": "Params", "type": "object", "required": ["expected_version"],
+        "properties": {
+            "expected_version": {"title": "Expected Version", "type": "integer"},
+            "notes": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None,
+                      "title": "Notes", "description": "free text"},
+            "title": {"type": "string", "title": "Title"},
+        },
+    }
+    assert lean_schema(schema) == {
+        "type": "object", "required": ["expected_version"],
+        "properties": {"expected_version": {"type": "integer"},
+                       "notes": {"type": "string", "description": "free text"},
+                       "title": {"type": "string"}}}

@@ -88,3 +88,21 @@ def compact(reply: dict[str, Any], last_allowed: list[str] | None) -> dict[str, 
     if reply.get("ok") is not False and allowed and allowed == last_allowed:
         del out["allowed_tools"]  # unchanged since the last reply; the model has it above
     return out
+
+
+def lean_schema(node: Any, names: bool = False) -> Any:
+    """The tool schema the model is shown, without what it never needs: titles, `default: null`
+    and the `anyOf null` wrapper of an optional parameter (it is simply not in `required`).
+    `names` is True for the dict that maps parameter names to schemas: its keys are kept."""
+    if isinstance(node, list):
+        return [lean_schema(n) for n in node]
+    if not isinstance(node, dict):
+        return node
+    if names:
+        return {k: lean_schema(v) for k, v in node.items()}
+    any_of = node.get("anyOf")
+    if isinstance(any_of, list) and len(any_of) == 2 and {"type": "null"} in any_of:
+        inner = next(n for n in any_of if n != {"type": "null"})
+        node = {**{k: v for k, v in node.items() if k != "anyOf"}, **inner}
+    return {k: lean_schema(v, names=k in ("properties", "$defs")) for k, v in node.items()
+            if k != "title" and not (k == "default" and v is None)}
