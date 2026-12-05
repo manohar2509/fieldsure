@@ -936,7 +936,7 @@ Inter (variable, Latin subset, SIL Open Font License) is self-hosted from `apps/
 
 ## Dashboard endpoint and demo seed (5 Dec 2026)
 
-Change request 26 in `docs/change-requests.md` (proposed: the route and the `/v1/auth/me` names are marked "pending owner approval"). Read only, no schema change. Windows are rolling (24 hours, 7 days, 90 days from the database clock). Money is integer paise, ages are seconds, a figure that cannot be computed is `null`, every list has at most 20 rows. Response models: `services/core/domain/dashboard.py`; queries: `services/core/db/repo/dashboard.py`.
+Change request 26 in `docs/change-requests.md` (approved by the owner on 5 December 2026). Read only, no schema change. Windows are rolling (24 hours, 7 days, 90 days from the database clock). Money is integer paise, ages are seconds, a figure that cannot be computed is `null`, every list has at most 20 rows. Response models: `services/core/domain/dashboard.py`; queries: `services/core/db/repo/dashboard.py`.
 
 | Route | Who | Example reply (shortened) |
 |---|---|---|
