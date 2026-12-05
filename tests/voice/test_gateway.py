@@ -333,3 +333,57 @@ async def test_a_flood_of_mic_frames_while_the_executor_is_busy_drops_audio_neve
     gw.feed(m.TapConfirm())  # a control message still gets in
     assert gw.dropped_mic_frames > 700
     assert gw._inbox.qsize() <= 256 and gw._inbox.qsize() >= 192
+
+
+@pytest.mark.parametrize("text", ["go on", "<no speech>{pause}"])
+async def test_resume_readback_guard_needs_fresh_real_finished_speech(text):
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        # A final transcript without an observed speech burst cannot unlock read-back.
+        await r.model(m.InputTranscript(text, True))
+        assert r.rt.opening_wait
+        await r.model(m.VoiceActivity(True), m.InputTranscript(text, False))
+        assert r.rt.opening_wait
+        await r.model(m.InputTranscript(text, True))
+        assert r.rt.opening_wait == (text != "go on")
+
+
+@pytest.mark.parametrize("opening_approval,event_version,unlocked", [
+    (None, 2, False), (("D1", 2), 1, False), (("D1", 2), 2, True),
+])
+async def test_only_matching_new_awaited_approval_unlocks_resume_readback(
+    opening_approval, event_version, unlocked
+):
+    from services.core.voice.socket import feed_domain
+
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.opening_approval = opening_approval
+        queue = asyncio.Queue()
+        task = asyncio.create_task(feed_domain(queue, r.gw, r.rt))
+        await queue.put({"event": "approval.decided", "work_order_id": r.rt.work_order_id,
+                         "draft_id": "D1", "version": event_version, "decision": "approved"})
+        await settle()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        assert r.rt.opening_wait is not unlocked
+
+
+async def test_superseded_opening_approval_cannot_unlock_readback_later():
+    from services.core.voice.socket import feed_domain
+
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.opening_approval = ("D1", 2)
+        queue = asyncio.Queue()
+        task = asyncio.create_task(feed_domain(queue, r.gw, r.rt))
+        for kind, version in [("draft.patched", 3), ("approval.decided", 2)]:
+            await queue.put({"event": kind, "work_order_id": r.rt.work_order_id,
+                             "draft_id": "D1", "version": version, "decision": "approved"})
+        await settle()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        assert r.rt.opening_wait
+        assert r.rt.opening_approval is None

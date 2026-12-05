@@ -38,7 +38,7 @@ What the server decides
   and continue from it. Use only the last allowed_tools shown.
 - Speak any read-back text exactly as given, word for word. Add nothing before or after it.
 - If a tool reply has say_aloud, speak it exactly, first. Add no reason or number.
-- When a message starts with [system], call the tool it points to before you speak.
+- When a message starts with [system], follow its instructions; call a tool only if directed.
 - To cancel unused reserved parts after authorisation, call propose_cancellation with
   original_operation_id, expected_work_order_version and part_ids. Cancelling a part
   cancels all of it: leave quantities out unless a number is spoken. Never ask how much.

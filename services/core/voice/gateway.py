@@ -20,12 +20,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
+from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
 from services.core.voice.idle import IdlePolicy
 from services.core.voice.latency import LatencyMeter
 from services.core.voice.live import LiveConnection, LiveModelAdapter
 from services.core.voice.messages import Event, Mode
-from services.core.voice.reducer import VoiceState, on_event
+from services.core.voice.reducer import SESSION_COMMAND_MAX_S, VoiceState, on_event
 from services.core.voice.tools import SessionRuntime
 from services.core.voice.usage_log import UsageSink, UsageTally
 
@@ -124,6 +125,12 @@ class Gateway:
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
                     if isinstance(event, m.InputTranscript) and event.finished:
                         self.runtime.last_utterance = event.text
+                        burst = self.state.bursts[0] if self.state.bursts else None
+                        if (burst is not None and burst.turn == self.state.turn
+                                and len(self.state.bursts) == 1
+                                and 0 <= event.at - burst.started_at <= SESSION_COMMAND_MAX_S
+                                and event.text.strip() and not is_non_speech(event.text)):
+                            self.runtime.opening_wait = False
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",
                         event.text, event.finished)

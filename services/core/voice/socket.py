@@ -102,7 +102,8 @@ def _status_line(phase: Any, ctx: dict[str, Any], language: str) -> str:
 
 
 def _state_opening(
-    context_json: str, reason: str, draft_summary: str = "", language: str = "en"
+    context_json: str, reason: str, draft_summary: str = "", language: str = "en",
+    has_history: bool = False,
 ) -> str:
     try:
         ctx = json.loads(context_json)
@@ -160,7 +161,8 @@ def _state_opening(
     if phase in ("READING_BACK", "AWAITING_CONFIRMATION"):
         return (
             "[system] The draft was ready for read-back when the technician left. The old "
-            "read-back is closed. " + status + "Call prepare_confirmation only when the "
+            "read-back is closed. " + status
+            + "Wait without asking for confirmation. Call prepare_confirmation only when the "
             "technician says to go on, or taps Confirm. "
         )
     if wo_status == "authorised" and phase in (None, "IDLE", "COMMITTED", "CLOSED"):
@@ -173,23 +175,31 @@ def _state_opening(
     if draft_summary:
         return (
             f"[system] Resuming an existing draft ({draft_summary}). " + status
-            + "Summarize briefly what is already in the draft and ask if they want to change "
-            "anything. " + wait
+            + "Do not list the draft or ask a question. " + wait
         )
     if lines:
         return (
             f"[system] Resuming an existing draft with {len(lines)} item(s). " + status
-            + "Summarize briefly what is already in the draft and ask if they want to change "
-            "anything. " + wait
+            + "Do not list the draft or ask a question. " + wait
         )
     if ctx.get("draft_id") or phase == "DRAFTING":
         return (
-            "[system] Resuming an existing draft. " + status + "Summarize briefly what is "
-            "already in the draft and ask if they want to change anything. " + wait
+            "[system] Resuming an existing draft. " + status
+            + "Do not list the draft or ask a question. " + wait
         )
+    if has_history:
+        no_draft = {
+            "en": "We are back on this job. No draft parts are recorded yet.",
+            "hi-en": "Is job par wapas hain. Draft mein abhi parts nahi hain.",
+            "te-en": "Ee job ki tirigi vacham. Draft lo inka parts levu.",
+        }.get(language, "We are back on this job. No draft parts are recorded yet.")
+        return (f'[system] Resuming this work order. Say only: "{no_draft}" '
+                   "Then wait for the technician. Do not call tools or ask for confirmation. ")
     return (
         "[system] New open job with no draft yet. Greet briefly in the selected language, "
-        "say you are Vira, and ask what to change or add. "
+        "introduce yourself as Vira, their FieldSure repair assistant. Say you help record "
+        "parts, check coverage and stock, and send requests for approval when needed. "
+        "Then ask what repair or parts they need. Do not claim a draft or approval exists. "
     )
 
 
@@ -239,7 +249,8 @@ def resume_summary(
     draft_summary: str = "",
 ) -> str:
     """The first turn of a new Live session: the job as Postgres holds it, plus how to resume."""
-    opening = _state_opening(context_json, reason, draft_summary=draft_summary, language=language)
+    opening = _state_opening(context_json, reason, draft_summary=draft_summary, language=language,
+                             has_history=bool(recent_turns))
     selected, examples = _LANGUAGE_SPECS.get(language, _LANGUAGE_SPECS["en"])
     language_rule = (
         f"Server-selected profile language: {selected}. Use it for your greeting and every reply, "
@@ -467,6 +478,12 @@ class SocketPorts:
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
                 self.resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
+                self.rt.opening_approval = (
+                    (str(ctx["draft_id"]), int(ctx["draft_version"]))
+                    if (self.resumed_phase == Phase.AWAITING_APPROVAL.value
+                        and ctx.get("draft_id") and ctx.get("draft_version") is not None)
+                    else None
+                )
                 draft = draft_for_model(conn, self.rt.actor_id, ctx.get("draft_id"))
                 ctx["draft"] = draft
                 items = (draft or {}).get("lines", [])
@@ -479,6 +496,7 @@ class SocketPorts:
                     draft_summary=draft_summary,
                 )
         summary = await asyncio.to_thread(run)
+        self.rt.opening_wait = True
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary
 
@@ -637,6 +655,19 @@ async def feed_domain(queue: asyncio.Queue, gateway: Gateway, runtime: SessionRu
                 expires = datetime.fromisoformat(str(payload["expires_at"]))
                 remaining = max(0.0, (expires - datetime.now(UTC)).total_seconds())
                 payload = {**payload, "ttl_s": remaining}
+            if (payload.get("event") in ("draft.patched", "approval.superseded")
+                    and runtime.opening_approval is not None
+                    and payload.get("draft_id") == runtime.opening_approval[0]):
+                runtime.opening_approval = None
+            if (payload.get("event") == "approval.decided"
+                    and payload.get("decision") == "approved"
+                    and runtime.opening_approval is not None
+                    and (payload.get("draft_id"), payload.get("version"))
+                    == runtime.opening_approval):
+                # A live manager decision may initiate the normal approved read-back.
+                # The workflow still checks the current version/hash before preparing it.
+                runtime.opening_wait = False
+                runtime.opening_approval = None
             gateway.feed(m.DomainSignal(payload["event"], payload.get("draft_id"),
                                         payload.get("version"), payload))
 

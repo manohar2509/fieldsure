@@ -70,3 +70,14 @@ def test_the_signature_matches_what_the_model_sees():
 def test_a_line_with_a_money_field_is_refused(extra):
     with pytest.raises(ValidationError):
         LineIn.model_validate({"part_id": "PT-01", "qty": 1, extra: 1})
+
+
+@pytest.mark.asyncio
+async def test_opening_cannot_prepare_confirmation_without_fresh_input():
+    rt = runtime()
+    rt.opening_wait = True
+    prepare = next(fn for fn in make_tools(rt) if fn.__name__ == "prepare_confirmation")
+    # This runtime has no database: rejection must happen before any save or playback.
+    reply = await prepare(expected_version=1)
+    assert reply["code"] == "ILLEGAL_STATE"
+    assert "Wait for fresh technician speech" in reply["message"]

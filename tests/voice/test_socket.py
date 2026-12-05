@@ -128,7 +128,8 @@ async def test_domain_notifications_filter_jobs_and_confirmation_session():
 
     queue = asyncio.Queue()
     events = []
-    runtime = SimpleNamespace(session_id="current", work_order_id="WO-4412", tap_only_next=False)
+    runtime = SimpleNamespace(session_id="current", work_order_id="WO-4412", tap_only_next=False,
+                              opening_wait=True, opening_approval=None)
     gateway = SimpleNamespace(feed=events.append)
     task = asyncio.create_task(feed_domain(queue, gateway, runtime))
     queue.put_nowait({"event": "approval.decided", "work_order_id": "other"})
@@ -163,7 +164,7 @@ def test_a_first_connect_greets_and_a_reconnect_does_not_say_back():
     from services.core.voice.socket import resume_summary
 
     first = resume_summary("{}", "connect")
-    assert "ask what to change" in first and "you are back" not in first
+    assert "ask what repair or parts they need" in first and "you are back" not in first
     assert "never call anything confirmed or approved" in first
 
 

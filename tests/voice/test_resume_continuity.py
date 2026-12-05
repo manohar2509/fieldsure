@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from services.core.domain.results import JobContext
 from services.core.voice.socket import resume_summary
 
@@ -116,3 +118,33 @@ def test_resume_summary_reads_top_level_job_context_fields():
     assert "Resuming an existing draft (1000 g R410A Refrigerant)" in drafting_text
     assert "Current draft items: 1000 g R410A Refrigerant." in drafting_text
     assert "New open job" not in drafting_text
+
+
+@pytest.mark.parametrize("language", ["en", "hi-en", "te-en"])
+def test_first_opening_explains_assistant_purpose_in_saved_language(language):
+    text = resume_summary('{"phase":"IDLE","status":"open"}', "connect", language)
+    assert "their FieldSure repair assistant" in text
+    assert "parts, check coverage and stock" in text
+    assert "ask what repair or parts they need" in text
+    assert "Server-selected profile language" in text
+
+
+@pytest.mark.parametrize("reason", ["connect", "reconnect", "mode_change"])
+@pytest.mark.parametrize("phase", ["DRAFTING", "AWAITING_APPROVAL", "APPROVED"])
+def test_existing_phase_opening_does_not_prompt_or_change_the_draft(reason, phase):
+    text = resume_summary(json.dumps({"phase": phase, "draft_version": 2,
+                                     "draft_id": "D-1"}), reason, "en",
+                          draft_summary="1000 g R410A")
+    assert "Say this status line first, word for word" in text
+    assert "Summarize briefly" not in text
+    assert "ask if they want to change" not in text
+    assert "only when" in text or "wait" in text.lower()
+
+
+@pytest.mark.parametrize("language", ["en", "hi-en", "te-en"])
+def test_reopening_a_conversation_without_a_draft_does_not_introduce_vira_again(language):
+    text = resume_summary('{"phase":"IDLE","status":"open"}', "connect", language,
+                          recent_turns=[{"speaker": "user", "text": "Hello"}])
+    assert "Resuming this work order" in text
+    assert "introduce yourself" not in text
+    assert "Then wait for the technician" in text

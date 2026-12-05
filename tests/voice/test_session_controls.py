@@ -9,6 +9,9 @@ from services.core.voice.reducer import SESSION_COMMAND_MAX_S, VoiceState, on_ev
 
 
 @pytest.mark.parametrize("text, expected", [
+    ("stop", "pause"), ("pause", "pause"), ("stop listening", "pause"),
+    ("please stop", "pause"), ("aapu", "pause"), ("ఆపు", "pause"),
+    ("रुको", "pause"), ("stop talking", "pause"),
     ("Pause listening!", "pause"), ("pause voice", "pause"),
     ("sunna band karo", "pause"), ("सुनना बंद करो।", "pause"),
     ("vinadam aapu", "pause"), ("వినడం ఆపు", "pause"),
@@ -22,7 +25,8 @@ def test_explicit_whole_localized_commands(text, expected):
 
 
 @pytest.mark.parametrize("text", [
-    "stop", "pause", "end", "cancel", "cancel gas", "stop gas", "gas aapu",
+    "end", "cancel", "cancel gas", "stop gas", "gas aapu", "stop repair", "cancel repair", "stop and cancel gas",
+    "do not stop", "ఆపు వద్దు", "stop?",
     "don't pause listening", "do not end session", "session band mat karo",
     "వినడం ఆపు వద్దు", "say pause listening", "what does end session mean",
     '"pause listening"', "‘end session’", "pause listening?", "end session and cancel gas",
@@ -40,7 +44,7 @@ def start(state, at=2):
     return on_event(state, m.VoiceActivity(True, at=at))[0]
 
 
-@pytest.mark.parametrize("text,action", [("pause listening", "pause"), ("end session", "end")])
+@pytest.mark.parametrize("text,action", [("stop", "pause"), ("pause listening", "pause"), ("end session", "end")])
 def test_fresh_final_closes_playback_and_session_then_ignores_further_inputs(text, action):
     state = start(VoiceState.start(1))
     state, actions = say(state, text)
