@@ -306,6 +306,26 @@ Effort: S under half a day, M about a day, L two to three days. Risk: low, mediu
 | 15 | **Dispatch card density** at 375: two lines per work order, details in a sheet. | `components/ui/DataTable.tsx`, `components/OpsDispatchPanel.tsx` | S | low | dashboards research |
 | 16 | **Ops dark theme** behind a switch. | `styles/tokens.css`, `styles/ops.css` | M | low | dashboards research |
 
+### Status of foundation tasks (branch `claude/ui-foundation-3ff715`)
+
+| Task | State |
+|---|---|
+| 1 Motion and state tokens | Done: control, arrival and exit tiers and the speaking pair are in `tokens.css`. The stored motion preference in `prefs` is not added; motion follows the system setting. |
+| 3 `LiveState` | Component and `liveStateOf` done and tested. Not yet placed on the technician screen (technician session). |
+| 5 Shared shell | Done: `AppShell`, three old headers removed. |
+| 6 `ApprovalSheet` | Shell done (props only). Wiring into `Manager.tsx` is for the manager session. |
+| 7 `RiskBadge` | Done (reasons only, no score). Not yet used in rows. |
+| 12 Toast rules | Done (5 s, pause on hover, focus and hidden tab). |
+| 13 `LimitMeter` | New component done. `CapBar` is still in use until the manager session swaps it. |
+| 17 Paper and Indigo | Done, contrast test extended. |
+| 18 Inter and type scale | Done, 48 kB added (`docs/runbook.md`). |
+| 19 Arrival tier and sheet motion | Done in `Sheet`. |
+| 20 First page | Done. |
+| 4, 22 `ActionTimeline` | Exists from the action-view work, restyled by the new tokens only. |
+| 2, 8 to 11, 14 to 16, 21, 23 | Not started (copy for steps, Ops feed and board, read-back hierarchy, receipt timeline, dispatch density, `StreamingText`, Ops dark theme). Ink Night tokens exist as the `.ink-night` class for task 23. |
+
+Notes on the finished work are in `docs/ux/foundation/README.md` and `components.md`.
+
 ### Suggested order
 
 1. Task 1 and 2 first (no dependency, unlock the rest).

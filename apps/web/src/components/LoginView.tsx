@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { copyFor } from "../core/copy";
 import { BrandMark } from "./ui/BrandMark";
 import { FirstPageExample } from "./FirstPageExample";
@@ -198,14 +198,16 @@ export function LoginView({
           <p className="lp-eyebrow lp-in">{copy.ui.firstEyebrow}</p>
           <h1 className="lp-headline" aria-label={HEADLINE.join(" ")}>
             {WORDS.map((word, index) => (
-              <span
-                key={index}
-                aria-hidden="true"
-                className={`lp-word lp-in${word.dim ? " lp-dim" : ""}`}
-                style={{ "--i": index } as CSSProperties}
-              >
-                {word.text}{" "}
-              </span>
+              <Fragment key={index}>
+                {index > 0 && " "}
+                <span
+                  aria-hidden="true"
+                  className={`lp-word lp-in${word.dim ? " lp-dim" : ""}`}
+                  style={{ "--i": index } as CSSProperties}
+                >
+                  {word.text}
+                </span>
+              </Fragment>
             ))}
           </h1>
           <p className="lp-sub lp-in">{copy.ui.firstSub}</p>

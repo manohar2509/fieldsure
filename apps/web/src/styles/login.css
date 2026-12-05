@@ -211,6 +211,9 @@ main.login-page {
   padding: var(--s-2) var(--s-4) var(--s-3);
   list-style: none;
   height: 13.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   overflow: hidden;
   mask-image: linear-gradient(
     to bottom,
