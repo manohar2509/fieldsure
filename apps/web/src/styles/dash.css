@@ -313,3 +313,81 @@
     transition: none;
   }
 }
+
+/* ---- Profile ---- */
+.profile-page {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 40rem;
+}
+
+.profile-page > * {
+  min-width: 0;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.profile-head h1 {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  overflow-wrap: anywhere;
+}
+
+.profile-head .head-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: var(--s-1) 0 0;
+}
+
+.profile-avatar {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: var(--fs-lg);
+  flex: none;
+}
+
+.profile-list {
+  display: grid;
+  margin: 0;
+}
+
+.profile-row {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.profile-row:last-child {
+  border-bottom: 0;
+}
+
+.profile-row dt {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.profile-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 40rem) {
+  .profile-row {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+}
+
+.profile-edit select,
+.profile-edit input,
+.profile-edit button,
+.profile-page > .page-head button {
+  min-height: 3rem;
+}

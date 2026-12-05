@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useInRouterContext, useNavigate } from "react-router-dom";
 import { copyFor, type Copy } from "../../core/copy";
 import { Icon } from "./Icon";
 
@@ -7,6 +8,23 @@ function initials(name: string): string {
   return (
     (parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")
   ).toUpperCase();
+}
+
+// "Profile" opens the account page. It needs the router, so it is left out where there is none.
+function ProfileItem({ label, close }: { label: string; close(): void }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        close();
+        navigate("/profile");
+      }}
+    >
+      {label}
+    </button>
+  );
 }
 
 // The signed-in person: name and role, with Sign out inside a small menu. Escape and a click
@@ -27,6 +45,7 @@ export function UserMenu({
   onSettings?(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const inRouter = useInRouterContext();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -92,6 +111,7 @@ export function UserMenu({
             <span className="role-badge">{roleLabel}</span>
           </div>
           {languageLabel && <p>{languageLabel}</p>}
+          {inRouter && <ProfileItem label={copy.profile} close={() => setOpen(false)} />}
           {onSettings && (
             <button
               type="button"

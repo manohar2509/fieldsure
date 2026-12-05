@@ -152,6 +152,7 @@ export interface Api {
   getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
   getJobActions?(workOrderId: string): Promise<AgentAction[]>;
   getDashboard?(): Promise<Dashboard>;
+  getMe?(): Promise<UserAccount>;
 }
 
 export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
@@ -215,5 +216,6 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
     getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
     getDashboard: () => request("/dashboard"),
+    getMe: () => request("/auth/me"),
   };
 }
