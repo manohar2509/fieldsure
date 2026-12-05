@@ -166,7 +166,7 @@ def rebill_weights(path: str) -> dict[str, dict[str, int]]:
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--json", action="store_true")
-    p.add_argument("--trace", help="Core log with fieldsure.usage trace lines"))
+    p.add_argument("--trace", help="Core log with fieldsure.usage trace lines")
     p.add_argument("--show", help="print the full reply of the first call to this tool")
     a = p.parse_args(argv)
     admin_url = os.environ["FIELDSURE_TEST_PG_ADMIN_URL"]
