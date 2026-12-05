@@ -2,7 +2,7 @@
 
 This file is for every coding agent: Claude Code, Codex and any other. Claude Code reads `CLAUDE.md`, which imports this file. Keep the rules here and only here, so the tools cannot drift apart.
 
-FieldSure is a Gemini Live voice agent for commercial HVAC AMC technicians (Hinglish and Telugu-English). A technician speaks a repair request, and the system turns it into an authorised business transaction: contract coverage, repeat-repair flag, stock check, spending caps, manager approval, read-back, "haan confirm", one-transaction commit, ERP sync, voice cancel.
+FieldSure is a Gemini Live voice agent named Vira for commercial HVAC AMC technicians (Hinglish and Telugu-English). A technician speaks a repair request, and the system turns it into an authorised business transaction: contract coverage, repeat-repair flag, stock check, spending caps, manager approval, read-back, "haan confirm", one-transaction commit, ERP sync, voice cancel.
 
 ## Read first
 Read `AGENTS.md` and `docs/HANDOVER.md`, then use `docs/INDEX.md` to open only the documents and sections your task needs. The list below is the full set, not a reading assignment.

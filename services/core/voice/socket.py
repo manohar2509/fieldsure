@@ -188,8 +188,8 @@ def _state_opening(
             "already in the draft and ask if they want to change anything. " + wait
         )
     return (
-        "[system] New open job with no draft yet. Greet briefly in the selected language "
-        "and ask what to change or add. "
+        "[system] New open job with no draft yet. Greet briefly in the selected language, "
+        "say you are Vira, and ask what to change or add. "
     )
 
 
