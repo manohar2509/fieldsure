@@ -20,6 +20,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/receipts/{operation_id}` | any | Receipt and ERP status |
 | GET | `/v1/reports/{wo}` | any | Service report (JSON) and `?format=pdf` |
 | GET | `/v1/events` | any | SSE stream of events (see `domain/events.py`) |
+| GET | `/v1/admin/events` | ops | The latest decisions, newest first (`?limit=` 1 to 200, default 50): `[{event, work_order_id, correlation_id, version, decision, at}]`. Approval, completion, credit note and cancellation steps only. Never the manager's note (change request 30) |
 | POST | `/v1/admin/reset` | ops | Reset demo data |
 | POST | `/v1/admin/stress/{name}` | ops | stale_approval, duplicate_retry, last_unit_race, fake_approval_claim |
 | GET | `/v1/auth/config` | none | Public auth config (Google client ID, demo login flag) |

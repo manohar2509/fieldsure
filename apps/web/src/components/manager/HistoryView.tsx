@@ -192,13 +192,13 @@ export function HistoryView({
           </dl>
           <div className="mgr-history-grid">
             <section className="stack" aria-label={copy.dash.history}>
-              <div className="mgr-filters" role="group" aria-label={copy.dash.history}>
+              <div className="filter-chips" role="group" aria-label={copy.dash.history}>
                 {filters.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     aria-pressed={filter === item.id}
-                    className={`mgr-filter-button${filter === item.id ? " on" : ""}`}
+                    className={`chip-button${filter === item.id ? " on" : ""}`}
                     onClick={() => setFilter(item.id)}
                   >
                     {item.label}

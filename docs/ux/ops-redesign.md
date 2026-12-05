@@ -1,6 +1,6 @@
 # Ops portal: review and plan (5 Dec 2026)
 
-Status: plan only. Nothing is built. Same method as the technician and manager work: review, plan, owner decides, then build and test end to end.
+Status: built on branch `codex/opening-page` (5 Dec 2026), after the owner took the recommendations below. Same method as the technician and manager work: review, plan, owner decides, then build and test end to end.
 
 ## Device rule
 
@@ -115,13 +115,20 @@ Needs attention                           Jobs by state        (35 jobs)
 | Event list that is full on load | Needs a decision | Today events only exist while the page is open. A recent-events read endpoint would be a change to `docs/api.md`, so a change request. Without it the list says "Shows events from when you opened this page." |
 | Per-person names instead of ids | Web only | Names are in the data already. |
 
-## Open points for the owner
+## Decisions and what was built
 
-1. Recent events on load: add a read endpoint (change request) or keep "since you opened this page"? Recommendation: add it, because an empty Activity tab on first open looks broken in a demo.
-2. Demo and safety tools: keep under Activity, or move to the profile menu? Recommendation: Activity, folded, so they stay out of the daily path.
-3. Default Jobs filter "Active only": agree? Recommendation: yes.
-4. Attention order (failed sync, manager waiting, stock out, unclaimed). Does Ops rank these differently?
-5. Wording for the new Hindi and Telugu strings needs a native reader.
+1. Recent events on load: added `GET /v1/admin/events` (change request 30). It returns approval, completion, credit note and cancellation steps, newest first, and never the manager's note. The Activity list shows them first, with the day, and puts live events above.
+2. Demo and safety tools: kept under Activity, in a fold.
+3. Jobs shows active jobs by default. Completed and cancelled jobs sit under their own filter.
+4. Attention order as proposed: failed update, manager waiting over 15 minutes, stock that is out, jobs nobody has claimed.
+
+Differences from the plan, and why:
+
+- "Stock out" counts any part that is out in a van or depot. The server does not say which parts have an open request, so the page does not claim it.
+- The open pool is its own card above the Jobs table, and the table shows assigned jobs only. The tile for "waiting on a manager" is not a link, because Ops cannot act on it.
+- Jobs are filtered and paged in the browser: 25 rows, 10 on a phone.
+- Ops text is English only, as before. The Hindi and Telugu wording pass covers the technician and manager screens.
+- Not built: server-side paging of jobs, an Ops view of a manager's decision reasons (Ops must not see them), push alerts.
 
 ## Implementation order (after approval)
 

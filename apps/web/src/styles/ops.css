@@ -1,24 +1,7 @@
-/* Ops: live timeline, jobs, team. Compact, table-like. */
+/* Ops: overview, jobs, people, activity. Compact, table-like. */
 main.ops {
   display: grid;
   gap: var(--s-4);
-}
-
-.ops-grid {
-  display: grid;
-  gap: var(--s-4);
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.ops-grid > * {
-  min-width: 0;
-}
-
-@media (min-width: 64rem) {
-  .ops-grid {
-    grid-template-columns: minmax(0, 1fr) 24rem;
-  }
 }
 
 .live-status {
@@ -56,56 +39,6 @@ main.ops {
   font-size: var(--fs-xs);
 }
 
-/* ---- Jobs list ---- */
-.job-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  max-height: 26rem;
-  overflow-y: auto;
-}
-
-.job {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--s-3);
-  align-items: center;
-  width: 100%;
-  min-height: 3.25rem;
-  padding: var(--s-2) var(--s-3);
-  border: 0;
-  border-bottom: 1px solid var(--line-soft);
-  border-radius: 0;
-  background: transparent;
-  text-align: left;
-  font-weight: var(--fw-regular);
-}
-
-.job > strong {
-  font-weight: var(--fw-semibold);
-}
-
-.job > span {
-  grid-column: 1;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-.job > .chip {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-li:last-child > .job {
-  border-bottom: 0;
-}
-
-.job[aria-current="true"] {
-  background: var(--accent-tint);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
 /* ---- Safety checks ---- */
 .check-list {
   list-style: none;
@@ -140,30 +73,7 @@ li:last-child > .job {
   border-color: var(--stop);
 }
 
-/* ---- Team ---- */
-.team-layout {
-  display: grid;
-  gap: var(--s-4);
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.team-layout > * {
-  min-width: 0;
-}
-
-@media (min-width: 64rem) {
-  .team-layout {
-    grid-template-columns: minmax(0, 1fr) 21rem;
-  }
-
-  .team-layout .invite-card {
-    order: 2;
-    position: sticky;
-    top: 4.25rem;
-  }
-}
-
+/* ---- People ---- */
 .field-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -351,4 +261,205 @@ li:last-child > .job {
 
 .action-refusal {
   color: var(--stop);
+}
+
+/* ---- Overview: what needs attention ---- */
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.attention {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  align-items: center;
+  padding: var(--s-3) 0;
+  border-bottom: var(--border) solid var(--line-soft);
+}
+
+.attention:last-child {
+  border-bottom: 0;
+}
+
+.attention-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-pill);
+}
+
+.attention-stop .attention-mark {
+  background: var(--stop-bg);
+  color: var(--stop);
+}
+
+.attention-warn .attention-mark {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.attention-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.anchor {
+  scroll-margin-top: 4.5rem;
+}
+
+/* ---- Jobs and People ---- */
+.ops-toolbar {
+  display: grid;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.ops-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.ops-filters select,
+.ops-filters input {
+  width: auto;
+  min-width: 10rem;
+  flex: 1 1 10rem;
+  max-width: 20rem;
+}
+
+.ops-split {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.ops-split > * {
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .ops-split.has-detail {
+    grid-template-columns: minmax(0, 1fr) 28rem;
+  }
+
+  .ops-detail-panel {
+    position: sticky;
+    top: 4.25rem;
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
+  }
+}
+
+.ops-detail-panel {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  min-width: 0;
+}
+
+.ops-detail-head {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-lg);
+}
+
+.ops-detail-head h2 {
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.ops-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 2.5rem;
+  padding-left: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
+}
+
+button.ops-job-link {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+button.ops-job-link strong {
+  color: var(--accent);
+}
+
+button.ops-job-link:hover strong {
+  text-decoration: underline;
+}
+
+button.ops-job-link[aria-current="true"] strong {
+  text-decoration: underline;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+
+@media (max-width: 39.99rem) {
+  main.ops-page {
+    padding-bottom: 5.5rem;
+    padding-inline: var(--s-4);
+  }
+
+  .attention {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .attention button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.section-title > button {
+  flex: none;
+  width: auto;
+}
+
+.section-title > p {
+  margin: 0;
+}
+
+.filter-bar {
+  margin: var(--s-2) 0 var(--s-3);
+}
+
+.state-legend + p {
+  margin-top: var(--s-3);
+}
+
+.show-more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--s-3);
 }

@@ -1,8 +1,6 @@
-import { DashError, StatTile, Widget } from "../dash/StatTile";
 import { Chip } from "../ui/Chip";
 import { DataTable, type Column } from "../ui/DataTable";
 import {
-  ageLabel,
   clockTime,
   JOB_STATES,
   NOT_AVAILABLE,
@@ -24,121 +22,9 @@ const ms = (value: number | null | undefined) =>
 
 // Ops sees counts and ages of work waiting on a manager and nothing of the request itself: no
 // money of one request, no manager's note, no decision. The server does not send them either.
-export function OpsFigures({
-  ops,
-  failed,
-  loading,
-  onRetry,
-}: {
-  ops: OpsDashboard | null;
-  failed: boolean;
-  loading: boolean;
-  onRetry(): void;
-}) {
-  if (loading) return null;
-  if (!ops) return failed ? <DashError onRetry={onRetry} /> : null;
-  const erpProblem = ops.erp.failed > 0;
-  const waitingOld = (ops.waiting_on_manager.oldest_seconds ?? 0) > 900;
-  return (
-    <>
-      <div className="stat-grid">
-        <StatTile
-          label="Waiting on a manager"
-          tone={waitingOld ? "stop" : ops.waiting_on_manager.count > 0 ? "warn" : "plain"}
-          value={ops.waiting_on_manager.count}
-          sub={
-            ops.waiting_on_manager.count === 0
-              ? "Nothing is waiting"
-              : `Oldest ${ageLabel(ops.waiting_on_manager.oldest_seconds)}`
-          }
-          onRetry={onRetry}
-        />
-        <StatTile
-          label="Office system sync"
-          tone={erpProblem ? "stop" : ops.erp.pending > 0 ? "warn" : "ok"}
-          value={erpProblem ? `${ops.erp.failed} failed` : "No failures"}
-          sub={`${ops.erp.pending} pending${
-            ops.erp.oldest_pending_seconds === null
-              ? ""
-              : `, oldest ${ageLabel(ops.erp.oldest_pending_seconds)}`
-          }`}
-          onRetry={onRetry}
-        />
-        <StatTile
-          label="Voice sessions open"
-          value={ops.voice.open_sessions}
-          sub={`${ops.voice.reconnects_24h} reconnects in 24 hours`}
-          onRetry={onRetry}
-        />
-        <StatTile
-          label="Open pool"
-          tone={ops.pool.count > 0 ? "warn" : "plain"}
-          value={ops.pool.count}
-          sub={
-            ops.pool.count === 0
-              ? "Nothing unclaimed"
-              : `Oldest ${ageLabel(ops.pool.oldest_seconds)}`
-          }
-          onRetry={onRetry}
-        />
-      </div>
-      <div className="dash-grid two">
-        <Widget
-          id="states-heading"
-          title="Jobs by state"
-          aside={<span className="muted tnum">{ops.jobs_by_state.total} jobs</span>}
-        >
-          <JobStates jobs={ops.jobs_by_state} />
-          <p className="muted">Draft in progress includes approved drafts waiting for read-back.</p>
-        </Widget>
-        <Widget id="techs-heading" title="Technicians now">
-          <Technicians rows={ops.technicians} />
-        </Widget>
-      </div>
-      <div className="dash-grid even">
-        <Widget id="erp-heading" title="Office system updates">
-          <ErpSync erp={ops.erp} />
-        </Widget>
-        <Widget id="voice-heading" title="Voice health">
-          <VoiceHealth voice={ops.voice} />
-        </Widget>
-      </div>
-      <div className="dash-grid even">
-        <Widget id="stock-heading" title="Stock that cannot serve a request">
-          <StockRisk rows={ops.stock_risk} />
-        </Widget>
-        <Widget id="repeats-heading" title="Repeat repairs, 90 days">
-          <Repeats rows={ops.repeats} />
-        </Widget>
-        <Widget id="cancel-heading" title="Cancellations, 7 days">
-          {ops.cancellations_7d.count === 0 ? (
-            <p className="muted">No cancellations in 7 days.</p>
-          ) : (
-            <p>
-              <strong className="tnum">{ops.cancellations_7d.count}</strong> cancelled,{" "}
-              {formatRupeesShort(ops.cancellations_7d.released_paise)} released.{" "}
-              {ops.cancellations_7d.credit_notes} credit notes,{" "}
-              {formatRupeesShort(ops.cancellations_7d.credit_note_paise)}.
-            </p>
-          )}
-        </Widget>
-        <Widget id="value-heading" title="Authorised value by client, 30 days">
-          <ClientValues rows={ops.value_by_client_30d} />
-        </Widget>
-      </div>
-      <Widget id="health-heading" title="Team health">
-        <p>
-          {ops.team_health.active} active, {ops.team_health.invited} invited,{" "}
-          {ops.team_health.disabled} disabled. {ops.team_health.signed_in_7d} signed in during the
-          last 7 days, {ops.team_health.never_signed_in} never signed in. Last sign-in{" "}
-          {clockTime(ops.team_health.last_sign_in_at)}.
-        </p>
-      </Widget>
-    </>
-  );
-}
+// These are the pieces of the Overview and Watch areas; `OverviewTab` lays them out.
 
-function JobStates({ jobs }: { jobs: OpsDashboard["jobs_by_state"] }) {
+export function JobStates({ jobs }: { jobs: OpsDashboard["jobs_by_state"] }) {
   if (jobs.total === 0) return <p className="muted">There are no jobs yet.</p>;
   return (
     <>
@@ -164,7 +50,7 @@ function JobStates({ jobs }: { jobs: OpsDashboard["jobs_by_state"] }) {
   );
 }
 
-function Technicians({ rows }: { rows: TeamMember[] }) {
+export function Technicians({ rows }: { rows: TeamMember[] }) {
   if (rows.length === 0) return <p className="muted">No technicians yet.</p>;
   const columns: Column<TeamMember>[] = [
     {
@@ -192,7 +78,7 @@ function Technicians({ rows }: { rows: TeamMember[] }) {
   return <DataTable caption="Technicians" columns={columns} rows={rows} rowKey={(m) => m.id} />;
 }
 
-function ErpSync({ erp }: { erp: OpsDashboard["erp"] }) {
+export function ErpSync({ erp }: { erp: OpsDashboard["erp"] }) {
   const columns: Column<Failure>[] = [
     { key: "wo", header: "Work order", title: true, cell: (row) => row.work_order_id },
     { key: "kind", header: "Kind", cell: (row) => row.kind },
@@ -225,7 +111,7 @@ function ErpSync({ erp }: { erp: OpsDashboard["erp"] }) {
   );
 }
 
-function VoiceHealth({ voice }: { voice: OpsDashboard["voice"] }) {
+export function VoiceHealth({ voice }: { voice: OpsDashboard["voice"] }) {
   const latency = voice.reply_latency_24h;
   return (
     <div className="stack">
@@ -268,7 +154,7 @@ function VoiceHealth({ voice }: { voice: OpsDashboard["voice"] }) {
   );
 }
 
-function StockRisk({ rows }: { rows: Stock[] }) {
+export function StockRisk({ rows }: { rows: Stock[] }) {
   if (rows.length === 0) return <p className="muted">Every van and depot can serve a request.</p>;
   const columns: Column<Stock>[] = [
     { key: "part", header: "Part", title: true, cell: (row) => row.part_name },
@@ -298,7 +184,7 @@ function StockRisk({ rows }: { rows: Stock[] }) {
   );
 }
 
-function Repeats({ rows }: { rows: RepeatRepair[] }) {
+export function Repeats({ rows }: { rows: RepeatRepair[] }) {
   if (rows.length === 0) return <p className="muted">No part was replaced twice on one unit.</p>;
   const columns: Column<RepeatRepair>[] = [
     {
@@ -331,7 +217,7 @@ function Repeats({ rows }: { rows: RepeatRepair[] }) {
   );
 }
 
-function ClientValues({ rows }: { rows: ClientValue[] }) {
+export function ClientValues({ rows }: { rows: ClientValue[] }) {
   if (rows.length === 0) return <p className="muted">Nothing was authorised in 30 days.</p>;
   return (
     <div className="stack">
@@ -345,5 +231,16 @@ function ClientValues({ rows }: { rows: ClientValue[] }) {
       </ul>
       <p className="muted">The limit is per visit, not per month.</p>
     </div>
+  );
+}
+
+export function Cancellations({ data }: { data: OpsDashboard["cancellations_7d"] }) {
+  if (data.count === 0) return <p className="muted">No cancellations in 7 days.</p>;
+  return (
+    <p>
+      <strong className="tnum">{data.count}</strong> cancelled,{" "}
+      {formatRupeesShort(data.released_paise)} released. {data.credit_notes} credit notes,{" "}
+      {formatRupeesShort(data.credit_note_paise)}.
+    </p>
   );
 }

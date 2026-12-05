@@ -1,6 +1,7 @@
 // One row of the /ops timeline, from one event on the stream.
 
 import { sampleMs, seconds } from "./latency";
+import type { RecentEvent } from "./api";
 import type { CoreEvent } from "./sse";
 
 export interface TraceRow {
@@ -62,6 +63,12 @@ export function sentence(event: CoreEvent): string {
       const code = text(event["code"]);
       return `The save was refused${code ? `: ${code}` : ""}`;
     }
+    case "draft.completion_proposed":
+      return `A completion was proposed${v}`;
+    case "draft.credit_note_proposed":
+      return `A credit note was proposed${v}`;
+    case "draft.cancel_proposed":
+      return `A cancellation was proposed${v}`;
     case "cancellation.fyi":
       return "A cancellation was saved";
     case "erp.sync": {
@@ -95,6 +102,26 @@ export function toTraceRow(id: number, event: CoreEvent): TraceRow {
     version: event.version ?? null,
     time: event.ts ? clock(event.ts) : "",
   };
+}
+
+// One stored decision from the recent-events read, shaped like a live event.
+export function fromRecent(id: number, row: RecentEvent): TraceRow {
+  const at = new Date(row.at);
+  const base = toTraceRow(id, {
+    event: row.event,
+    work_order_id: row.work_order_id,
+    correlation_id: row.correlation_id,
+    version: row.version,
+    decision: row.decision,
+    ts: row.at,
+  });
+  // These are often from an earlier day, so the time says the day too.
+  return Number.isNaN(at.getTime())
+    ? base
+    : {
+        ...base,
+        time: `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${base.time.slice(0, 5)}`,
+      };
 }
 
 // HH:MM:SS.mmm in the viewer's time zone.

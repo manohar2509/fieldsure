@@ -503,3 +503,18 @@ From the manager screens review (`docs/ux/manager-redesign.md`). The manager dec
 **Tests:** `tests/integrity/test_approval_item_limits.py` (over figures equal the rule's sum and kinds are right; within the limit both are 0).
 
 **Approved by owner:** yes, 5 December 2026 ("go ahead with the recommended").
+
+
+## 30. Recent decisions for the Ops activity list (docs/api.md) - approved, built
+
+From the Ops portal plan (`docs/ux/ops-redesign.md`). The Ops activity list only holds events that arrive while the page is open, so it is empty on first load.
+
+**What:**
+1. New read-only `GET /v1/admin/events?limit=` (ops only, 1 to 200, default 50). Returns the latest `audit_log` rows for approval requested and decided, completion, credit note and cancellation proposals, newest first, as `{event, work_order_id, correlation_id, version, decision, at}`.
+2. The route never returns the `detail` column. An approval's detail holds the manager's note, which Ops must not see (change request 28).
+3. No schema change, no change to `contracts.py` or `events.py`. Managers and technicians get 403.
+
+**Tests:** `tests/integrity/test_admin_recent_events.py` (newest first, work order joined, no note in the output, limit cap, non-Ops refused).
+
+**Approved by owner:** yes, 5 December 2026 ("go ahead with the recommended answers").
+

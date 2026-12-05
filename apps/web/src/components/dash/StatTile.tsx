@@ -10,6 +10,7 @@ export function StatTile({
   tone = "plain",
   onRetry,
   copy = copyFor("en"),
+  action,
   children,
 }: {
   label: string;
@@ -19,6 +20,8 @@ export function StatTile({
   tone?: "plain" | "warn" | "stop" | "ok";
   onRetry?(): void;
   copy?: Copy;
+  /** A link that takes the person to the detail. It stretches over the whole tile. */
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   const missing = value === null || value === undefined;
@@ -39,6 +42,7 @@ export function StatTile({
       )}
       {!missing && sub && <p className="stat-sub">{sub}</p>}
       {!missing && children}
+      {action && <p className="stat-action">{action}</p>}
     </section>
   );
 }

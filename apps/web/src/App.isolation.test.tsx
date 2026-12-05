@@ -125,7 +125,7 @@ describe("role isolation in the web app", () => {
     async (path) => {
       const calls = serve("ops");
       open(path);
-      await screen.findByRole("heading", { name: "Operations" });
+      await screen.findByRole("heading", { level: 1, name: "Overview" });
       await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/ops"));
       await screen.findByRole("region", { name: "Voice health" });
       expect(

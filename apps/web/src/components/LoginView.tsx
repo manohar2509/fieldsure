@@ -248,7 +248,7 @@ export function LoginView({
               </div>
               <button
                 type="button"
-                className="primary demo-continue"
+                className="brand primary demo-continue"
                 disabled={busy || !picked}
                 onClick={() => picked && void handleDemo(picked)}
               >

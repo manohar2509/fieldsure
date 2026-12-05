@@ -17,6 +17,7 @@ import {
 } from "./core/auth";
 import { Profile } from "./components/Profile";
 import { Manager } from "./screens/Manager";
+import { OPS_TABS } from "./components/ops/OpsTabBar";
 import { Ops } from "./screens/Ops";
 import { Tech } from "./screens/Tech";
 import { ServicesFromToken } from "./services";
@@ -109,7 +110,9 @@ export function App() {
               { to: "/manager/team", label: copy.mgrx.tabTeam },
               { to: "/manager/history", label: copy.mgrx.tabHistory },
             ]
-          : [ROLE_NAV[person.role]],
+          : person.role === "ops"
+            ? OPS_TABS.map((tab) => ({ to: tab.to, label: tab.label, end: tab.end }))
+            : [ROLE_NAV[person.role]],
       onSignOut: () => void handleSignOut(),
     };
   }
@@ -203,7 +206,7 @@ export function App() {
             }
           />
           <Route
-            path="/ops"
+            path="/ops/*"
             element={
               user.role === "ops" ? (
                 <AppShell {...shellFor(user)}>

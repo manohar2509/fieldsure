@@ -6,6 +6,7 @@ import type {
   Api,
   ApprovalItem,
   Dashboard,
+  DispatchWorkOrder,
   DraftView,
   JobContext,
   JobSummary,
@@ -336,6 +337,24 @@ export interface Fakes {
   voiceDispatch(action: VoiceAction): void;
 }
 
+export const dispatchOrder = (over: Partial<DispatchWorkOrder> = {}): DispatchWorkOrder => ({
+  work_order_id: "WO-4412",
+  client_id: "CL-01",
+  client_name: "Aurora Mall",
+  serial_no: "VRF-02",
+  equipment_model: "VRF outdoor unit",
+  assigned_to: "U-RAVI",
+  assigned_to_name: "Ravi",
+  status: "open",
+  tech_cap_paise: 300000,
+  version: 1,
+  priority: "normal",
+  notes: null,
+  created_by: "O-01",
+  created_at: "2026-12-04T00:00:00Z",
+  ...over,
+});
+
 export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fakes {
   const api = {
     listApprovals: vi.fn().mockResolvedValue({ ok: true, items: [approval()] }),
@@ -400,6 +419,24 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
         Promise.resolve({ id: "U-NEW", name: body.name, role: body.role }),
       ),
     updateUser: vi.fn().mockResolvedValue({}),
+    listAdminWorkOrders: vi.fn().mockResolvedValue({
+      work_orders: [
+        dispatchOrder(),
+        dispatchOrder({
+          work_order_id: "WO-4420",
+          serial_no: "VRF-05",
+          assigned_to: null,
+          assigned_to_name: null,
+        }),
+        dispatchOrder({ work_order_id: "WO-4301", status: "completed" }),
+      ],
+      clients: [{ id: "CL-01", name: "Aurora Mall", preapproval_cap_paise: 800000 }],
+      equipment: [
+        { serial_no: "VRF-02", client_id: "CL-01", contract_id: null, model: "VRF outdoor unit" },
+      ],
+    }),
+    createWorkOrder: vi.fn().mockResolvedValue(dispatchOrder({ work_order_id: "WO-4500" })),
+    listRecentEvents: vi.fn().mockResolvedValue([]),
     assignWorkOrder: vi.fn().mockResolvedValue({ id: "WO-4412", assigned_to: "U-RAVI" }),
     listJobs: vi.fn().mockResolvedValue(opts.jobs ?? [job()]),
     getJob: vi.fn().mockResolvedValue(context()),

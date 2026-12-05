@@ -42,6 +42,12 @@ def _require_ops(user: CurrentUser) -> None:
         raise HTTPException(status_code=403, detail="Only ops can run admin actions")
 
 
+@router.get("/events")
+def recent_events(user: CurrentUser, conn: Conn, limit: int = 50) -> list[dict[str, Any]]:
+    _require_ops(user)
+    return audit.recent(conn, max(1, min(limit, 200)))
+
+
 @router.post("/reset")
 def reset_demo(request: Request, user: CurrentUser):
     _require_ops(user)

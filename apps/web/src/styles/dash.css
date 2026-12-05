@@ -42,7 +42,10 @@
 }
 
 .stat-label {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -329,4 +332,30 @@
 .profile-edit button,
 .profile-page > .page-head button {
   min-height: 3rem;
+}
+
+/* A tile that links on: the link covers the whole tile, so it is one big target. */
+.stat-tile {
+  position: relative;
+}
+
+.stat-action a {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.stat-action a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.stat-tile:has(.stat-action a:hover) {
+  border-color: var(--accent);
+}
+
+/* Card titles inside a widget are 17 px. The page title and the section heading stay larger. */
+.widget .section-title h2 {
+  font-size: var(--fs-lg);
 }

@@ -50,6 +50,15 @@ export interface StressResult {
   code: string;
 }
 
+export interface RecentEvent {
+  event: string;
+  work_order_id: string;
+  correlation_id: string;
+  version: number | null;
+  decision: string | null;
+  at: string;
+}
+
 export interface DispatchWorkOrder {
   work_order_id: string;
   client_id: string;
@@ -152,6 +161,7 @@ export interface Api {
   getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
   getJobActions?(workOrderId: string): Promise<AgentAction[]>;
   getDashboard?(): Promise<Dashboard>;
+  listRecentEvents?(limit?: number): Promise<RecentEvent[]>;
   getMe?(): Promise<UserAccount>;
 }
 
@@ -216,6 +226,7 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
     getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
     getDashboard: () => request("/dashboard"),
+    listRecentEvents: (limit = 50) => request(`/admin/events?limit=${limit}`),
     getMe: () => request("/auth/me"),
   };
 }

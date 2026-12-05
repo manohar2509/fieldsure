@@ -41,9 +41,9 @@ describe("touch targets and layout rules in the stylesheet", () => {
   });
 
   it("lets grid children of the ops pages shrink so a wide cell cannot widen the page", () => {
-    expect(rule(".ops-grid > *")).toContain("min-width: 0");
+    expect(rule(".ops-split > *")).toContain("min-width: 0");
     expect(rule(".ops-detail > *")).toContain("min-width: 0");
-    expect(rule(".team-layout > *")).toContain("min-width: 0");
+    expect(rule(".dash-grid > *")).toContain("min-width: 0");
     expect(rule(".card")).toContain("min-width: 0");
   });
 

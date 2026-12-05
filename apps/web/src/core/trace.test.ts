@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRow, MAX_TRACE_ROWS, sentence, toTraceRow } from "./trace";
+import { addRow, fromRecent, MAX_TRACE_ROWS, sentence, toTraceRow } from "./trace";
 import { EVENT_NAMES } from "./vocab";
 
 describe("trace rows", () => {
@@ -82,5 +82,33 @@ describe("latency sample sentence", () => {
 
   it("falls back when the sample has no usable number", () => {
     expect(sentence({ event: "latency.sample", ms: "slow" })).toBe("A timing sample was recorded");
+  });
+});
+
+describe("fromRecent", () => {
+  it("reads a stored decision like a live one, with the day in the time", () => {
+    const row = fromRecent(-1, {
+      event: "approval.decided",
+      work_order_id: "WO-4510",
+      correlation_id: "d-1",
+      version: 2,
+      decision: "rejected",
+      at: "2026-12-04T09:12:00Z",
+    });
+    expect(row).toMatchObject({
+      id: -1,
+      name: "approval.decided",
+      sentence: "The manager said no (version 2)",
+      workOrderId: "WO-4510",
+      correlationId: "d-1",
+    });
+    expect(row.time).toMatch(/^4 Dec, \d\d:\d\d$/);
+  });
+
+  it("names completion, credit note and cancellation proposals", () => {
+    const say = (event: string) => sentence({ event, version: 1 });
+    expect(say("draft.completion_proposed")).toBe("A completion was proposed (version 1)");
+    expect(say("draft.credit_note_proposed")).toBe("A credit note was proposed (version 1)");
+    expect(say("draft.cancel_proposed")).toBe("A cancellation was proposed (version 1)");
   });
 });

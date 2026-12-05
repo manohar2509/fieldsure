@@ -23,10 +23,10 @@ export function managerTabs(copy: Copy): ManagerTab[] {
 // header carries them and this bar is not shown.
 export function ManagerTabBar({ copy }: { copy: Copy }) {
   return (
-    <nav className="mgr-tabbar" aria-label={copy.mgrx.tabsLabel}>
+    <nav className="app-tabbar" aria-label={copy.mgrx.tabsLabel}>
       {managerTabs(copy).map((tab) => (
         <NavLink key={tab.to} to={tab.to} end={tab.end}>
-          <span className="mgr-tab-icon">
+          <span className="app-tab-icon">
             <Icon name={tab.icon} size={20} />
             {tab.badge && <CountBadge />}
           </span>

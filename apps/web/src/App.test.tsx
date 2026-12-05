@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -182,10 +182,19 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Team" }));
-    await screen.findByRole("heading", { name: "Team" });
+    await userEvent.click(
+      within(await screen.findByRole("navigation", { name: "Screens" })).getByRole("link", {
+        name: "People",
+      }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "People" });
     const nav = screen.getByRole("navigation", { name: "Screens" });
-    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ops"]);
+    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "/ops",
+      "/ops/jobs",
+      "/ops/people",
+      "/ops/activity",
+    ]);
   });
 
   it("sets the page language from the signed-in user's profile", async () => {
