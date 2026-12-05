@@ -18,7 +18,11 @@ def get_conn(request: Request) -> Iterator[Connection]:
     engine = request.app.state.engine
     if engine is None:
         raise HTTPException(status_code=503, detail="Database is not configured")
+    # Multi-query read models must observe one database snapshot. Otherwise a
+    # manager decision or draft patch between queries can mix different revisions.
     with engine.connect() as conn:
+        if request.method == "GET":
+            conn = conn.execution_options(isolation_level="REPEATABLE READ")
         yield conn
 
 
