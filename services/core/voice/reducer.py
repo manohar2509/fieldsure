@@ -625,7 +625,10 @@ def _on_mode_switch(r: _Run, e: m.ModeSwitchRequested) -> None:
 
 def _on_phase(r: _Run, e: m.PhaseObserved) -> None:
     try:
-        r.set(phase=Phase(e.phase))
+        phase = Phase(e.phase)
+        r.set(phase=phase)
+        if phase is Phase.APPROVED:
+            r.set(approved=True)  # a resume can start here, with no approval event seen
     except ValueError:
         r.do(m.Log(f"unknown phase {e.phase!r} ignored"))
 

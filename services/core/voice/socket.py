@@ -240,6 +240,7 @@ class SocketPorts:
         self.socket = socket
         self.rt = runtime
         self.gateway: Gateway | None = None
+        self.resumed_phase = Phase.IDLE.value  # the phase Postgres holds when a session opens
         self._send_lock = asyncio.Lock()
         self._playback_ready: asyncio.Future[None] | None = None
         runtime.playback_barrier = self.playback_barrier
@@ -426,6 +427,7 @@ class SocketPorts:
                     raise PermissionError("Account no longer exists")
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
+                self.resumed_phase = str(ctx.get("phase") or Phase.IDLE.value)
                 draft = draft_for_model(conn, self.rt.actor_id, ctx.get("draft_id"))
                 ctx["draft"] = draft
                 items = (draft or {}).get("lines", [])
@@ -650,6 +652,7 @@ async def voice(socket: WebSocket) -> None:
             gateway = Gateway(adapter, ports, runtime, user.id, mode=mode,
                               usage_trace=os.environ.get("VOICE_USAGE_TRACE") == "1")
             ports.gateway = gateway
+            gateway.feed(m.PhaseObserved(ports.resumed_phase))
             await gateway.start(summary)
             tasks = [asyncio.create_task(gateway.run()),
                      asyncio.create_task(receive_controls(socket, gateway, ports)),

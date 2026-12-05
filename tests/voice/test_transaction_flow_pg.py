@@ -167,3 +167,58 @@ async def test_reconnect_in_a_read_back_phase_does_not_restart_it(fresh):
     head = (await reenter(fresh, "reconnect")).split("Authoritative job context: ")[0]
     assert head.startswith("[system] Reconnected.")
     assert "Do not call validate_draft, request_approval or prepare_confirmation" in head
+
+
+# ---- D: kill the socket at every phase and reconnect --------------------------------------
+
+
+def _armed(engine):
+    """A read-back that was spoken and armed, then the socket died before 'haan confirm'."""
+    from services.core.workflows import confirmation
+    with engine.begin() as conn:
+        seed.reset(conn)
+        sessions.open_session(conn, "T-17", "s1")
+        d = _plain_draft(conn)
+        turn = sessions.advance_turn(conn, "s1")
+        reply = _prepare(conn, d, turn)
+        nonce = conn.execute(text("SELECT nonce FROM confirmations WHERE closed = false")).scalar()
+        assert confirmation.arm_window(conn, "T-17", nonce, turn, sessions.PgFences(conn))["ok"]
+    return d, reply, nonce
+
+
+async def test_killed_while_armed_the_old_confirmation_cannot_commit_and_resume_waits(engine):
+    from services.core.domain.results import ConfirmRequest
+    from services.core.workflows import commit
+    d, reply, nonce = _armed(engine)
+    head = (await reenter(engine)).split("Authoritative job context: ")[0]
+    assert "haan confirm" not in head.lower()
+    assert "Do not call validate_draft, request_approval or prepare_confirmation" in head
+    with engine.begin() as conn:
+        assert _open(conn) == 0
+        turn = 99
+    late = commit.confirm_and_commit(engine.begin, "T-17", ConfirmRequest(
+        draft_id=d.draft_id, version=d.version, hash=reply.canonical_hash, nonce=nonce,
+        channel="voice", session_id="s1", turn=turn))
+    assert isinstance(late, ToolError)  # the window is closed and the session was replaced
+
+
+@pytest.mark.parametrize("stage", ["awaiting", "approved", "readback"])
+async def test_killed_in_each_manager_phase_resume_does_not_start_a_read_back(engine, stage):
+    _hero_until(engine, stage)
+    head = (await reenter(engine)).split("Authoritative job context: ")[0]
+    assert "haan confirm" not in head.lower() and "immediately" not in head
+    with engine.begin() as conn:
+        assert _open(conn) == 0
+
+
+async def test_killed_after_the_commit_resume_never_asks_to_confirm(engine):
+    from tests.voice.test_m3_cancellation_voice import _authorise_hero
+    _authorise_hero(engine)
+    head = (await reenter(engine)).split("Authoritative job context: ")[0]
+    assert "ALREADY AUTHORISED" in head and "Do NOT ask to confirm the old authorisation" in head
+
+
+async def test_a_job_with_no_draft_resumes_as_a_fresh_job(engine):
+    with engine.begin() as conn:
+        seed.reset(conn)
+    assert "New open job with no draft yet" in await reenter(engine)
