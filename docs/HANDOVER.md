@@ -55,7 +55,8 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 ## What is still open
 
 - **Agent name: Vira (decided by the owner, 5 Dec 2026).** Applied in app copy, the voice prompt and the new-job greeting; the product stays FieldSure. Not yet done: a check that the name does not clash with an existing product or trademark, and a live Gemini run of the greeting.
-- **Live checks still owed on build `b0018e13`:** the new greetings, resume wording and microphone controls (`docs/technician-flow.md`), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The rehearsal cap is 30 and 28 are used; only the owner can raise it, in the demo-rehearsal session.
+- **Live checks still owed on build `b0018e13`:** the new greetings, resume wording and microphone controls (`docs/technician-flow.md`), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. At handover publication, the rehearsal cap was 30 and 28 were used; see the later acceptance record for the owner-approved cap and current counter.
+- **Approved-resume read-back follow-up:** staging acceptance recorded a resume guard failure in [the technician flow result](../eval/rehearsal/results/technician-flow-acceptance-staging-2026-12-05.md). Commit `664e2ec` fixes the guard for finished input transcripts that arrive without a separate voice-activity event, with a regression test that preserves stale-transcript fencing. It is locally verified but not deployed; approved-resume read-back remains unaccepted on staging until this fix is deployed and live-verified. The acceptance run used an owner-approved total cap of 50 and ended at 38; that approval applied only to that run.
 
 Owner decisions:
 1. **T-8** (default the only in-stock source for a line; changes R07). Plan in `docs/ux/implementation-plan.md`.
