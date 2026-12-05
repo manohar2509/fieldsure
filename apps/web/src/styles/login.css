@@ -1,0 +1,342 @@
+/* The first page: Ink Night, a staged entrance, the sign-in card first in reading order.
+   Everything animates opacity and transform only. Nothing is hidden by default, so a browser
+   with animation off (reduced motion) shows the whole page. */
+main.login-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100dvh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.lp-top {
+  display: flex;
+  align-items: center;
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: var(--s-5) var(--s-6);
+}
+
+.login-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--track-title);
+}
+
+.login-wordmark .brand-glyph-bg {
+  fill: var(--text);
+}
+
+.login-wordmark .brand-glyph-fg {
+  stroke: var(--bg);
+}
+
+.lp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-8);
+  align-items: center;
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-6) var(--s-10);
+}
+
+@media (min-width: 53.75rem) {
+  .lp-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 3.5rem;
+    padding-top: var(--s-10);
+  }
+}
+
+.lp-copy,
+.lp-example {
+  min-width: 0;
+}
+
+/* The two soft orbs. Pure CSS, no image. */
+.lp-orb {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(30px);
+  pointer-events: none;
+}
+
+.lp-orb-one {
+  width: 45rem;
+  height: 45rem;
+  right: -10rem;
+  top: -7.5rem;
+  background: radial-gradient(
+    circle at 35% 35%,
+    rgb(154 160 255 / 0.55),
+    rgb(59 54 201 / 0.28) 40%,
+    transparent 70%
+  );
+  animation:
+    lp-orb-in 1400ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 200ms both,
+    lp-breathe 7s ease-in-out 1600ms infinite;
+}
+
+.lp-orb-two {
+  width: 32rem;
+  height: 32rem;
+  left: -12rem;
+  top: 24rem;
+  background: radial-gradient(circle at 60% 40%, rgb(127 214 208 / 0.35), transparent 68%);
+  animation:
+    lp-orb-in 1400ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 500ms both,
+    lp-breathe 7s ease-in-out 2000ms infinite;
+}
+
+.lp-eyebrow {
+  margin: 0 0 var(--s-4);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.02em;
+  animation: lp-fade 700ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 300ms both;
+}
+
+.lp-headline {
+  margin: 0 0 var(--s-5);
+  font-size: var(--fs-display);
+  line-height: 1.02;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-display);
+}
+
+.lp-word {
+  display: inline-block;
+  animation: lp-rise 900ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1))
+    calc(500ms + var(--i, 0) * 80ms) both;
+}
+
+.lp-dim {
+  color: var(--muted);
+}
+
+.lp-sub {
+  max-width: 34ch;
+  margin: 0 0 var(--s-6);
+  color: var(--muted);
+  font-size: var(--fs-lg);
+  animation: lp-fade 800ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 1500ms both;
+}
+
+.lp-signin {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 26rem;
+  padding: var(--s-5);
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  animation: lp-arrive 720ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 1800ms both;
+}
+
+.lp-signin h2 {
+  font-size: var(--fs-xl);
+}
+
+/* ---- The example card ---- */
+.lp-example {
+  display: grid;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: 1.125rem;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
+  animation: lp-arrive 900ms var(--ease-arrival, cubic-bezier(0.16, 1, 0.3, 1)) 1100ms both;
+}
+
+.lp-example-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.lp-example-site {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.lp-example-tag {
+  margin-left: auto;
+  padding: 0.0625rem var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.lp-example-state {
+  padding: var(--s-4);
+  border-bottom: 1px solid var(--line-soft);
+  min-height: 4.75rem;
+}
+
+.lp-heard {
+  min-height: 5.125rem;
+  margin: 0;
+  padding: var(--s-4);
+  font-size: var(--fs-xl);
+  line-height: 1.4;
+  letter-spacing: var(--track-title);
+}
+
+.lp-label {
+  display: block;
+  margin-bottom: var(--s-1);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.02em;
+}
+
+.lp-steps {
+  margin: 0;
+  padding: var(--s-2) var(--s-4) var(--s-3);
+  list-style: none;
+  height: 13.75rem;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 1rem,
+    #000 calc(100% - 0.4rem),
+    transparent 100%
+  );
+}
+
+.lp-step {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  align-items: start;
+  padding: var(--s-2) 0;
+  font-size: var(--fs-md);
+  animation: lp-row var(--dur-base) var(--ease-out) both;
+  transition: opacity 400ms;
+}
+
+.lp-step small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.lp-step time {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.lp-old {
+  opacity: 0.55;
+}
+
+.lp-mark {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  font-size: 0.6875rem;
+  font-weight: var(--fw-semibold);
+}
+
+.lp-step-ok .lp-mark {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.lp-step-warn .lp-mark {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.lp-step-stop .lp-mark {
+  background: var(--stop-bg);
+  color: var(--stop-text);
+}
+
+.lp-replay {
+  justify-self: center;
+  margin: 0 0 var(--s-3);
+  min-height: 2.25rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+@keyframes lp-orb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes lp-breathe {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+}
+
+@keyframes lp-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.125rem);
+  }
+}
+
+@keyframes lp-row {
+  from {
+    opacity: 0;
+    transform: translateY(0.625rem);
+  }
+}
+
+@keyframes lp-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Seen this session, or reduced motion: everything is there at once with an 80 ms fade. Specific
+   enough to beat the global reduced motion rule in base.css. */
+.login-instant .lp-in,
+.login-instant .lp-step {
+  animation: lp-fade 80ms linear both !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main.login-page .lp-in,
+  main.login-page .lp-step {
+    animation: lp-fade 80ms linear both !important;
+  }
+
+  main.login-page .lp-orb {
+    animation: none !important;
+  }
+}

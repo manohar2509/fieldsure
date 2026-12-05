@@ -120,12 +120,15 @@ export function LiveState({
   compact = false,
   level = 0,
   waitingSeconds,
+  announce = true,
 }: {
   state: LiveStateName;
   copy?: Copy;
   compact?: boolean;
   level?: number;
   waitingSeconds?: number;
+  /** Set false for a decorative copy (the first page example): no live region. */
+  announce?: boolean;
 }) {
   const flags = liveStateFlags(state);
   const word = liveStateWord(state, copy);
@@ -136,8 +139,8 @@ export function LiveState({
       data-state={state}
       data-level={state === "listening" ? steps : undefined}
       data-busy={flags.isBusy || undefined}
-      role="status"
-      aria-live="polite"
+      role={announce ? "status" : undefined}
+      aria-live={announce ? "polite" : undefined}
     >
       <span className={`live-icon live-icon-${state}`} aria-hidden="true">
         <Icon name={ICON[state]} size={compact ? 16 : 24} />

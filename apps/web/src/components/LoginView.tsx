@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { copyFor } from "../core/copy";
 import { BrandMark } from "./ui/BrandMark";
+import { FirstPageExample } from "./FirstPageExample";
 import { loginDemo, loginWithGoogle, type AuthConfig, type AuthSession } from "../core/auth";
 
 declare global {
@@ -29,11 +30,39 @@ const DEMO_USERS = [
 
 const copy = copyFor("en");
 
-const POINTS = [
-  "Coverage, repeat repairs and stock are checked while you talk.",
-  "Anything over a limit goes to a manager before it is saved.",
-  "You hear the order read back and say one confirm. Then it is saved once.",
-];
+const HEADLINE = ["Say the repair.", "We check it.", "You confirm it."];
+
+// One span per word so each can rise in turn. The middle sentence is dimmer.
+const WORDS = HEADLINE.flatMap((sentence, group) =>
+  sentence.split(" ").map((text) => ({ text, dim: group === 1 })),
+);
+
+const SEEN_KEY = "fieldsure.first-page-seen";
+
+// The staged entrance plays once per browser session. Storage can be blocked, so every access is
+// guarded; without it the page simply plays every time.
+function seenThisSession(): boolean {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSeen(): void {
+  try {
+    sessionStorage.setItem(SEEN_KEY, "1");
+  } catch {
+    // Not available: the entrance plays again next time.
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 export function LoginView({
   config,
@@ -151,59 +180,77 @@ export function LoginView({
     return runLogin(() => loginDemo(userId));
   }
 
+  const [instant] = useState(seenThisSession);
+  useEffect(() => markSeen(), []);
+
   return (
-    <main className="login-page">
-      <div className="login-brand">
+    <main className={`login-page ink-night${instant ? " login-instant" : ""}`}>
+      <span className="lp-orb lp-orb-one lp-in" aria-hidden="true" />
+      <span className="lp-orb lp-orb-two lp-in" aria-hidden="true" />
+      <div className="lp-top">
         <span className="login-wordmark">
-          <BrandMark size={40} />
+          <BrandMark size={30} />
           FieldSure
         </span>
-        <p className="login-tagline">Say the repair. We check it, you confirm it.</p>
-        <ul className="login-points">
-          {POINTS.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
       </div>
-      <section className="card login-panel">
-        <div className="stack">
-          <h1>{copy.signIn}</h1>
-          <p className="muted">{copy.signInHelp}</p>
-        </div>
-        {invitedEmail && (
-          <p className="invited">
-            <strong>{copy.signInAs(invitedEmail)}</strong>
-          </p>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {config.google_client_id ? (
-          <div ref={googleBtnRef} className="google-signin-slot" />
-        ) : (
-          !config.demo_login_enabled && <p className="muted">{copy.signInNotConfigured}</p>
-        )}
-        {config.demo_login_enabled && (
-          <details className="demo-login-list" open={!config.google_client_id}>
-            <summary>{copy.demoFold}</summary>
-            <p className="muted">{copy.demoHelp}</p>
-            <div className="demo-people">
-              {DEMO_USERS.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleDemo(u.id)}
-                >
-                  {u.label}
-                </button>
-              ))}
+      <div className="lp-grid">
+        <div className="lp-copy">
+          <p className="lp-eyebrow lp-in">{copy.ui.firstEyebrow}</p>
+          <h1 className="lp-headline" aria-label={HEADLINE.join(" ")}>
+            {WORDS.map((word, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={`lp-word lp-in${word.dim ? " lp-dim" : ""}`}
+                style={{ "--i": index } as CSSProperties}
+              >
+                {word.text}{" "}
+              </span>
+            ))}
+          </h1>
+          <p className="lp-sub lp-in">{copy.ui.firstSub}</p>
+          <section className="lp-signin lp-in" aria-labelledby="signin-title">
+            <div className="stack">
+              <h2 id="signin-title">{copy.signIn}</h2>
+              <p className="muted">{copy.signInHelp}</p>
             </div>
-          </details>
-        )}
-      </section>
+            {invitedEmail && (
+              <p className="invited">
+                <strong>{copy.signInAs(invitedEmail)}</strong>
+              </p>
+            )}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {config.google_client_id ? (
+              <div ref={googleBtnRef} className="google-signin-slot" />
+            ) : (
+              !config.demo_login_enabled && <p className="muted">{copy.signInNotConfigured}</p>
+            )}
+            {config.demo_login_enabled && (
+              <details className="demo-login-list" open={!config.google_client_id}>
+                <summary>{copy.demoFold}</summary>
+                <p className="muted">{copy.demoHelp}</p>
+                <div className="demo-people">
+                  {DEMO_USERS.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleDemo(u.id)}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
+          </section>
+        </div>
+        <FirstPageExample copy={copy} instant={instant || prefersReducedMotion()} />
+      </div>
     </main>
   );
 }
