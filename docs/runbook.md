@@ -1037,3 +1037,6 @@ needs live Gemini verification.
   rehearsal report recorded 38/50 sessions, and its cap approval applied only to that completed
   run. Locate the correct ledger and record a new run-specific cap approval before opening any
   post-deploy Gemini Live session. Do not claim full staging acceptance from the smoke checks.
+- On 5 Dec 2026, the owner approved a new total cap of 50 sessions for targeted post-deploy checks.
+  No sessions have been opened under this approval. First locate the shared rehearsal ledger and
+  verify its count; do not treat the ablation ledger as the rehearsal counter.
