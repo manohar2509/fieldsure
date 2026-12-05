@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { copyFor, type Copy } from "../../core/copy";
 import { BrandMark } from "./BrandMark";
+import { CountBadge } from "./CountBadge";
 import { Icon } from "./Icon";
 import { UserMenu } from "./UserMenu";
 
@@ -23,7 +24,7 @@ export interface AppShellProps {
   /** Adds a settings item to the avatar menu. */
   onSettings?(): void;
   /** Tabs in the header centre (manager, Ops). Each is a route. */
-  nav?: { to: string; label: string }[];
+  nav?: { to: string; label: string; end?: boolean; badge?: boolean }[];
   /** A back arrow with the screen title, for a technician on a job. */
   back?: { label: string; onClick(): void };
   title?: string;
@@ -72,8 +73,9 @@ export function AppShell({
         ) : nav ? (
           <nav aria-label="Screens" className="shell-nav">
             {nav.map((item) => (
-              <NavLink key={item.to} to={item.to}>
+              <NavLink key={item.to} to={item.to} end={item.end}>
                 {item.label}
+                {item.badge && <CountBadge />}
               </NavLink>
             ))}
           </nav>

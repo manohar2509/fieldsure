@@ -669,46 +669,36 @@ th.num {
 /* Contents rise one block after another, 50 ms apart, nine blocks at most (450 ms). All of them
    are in the document and tappable at the first frame. Blocks marked data-static (quantities,
    part names, money, the read-back, Approve and Reject) are never animated. */
-.sheet-body > *:not([data-static]),
-.approval-sheet > *:not([data-static]) {
+.sheet-body > *:not([data-static]) {
   animation: sheet-block var(--dur-base) var(--ease-arrival) both;
   animation-delay: calc(var(--dur-base) + min(var(--block, 0), 9) * var(--stagger));
 }
 
-.sheet-body > :nth-child(1),
-.approval-sheet > :nth-child(1) {
+.sheet-body > :nth-child(1) {
   --block: 0;
 }
-.sheet-body > :nth-child(2),
-.approval-sheet > :nth-child(2) {
+.sheet-body > :nth-child(2) {
   --block: 1;
 }
-.sheet-body > :nth-child(3),
-.approval-sheet > :nth-child(3) {
+.sheet-body > :nth-child(3) {
   --block: 2;
 }
-.sheet-body > :nth-child(4),
-.approval-sheet > :nth-child(4) {
+.sheet-body > :nth-child(4) {
   --block: 3;
 }
-.sheet-body > :nth-child(5),
-.approval-sheet > :nth-child(5) {
+.sheet-body > :nth-child(5) {
   --block: 4;
 }
-.sheet-body > :nth-child(6),
-.approval-sheet > :nth-child(6) {
+.sheet-body > :nth-child(6) {
   --block: 5;
 }
-.sheet-body > :nth-child(7),
-.approval-sheet > :nth-child(7) {
+.sheet-body > :nth-child(7) {
   --block: 6;
 }
-.sheet-body > :nth-child(8),
-.approval-sheet > :nth-child(8) {
+.sheet-body > :nth-child(8) {
   --block: 7;
 }
-.sheet-body > :nth-child(n + 9),
-.approval-sheet > :nth-child(n + 9) {
+.sheet-body > :nth-child(n + 9) {
   --block: 9;
 }
 
@@ -764,7 +754,6 @@ th.num {
   .sheet-backdrop,
   .sheet-backdrop .sheet,
   .sheet-body > *:not([data-static]),
-  .approval-sheet > *:not([data-static]),
   .arrive {
     animation: sheet-scrim-in var(--dur-instant) linear both !important;
     animation-delay: 0ms !important;

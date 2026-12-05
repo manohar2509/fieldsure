@@ -2,11 +2,9 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatRupees } from "../../core/money";
-import { ApprovalSheet } from "./ApprovalSheet";
 import { EmptyState } from "./EmptyState";
 import { LimitMeter } from "./LimitMeter";
 import { ReadbackCardShell } from "./ReadbackShell";
-import { RiskBadge } from "./RiskBadge";
 import { Skeleton } from "./Skeleton";
 import { ToastRegion, TOAST_LIFETIME_MS, useToasts } from "./Toasts";
 import { Chip } from "./Chip";
@@ -83,32 +81,6 @@ describe("Toast", () => {
   });
 });
 
-describe("RiskBadge", () => {
-  it("shows the findings and the rule, never a score", async () => {
-    render(
-      <RiskBadge
-        level="review"
-        reasons={[
-          { text: "This part was replaced recently", rule: "repeat_repair" },
-          { text: "More than your limit" },
-        ]}
-      />,
-    );
-    const toggle = screen.getByRole("button", { name: "Review, 2 reasons" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(toggle);
-    expect(screen.getByText(/This part was replaced recently/)).toBeVisible();
-    expect(screen.getByText("repeat_repair")).toBeVisible();
-    expect(document.body.textContent).not.toMatch(/\b\d{1,3}\s*\/\s*100\b/);
-  });
-
-  it("is a plain chip when clear", () => {
-    render(<RiskBadge level="clear" reasons={[]} />);
-    expect(screen.getByText("Clear")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
-
 describe("LimitMeter", () => {
   it("labels each mark in words with its amount and hatches the part over the lowest", () => {
     const { container } = render(
@@ -137,44 +109,6 @@ describe("LimitMeter", () => {
       />,
     );
     expect(container.querySelector("[data-over]")).toBeNull();
-  });
-});
-
-describe("ApprovalSheet", () => {
-  function sheet(versionKey: string, onApprove = vi.fn()) {
-    return (
-      <ApprovalSheet
-        title="Approve repair"
-        closeLabel="Close"
-        approveLabel="Approve"
-        rejectLabel="Reject"
-        safetyLine="You approve exactly this order."
-        versionKey={versionKey}
-        onApprove={onApprove}
-        onReject={() => undefined}
-        onClose={() => undefined}
-      >
-        <p>2 kg R410A</p>
-      </ApprovalSheet>
-    );
-  }
-
-  it("has Approve in the document and enabled at the first frame, and focus is not on it", () => {
-    vi.useFakeTimers();
-    render(sheet("a:1"));
-    const approve = screen.getByRole("button", { name: "Approve" });
-    expect(approve).toBeEnabled();
-    expect(approve).not.toHaveFocus();
-    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-  });
-
-  it("switches Approve off for one second after the order changed under the manager", () => {
-    vi.useFakeTimers();
-    const { rerender } = render(sheet("a:1"));
-    rerender(sheet("a:2"));
-    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
-    act(() => void vi.advanceTimersByTime(1000));
-    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
   });
 });
 

@@ -12,13 +12,16 @@ from services.core.db.tables import (
     operations,
     outbox,
     technician_profiles,
+    warehouses,
     work_orders,
 )
 from services.core.domain.contracts import ErrorCode, Receipt, ToolError
 from services.core.domain.operations import operation_id_for
 from services.core.domain.results import (
     ApprovalItem,
+    ApprovalLineView,
     CancellationFyi,
+    CapsView,
     ERPView,
     OperationStatus,
     PendingApprovals,
@@ -104,6 +107,16 @@ def pending(conn, actor_id):
         view = views.draft_view(conn, actor_id, draft.id)
         if isinstance(view, ToolError):
             return view
+        kinds = dict(
+            conn.execute(
+                select(warehouses.c.id, warehouses.c.kind).where(
+                    warehouses.c.id.in_([ln.warehouse_id for ln in view.lines if ln.warehouse_id])
+                )
+            ).all()
+        )
+        total_paise = sum(line.amount_paise for line in draft.body.lines)
+        cap_values = validation.caps(snap)
+        counted = cap_values["committed_paise"] + total_paise
         requested_at = conn.execute(
             select(audit_log.c.at)
             .where(
@@ -125,9 +138,18 @@ def pending(conn, actor_id):
                 serial_no=wo.serial_no,
                 requested_at=(requested_at or row.created_at).isoformat(),
                 reasons=[f for f in findings if f.severity == "warn"],
-                lines=view.lines,
-                total_paise=sum(line.amount_paise for line in draft.body.lines),
-                caps=validation.caps(snap),
+                lines=[
+                    ApprovalLineView(
+                        **line.model_dump(), warehouse_kind=kinds.get(line.warehouse_id or "")
+                    )
+                    for line in view.lines
+                ],
+                total_paise=total_paise,
+                caps=CapsView(
+                    **cap_values,
+                    over_tech_paise=max(0, counted - cap_values["tech_cap_paise"]),
+                    over_client_paise=max(0, counted - cap_values["client_cap_paise"]),
+                ),
             )
         )
     cancellations = [

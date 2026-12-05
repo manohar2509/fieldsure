@@ -98,10 +98,18 @@ export function App() {
   const home = user ? roleHomePath(user.role) : "/login";
 
   function shellFor(person: UserAccount) {
+    const copy = copyFor(asLang(person.language));
     return {
-      copy: copyFor(asLang(person.language)),
+      copy,
       user: { name: person.name, roleLabel: ROLE_BADGE[person.role] },
-      nav: [ROLE_NAV[person.role]],
+      nav:
+        person.role === "manager"
+          ? [
+              { to: "/manager", label: copy.mgrx.tabApprovals, end: true, badge: true },
+              { to: "/manager/team", label: copy.mgrx.tabTeam },
+              { to: "/manager/history", label: copy.mgrx.tabHistory },
+            ]
+          : [ROLE_NAV[person.role]],
       onSignOut: () => void handleSignOut(),
     };
   }
@@ -183,7 +191,7 @@ export function App() {
             }
           />
           <Route
-            path="/manager"
+            path="/manager/*"
             element={
               user.role === "manager" ? (
                 <AppShell {...shellFor(user)}>

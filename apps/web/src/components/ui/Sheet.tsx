@@ -17,11 +17,14 @@ export function Sheet({
   closeLabel,
   onClose,
   children,
+  className,
 }: {
   title: string;
   closeLabel: string;
   onClose(): void;
   children: ReactNode;
+  /** Extra class on the backdrop, for a dialog that is centred on a wide screen. */
+  className?: string;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -80,7 +83,9 @@ export function Sheet({
     };
   }, [requestClose]);
   return (
-    <div className={`sheet-backdrop${closing ? " closing" : ""}`}>
+    <div
+      className={`sheet-backdrop${closing ? " closing" : ""}${className ? ` ${className}` : ""}`}
+    >
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className="sheet">
         <header className="sheet-head">
           <h2>{title}</h2>

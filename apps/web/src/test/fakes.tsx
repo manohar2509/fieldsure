@@ -105,9 +105,20 @@ export const approval = (over: Partial<ApprovalItem> = {}): ApprovalItem => ({
       message: "Customer charge exceeds technician limit",
     },
   ],
-  lines: draft().lines.map((line) => ({ ...line, qty: 2000, amount_paise: 640000 })),
+  lines: draft().lines.map((line) => ({
+    ...line,
+    qty: 2000,
+    amount_paise: 640000,
+    warehouse_kind: "van" as const,
+  })),
   total_paise: 640000,
-  caps: { tech_cap_paise: 300000, client_cap_paise: 800000, committed_paise: 0 },
+  caps: {
+    tech_cap_paise: 300000,
+    client_cap_paise: 800000,
+    committed_paise: 0,
+    over_tech_paise: 340000,
+    over_client_paise: 0,
+  },
   ...over,
 });
 
@@ -426,9 +437,9 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
   };
 }
 
-export function renderWith(fake: Fakes, ui: ReactElement) {
+export function renderWith(fake: Fakes, ui: ReactElement, route = "/") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
       <ServicesProvider value={fake.services}>{ui}</ServicesProvider>
     </MemoryRouter>,
   );

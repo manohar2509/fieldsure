@@ -100,6 +100,8 @@ describe("role isolation in the web app", () => {
       const nav = screen.getByRole("navigation", { name: "Screens" });
       expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
         "/manager",
+        "/manager/team",
+        "/manager/history",
       ]);
       expect(screen.queryByRole("tab", { name: "Dispatch" })).not.toBeInTheDocument();
     },

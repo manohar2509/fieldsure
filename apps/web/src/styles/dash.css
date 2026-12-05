@@ -1,4 +1,4 @@
-/* Manager and Ops dashboards: figure tiles, widgets and the approval cards. Tokens only. */
+/* Manager and Ops dashboards: figure tiles and widgets. Tokens only. */
 .stat-grid {
   display: grid;
   gap: var(--s-3);
@@ -132,85 +132,6 @@
 .band-list .num {
   font-variant-numeric: tabular-nums;
   font-weight: var(--fw-semibold);
-}
-
-/* ---- Approval cards ---- */
-.approval-cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--s-3);
-}
-
-.approval-card {
-  overflow-wrap: anywhere;
-  display: grid;
-  gap: var(--s-3);
-}
-
-.approval-card.band-late {
-  border-color: var(--stop);
-}
-
-.approval-card.band-waiting {
-  border-color: var(--warn-line);
-}
-
-.approval-card h3 {
-  margin: 0;
-  font-size: var(--fs-lg);
-}
-
-.approval-card p {
-  margin: 0;
-}
-
-.approval-card .sub {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.approval-card .head-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.request-words {
-  display: grid;
-  gap: var(--s-1);
-}
-
-.request-words .amount {
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.repeat-note {
-  font-size: var(--fs-sm);
-  padding: var(--s-2) var(--s-3);
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  border-radius: var(--radius);
-}
-
-.approval-card .review-button,
-.risk-toggle {
-  min-height: 3rem;
-}
-
-.approval-card .review-button {
-  width: 100%;
-}
-
-@media (min-width: 40rem) {
-  .approval-card .review-button {
-    width: auto;
-    justify-self: end;
-  }
 }
 
 .reason-evidence {

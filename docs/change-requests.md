@@ -489,3 +489,17 @@ Found by the technician screen review (`docs/ux/mockups/technician-v3.html`, scr
 **Web:** the rejected card (screen 14) shows the note when present and "Priya said no" alone when not.
 
 **Approved by owner:** yes, 5 December 2026 (stated in chat). Build it with the technician screens work, not before.
+
+
+## 29. Over-limit figures and line source kinds on the manager's approval item (docs/api.md) - approved, built
+
+From the manager screens review (`docs/ux/manager-redesign.md`). The manager decides from "₹6,400 against ₹3,000", and the screen would have to subtract to say "₹3,400 over". The browser must not do money maths, and a line showed a raw warehouse id ("V-17", "DEPOT-MADHAPUR") instead of van, depot or ordering.
+
+**What:**
+1. `GET /v1/approvals` items: `caps` gains `over_tech_paise` and `over_client_paise`, integers in paise, counted the way rules R08 and R09 count (committed plus this order, minus the cap, never below 0).
+2. Each item line gains `warehouse_kind` (`van`, `depot`, `procurement`, or null when no source is chosen).
+3. No schema change, no change to `contracts.py` or `events.py`. Read only; the decision route is unchanged.
+
+**Tests:** `tests/integrity/test_approval_item_limits.py` (over figures equal the rule's sum and kinds are right; within the limit both are 0).
+
+**Approved by owner:** yes, 5 December 2026 ("go ahead with the recommended").

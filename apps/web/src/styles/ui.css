@@ -1,5 +1,5 @@
-/* Shared components added with the new foundation: LiveState, RiskBadge, LimitMeter,
-   ApprovalSheet, ReadbackCardShell. Colours come from tokens only. */
+/* Shared components added with the new foundation: LiveState, LimitMeter,
+   ReadbackCardShell. Colours come from tokens only. */
 
 /* ---- LiveState ---- */
 .live-state {
@@ -132,30 +132,6 @@
   }
 }
 
-.risk-badge {
-  display: inline-grid;
-  gap: var(--s-2);
-  align-items: start;
-}
-
-.risk-toggle {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.risk-reasons {
-  margin: 0;
-  padding-left: var(--s-5);
-  font-size: var(--fs-sm);
-}
-
-.risk-rule {
-  color: var(--muted);
-}
-
 /* ---- LimitMeter ---- */
 .limit-meter {
   position: relative;
@@ -214,47 +190,6 @@
 .limit-total {
   font-size: var(--fs-sm);
   color: var(--muted);
-}
-
-/* ---- ApprovalSheet ---- */
-.approval-sheet {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.approval-block {
-  display: grid;
-  gap: var(--s-2);
-}
-
-.approval-total {
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--track-headline);
-}
-
-.approval-footer {
-  position: sticky;
-  bottom: calc(-1 * var(--s-4));
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-6);
-  padding: var(--s-3) 0 var(--s-4);
-  background: var(--card);
-  border-top: 1px solid var(--line-soft);
-}
-
-.approval-footer button.go {
-  min-height: 3.5rem;
-}
-
-.approval-footer button.reject {
-  min-height: 3rem;
-}
-
-.approval-footer p {
-  grid-column: 1 / -1;
-  font-size: var(--fs-sm);
 }
 
 /* ---- ReadbackCardShell: no entrance, no exit animation ---- */

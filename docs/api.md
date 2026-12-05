@@ -60,6 +60,7 @@ and `estimate_paise`. A reservation view contains `reservation_id`,
 `warehouse_id`, original `qty`, `remaining_qty`, `issued_qty`, `dispatched_qty`,
 `reserve`, `rate_paise` and `billable`. Dispatch is a subset of remaining quantity.
 DraftView also exposes optional `cancellation` metadata and `remaining_total_paise`.
+`GET /v1/approvals` items (CR29): `caps` also carries `over_tech_paise` and `over_client_paise` (how far the request goes past each limit, counted as committed plus this order, 0 when within), and each line carries `warehouse_kind` (`van`, `depot`, `procurement` or null).
 Each `approvals[]` entry carries `note` (CR28): the manager's note on that decision, at most 200 characters, or null. It is null for Ops.
 Proposals remain model tools; no free-form cancellation REST mutation exists.
 

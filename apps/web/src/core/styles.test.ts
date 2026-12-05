@@ -37,7 +37,7 @@ describe("touch targets and layout rules in the stylesheet", () => {
   it("lets the manager card shrink inside a phone width instead of overflowing", () => {
     expect(rule("main.manager > *")).toContain("min-width: 0");
     expect(rule("main.manager")).toContain("minmax(0, 1fr)");
-    expect(rule(".approval-card")).toContain("overflow-wrap: anywhere");
+    expect(rule(".mgr-row-title")).toContain("overflow-wrap: anywhere");
   });
 
   it("lets grid children of the ops pages shrink so a wide cell cannot widen the page", () => {
@@ -53,9 +53,10 @@ describe("touch targets and layout rules in the stylesheet", () => {
     expect(rule(".action-bar")).toContain("env(safe-area-inset-bottom)");
   });
 
-  it("separates Reject from Approve by at least 24 px", () => {
-    expect(rule(".approval-footer")).toContain("gap: var(--s-6)");
-    expect(file("tokens.css")).toContain("--s-6: 1.5rem");
+  it("pins the decision bar under the request and keeps Reject apart from Approve", () => {
+    expect(rule(".mgr-bar")).toContain("position: sticky");
+    expect(rule(".mgr-bar")).toContain("var(--s-6)");
+    expect(rule(".mgr-bar")).toContain("env(safe-area-inset-bottom)");
   });
 
   it("never scrolls a table sideways", () => {

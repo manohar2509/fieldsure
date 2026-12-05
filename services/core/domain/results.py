@@ -222,6 +222,15 @@ class CapsView(Model):
     tech_cap_paise: int
     client_cap_paise: int
     committed_paise: int
+    # How far this request goes past each limit, counted the way the rules count it (what is
+    # already committed plus this order). Zero when it is within the limit. CR29.
+    over_tech_paise: int = 0
+    over_client_paise: int = 0
+
+
+class ApprovalLineView(DraftLineView):
+    # The kind of place the line is drawn from, so the screen can say van, depot or ordering. CR29.
+    warehouse_kind: Literal["van", "depot", "procurement"] | None = None
 
 
 class ApprovalDecisionRequest(Model):
@@ -256,7 +265,7 @@ class ApprovalItem(Model):
     serial_no: str
     requested_at: str
     reasons: list[Finding]
-    lines: list[DraftLineView]
+    lines: list[ApprovalLineView]
     total_paise: int
     caps: CapsView
 
