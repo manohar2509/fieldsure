@@ -8,6 +8,7 @@ Written 5 Dec 2026 for the Track 2 criterion "cost per transaction or ROI at sca
 |---|---|---|
 | Cloud cost of one completed transaction (request, approval, read-back, commit) | **USD 0.05 to 0.40, central USD 0.18 (INR 4.5 to 35, central 16)** | Tokens measured on 3 local runs, prices read 5 Dec 2026. Small sample. |
 | Add one voice cancel | + USD 0.07 (INR 6) | Measured once (run 2) |
+| After the context diet (`context-diet.md`): the same transaction with one cancel | **USD 0.215 Gemini, USD 0.219 with Cloud Run (INR 19.3), against USD 0.319 on the same code before** | One complete run after, one before on the same day. Small sample. Section 9. |
 | Fixed monthly cloud bill, staging as set up in the repo | **about USD 11 (INR 1,000)** | Priced from the setup script, not read from the live project |
 | Technician time saved per transaction | **6.5 to 23 minutes** | Manual path is an assumption. FieldSure side is measured. |
 | Break-even | The cloud bill is covered when FieldSure saves **5 minutes** per transaction (standard job) to **11 minutes** (worst case). The assumed saving is 6.5 to 23 minutes. | Depends on the assumptions in section 6 |
@@ -210,3 +211,17 @@ Reading it: the cloud bill is small against a 23 minute saving and is not covere
 .venv/bin/python -m eval.unit_economics beats REPORT.json CORE.log
 ```
 To capture a new run: start a local Core on a throwaway database with `VOICE_USAGE_TRACE=1` and logging at INFO for the `fieldsure.usage` logger, run `python -m eval.rehearsal.cli --base http://localhost:PORT --budget-file FILE --cap N`, and pass the report JSON and the Core log to `beats`. Tests: `tests/unit/test_unit_economics.py`, `tests/voice/test_usage_log.py`.
+
+## 9. After the context diet (6 Dec 2026 update)
+
+`docs/strategy/context-diet.md` lists what changed (compact tool replies, batched calls, a check inside the patch call, shorter prompt and schemas, smaller first turn of a resumed session) and how it was measured. One complete rehearsal on the changed code, one on the unchanged code on the same day, same local Core method as section 2.
+
+| One transaction with one cancel (all beats except cleanup) | Before (run A, same day) | After (run B) | Change |
+|---|---|---|---|
+| Prompt text tokens | 245,281 | 118,171 | -51.8 % |
+| Model turns | 48 | 38 | -20.8 % |
+| Tool calls | 32 | 22 | -31.3 % |
+| Gemini USD | 0.3186 | 0.2146 | -32.6 % |
+| Total USD with Cloud Run | 0.323 (INR 28.5) | 0.219 (INR 19.3) | -32 % |
+
+Against the mean of runs 2, 3 and A (USD 0.2975) the Gemini saving is 27.9 percent. The new rows `same_day_baseline_with_cancel` and `context_diet_with_cancel` are in `eval/unit_economics_inputs.json`; `--scenario context_diet_with_cancel` gives the scale table (break-even 6.2 minutes a transaction at 100 technicians, from 9.1 for run A). The tables in sections 1, 4 and 6 above are the earlier measurement and were not rewritten. This is one run per side: the model varies by tens of percent between runs on the same code (runs 2 and 3), so read the saving as "about a third", not as a precise figure. Audio tokens and thinking tokens barely moved, which is why dollars fell less than prompt tokens.
