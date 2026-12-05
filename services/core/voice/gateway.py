@@ -125,11 +125,16 @@ class Gateway:
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
                     if isinstance(event, m.InputTranscript) and event.finished:
                         self.runtime.last_utterance = event.text
-                        burst = self.state.bursts[0] if self.state.bursts else None
-                        if (burst is not None and burst.turn == self.state.turn
-                                and len(self.state.bursts) == 1
-                                and event.at >= burst.started_at
-                                and event.text.strip() and not is_non_speech(event.text)):
+                        # A finished transcript comes from this Live connection and is itself
+                        # evidence of fresh technician speech when no activity burst was
+                        # reported. If bursts do exist, accept only a transcript for the sole
+                        # current burst; an older delayed transcript must not unlock the guard.
+                        bursts = self.state.bursts
+                        fresh = not bursts or (
+                            len(bursts) == 1 and bursts[0].turn == self.state.turn
+                            and event.at >= bursts[0].started_at
+                        )
+                        if fresh and event.text.strip() and not is_non_speech(event.text):
                             self.runtime.opening_wait = False
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",
