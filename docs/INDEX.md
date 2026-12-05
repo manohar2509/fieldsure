@@ -20,6 +20,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Cost per transaction | `docs/strategy/unit-economics.md` summary table, `docs/strategy/context-diet.md` if present | raw tables |
 | Safety evidence | `docs/ablation-results.md` summary | |
 | Screens, design | `docs/ux/design-language.md`, `docs/ux/foundation/components.md`, then only the mockup for your screen | `docs/ux/*research*`, `*retrospective*`, `*review*` unless asked |
+| Manager screens | `docs/ux/manager-redesign.md` (decisions and what was built), `docs/ux/consistency.md` | the mockup unless asked |
 | Dashboards | `docs/ux/dashboards-research.md` widget table, runbook dashboard section | |
 | Language and settings | `docs/ux/language-support.md`, `docs/ux/technician-consistency-implementation.md` | |
 | Transaction flow, resume, confirm limit, where-am-i | `docs/transaction-flow.md` | |

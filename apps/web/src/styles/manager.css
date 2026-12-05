@@ -334,7 +334,8 @@ button.mgr-row.selected {
 
 .mgr-safety {
   margin: 0;
-  flex: 1 1 14rem;
+  flex: 1 1 0;
+  min-width: 7rem;
   color: var(--muted);
   font-size: var(--fs-sm);
 }
@@ -352,7 +353,7 @@ button.mgr-row.selected {
 
 .mgr-bar button.primary {
   width: auto;
-  min-width: 12rem;
+  min-width: 10rem;
   font-size: var(--fs-lg);
 }
 
@@ -610,26 +611,45 @@ button.mgr-filter-button.on {
   }
 
   .mgr-bar {
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--s-2) var(--s-3);
   }
 
   .mgr-bar .mgr-safety {
-    order: 3;
+    grid-row: 2;
+    grid-column: 1 / -1;
     text-align: center;
-    flex: none;
+    font-size: var(--fs-xs);
+  }
+
+  .mgr-bar .mgr-bar-error {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .mgr-bar button {
+    padding-inline: var(--s-2);
   }
 
   .mgr-bar button.primary {
-    order: 1;
+    grid-row: 1;
+    grid-column: 2;
     width: 100%;
-    min-height: 3.75rem;
+    min-width: 0;
+    font-size: var(--fs-md);
   }
 
   .mgr-bar button.reject {
-    order: 2;
+    grid-row: 1;
+    grid-column: 1;
     width: 100%;
-    margin-top: var(--s-3);
+  }
+
+  .mgr-detail-title {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: var(--s-2);
   }
 }
 

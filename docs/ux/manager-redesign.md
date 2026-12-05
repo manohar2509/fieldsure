@@ -69,12 +69,19 @@ States: order changed while open (old card struck, cannot approve, one button to
 | Alert on a new request (sound, vibration) | Web only, page must be open | Push with the screen off needs a service worker: not in this round. |
 | "Ask the technician" | New message path | Not in this round; the button stays out. |
 
-## Open points for the owner
+## Decisions and what was built (5 Dec 2026)
 
-1. Who computes "₹3,400 over the limit": a browser subtraction of two server figures, or a server field? Recommendation: the server field, to keep the "browser computes no money" rule clean.
-2. Is Approve indigo (one action colour, as on the technician screens) or green (go)? Mockup uses indigo. Green stays for status only.
-3. Keep "Customer said no" under History, or show it as a small notice on Approvals?
-4. Reject reasons wording (and the Hindi and Telugu versions) need a native reader.
+1. Over-limit figure: the server supplies it (`caps.over_tech_paise`, `caps.over_client_paise`). The browser subtracts nothing. Change request 29.
+2. Approve is indigo, the one action colour. Green stays for status.
+3. "Customer said no" is a filter under History, not a notice on Approvals.
+4. Reject reasons (Quantity too high, Use another part, Check the job first, Talk to the customer) go to the technician as the note, with the manager's own words after a dot. The Hindi and Telugu wording needs a native reader.
+5. Source names (van, depot, ordering) come from `warehouse_kind` on the approval lines (change request 29).
+
+Differences from the mockup `docs/ux/mockups/manager-v3.html`, because the data does not exist:
+
+- The Team table has four columns: open jobs, waiting for you (count and amount), oldest waiting, and a link to that technician's requests. "Their limit" and "Authorised 7 days" per technician are not in `GET /v1/dashboard`, so they are not shown.
+- There is no "Live" chip in the header. The page says "No connection. Do not decide yet." and blocks the buttons when the stream is down.
+- Not built: tap to pick a stock source, "Ask the technician", push alerts with the screen off.
 
 ## Implementation order (after approval)
 

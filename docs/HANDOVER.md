@@ -48,6 +48,8 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 - First page: example plays on every load, three flows, pause and picker, example above sign-in on phones.
 - Technician screens (mockup `docs/ux/mockups/technician-v3.html`): ink header, four-step progress, order card with status marks from server findings, change marks (new, changed with old value struck, removed), attention card for blocks and approval reasons, indigo as the one action colour.
 - Change request 28 built: `approvals.note` (migration 0008), shown to technician and manager, never Ops.
+- Manager screens (plan `docs/ux/manager-redesign.md`, mockup `docs/ux/mockups/manager-v3.html`): Approvals, Team and History tabs (`/manager/*`), compact queue, request page with a pinned decision bar, reject dialog with reasons, an "order changed" and a "closed" state, J and K keys, a bottom tab bar on phones. Change request 29 built (server over-limit figures and `warehouse_kind`). Same type, colour and shape on every role (`docs/ux/consistency.md`).
+- Checked in a browser at 1280, 1024, 768, 390 and 320 px with no sideways scroll; approve, reject with a note, and an order changed while open were run against a local Core. Hindi and Telugu wording is not natively reviewed. No real phone and no live Gemini run yet.
 - Not done: tap-to-pick a stock source (a draft change must go through the agent's tool), live Gemini check of "say it again" after a removal.
 
 ## Staging (`vaani-field-copilot-2026`, `asia-south1`)

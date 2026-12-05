@@ -70,11 +70,11 @@ export function HistoryView({
     },
     {
       key: "amount",
-      header: "₹",
+      header: copy.mgrx.colAmount,
       align: "end",
       cell: (row) => <span className="tnum">{formatRupeesShort(row.total_paise)}</span>,
     },
-    { key: "note", header: copy.dash.colNote, hideNarrow: true, cell: (row) => row.note || "-" },
+    { key: "note", header: copy.dash.colNote, cell: (row) => row.note || "-" },
     {
       key: "wait",
       header: copy.dash.colWait,
