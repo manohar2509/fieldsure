@@ -61,9 +61,9 @@ export function ApprovalSheet({
   }, [versionKey]);
   return (
     <Sheet title={title} closeLabel={closeLabel} onClose={onClose}>
-      <div className="approval-sheet">
+      <div className="approval-sheet" data-static="true">
         {stale && (
-          <div className="banner banner-stop" role="alert">
+          <div className="banner banner-stop" role="alert" data-never-fade="true">
             <p>{stale.text}</p>
             <button type="button" onClick={stale.onSeeNew}>
               {stale.seeNewLabel}
@@ -72,11 +72,17 @@ export function ApprovalSheet({
         )}
         {meta && <div className="approval-meta">{meta}</div>}
         {why && <section className="approval-block approval-why">{why}</section>}
-        <section className="approval-block approval-what">{children}</section>
-        {total && <div className="approval-total">{total}</div>}
-        {limit}
+        <section className="approval-block approval-what" data-static="true">
+          {children}
+        </section>
+        {total && (
+          <div className="approval-total" data-static="true">
+            {total}
+          </div>
+        )}
+        {limit && <div data-static="true">{limit}</div>}
         {note && <div className="approval-note">{note}</div>}
-        <footer className="approval-footer">
+        <footer className="approval-footer" data-static="true">
           <button type="button" className="reject" onClick={onReject}>
             {rejectLabel}
           </button>

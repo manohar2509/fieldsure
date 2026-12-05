@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sheet } from "./Sheet";
 
 describe("Sheet focus", () => {
@@ -45,5 +45,40 @@ describe("Sheet focus", () => {
     view.unmount();
     expect(trigger).toHaveFocus();
     trigger.remove();
+  });
+});
+
+describe("Sheet exit", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("plays the 200 ms exit before it tells the owner, when motion is allowed", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Details" closeLabel="Close" onClose={onClose}>
+        <p>body</p>
+      </Sheet>,
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector(".sheet-backdrop.closing")).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(200));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes at once when motion is reduced", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Details" closeLabel="Close" onClose={onClose}>
+        <p>body</p>
+      </Sheet>,
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

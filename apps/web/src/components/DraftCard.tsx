@@ -38,7 +38,11 @@ const COLUMNS: Column<LineRow>[] = [
 
 export function DraftCard({ draft }: { draft: DraftModel }) {
   return (
-    <section className="card stack" aria-labelledby={`draft-${draft.draftId}`}>
+    <section
+      className="card stack"
+      data-never-fade="true"
+      aria-labelledby={`draft-${draft.draftId}`}
+    >
       <header className="card-head">
         <h3 id={`draft-${draft.draftId}`}>
           {draft.kind === "cancel" ? "Cancellation" : "Draft"} for {draft.workOrderId}

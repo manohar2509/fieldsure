@@ -634,9 +634,11 @@ th.num {
   align-items: flex-end;
   justify-content: center;
   background: var(--scrim);
+  animation: sheet-scrim-in var(--dur-scrim) ease-out both;
 }
 
 .sheet {
+  animation: sheet-in var(--dur-arrival) var(--ease-arrival) 80ms both;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -662,6 +664,124 @@ th.num {
   gap: var(--s-4);
   padding: var(--s-4);
   overflow-y: auto;
+}
+
+/* Contents rise one block after another, 50 ms apart, nine blocks at most (450 ms). All of them
+   are in the document and tappable at the first frame. Blocks marked data-static (quantities,
+   part names, money, the read-back, Approve and Reject) are never animated. */
+.sheet-body > *:not([data-static]),
+.approval-sheet > *:not([data-static]) {
+  animation: sheet-block var(--dur-base) var(--ease-arrival) both;
+  animation-delay: calc(var(--dur-base) + min(var(--block, 0), 9) * var(--stagger));
+}
+
+.sheet-body > :nth-child(1),
+.approval-sheet > :nth-child(1) {
+  --block: 0;
+}
+.sheet-body > :nth-child(2),
+.approval-sheet > :nth-child(2) {
+  --block: 1;
+}
+.sheet-body > :nth-child(3),
+.approval-sheet > :nth-child(3) {
+  --block: 2;
+}
+.sheet-body > :nth-child(4),
+.approval-sheet > :nth-child(4) {
+  --block: 3;
+}
+.sheet-body > :nth-child(5),
+.approval-sheet > :nth-child(5) {
+  --block: 4;
+}
+.sheet-body > :nth-child(6),
+.approval-sheet > :nth-child(6) {
+  --block: 5;
+}
+.sheet-body > :nth-child(7),
+.approval-sheet > :nth-child(7) {
+  --block: 6;
+}
+.sheet-body > :nth-child(8),
+.approval-sheet > :nth-child(8) {
+  --block: 7;
+}
+.sheet-body > :nth-child(n + 9),
+.approval-sheet > :nth-child(n + 9) {
+  --block: 9;
+}
+
+.sheet-backdrop.closing {
+  animation: sheet-scrim-out var(--dur-exit) var(--ease-exit) both;
+}
+
+.sheet-backdrop.closing .sheet {
+  animation: sheet-out var(--dur-exit) var(--ease-exit) both;
+}
+
+@keyframes sheet-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes sheet-block {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* Arrival for a new card or row in a list (the manager's new request, a job card). */
+.arrive {
+  animation: sheet-in var(--dur-arrival) var(--ease-arrival) both;
+}
+
+/* Reduced motion: no movement, an 80 ms opacity fade only. More specific than the global rule in
+   base.css so the fade survives it. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet-backdrop,
+  .sheet-backdrop .sheet,
+  .sheet-body > *:not([data-static]),
+  .approval-sheet > *:not([data-static]),
+  .arrive {
+    animation: sheet-scrim-in var(--dur-instant) linear both !important;
+    animation-delay: 0ms !important;
+  }
+
+  .sheet-backdrop.closing,
+  .sheet-backdrop.closing .sheet {
+    animation: sheet-scrim-out var(--dur-instant) linear both !important;
+  }
+}
+
+/* Decisions never fade: the pending approval, the read-back, a stale banner. */
+[data-never-fade],
+[data-never-fade] * {
+  animation: none !important;
+  transition: none !important;
+  opacity: 1 !important;
 }
 
 @media (min-width: 40rem) {

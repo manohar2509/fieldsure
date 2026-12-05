@@ -69,13 +69,21 @@
   --track-body: -0.003em;
   --fs-display: clamp(2.5rem, 7vw, 4.75rem);
 
-  /* Motion, control tier. Arrival and exit tiers are added with the modal motion. */
+  /* Motion. Control tier is for press, focus, chips and icons. Arrival tier is for cards and
+     sheets: slow to look at, never slow to use (interactive at the first frame). */
   --dur-instant: 80ms;
   --dur-fast: 160ms;
+  --dur-control: 160ms;
   --dur-base: 240ms;
   --dur-slow: 360ms;
+  --dur-scrim: 240ms;
+  --dur-arrival: 560ms;
+  --dur-exit: 200ms;
+  --stagger: 50ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-arrival: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   /* Space: 4 px base, 8 px steps */
   --s-1: 0.25rem;

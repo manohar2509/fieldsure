@@ -114,7 +114,7 @@ export function ReadbackCard({
 
   return (
     <>
-      <div className="tech-scroll">
+      <div className="tech-scroll" data-never-fade="true">
         <h2 className={cancel ? "cancel-head" : ""}>
           {cancel && <span aria-hidden="true">⚠ </span>}
           {cancel ? copy.cancelHeading : copy.listenAndLook}
