@@ -11,6 +11,7 @@ from services.core.db.repo import turns as turns_repo
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import JobContext, JobSummary
 from services.core.domain.vocab import Role
+from services.core.platform.stock import StockRefreshError
 from services.core.workflows import dispatch as dispatch_wf
 from services.core.workflows import tools, views
 
@@ -71,6 +72,25 @@ def get_job_actions(work_order_id: str, user: CurrentUser, conn: Conn) -> list[d
 
 
 @router.get("/{work_order_id}", response_model=JobContext)
-def get_job(work_order_id: str, user: CurrentUser, conn: Conn):
+def get_job(work_order_id: str, request: Request, user: CurrentUser, conn: Conn):
+    # Check the caller's assignment before causing an upstream ERP read. Besides hiding job ids,
+    # this prevents an authenticated but unauthorized caller from using Core as a refresh proxy.
     result = tools.get_job_context(conn, user.id, work_order_id)
-    return not_found(result) if isinstance(result, ToolError) else result
+    if isinstance(result, ToolError):
+        return not_found(result)
+    refresher = getattr(request.app.state, "stock_refresher", None)
+    if refresher is not None:
+        try:
+            refresher.refresh(work_order_id)
+        except StockRefreshError as exc:
+            raise HTTPException(status_code=503, detail={
+                "ok": False, "code": ErrorCode.STOCK_UNAVAILABLE.value, "message": str(exc),
+            }) from None
+        # The request connection is REPEATABLE READ and retains the snapshot from the
+        # authorization check above. Read again on a fresh connection to see the refresh.
+        with request.app.state.engine.connect() as refreshed_conn:
+            refreshed_conn = refreshed_conn.execution_options(isolation_level="REPEATABLE READ")
+            result = tools.get_job_context(refreshed_conn, user.id, work_order_id)
+        if isinstance(result, ToolError):
+            return not_found(result)
+    return result

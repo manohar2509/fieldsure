@@ -121,6 +121,7 @@ class VoiceState:
     # a read-back the technician cut short, and what they said next (see _on_turn_complete)
     cut_readback: bool = False
     cut_words: str = ""
+    cancel_confirmation_nudge: bool = False
     # server text turns
     pending: tuple[m.InjectText, ...] = ()
     injected: frozenset[str] = frozenset()
@@ -221,6 +222,22 @@ class _Run:
             return
         self.set(pending=(*s.pending, m.InjectText(text, key)))
 
+    def nudge_stuck_cancel(self) -> None:
+        s = self.s
+        if not (s.cancel_confirmation_nudge and s.window is None and not s.tool_calls
+                and s.phase in {Phase.DRAFTING, Phase.APPROVED}):
+            return
+        self.queue_injection(
+            "[system] The cancellation attempt may have created a cancel draft, but there is "
+            "no read-back window open. Check the latest tool result: if it succeeded and "
+            "returned a draft version, call prepare_confirmation with that current "
+            "expected_version now and read its text exactly. If it returned an error or a "
+            "clarification request, handle that instead. Do not ask the technician to "
+            "confirm until prepare_confirmation succeeds.",
+            f"cancel-confirmation:{s.version}",
+        )
+        self.set(cancel_confirmation_nudge=False)
+
     # ---- after every event -------------------------------------------------------------
 
     def settle(self, at: float) -> None:
@@ -230,6 +247,7 @@ class _Run:
         if s.idle_deadline is not None and at >= s.idle_deadline:
             self.set(model_busy=False, idle_deadline=None, tool_since_complete=False)
             _maybe_arm(self, at)  # playback may have ended while the grace period ran
+            self.nudge_stuck_cancel()
         s = self.s
         if s.window is not None and at >= s.window.deadline:
             self.close_window("expired")
@@ -327,7 +345,7 @@ class _Run:
         return at - since >= s.idle.mic_stall_s
 
     def _pause(self, reason: str) -> None:
-        self.do(m.SessionControl("pause"))
+        self.do(m.SessionControl("pause", reason if reason == "waiting_timeout" else None))
         self.do(m.CloseSession(reason))
         self.set(closed=True, connected=False, playing=False, speech_open=False,
                  ptt_active=False, pending=(), renew_reason=None)
@@ -478,6 +496,8 @@ def _on_turn_complete(r: _Run, e: m.TurnComplete) -> None:
         r.set(model_busy=False, idle_deadline=None)
     if e.status != "in_progress":
         _maybe_arm(r, e.at)  # playback may have ended before the turn did
+        if e.status == "idle":
+            r.nudge_stuck_cancel()
 
 
 def _on_tool_requested(r: _Run, e: m.ToolCallRequested) -> None:
@@ -492,6 +512,10 @@ def _on_tool_requested(r: _Run, e: m.ToolCallRequested) -> None:
         r.do(m.RejectToolCall(e.call_id, refused.code.value, tuple(refused.allowed_tools)))
         return
     r.set(tool_calls=s.tool_calls | {e.call_id})
+    if e.name == "propose_cancellation":
+        r.set(cancel_confirmation_nudge=True)
+    elif e.name == "prepare_confirmation":
+        r.set(cancel_confirmation_nudge=False)
 
 
 def _on_tool_finished(r: _Run, e: m.ToolCallFinished) -> None:

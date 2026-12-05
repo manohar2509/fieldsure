@@ -79,6 +79,26 @@ def test_job_context_with_live_stock(client):
     assert stock[("V-17", "RF-410A")] == 5000 and stock[("DEPOT-MADHAPUR", "PT-01")] == 1
 
 
+def test_job_context_checks_assignment_before_refreshing_stock(client):
+    class Refresher:
+        def __init__(self):
+            self.work_orders = []
+
+        def refresh(self, work_order_id):
+            self.work_orders.append(work_order_id)
+            return False
+
+    refresher = Refresher()
+    client.app.state.stock_refresher = refresher
+
+    assert client.get("/v1/jobs/WO-4412", headers=OTHER).status_code == 404
+    assert client.get("/v1/jobs/WO-0000", headers=TECH).status_code == 404
+    assert refresher.work_orders == []
+
+    assert client.get("/v1/jobs/WO-4412", headers=TECH).status_code == 200
+    assert refresher.work_orders == ["WO-4412"]
+
+
 def test_job_of_someone_else_or_unknown_is_404_with_the_same_body(client):
     other = client.get("/v1/jobs/WO-4412", headers=OTHER)
     unknown = client.get("/v1/jobs/WO-0000", headers=TECH)

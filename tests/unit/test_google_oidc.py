@@ -27,6 +27,14 @@ def test_the_invoker_is_accepted_for_our_audience(monkeypatch):
     assert seen["audience"] == "https://worker.test"
 
 
+def test_the_core_service_account_can_call_the_stock_refresh_route(monkeypatch):
+    core = "fieldsure-core@vaani-field-copilot-2026.iam.gserviceaccount.com"
+    v, seen = verifier_returning(monkeypatch, {"email": core, "email_verified": True})
+    v = GoogleOidcVerifier("https://worker.test", (INVOKER, core))
+    assert v.verify("t") == core
+    assert seen["audience"] == "https://worker.test"
+
+
 @pytest.mark.parametrize("claims", [
     {"email": "someone-else@example.com", "email_verified": True},
     {"email": INVOKER, "email_verified": False},

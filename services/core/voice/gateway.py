@@ -55,7 +55,9 @@ class Ports(Protocol):
         """Open a new session in Postgres (new epoch, open windows closed). Returns the session
         id and the server summary to send as the first turn (None for no summary)."""
         ...
-    async def session_control(self, action: Literal["pause", "end"]) -> None: ...
+    async def session_control(
+        self, action: Literal["pause", "end"], reason: str | None = None
+    ) -> None: ...
     async def session_ended(self, reason: str) -> None: ...
     async def latency_sample(self, ms: int) -> None:
         """One response time: end of the technician's speech to the first agent audio."""
@@ -223,7 +225,7 @@ class Gateway:
             case m.RenewLive(reason, mode):
                 await self._renew(reason, mode)
             case m.SessionControl(command):
-                await self.ports.session_control(command)
+                await self.ports.session_control(command, action.reason)
             case m.CloseSession(reason):
                 await self.ports.session_ended(reason)
             case m.Log(message):

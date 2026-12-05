@@ -5,6 +5,7 @@ correction, the transcript arrived, and the model ended its turn with no tool ca
 The correction was lost until the technician said it again. The server now hands the words back
 to the model once. It never decides the correction itself.
 """
+from services.core.domain.state.phase import Phase
 from services.core.voice import messages as m
 from tests.voice.sim import Sim, of
 
@@ -59,3 +60,33 @@ def test_a_marker_only_transcript_is_not_handed_back():
     sim = interrupted_readback()
     sim.send(m.InputTranscript("<no speech>{pause}", finished=True), dt=0.3)
     assert of(sim.send(m.TurnComplete(), dt=1.0), m.InjectText) == []
+
+
+def test_a_cancel_turn_without_a_confirmation_window_gets_a_safe_next_step():
+    sim = Sim(phase=Phase.COMMITTED)
+    sim.send(m.ToolCallRequested("cancel-1", "propose_cancellation", sim.state.turn))
+    sim.send(m.ToolCallFinished("cancel-1", phase="DRAFTING"))
+    sim.model_speaks("Bas haan confirm boliye.")
+    actions = sim.send(m.TurnComplete(), dt=0.5)
+    actions += sim.wait(3.1)
+    nudges = of(actions, m.InjectText)
+    assert len(nudges) == 1
+    assert "no read-back window open" in nudges[0].text
+    assert "call prepare_confirmation" in nudges[0].text
+    assert "If it returned an error" in nudges[0].text
+
+
+def test_cancel_guard_does_not_nudge_when_the_confirmation_window_opened():
+    sim = Sim(phase=Phase.COMMITTED)
+    sim.send(m.ToolCallRequested("cancel-1", "propose_cancellation", sim.state.turn))
+    sim.send(m.ToolCallFinished("cancel-1", phase="DRAFTING"))
+    sim.open_window()
+    sim.model_speaks("Read-back text")
+    assert of(sim.send(m.TurnComplete(), dt=0.5), m.InjectText) == []
+
+
+def test_non_cancel_tool_turn_does_not_trigger_the_cancel_guard():
+    sim = Sim(phase=Phase.COMMITTED)
+    sim.send(m.ToolCallRequested("context-1", "get_job_context", sim.state.turn))
+    sim.send(m.ToolCallFinished("context-1", phase="DRAFTING"))
+    assert of(sim.send(m.TurnComplete(), dt=0.5), m.InjectText) == []

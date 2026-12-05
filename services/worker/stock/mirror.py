@@ -10,15 +10,13 @@ not the start of the transaction.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
 
 from sqlalchemy import Connection, delete, func, insert, select
 
 from services.core.db.repo import store
-from services.core.db.tables import stock_mirror
+from services.core.db.tables import stock_mirror, warehouses
+from services.core.domain.stock import STOCK_MIRROR_FRESH_FOR
 from services.worker.erp.base import ErpAdapter, ErpUnavailable, StockLevel
-
-FRESH_FOR = timedelta(seconds=60)
 
 
 class UnknownWorkOrder(Exception):
@@ -32,8 +30,17 @@ class StockSnapshot:
 
 
 def refresh(conn: Connection, erp: ErpAdapter, part_ids: list[str]) -> list[StockLevel]:
-    """Read the parts from the ERP and replace their mirror rows. Raises ErpError on failure."""
+    """Read the parts from ERP and replace their mirror rows, including explicit zero bins."""
+    part_ids = sorted(set(part_ids))
     levels = erp.get_stock(part_ids)
+    reported = {(level.warehouse_id, level.part_id): level for level in levels}
+    known_warehouses = conn.execute(select(warehouses.c.id)).scalars().all()
+    all_warehouses = set(known_warehouses) | {warehouse_id for warehouse_id, _ in reported}
+    for warehouse_id in all_warehouses:
+        for part_id in part_ids:
+            reported.setdefault((warehouse_id, part_id), StockLevel(
+                warehouse_id, part_id, 0, 0))
+    levels = sorted(reported.values(), key=lambda level: (level.part_id, level.warehouse_id))
     conn.execute(delete(stock_mirror).where(stock_mirror.c.part_id.in_(part_ids)))
     if levels:
         conn.execute(insert(stock_mirror).values([
@@ -47,7 +54,7 @@ def fresh_levels(conn: Connection, part_ids: list[str]) -> list[StockLevel]:
     """Mirror rows for these parts that are under 60 seconds old, and only those."""
     rows = conn.execute(select(stock_mirror).where(
         stock_mirror.c.part_id.in_(part_ids),
-        stock_mirror.c.fetched_at > func.clock_timestamp() - FRESH_FOR,
+        stock_mirror.c.fetched_at > func.clock_timestamp() - STOCK_MIRROR_FRESH_FOR,
     ).order_by(stock_mirror.c.part_id, stock_mirror.c.warehouse_id))
     return [StockLevel(r.warehouse_id, r.part_id, r.actual_qty, r.reserved_qty) for r in rows]
 
@@ -61,8 +68,14 @@ def stock_for_parts(conn: Connection, erp: ErpAdapter, part_ids: list[str]) -> S
         return StockSnapshot(refresh(conn, erp, part_ids), from_mirror=False)
     except ErpUnavailable as err:
         levels = fresh_levels(conn, part_ids)
-        if {s.part_id for s in levels} != set(part_ids):
-            raise ErpUnavailable("ERP is not reachable and the stock mirror is too old") from err
+        warehouse_ids = set(conn.execute(select(warehouses.c.id)).scalars().all())
+        expected = {(warehouse_id, part_id)
+                    for warehouse_id in warehouse_ids for part_id in part_ids}
+        present = {(level.warehouse_id, level.part_id) for level in levels}
+        if not expected.issubset(present):
+            raise ErpUnavailable(
+                "ERP is not reachable and the stock mirror is too old or incomplete"
+            ) from err
         return StockSnapshot(levels, from_mirror=True)
 
 

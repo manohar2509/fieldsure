@@ -47,6 +47,7 @@ from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import DraftKind
+from services.core.platform.stock import StockRefresher, StockRefreshError
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
@@ -129,6 +130,7 @@ class SessionRuntime:
     # Display and audit only: they cannot change a reply, and a failure is logged and ignored.
     on_call: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
     on_tool: Callable[[str, dict[str, Any], dict[str, Any]], Awaitable[None]] | None = None
+    stock_refresher: StockRefresher | None = None
 
     def opening_event(self, kind: str, draft_id: str | None, version: int | None,
                       decision: str | None = None) -> None:
@@ -213,6 +215,13 @@ def _phase_and_version(
         (draft.id if draft else None),
         (draft.kind if draft else None),
     )
+
+
+def stock_error_reply(rt: SessionRuntime, message: str) -> dict[str, Any]:
+    with rt.begin() as conn:
+        phase, _, _, draft_kind = _phase_and_version(rt, conn)
+        return _json(
+            ToolError(code=ErrorCode.STOCK_UNAVAILABLE, message=message), phase, draft_kind)
 
 
 def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> dict[str, Any] | None:
@@ -310,6 +319,14 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
     async def get_job_context(expected_version: int | None = None) -> dict[str, Any]:
         """Read this job: coverage, stock and the current draft."""
+        stock_from_mirror = None
+        if rt.stock_refresher is not None:
+            try:
+                stock_from_mirror = await asyncio.to_thread(
+                    rt.stock_refresher.refresh, rt.work_order_id)
+            except StockRefreshError as exc:
+                return await asyncio.to_thread(stock_error_reply, rt, str(exc))
+
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 result = tools.get_job_context(conn, rt.actor_id, rt.work_order_id)
@@ -319,7 +336,10 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
                 return reply
 
-        return await asyncio.to_thread(run)
+        reply = await asyncio.to_thread(run)
+        if stock_from_mirror is not None and "code" not in reply:
+            reply["stock_source"] = "fresh_mirror" if stock_from_mirror else "live_erp"
+        return reply
 
     async def resolve_part(spoken_name: str, expected_version: int | None = None,
                            also: list[str] | None = None) -> dict[str, Any]:
@@ -407,7 +427,17 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     async def validate_draft(expected_version: int) -> dict[str, Any]:
         """Check coverage, stock, repeat repairs and spending caps for this draft version.
         If the reply has say_aloud, speak it word for word."""
-        return await asyncio.to_thread(validate_reply, expected_version)
+        stock_from_mirror = None
+        if rt.stock_refresher is not None:
+            try:
+                stock_from_mirror = await asyncio.to_thread(
+                    rt.stock_refresher.refresh, rt.work_order_id)
+            except StockRefreshError as exc:
+                return await asyncio.to_thread(stock_error_reply, rt, str(exc))
+        reply = await asyncio.to_thread(validate_reply, expected_version)
+        if stock_from_mirror is not None and "code" not in reply:
+            reply["stock_source"] = "fresh_mirror" if stock_from_mirror else "live_erp"
+        return reply
 
     async def choose_option(expected_version: int, part_id: str, warehouse_id: str,
                             also: list[SourceChoice] | None = None) -> dict[str, Any]:

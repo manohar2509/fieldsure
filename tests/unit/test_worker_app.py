@@ -6,7 +6,7 @@ from services.worker.main import create_app
 from services.worker.platform.oidc import FakeOidcVerifier
 
 INVOKER = "fieldsure-tasks-invoker@vaani-field-copilot-2026.iam.gserviceaccount.com"
-TASK_ROUTES = ["/tasks/sync", "/tasks/report", "/tasks/reconcile"]
+TASK_ROUTES = ["/tasks/sync", "/tasks/report", "/tasks/reconcile", "/tasks/stock-refresh"]
 
 
 @pytest.fixture()

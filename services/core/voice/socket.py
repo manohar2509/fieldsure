@@ -508,8 +508,13 @@ class SocketPorts:
         await self.send({"type": "mode", "mode": mode.value})
         return session_id, summary
 
-    async def session_control(self, action: Literal["pause", "end"]) -> None:
-        await self.send({"type": "session_control", "action": action})
+    async def session_control(
+        self, action: Literal["pause", "end"], reason: str | None = None
+    ) -> None:
+        message: dict[str, str] = {"type": "session_control", "action": action}
+        if reason is not None:
+            message["reason"] = reason
+        await self.send(message)
 
     async def tool_started(self, name: str, args: dict[str, Any]) -> None:
         """Add the tool call to the action timeline, before the tool changes anything."""
@@ -708,8 +713,12 @@ async def voice(socket: WebSocket) -> None:
         if serial_no is None:
             await socket.close(code=1008)
             return
-        runtime = SessionRuntime(user.id, hello.work_order_id, serial_no, "", engine.begin,
-                                 sessions.PgFences)
+        from services.core.platform.gcp.stock import make_stock_refresher
+
+        runtime = SessionRuntime(
+            user.id, hello.work_order_id, serial_no, "", engine.begin, sessions.PgFences,
+            stock_refresher=make_stock_refresher(),
+        )
         ports = SocketPorts(socket, runtime)
         mode = Mode(hello.mode)
         # Subscribe before opening a session or invoking tools, so committed windows cannot be lost.

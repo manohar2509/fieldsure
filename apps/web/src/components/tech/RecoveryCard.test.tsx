@@ -32,6 +32,11 @@ describe.each(LANGUAGES)("failure copy in %s", (lang) => {
     expect(screen.getByText(copy.ended)).toBeInTheDocument();
   });
 
+  it("explains that a manager timeout leaves the approval pending and tells the tech what to do", () => {
+    render(<StoppedCard control="pause" reason="waiting_timeout" copy={copy} />);
+    expect(screen.getByRole("status")).toHaveTextContent(copy.job.managerTimeout);
+  });
+
   it.each(["stale", "duplicate", "stock", "state"] as const)(
     "gives the server reason for a blocked %s case and says nothing was saved",
     (key) => {

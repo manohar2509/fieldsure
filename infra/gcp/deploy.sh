@@ -69,6 +69,7 @@ worker_env_file="$(mktemp)"
 trap 'rm -f "$core_env_file" "$worker_env_file"' EXIT
 write_env_file "$core_env_file" \
   "GCP_PROJECT=${PROJECT}" "GCP_REGION=${REGION}" "FIELDSURE_AGENT_ENGINE_ID=${AGENT_ENGINE_ID}" \
+  "STOCK_REFRESH_WORKER_URL=${worker_url}" \
   "GEMINI_LIVE_MODEL=gemini-3.8-live" "GEMINI_TEXT_MODEL=gemini-3.8-flash" \
   "GEMINI_TEXT_LOCATION=global" "GEMINI_DAILY_CAP_USD=8" \
   "GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}" \
@@ -103,7 +104,8 @@ gcloud run deploy "$core" "${run_args[@]}" --image "$core_image" \
   --env-vars-file "$core_env_file"
 
 worker_env=("GCP_PROJECT=${PROJECT}" "ERP_MODE=${erp_mode}" "TASKS_OIDC_AUDIENCE=${worker_url}"
-  "TASKS_INVOKER_EMAIL=${SA_INVOKER}" "OUTBOX_POLLER_ENABLED=${poller_enabled}")
+  "TASKS_INVOKER_EMAIL=${SA_INVOKER}" "CORE_INVOKER_EMAIL=${SA_CORE}"
+  "OUTBOX_POLLER_ENABLED=${poller_enabled}")
 if [ "$outbox_mode" = tasks ]; then
   queue_path="${TASKS_QUEUE_PATH:-projects/${PROJECT}/locations/${REGION}/queues/fieldsure-outbox}"
   worker_env+=("TASKS_QUEUE_PATH=${queue_path}" "WORKER_URL=${worker_url}")
@@ -122,8 +124,10 @@ gcloud run deploy "$worker" "${run_args[@]}" --image "$worker_image" \
   "${worker_runtime[@]}" --max-instances 2 --cpu 1 --memory 512Mi \
   --set-secrets "$worker_secrets" --env-vars-file "$worker_env_file"
 
-gcloud run services add-iam-policy-binding "$worker" --project "$PROJECT" --region "$REGION" \
-  --member "serviceAccount:${SA_INVOKER}" --role roles/run.invoker --quiet >/dev/null
+for caller in "$SA_INVOKER" "$SA_CORE"; do
+  gcloud run services add-iam-policy-binding "$worker" --project "$PROJECT" --region "$REGION" \
+    --member "serviceAccount:${caller}" --role roles/run.invoker --quiet >/dev/null
+done
 
 # The sweep job exists only in staging. scheduler mode creates or updates it; any other mode pauses
 # a job that is already there, so redeploying with off is the way to switch delivery off.

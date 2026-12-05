@@ -23,15 +23,29 @@ export function RecoveryCard({ kind, copy }: { kind: ErrorKind | "gaveUp"; copy:
 
 // The session stopped on purpose: the server paused it after silence or a spoken "pause", or it
 // ended. The microphone is off and nothing is lost. The action bar offers the way back.
-export function StoppedCard({ control, copy }: { control: "pause" | "end"; copy: Copy }) {
+export function StoppedCard({
+  control,
+  reason,
+  copy,
+}: {
+  control: "pause" | "end";
+  reason?: string | null;
+  copy: Copy;
+}) {
   return (
-    <div className="notice notice-info stopped" data-never-fade="true">
+    <div className="notice notice-info stopped" role="status" data-never-fade="true">
       <span className="notice-icon" aria-hidden="true">
         <Icon name="micOff" size={22} />
       </span>
       <div>
         <strong>{control === "pause" ? copy.job.pausedTitle : copy.job.endedTitle}</strong>
-        <p>{control === "pause" ? copy.job.pausedBody : copy.ended}</p>
+        <p>
+          {control === "pause" && reason === "waiting_timeout"
+            ? copy.job.managerTimeout
+            : control === "pause"
+              ? copy.job.pausedBody
+              : copy.ended}
+        </p>
       </div>
     </div>
   );

@@ -64,8 +64,8 @@ class FakePorts:
         self.new_sessions.append((reason, mode))
         return f"s{len(self.new_sessions) + 1}", self.summary
 
-    async def session_control(self, action: str) -> None:
-        self.controls.append(action)
+    async def session_control(self, action: str, reason: str | None = None) -> None:
+        self.controls.append(action if reason is None else f"{action}:{reason}")
 
     async def session_ended(self, reason: str) -> None:
         self.ended.append(reason)

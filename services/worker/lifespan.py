@@ -18,7 +18,11 @@ from services.worker.platform.gcp.oidc import GoogleOidcVerifier
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     audience = os.environ.get("TASKS_OIDC_AUDIENCE")
     invoker = os.environ.get("TASKS_INVOKER_EMAIL")
-    app.state.verifier = GoogleOidcVerifier(audience, invoker) if audience and invoker else None
+    core_invoker = os.environ.get("CORE_INVOKER_EMAIL", "").strip()
+    app.state.verifier = (
+        GoogleOidcVerifier(audience, (invoker, core_invoker) if core_invoker else invoker)
+        if audience and invoker else None
+    )
     app.state.engine = None
     app.state.erp = None
     app.state.queue = None

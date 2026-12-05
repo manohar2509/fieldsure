@@ -6,9 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.core.db.repo import sessions
+from services.core.db.repo import sessions, store
 from services.core.db.repo.sessions import PgFences
 from services.core.domain.state.fences import InMemoryFences
+from services.core.platform.stock import StockRefreshError
 from services.core.voice.tools import (
     LineIn,
     SessionRuntime,
@@ -55,6 +56,43 @@ async def test_a_tool_that_is_not_legal_in_this_phase_is_answered_without_runnin
 async def test_a_legal_tool_passes_the_guard(rt):
     assert await make_before_tool_callback(rt)(tool("apply_draft_patch"), {}, None) is None
     assert await make_before_tool_callback(rt)(tool("get_job_context"), {}, None) is None
+
+
+@pytest.mark.asyncio
+async def test_job_context_and_validation_refresh_stock_and_report_the_source(rt, tools):
+    calls = []
+
+    class Refresher:
+        def refresh(self, work_order_id):
+            calls.append(work_order_id)
+            return True
+
+    rt.stock_refresher = Refresher()
+    context = await tools["get_job_context"]()
+    assert context["ok"] and context["stock_source"] == "fresh_mirror"
+    patched = await tools["apply_draft_patch"](
+        expected_version=0, add=[LineIn(part_id="RF-410A", qty=500, warehouse_id="V-17")])
+    result = await tools["validate_draft"](patched["version"])
+    assert result["ok"] and result.get("stock_source") == "fresh_mirror", result
+    assert calls == ["WO-4412", "WO-4412"]
+
+
+@pytest.mark.asyncio
+async def test_failed_stock_refresh_stops_context_and_validation_without_mutating_the_draft(
+    rt, tools,
+):
+    class Offline:
+        def refresh(self, work_order_id):
+            raise StockRefreshError("Live stock could not be checked. Please wait and try again.")
+
+    rt.stock_refresher = Offline()
+    assert (await tools["get_job_context"]())["code"] == "STOCK_UNAVAILABLE"
+    patched = await first_draft(tools)
+    result = await tools["validate_draft"](patched["version"])
+    assert result["code"] == "STOCK_UNAVAILABLE"
+    with rt.begin() as conn:
+        draft = store.current_draft(conn, rt.work_order_id)
+        assert draft.state.version == patched["version"]
 
 
 @pytest.mark.asyncio

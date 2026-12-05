@@ -1005,3 +1005,22 @@ run and which remain blocked or not run. Each live socket must use the existing 
 The default cap is 30; the owner authorized a task-specific total of 50 for the acceptance run
 recorded there. Do not exceed the current owner-approved cap. The current staging ERP mode and
 disabled delivery path block an actual ERPNext sync claim.
+
+## End-to-end gap fixes on main (5 Dec 2026)
+
+- O2 adds a one-time reducer instruction after a cancellation tool turn ends without a confirmation
+  window. It asks the model to call `prepare_confirmation` at the returned current version only if
+  the proposal succeeded; failures and clarifications still go through their normal replies.
+- The owner chose the no-manager-response path: after 30 minutes the voice session pauses, approval
+  stays pending, and the technician sees a next step to check with the manager or office and resume.
+  Ops can see the aged queue. No automatic escalation or decision is made.
+- CR8 is implemented on main. Core calls the OIDC-protected Worker route before job-context
+  and validation reads. The route refreshes the shared mirror. Rules use the lower of fresh ERP
+  availability and local availability; a missing, stale or incomplete mirror during an ERP outage returns
+  `STOCK_UNAVAILABLE`. The implementation adds no cloud resource.
+- The earlier HANDOVER note that the font was not self-hosted was stale. Inter was already local.
+- Offline validation passed: 1,505 Python unit tests, 350 Postgres integrity tests, 595 web tests,
+  web lint, typecheck, production build, ruff and mypy. Main is not deployed or live-verified.
+  Three clean rehearsal runs remain owed. The
+  acceptance ledger is at 38/50; the previous run's cap approval is task-specific and does not
+  authorize another run. Do not claim staging acceptance from local tests.

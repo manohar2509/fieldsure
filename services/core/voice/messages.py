@@ -274,6 +274,7 @@ class RenewLive:  # open a fresh Live session, starting with a server summary
 @dataclass(frozen=True)
 class SessionControl:
     action: Literal["pause", "end"]
+    reason: str | None = None
 
 
 @dataclass(frozen=True)

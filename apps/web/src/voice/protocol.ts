@@ -19,7 +19,7 @@ export type ClientMessage =
   | { type: "set_mode"; mode: VoiceMode };
 
 export type ServerMessage =
-  | { type: "session_control"; action: "pause" | "end" }
+  | { type: "session_control"; action: "pause" | "end"; reason?: "waiting_timeout" }
   | { type: "playback"; id: string }
   | { type: "mode"; mode: VoiceMode }
   | { type: "flush" }
@@ -72,6 +72,12 @@ export function parseServerMessage(text: string): ServerMessage | null {
   )
     return null;
   if (parsed?.type === "session_control" && parsed.action !== "pause" && parsed.action !== "end")
+    return null;
+  if (
+    parsed?.type === "session_control" &&
+    parsed.reason !== undefined &&
+    parsed.reason !== "waiting_timeout"
+  )
     return null;
   if (
     parsed?.type === "latency" &&

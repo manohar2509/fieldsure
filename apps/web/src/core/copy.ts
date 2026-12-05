@@ -158,6 +158,8 @@ const en = {
     lineRemoved: (n: string) => `Removed: ${n}`,
     pausedTitle: "Paused",
     pausedBody: "The microphone is off. Your draft is kept.",
+    managerTimeout:
+      "The manager has not answered yet. Your draft is still waiting. Check with the manager or office, then tap Start to continue.",
     endedTitle: "Voice session ended",
     resume: "TAP TO RESUME",
     secLeft: "sec left",
@@ -550,6 +552,8 @@ const hiEn: Copy = {
     lineRemoved: (n: string) => `Hataya: ${n}`,
     pausedTitle: "Ruka hua hai",
     pausedBody: "Mic band hai. Aapka draft safe hai.",
+    managerTimeout:
+      "Manager ne abhi jawab nahi diya. Aapka draft pending hai. Manager ya office se pooch kar, aage badhne ke liye Start dabayein.",
     endedTitle: "Voice session band hua",
     resume: "DABAKE SHURU KARO",
     secLeft: "sec baaki",
@@ -911,6 +915,8 @@ const teEn: Copy = {
     lineRemoved: (n: string) => `Teesesaanu: ${n}`,
     pausedTitle: "Aagindi",
     pausedBody: "Mic off lo undi. Mee draft safe ga undi.",
+    managerTimeout:
+      "Manager inka reply ivvaledu. Mee draft pending lo undi. Manager leda office ni adigi, continue cheyyadaniki Start tap cheyyandi.",
     endedTitle: "Voice session ayipoyindi",
     resume: "NOKKI KONASAAGINCHANDI",
     secLeft: "sec migilindi",

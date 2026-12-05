@@ -19,7 +19,7 @@ Verifier = Annotated[OidcVerifier, Depends(get_verifier)]
 
 
 def require_cloud_tasks(request: Request, verifier: Verifier) -> str:
-    """Accept only a Google ID token from the Cloud Tasks invoker. Returns the caller's email."""
+    """Accept only an allow-listed worker caller's Google ID token."""
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(status_code=401, detail="Missing bearer token")

@@ -39,7 +39,7 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 - **Checks on main (5 Dec 2026, trial merge before the Vira commit):** ruff and mypy clean, 1,439 Python tests on real Postgres, 577 web tests, web type check, lint and build pass. The main checkout counts more Python tests because `tests/unit/test_agent_files.py` also scans nested worktrees. Remote CI is not asserted.
 - **Four independent sessions merged (4 Dec 2026):**
   - **Resume fix:** `get_job_context` and the first turn of a new Live session now carry the draft lines (`draft_for_model` in `services/core/voice/tools.py`), and old turns are marked as possibly out of date. The owner's "nothing in draft" report could not be reproduced (40 live runs, real-Postgres tests in `tests/voice/test_resume_pg.py`); if it still happens, send the work order id and time. See the runbook section on the investigation.
-  - **UI polish:** branded sign-in, one mic and state badge on the technician screen, chat-bubble conversation, tidier first run and profile menu, Ops Team tabs fixed at 375 px, script line heights for Devanagari and Telugu (`docs/ux/ui-retrospective.md`). Open: self-hosted font (not done), scroll to the newest turn (needs a logic change in `Tech.tsx`).
+  - **UI polish:** branded sign-in, one mic and state badge on the technician screen, chat-bubble conversation, tidier first run and profile menu, Ops Team tabs fixed at 375 px, script line heights for Devanagari and Telugu (`docs/ux/ui-retrospective.md`). Open: scroll to the newest turn (needs a logic change in `Tech.tsx`). Inter is already self-hosted; see `docs/ux/foundation/README.md`.
   - **Voice accuracy:** harness in `eval/voice_accuracy/`, results and judge page in `docs/voice-accuracy.md` and `docs/voice-accuracy-judges.md` (229 live runs, noise from clean to 0 dB). New understanding rules in `services/core/understanding/` (decimal and number-word fixes, magnitude check, echo, non-speech text), and the magnitude check is wired into `apply_draft_patch` (change request 23, item 1). Items 2 to 4 of change request 23 (strip non-speech markers in the reducer and gateway, digit-by-digit read-back echo, Live settings such as `language_codes`) are proposed, not built.
   - **Strategy:** `docs/strategy/` (USP, flows and pain points, scale and stress plan, enterprise integration, analytics). The owner approved the headline "a voice agent that is allowed to touch money" and a claim policy: do not claim first audio under 1 second, noise performance, cost per workflow or live ERP sync until measured or run. Decisions 3 to 8 in `docs/strategy/README.md` are open.
 
@@ -55,7 +55,7 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 ## What is still open
 
 - **Agent name: Vira (decided by the owner, 5 Dec 2026).** Applied in app copy, the voice prompt and the new-job greeting; the product stays FieldSure. Not yet done: a check that the name does not clash with an existing product or trademark, and a live Gemini run of the greeting.
-- **Live checks still owed on build `b0018e13`:** the new greetings, resume wording and microphone controls (`docs/technician-flow.md`), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. At handover publication, the rehearsal cap was 30 and 28 were used; see the later acceptance record for the owner-approved cap and current counter.
+- **Live checks still owed on build `b0018e13`:** the new greetings, resume wording and microphone controls (`docs/technician-flow.md`), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The 5 Dec acceptance record ended at 38/50 (12 sockets remain); its cap approval applied only to that run and does not authorize another one.
 - **Approved-resume read-back follow-up:** staging acceptance recorded a resume guard failure in [the technician flow result](../eval/rehearsal/results/technician-flow-acceptance-staging-2026-12-05.md). Commit `664e2ec` fixes the guard for finished input transcripts that arrive without a separate voice-activity event, with a regression test that preserves stale-transcript fencing. It is locally verified but not deployed; approved-resume read-back remains unaccepted on staging until this fix is deployed and live-verified. The acceptance run used an owner-approved total cap of 50 and ended at 38; that approval applied only to that run.
 
 Owner decisions:
@@ -70,7 +70,8 @@ Owner decisions:
 Known issues and gaps:
 - The agent once said "Manager ko bhej diya" while the draft stayed open, so `request_approval` did not move it. Not reproduced; the flow audit (`docs/transaction-flow.md`) made the phase visible and the resume state explicit, but it has had no live Gemini run. If it recurs, send the work order id and time (`services/core/voice/tools.py`, `services/core/workflows/tools.py`).
 - M2 live gate is open: a real Gemini audio run of the full flow, native Telugu wording review, speaker and plant-room noise measurements, live ERPNext acceptance. Measured on 4 Dec 2026: the adapter script (`python -m erp.live_gate`) passed authorise, duplicate, lost reply, partial cancel, direct-edit refusal and cleanup on a local v15 site and on the Frappe Cloud site (ERPNext 16.60, now the declared target). Through FieldSure itself (real worker, direct outbox): on the local v15 site authorise PENDING, outage, SYNCED once; on the live site authorise and a partial cancel went SYNCED in order after the worker could not reach the ERP (outage simulated by an unreachable URL), and all test records were removed. Not run: a real outage of the live ERP, staging on a real ERP. The M3 doc now says v16 for the live site; `fieldsure_last_event_id` is deliberately not unique (runbook, Preflight). Details and open points: runbook section "Live ERP acceptance gate". Physical-phone acceptance and native-script catalogues or more languages are also open.
-- Change request 8 (live stock refresh) is open.
+- Change request 8 (live stock refresh) is implemented in the pending end-to-end gap fix set;
+  it is not deployed or live-verified yet.
 - Gemini transcripts sometimes contain `<no speech>{pause}` text and once a leaked sentence; neither is filtered.
 - Release 2 UX items (T-13 to T-15, T-18, M-3) need one protocol change request first.
 - Not built yet: M5 polish and proof (noise matrix, scorecard, demo video) and the M6 submission.
@@ -139,3 +140,18 @@ PTT gesture fixes, cancelled-start cleanup, resource-response fencing, accurate 
 counts and consistent GET snapshots. Live approval events during renewal are preserved.
 The existing live checks remain open; no rehearsal runs were used. Section 8 of the flow doc
 records post-merge checks and the deployed API smoke checks. Remote CI is not asserted.
+
+## End-to-end gap fixes (merged to main, 5 Dec 2026)
+
+The follow-up adds the cancel read-back nudge, a visible `waiting_timeout` next step that preserves
+the pending approval, and a protected Core-to-Worker stock refresh used by job context and
+validation. CR8 is implemented, including the `STOCK_UNAVAILABLE` fail-closed response. The user-
+approved manager timeout decision is to keep the approval pending and ask the technician to check
+with the manager or office and resume later. There is no automatic reassignment or decision.
+
+Offline checks on 5 Dec 2026: 1,505 Python unit tests, 350 Postgres integrity tests, 595 web tests,
+web lint, typecheck and production build passed; ruff and mypy passed. Main has not been deployed
+for these changes. The live rehearsal results still lack targeted post-fix verification of D1-D4
+and O4, and O2 has no staging evidence. The three clean rehearsal runs, the remaining acceptance
+matrix rows, and ERP sync acceptance remain open. The recorded ledger has 12 sockets left, but the
+previous run's cap approval does not carry forward.
