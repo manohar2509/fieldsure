@@ -360,6 +360,18 @@ async def test_resume_readback_guard_ignores_partial_transcripts():
         assert r.rt.opening_wait
 
 
+async def test_restored_provider_transcript_requires_new_capture_marker():
+    async with Rig() as r:
+        r.rt.opening_wait = True
+        r.rt.require_capture = True
+        await r.model(m.InputTranscript("haan confirm", True))
+        assert r.rt.opening_wait and not r.rt.last_utterance
+        r.rt.capture_seen = True
+        await r.model(m.InputTranscript("what is the status", True))
+        assert not r.rt.opening_wait
+        assert r.rt.last_utterance == "what is the status"
+
+
 @pytest.mark.parametrize("opening_approval,event_version,unlocked", [
     (None, 2, False), (("D1", 2), 1, False), (("D1", 2), 2, True),
 ])

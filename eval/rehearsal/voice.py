@@ -115,6 +115,7 @@ class VoiceClient:
         self._pb_heard = False  # audio has arrived since the last `playback` message
         self._buf: dict[str, str] = {"user": "", "model": ""}
         self.opened_at = 0.0
+        self._ready = asyncio.Event()
 
     # ---- connection -------------------------------------------------------------------------
     async def open(self) -> None:
@@ -126,6 +127,11 @@ class VoiceClient:
         await self._send({"type": "hello", "token": self._token, "work_order_id": self._wo,
                           "mode": self._mode})
         self._reader = asyncio.create_task(self._read())
+        try:
+            await asyncio.wait_for(self._ready.wait(), 30)
+        except BaseException:
+            await self.close()
+            raise
 
     async def close(self) -> None:
         for task in (self._ack, self._reader):
@@ -166,6 +172,8 @@ class VoiceClient:
     def _on_json(self, now: float, msg: dict[str, Any]) -> None:
         self.log.messages.append((now, msg))
         kind = msg.get("type")
+        if kind == "ready":
+            self._ready.set()
         if kind == "transcript":
             role = str(msg.get("role"))
             text = str(msg.get("text", ""))
@@ -232,6 +240,7 @@ class VoiceClient:
             await self._send({"type": "interrupt"})
             said.interrupt_sent = time.monotonic()
         self.said.append(said)
+        await self._send({"type": "speech_start"})
         for piece in chunks(pcm):
             await self.ws.send(piece.ljust(CHUNK_BYTES, b"\x00") if len(piece) % 2 else piece)
             await asyncio.sleep(len(piece) / 32000)

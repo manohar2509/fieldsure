@@ -20,6 +20,7 @@ import logging
 import os
 import time
 import uuid
+import weakref
 from typing import Any, override
 
 from google.adk.errors import SessionPersistenceError
@@ -40,6 +41,7 @@ ENV_AGENT_ENGINE_ID = "FIELDSURE_AGENT_ENGINE_ID"
 ENV_SESSION_DATABASE_URL = "FIELDSURE_ADK_DATABASE_URL"
 DEFAULT_PROJECT = "vaani-field-copilot-2026"
 DEFAULT_LOCATION = "asia-south1"
+_memory_stores: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 def session_namespace(env: dict[str, str] | None = None) -> str:
@@ -93,7 +95,9 @@ class DeferredCreateSessionService(BaseSessionService):
     async def _created(self, key: tuple[str, str, str]) -> None:
         task = self._creating.get(key)
         if task is not None:
-            await task  # raises the create error, if any
+            remote = await task  # raises the create error, if any
+            if remote.id != key[2]:
+                raise ValueError("Managed ADK backend did not preserve the requested session ID")
 
     @override
     async def get_session(
@@ -125,6 +129,11 @@ class DeferredCreateSessionService(BaseSessionService):
     async def append_event(self, session: Session, event: Event) -> Event:
         await self._created(_key(session.app_name, session.user_id, session.id))
         return await self._delegate.append_event(session, event)
+
+    async def flush_session(self, *, app_name: str, user_id: str, session_id: str) -> None:
+        await self._created(_key(app_name, user_id, session_id))
+        await self._delegate.flush_session(
+            app_name=app_name, user_id=user_id, session_id=session_id)
 
 
 class FailOpenSessionService(BaseSessionService):
@@ -199,6 +208,11 @@ class FailOpenSessionService(BaseSessionService):
             log.warning("session log flush failed: %s", session_id, exc_info=True)
             self._degraded.add(key)
 
+    async def close(self) -> None:
+        close = getattr(self._inner, "close", None)
+        if close is not None:
+            await close()
+
 
 async def record_server_text(svc: BaseSessionService, session: Session, text: str) -> None:
     """Log a server text turn (for example "[system] approval granted for draft v7").
@@ -243,7 +257,15 @@ def create_session_store(env: dict[str, str] | None = None) -> BaseSessionServic
 
         return DatabaseSessionService(db_url=database_url)
     if not engine_id:
-        return InMemorySessionService()
+        # Share disposable memory across browser reconnects in this event loop only.
+        # No cross-process durability is claimed for this backend.
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return InMemorySessionService()
+        if loop not in _memory_stores:
+            _memory_stores[loop] = InMemorySessionService()
+        return _memory_stores[loop]
     from services.core.voice.platform.gcp.agent_engine import make_agent_engine_sessions
 
     remote = make_agent_engine_sessions(

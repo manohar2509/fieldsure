@@ -403,7 +403,7 @@ describe("VoiceSession", () => {
     const { socket, engine, events } = await setup();
     events.onVoice("start");
     expect(engine.flush).not.toHaveBeenCalled();
-    expect(socket.json.map((m) => m.type)).toEqual(["hello"]);
+    expect(socket.json.map((m) => m.type)).toEqual(["hello", "speech_start"]);
   });
 
   it("plays binary audio from the server and drops queued audio on a flush message", async () => {

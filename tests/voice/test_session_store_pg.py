@@ -1,28 +1,12 @@
 """Real ADK storage contract, isolated from FieldSure's business schema and Gemini."""
-import uuid
-
 import pytest
 from google.adk.events import Event, EventActions
 from google.genai import types
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect
 
 from services.core.voice.session_store import create_session_store
 
 pytestmark = [pytest.mark.integrity, pytest.mark.asyncio]
-
-
-@pytest.fixture
-def adk_url(admin_url):
-    name = "adk_" + uuid.uuid4().hex[:10]
-    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
-    with admin.connect() as conn:
-        conn.execute(text(f'CREATE DATABASE "{name}"'))
-    try:
-        yield admin_url.rsplit("/", 1)[0] + "/" + name
-    finally:
-        with admin.connect() as conn:
-            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-        admin.dispose()
 
 
 async def test_state_and_events_survive_service_recreation_and_remain_user_scoped(adk_url):

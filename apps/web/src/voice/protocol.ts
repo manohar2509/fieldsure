@@ -11,6 +11,7 @@ export type VoiceMode = "listening" | "ptt";
 export type ClientMessage =
   | { type: "hello"; token: string; work_order_id: string; mode: VoiceMode }
   | { type: "ptt_start" }
+  | { type: "speech_start" }
   | { type: "ptt_stop" }
   | { type: "interrupt" }
   | { type: "playback_done"; id: string | null }
@@ -45,6 +46,7 @@ const SERVER_TYPES = [
 const CLIENT_TYPES = [
   "hello",
   "ptt_start",
+  "speech_start",
   "ptt_stop",
   "interrupt",
   "playback_done",

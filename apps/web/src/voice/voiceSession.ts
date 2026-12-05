@@ -198,6 +198,8 @@ export class VoiceSession {
         });
       },
       onVoice: (change) => {
+        if (change === "start" && this.ready && !this.modePending && this.mode === "listening")
+          this.send({ type: "speech_start" });
         if (change === "start" && !this.modePending && this.mode === "listening" && this.speaking) {
           this.engine?.flush();
           this.speaking = false;

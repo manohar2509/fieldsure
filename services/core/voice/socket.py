@@ -1,3 +1,4 @@
+
 """Authenticated browser transport and database ports for the voice gateway.
 
 Only the first JSON hello carries a JWT. Browser control messages cannot supply actors,
@@ -30,15 +31,13 @@ from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
 from services.core.voice.action_text import describe_call
 from services.core.voice.gateway import Gateway
+from services.core.voice.language import language_instruction
 from services.core.voice.messages import Mode
 from services.core.voice.model_reply import compact
 from services.core.voice.session_store import session_namespace
 from services.core.voice.tools import (
     SessionRuntime,
     draft_for_model,
-    lean_tools,
-    make_after_tool_callback,
-    make_before_tool_callback,
     scope_job_context,
 )
 from services.core.workflows import confirmation, tools
@@ -67,25 +66,6 @@ class Tap(BaseModel):
     hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-_LANGUAGE_SPECS: dict[str, tuple[str, str]] = {
-    "en": (
-        "English",
-        'Examples: "Okay, valve removed.", "Checking stock.", "Sent to manager.", '
-        '"Say that again." ',
-    ),
-    "hi-en": (
-        "Hindi with English technical terms",
-        'Examples: "Theek hai, valve hata diya.", "Stock dekh raha hoon.", '
-        '"Manager ko bhej diya.", "Phir se bolo." ',
-    ),
-    "te-en": (
-        "Telugu with English technical terms",
-        'Examples: "Sare, valve theesesa.", "Stock chustunna.", '
-        '"Manager ki pampincha.", "Malli cheppandi." '
-        "NEVER use Hindi words like 'Theek hai' or 'Phir se bolo' when Telugu-English "
-        "is selected. ",
-    ),
-}
 
 
 def _status_line(phase: Any, ctx: dict[str, Any], language: str) -> str:
@@ -258,15 +238,7 @@ def resume_summary(
     """The first turn of a new Live session: the job as Postgres holds it, plus how to resume."""
     opening = _state_opening(context_json, reason, draft_summary=draft_summary, language=language,
                              has_history=bool(recent_turns))
-    selected, examples = _LANGUAGE_SPECS.get(language, _LANGUAGE_SPECS["en"])
-    language_rule = (
-        f"Server-selected profile language: {selected}. Use it for your greeting and every reply, "
-        "including clarification and recovery. English part names or code-mixing never change "
-        "this default. "
-        + examples
-        + "Speak the server read-back verbatim. A spoken language-switch request must direct the "
-        "technician to Profile; it does not change this preference. "
-    )
+    language_rule = language_instruction(language)
     history = ""
     kept = _history(recent_turns or [], draft_summarised=bool(draft_summary))
     if kept:
@@ -494,6 +466,7 @@ class SocketPorts:
                 account = auth.get_user_account(conn, self.rt.actor_id)
                 if account is None:
                     raise PermissionError("Account no longer exists")
+                self.rt.profile_language = account["language"]
                 recent = turns.recent_turns(conn, self.rt.work_order_id, limit=8)
                 ctx = json.loads(context.model_dump_json())
                 scope_job_context(conn, self.rt.serial_no, ctx)
@@ -597,23 +570,13 @@ class SocketPorts:
 
 def build_adapter(runtime: SessionRuntime):
     """ADK is loaded only after authentication; credentials come from platform ADC."""
-    from google.adk.runners import Runner
-
-    from services.core.voice.adk_adapter import AdkLiveAdapter, build_agent
+    from services.core.voice.conversation import PersistentAdkAdapter
     from services.core.voice.platform.gcp.live import make_live_model
     from services.core.voice.prompt import INSTRUCTION
-    from services.core.voice.session_store import create_session_store
-
-    service = create_session_store()
-    agent = build_agent(model=make_live_model(os.environ.get("GEMINI_LIVE_MODEL") or
+    return PersistentAdkAdapter(runtime,
+                        model=make_live_model(os.environ.get("GEMINI_LIVE_MODEL") or
                         os.environ.get("FIELDSURE_VOICE_MODEL", "gemini-3.8-live")),
-                        instruction=INSTRUCTION, tools=lean_tools(runtime),
-                        before_tool_callback=make_before_tool_callback(runtime),
-                        after_tool_callback=make_after_tool_callback(runtime))
-    runner = Runner(agent=agent, app_name=APP_NAME, session_service=service)
-    return AdkLiveAdapter(runner, session_service=service, app_name=APP_NAME,
-                          turn_source=lambda: runtime.response_turn,
-                          on_model_event=runtime.model_event)
+                        instruction=INSTRUCTION)
 
 
 async def receive_controls(socket: WebSocket, gateway: Gateway, ports: SocketPorts) -> None:
@@ -641,6 +604,11 @@ async def receive_controls(socket: WebSocket, gateway: Gateway, ports: SocketPor
             kind = msg.get("type")
             if not ports.rt.transport_ready and kind != "set_mode":
                 continue
+            if kind == "speech_start" and set(msg) == {"type"}:
+                ports.rt.capture_seen = True
+                continue
+            if kind == "ptt_start":
+                ports.rt.capture_seen = True
             plain: dict[str, Callable[[], m.Event]] = {
                 "ptt_start": m.PttStart, "ptt_stop": m.PttStop,
                 "interrupt": m.BrowserInterrupt}
