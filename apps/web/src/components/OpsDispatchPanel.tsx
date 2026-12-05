@@ -11,6 +11,7 @@ import { formatRupeesShort } from "../core/money";
 import { Chip, type Tone } from "./ui/Chip";
 import { DataTable, type Column } from "./ui/DataTable";
 import { EmptyState } from "./ui/EmptyState";
+import { LoadState } from "./dash/LoadState";
 import { Sheet } from "./ui/Sheet";
 import { ToastRegion, useToasts } from "./ui/Toasts";
 
@@ -35,6 +36,7 @@ export function OpsDispatchPanel({ api, onChanged }: { api: Api; onChanged(): vo
   const [equipment, setEquipment] = useState<EquipmentSummary[]>([]);
   const [techs, setTechs] = useState<UserAccount[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [showCreate, setShowCreate] = useState(false);
   const [assignTarget, setAssignTarget] = useState<DispatchWorkOrder | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,9 +67,11 @@ export function OpsDispatchPanel({ api, onChanged }: { api: Api; onChanged(): vo
         setClients(woData.clients);
         setEquipment(woData.equipment);
         setTechs(userData.users.filter((u) => u.status !== "disabled"));
+        setLoadState("ready");
       })
       .catch((err) => {
         if (!active) return;
+        setLoadState((old) => (old === "ready" ? old : "failed"));
         push(err instanceof Error ? err.message : "Could not load dispatch queue", true);
       });
     return () => {
@@ -241,28 +245,40 @@ export function OpsDispatchPanel({ api, onChanged }: { api: Api; onChanged(): vo
           )}
         </div>
 
-        <h3>Open pool ({openPool.length})</h3>
-        {openPool.length === 0 ? (
-          <p className="muted">No unclaimed work orders in the open pool.</p>
-        ) : (
-          <DataTable
-            caption="Open dispatch pool"
-            columns={columns}
-            rows={openPool}
-            rowKey={(w) => w.work_order_id}
-          />
-        )}
+        <LoadState
+          state={loadState}
+          what="The dispatch queue"
+          onRetry={() => {
+            setLoadState("loading");
+            setReloadKey((k) => k + 1);
+          }}
+        />
+        {loadState === "ready" && (
+          <>
+            <h3>Open pool ({openPool.length})</h3>
+            {openPool.length === 0 ? (
+              <p className="muted">No unclaimed work orders in the open pool.</p>
+            ) : (
+              <DataTable
+                caption="Open dispatch pool"
+                columns={columns}
+                rows={openPool}
+                rowKey={(w) => w.work_order_id}
+              />
+            )}
 
-        <h3>Assigned & active ({assigned.length})</h3>
-        {assigned.length === 0 ? (
-          <p className="muted">No assigned work orders yet.</p>
-        ) : (
-          <DataTable
-            caption="Assigned work orders"
-            columns={columns}
-            rows={assigned}
-            rowKey={(w) => w.work_order_id}
-          />
+            <h3>Assigned & active ({assigned.length})</h3>
+            {assigned.length === 0 ? (
+              <p className="muted">No assigned work orders yet.</p>
+            ) : (
+              <DataTable
+                caption="Assigned work orders"
+                columns={columns}
+                rows={assigned}
+                rowKey={(w) => w.work_order_id}
+              />
+            )}
+          </>
         )}
       </section>
 

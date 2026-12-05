@@ -407,3 +407,43 @@ describe("Ops dashboard", () => {
     await waitFor(() => expect(fake.api.getDashboard!.mock.calls.length).toBeGreaterThan(before));
   });
 });
+
+describe("Ops Dispatch and Team loading", () => {
+  const never = () => new Promise<never>(() => {});
+
+  it("does not say the pool is empty before the dispatch queue has answered", async () => {
+    const fake = fakes();
+    fake.api.listAdminWorkOrders = vi.fn().mockReturnValue(never());
+    renderWith(fake, <Ops />);
+    await userEvent.click(screen.getByRole("tab", { name: "Dispatch" }));
+    expect(
+      screen.queryByText("No unclaimed work orders in the open pool."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers a retry when the dispatch queue fails to load, then shows the queue", async () => {
+    const fake = fakes();
+    fake.api.listAdminWorkOrders = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue({ work_orders: [], clients: [], equipment: [] });
+    renderWith(fake, <Ops />);
+    await userEvent.click(screen.getByRole("tab", { name: "Dispatch" }));
+    expect(await screen.findByText(/dispatch queue could not be loaded/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByText("No unclaimed work orders in the open pool."),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a retry when the team fails to load, never an empty list", async () => {
+    const fake = fakes();
+    fake.api.listUsers!.mockRejectedValueOnce(new Error("down"));
+    renderWith(fake, <Ops />);
+    await userEvent.click(screen.getByRole("tab", { name: "Team" }));
+    expect(await screen.findByText(/team could not be loaded/i)).toBeInTheDocument();
+    expect(screen.queryByText("No people in this view")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Ravi")).toBeInTheDocument();
+  });
+});
