@@ -436,3 +436,24 @@ Written by the action-view work (`docs/output-requirements-audit.md` sections 3 
 
 ### Voice socket messages added by the action-view work (no frozen file)
 `apps/web/src/voice/protocol.ts` gained two server messages, kept in step with `services/core/voice/socket.py` and the fake server: `{"type":"latency","ms":N}` after each reply, and `{"type":"refusal","code":"<ErrorCode>","tool":"<name>","heard":"<short text>"}` when the server refuses a tool call. The technician screen words the refusal from the code, never from model text.
+
+
+## 26. Profile names on `/v1/auth/me` and the read-only `GET /v1/dashboard` (docs/api.md) - approved
+
+Written by the dashboards data work (`docs/ux/dashboards-research.md` sections 2 and 4). No schema change, no change to `contracts.py` or `events.py`. Everything is read only and reads tables that already exist. The code is in commits titled "pending owner approval of change request 26".
+
+**What:**
+1. `GET /v1/auth/me` gains optional fields (the `user` object of the login replies is unchanged). A technician gets `manager_name`, `van_warehouse_name`, `depot_warehouse_name` (null when not set). A manager gets `team`, a list of `{id, name}` for the technicians mapped to them. An Ops reply gets none of these. Existing fields are unchanged.
+2. `GET /v1/dashboard`, manager and Ops only (a technician gets 403 FORBIDDEN). One route, the body depends on the caller's role: `{generated_at, role, manager?, ops?}`. Money is integer paise. Every list is capped at 20 rows. A figure that cannot be computed is `null`, never 0. The exact fields are in the runbook section "Dashboard endpoint".
+   - Manager part: waiting count, oldest age and age bands; decided in the last 24 hours; median seconds to decide over 7 days; authorised value over 7 days against the approval limit; team (only technicians mapped to this manager) with state, open jobs and value waiting; repeat repairs over 90 days for that team's jobs; the last 20 decisions with the note.
+   - Ops part: jobs by state; waiting on a manager (count and oldest age only); ERP sync (pending, failed, oldest pending age, last synced, the failed rows); voice (open sessions, sessions and reconnects in 24 hours, reply latency from the saved `latency.sample` rows); open pool; technicians now; stock that cannot serve a request; repeat repairs; cancellations and credit notes over 7 days; authorised value by client over 30 days; team health.
+
+**Why:** the manager and Ops screens look empty because no route returns a figure, and the profile page cannot show a manager or a van by id alone.
+
+**Role rules:** a manager sees only technicians mapped to them (technicians with no manager are not counted). Ops never receives a manager's decision note, a manager's name on a decision, or the money of a single request: waiting on a manager is a count and an age. A technician has no access.
+
+**Windows are rolling** (24 hours, 7 days, 90 days from the request time), not calendar days, so the figures do not depend on a time zone.
+
+**Not part of this request:** `GET /v1/audit`, the job timeline route, the risk score, names on `ApprovalItem`, stored stress results (all in the research, each needs its own request).
+
+**Approved by owner:** yes, 5 December 2026 (stated in chat, merged with the dashboards data branch).

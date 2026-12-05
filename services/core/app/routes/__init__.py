@@ -2,6 +2,7 @@
 from services.core.app.routes import (
     admin,
     auth,
+    dashboard,
     dispatch,
     drafts,
     events,
@@ -15,6 +16,7 @@ from services.core.voice.socket import router as voice_router
 routers = [
     admin.router,
     auth.router,
+    dashboard.router,
     dispatch.router,
     health.router,
     jobs.router,

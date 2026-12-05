@@ -131,7 +131,7 @@ def logout(request: Request, response: Response):
 
 @router.get("/v1/auth/me")
 def me(conn: Conn, user: CurrentUser):
-    account = auth_repo.get_user_account(conn, user.id)
+    account = auth_repo.get_profile_account(conn, user.id)
     if account is None:
         raise HTTPException(status_code=404, detail="User not found")
     return account
