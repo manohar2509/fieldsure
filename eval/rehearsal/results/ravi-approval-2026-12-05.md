@@ -56,4 +56,28 @@ the blocked order, checks the refusal and resume speech and empty Priya queue, t
 an explicitly spoken 2 kg and verifies that the new version reaches Priya's queue. A separate
 negative test verifies that a Telugu yes cannot create a 5 kg draft.
 
-Deployment and targeted live testing are pending.
+Initial fix `e6496eb` deployed as Cloud Build `cf821e52-9b86-44db-98af-ec4a024d3be1`
+(SUCCESS, 5m24s). Revisions at 100% traffic: Core `fieldsure-core-staging-00021-7lm`,
+Worker `fieldsure-worker-staging-00020-k8q`, Web `fieldsure-web-staging-00015-zpr`.
+
+Targeted attempts so far, using separate synthetic `WO-4543`:
+
+- Session 39 stopped on a temporary harness timestamp-field error after a poorly transcribed
+  synthetic English clip. No draft was created. This failed attempt counts toward the cap.
+- Sessions 40 and 41 used synthetic Hindi speech, with Ravi's saved Telugu-English responses.
+  Asking for the gas type created no gas line. The short bare-yes clip was not transcribed,
+  so it does not establish the live quantity guard; that guard is covered by regression tests.
+- An explicit 5 kg produced the exact client-limit refusal; Priya had no request. A reconnect
+  repeated that refusal. An explicit correction to 2 kg and manager request produced
+  `AWAITING_APPROVAL` and the current version in Priya's queue. The synthetic request was
+  rejected during cleanup, never approved or committed; no stock reservation was created.
+- The live run exposed an additional case: missing stock source plus R09 means the underlying
+  request error is `INSUFFICIENT_STOCK`, hiding the client cap in the voice reply. Follow-up
+  answers incorrectly suggested choosing stock was enough to send approval. The follow-up
+  fix attaches the current client-cap sentence to that refusal too and triggers the same
+  corrective reducer instruction. 141 focused tests and lint passed for this change.
+- Ledger now reads `runs=41`, `audio_s=23.139812500000005`. The owner's original `WO-4412`
+  remains version 4 with its original hash and phase; it has not been edited.
+
+Follow-up deployment and final targeted live verification are pending. These attempts are not
+the three clean full rehearsals and do not establish physical-device or ERPNext acceptance.

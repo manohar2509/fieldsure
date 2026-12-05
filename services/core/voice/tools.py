@@ -474,11 +474,19 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             reply = execute(RequestApproval, "request_approval", expected_version)
             reply["approval_requested"] = (reply.get("ok") is True
                                            and reply.get("phase") == Phase.AWAITING_APPROVAL.value)
-            if reply.get("code") == ErrorCode.CLIENT_CAP_EXCEEDED.value:
+            if reply.get("code") in (
+                ErrorCode.CLIENT_CAP_EXCEEDED.value, ErrorCode.INSUFFICIENT_STOCK.value,
+            ):
                 with rt.begin() as conn:
                     account = auth.get_user_account(conn, rt.actor_id)
-                reply["say_aloud"] = spoken_notes.client_cap_block(
-                    account["language"] if account else None)
+                    _, _, draft_id, _ = _phase_and_version(rt, conn)
+                    view = views.draft_view(conn, rt.actor_id, draft_id) if draft_id else None
+                    findings = ([f.model_dump(mode="json") for f in view.findings]
+                                if view is not None and not isinstance(view, ToolError) else [])
+                note = spoken_notes.say_aloud(
+                    findings, {}, account["language"] if account else None)
+                if note:
+                    reply["say_aloud"] = note
             return reply
 
         return await asyncio.to_thread(run)

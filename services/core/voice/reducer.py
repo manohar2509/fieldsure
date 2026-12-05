@@ -522,7 +522,10 @@ def _on_tool_finished(r: _Run, e: m.ToolCallFinished) -> None:
     r.set(tool_calls=r.s.tool_calls - {e.call_id}, tool_since_complete=True)
     if e.phase is not None and not r.s.committing:
         _on_phase(r, m.PhaseObserved(e.phase, e.at))
-    if e.name == "request_approval" and e.error_code == ErrorCode.CLIENT_CAP_EXCEEDED.value:
+    if e.name == "request_approval" and (
+        e.error_code == ErrorCode.CLIENT_CAP_EXCEEDED.value
+        or (e.error_code is not None and e.say_aloud)
+    ):
         r.queue_injection(
             "[system] The server REFUSED the approval request. No request was sent. "
             "The client spending limit blocks this draft; a manager cannot override it. "

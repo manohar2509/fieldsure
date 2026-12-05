@@ -89,6 +89,16 @@ async def test_yes_to_gas_type_does_not_create_a_draft(conn, rt, tools):
     assert store.current_draft(conn, "WO-4412") is None
 
 
+@pytest.mark.asyncio
+async def test_stock_source_block_does_not_hide_the_client_limit(rt, tools):
+    rt.last_utterance = "five kilo gas"
+    patched = await tools["apply_draft_patch"](0, add=[LineIn(part_id="RF-410A", qty=5000)])
+    assert "Client ki limit se upar" in patched["say_aloud"]
+    refused = await tools["request_approval"](patched["version"])
+    assert refused["code"] == "INSUFFICIENT_STOCK" and not refused["approval_requested"]
+    assert "Client ki limit se upar" in refused["say_aloud"]
+
+
 # ---- the guard callback ------------------------------------------------------------------
 
 @pytest.mark.asyncio
