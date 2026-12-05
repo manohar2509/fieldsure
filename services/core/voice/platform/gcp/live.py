@@ -25,12 +25,14 @@ class MeteredGemini(Gemini):
 def make_live_model(model: str, *, before_connect: Callable[[bool], None] | None = None) -> Gemini:
     if os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY"):
         raise RuntimeError("Voice requires service-account ADC; remove API key variables")
-    result = MeteredGemini(model=model, client_kwargs={
+    model_class = MeteredGemini if before_connect is not None else Gemini
+    result = model_class(model=model, client_kwargs={
         "vertexai": True,
         "project": os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get(
             "GCP_PROJECT", "vaani-field-copilot-2026"),
         "location": os.environ.get("GOOGLE_CLOUD_LOCATION") or os.environ.get(
             "GCP_REGION", "asia-south1"),
     })
-    result._before_connect = before_connect
+    if isinstance(result, MeteredGemini):
+        result._before_connect = before_connect
     return result

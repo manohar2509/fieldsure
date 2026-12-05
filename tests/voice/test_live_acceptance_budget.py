@@ -54,3 +54,22 @@ async def test_meter_runs_before_every_provider_attempt(monkeypatch):
         async with model.connect(request):
             pytest.fail("must not connect")
     assert sequence == [True, "provider", True, "provider"]
+
+
+def test_budget_concurrent_reservations_never_exceed_cap(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "ledger.json"
+    path.write_text('{"runs":48,"audio_s":0}')
+    budget = Budget(str(path), 54)
+
+    def reserve(_):
+        try:
+            return budget.spend_run()
+        except BudgetExceeded:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        accepted = [n for n in pool.map(reserve, range(20)) if n is not None]
+    assert sorted(accepted) == list(range(49, 55))
+    assert budget.used() == 54

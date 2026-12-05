@@ -1,8 +1,9 @@
 """A counter of live Gemini voice sessions, kept in a file outside the repository.
 
-Every socket the rehearsal opens on the voice route is one live run. The hard cap is 30 until the
-owner says more. Audio seconds sent are added up too, as a rough guide to cost. Tokens are never
-logged or printed.
+Legacy rehearsals charge voice-route openings. Session-continuity acceptance charges every
+provider connection attempt, including SDK reconnects and fallbacks. The default cap is 30
+until the owner approves a run-specific total. The existing ledger is never initialized here.
+Audio seconds are tracked separately from provider output and token usage.
 """
 from __future__ import annotations
 

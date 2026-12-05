@@ -27,6 +27,7 @@ from services.core.db.repo import conversations, sessions
 from services.core.db.tables import drafts, operations, voice_conversations
 from services.core.voice import messages as m
 from services.core.voice.conversation import PersistentAdkAdapter
+from services.core.voice.language import language_instruction
 from services.core.voice.messages import Mode
 from services.core.voice.platform.gcp.live import make_live_model
 from services.core.voice.prompt import INSTRUCTION
@@ -114,12 +115,15 @@ async def run(args, report):
             report["cases"].append(case)
             adapter = PersistentAdkAdapter(runtime, model, INSTRUCTION)
             connection = await adapter.open(user_id="T-17", session_id=runtime.session_id,
-                mode=mode, first_turn=("[server checkpoint] Current job WO-4412 has draft version "
+                mode=mode, first_turn=(language_instruction(runtime.profile_language)
+                    + "[server checkpoint] Current job WO-4412 has draft version "
                     "1, R410A refrigerant gas 500 grams from V-17. Say the current drafting "
                     "status briefly in English and wait. No validation or mutation."))
             done = asyncio.Event()
+            finished_output = False
 
             async def consume():
+                nonlocal finished_output
                 async for event in connection.events():
                     if isinstance(event, m.ModelAudio):
                         case["output_audio_bytes"] = (
@@ -128,8 +132,11 @@ async def run(args, report):
                                             m.ToolCallFinished, m.LiveDisconnected)):
                         case["events"].append({"type": type(event).__name__,
                                                **dataclasses.asdict(event)})
-                    if isinstance(event, m.TurnComplete):
+                    if isinstance(event, m.OutputTranscript) and event.finished:
+                        finished_output = True
+                    if isinstance(event, m.TurnComplete) and finished_output:
                         done.set()
+                        finished_output = False
             task = asyncio.create_task(consume())
             opened.append((connection, task))
             await connection.wait_ready()

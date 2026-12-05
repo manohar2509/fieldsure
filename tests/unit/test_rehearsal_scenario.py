@@ -282,6 +282,7 @@ def test_cleanup_failure_does_not_fail_the_run_but_is_recorded() -> None:
 
 
 def test_budget_counts_runs_and_stops_at_the_cap(tmp_path: Any) -> None:
+    (tmp_path / "b.json").write_text('{"runs":0,"audio_s":0}')
     b = Budget(str(tmp_path / "b.json"), cap=2)
     assert b.spend_run() == 1
     assert b.spend_run() == 2
