@@ -3,11 +3,11 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 
 from services.core.db.repo import actions, bus, store
 from services.core.db.tables import confirmations, live_sessions, users, warehouses
-from services.core.domain import readback
+from services.core.domain import flow_status, readback
 from services.core.domain.contracts import ErrorCode, ToolContext, ToolError
 from services.core.domain.events import Event
 from services.core.domain.results import ConfirmationReply
@@ -66,6 +66,8 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
     )
     for nonce in old:
         close_window(conn, actor_id, nonce, "replaced")
+    spoken = prior_prompts(conn, draft)
+    tap_only = flow_status.readback_budget_spent(spoken)
     language = conn.execute(select(users.c.language).where(users.c.id == actor_id)).scalar()
     text, critical = readback.build(
         body,
@@ -103,10 +105,23 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
             "readback_text": text,
             "expires_at": expires.isoformat(),
             "hash": draft.state.canonical_hash,
+            **({"tap_only": True} if tap_only else {}),
         },
         correlation_id=f"{request.ctx.session_id}:{request.ctx.turn_id}",
     )
     phase = store.phase_of(conn, draft)
+    if tap_only:
+        # Two read-backs of this version are spent. The card and the Confirm button stay; the
+        # agent says one plain line and does not read the text again.
+        return ConfirmationReply(
+            version=draft.state.version,
+            canonical_hash=draft.state.canonical_hash,
+            readback_text="",
+            say_aloud=flow_status.tap_only_line(language),
+            tap_only=True,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft.kind),
+        )
     return ConfirmationReply(
         version=draft.state.version,
         canonical_hash=draft.state.canonical_hash,
@@ -114,6 +129,25 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
         phase=phase.value,
         allowed_tools=allowed_tools(phase, draft.kind),
     )
+
+
+def prior_prompts(conn, draft) -> int:
+    """How many times this exact draft version was offered for read-back before now.
+
+    One prompt is one agent turn: a model that calls prepare_confirmation twice in the same turn
+    is still one prompt. Windows are counted whether they were armed, cut off or replaced."""
+    c = confirmations.c
+    turns = (
+        select(c.session_id, c.turn)
+        .where(
+            c.draft_id == draft.id,
+            c.version == draft.state.version,
+            c.canonical_hash == draft.state.canonical_hash,
+        )
+        .distinct()
+        .subquery()
+    )
+    return int(conn.execute(select(func.count()).select_from(turns)).scalar() or 0)
 
 
 def arm_window(conn, actor_id, nonce, turn, fences):
@@ -187,3 +221,23 @@ def close_window(conn, actor_id, nonce, reason):
         draft = store.load_draft(conn, str(row["draft_id"]))
         emit(conn, draft, {"state": "closed", "nonce": nonce, "reason": reason})
     return {"ok": True}
+
+
+def close_open_windows(conn, actor_id, work_order_id, reason="session_replaced") -> int:
+    """Close every unanswered read-back window of this work order's current draft."""
+    draft = store.current_draft(conn, work_order_id)
+    if draft is None:
+        return 0
+    c = confirmations.c
+    nonces = (
+        conn.execute(
+            select(c.nonce).where(
+                c.draft_id == draft.id, c.closed.is_(False), c.accepted_at.is_(None)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for nonce in nonces:
+        close_window(conn, actor_id, nonce, reason)
+    return len(nonces)
