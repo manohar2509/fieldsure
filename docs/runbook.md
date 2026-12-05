@@ -983,3 +983,14 @@ technician asked to continue after that speech. No frozen interface or browser p
 
 Checks use local throwaway Postgres databases, fake Gemini and fake ERP; no live calls, deploy,
 staging seed or rehearsal-budget change. Combined results are recorded in the flow doc.
+
+## Technician flow publication to main and staging (5 Dec 2026)
+
+Owner-authorized merge and deployment completed: source `70f1dd8` is on main and origin;
+Cloud Build `b0018e13-44ba-44da-baa6-819759c2bc1c` succeeded. Core, worker and web each serve
+100 percent of traffic on their new Ready revisions. Source upload used an archive of tracked
+files to exclude old session worktrees. No seed reset or production promotion was performed.
+
+Post-merge check counts, service revisions, deployed smoke evidence and current staging
+configuration are recorded once in `docs/technician-flow.md`, section 8. Real Gemini greetings,
+resume, physical microphone controls and ERP delivery acceptance remain open.

@@ -239,8 +239,8 @@ whole session commands. Do not expand this list with substring matching.
 
 ## 7. Evidence and follow-up
 
-Implementation is prepared on `codex/technician-flow-audit`, based on `origin/main` at
-`d319220`. These are local branch changes, pending the owner's merge and deployment.
+Implementation from `codex/technician-flow-audit`, based on `origin/main` at `d319220`, is
+merged into main at `70f1dd8` and deployed to staging. Publication evidence is in section 8.
 
 | Finding | Change | Regression evidence |
 |---|---|---|
@@ -287,9 +287,50 @@ Gemini and fake ERP. Deterministic tests check the server and browser contract; 
 wording, transcription and physical microphone behavior still require a live audio check.
 Existing rehearsal budget remains 28 of 30 used.
 
-Before rollout, check English, Hinglish and Telugu-English on a real microphone: first
+Before declaring live acceptance, check English, Hinglish and Telugu-English on a real microphone: first
 greeting; resume while drafting, awaiting approval, approved and after commit; "stop" during
 listening and playback; Start after pause; both modes and a mode change; a language save; and
 one approval observed on technician, manager and Ops screens. Check a live approval during
 renewal as well as an approval that already existed before Start. A completed or cancelled
 job must not invite repair edits. Do not claim this audit completed those live checks.
+
+## 8. Main publication and staging deployment, 5 December 2026
+
+The owner explicitly requested merge and deployment. Main fast-forwarded from `d319220` to
+`70f1dd8` and was pushed to origin. Post-merge checks on the main checkout: 1,830 Python tests
+passed with real Postgres (16 existing warnings), 591 web tests passed, and lint, formatting,
+type check and production build passed. Main has more Python cases than the isolated branch
+because instruction-file tests also scan old nested session worktrees.
+
+Cloud Build `b0018e13-44ba-44da-baa6-819759c2bc1c` succeeded in about six minutes using
+`make deploy-staging-fast` after those checks. The build source was a `git archive` of
+`70f1dd8`, with deployment settings passed through the environment. This excluded old session
+worktrees and local environment files from upload. Migrations ran; no seed reset was performed.
+
+| Service | Ready revision | Traffic |
+|---|---|---|
+| Core | `fieldsure-core-staging-00018-77m` | 100 percent |
+| Worker | `fieldsure-worker-staging-00017-djr` | 100 percent |
+| Web | `fieldsure-web-staging-00012-hf9` | 100 percent |
+
+Each service uses its matching image tagged with the full build id. Web URL:
+<https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app>.
+
+Deployed smoke checks passed:
+
+- Core and proxied auth config return successfully, with Google Sign-In configured and demo
+  login enabled for staging.
+- The new web bundle includes the microphone-switching UI, and all three role screen routes
+  return 200.
+- Technician demo sign-in, profile and five assigned job reads work. Each existing draft's
+  phase agrees with its job context. Unauthenticated job reads return 401; technician
+  dashboard access returns 403.
+- Manager sign-in, approvals and role-scoped dashboard reads work.
+- Ops sign-in and dashboard reads work; state counts sum to the total, manager-only payload
+  is absent and approval-list access returns 403.
+- Each temporary smoke-test refresh session was logged out. No preference or business-state
+  mutations, voice sockets or live Gemini calls were made by these checks.
+
+The observed staging configuration was preserved: fake ERP, outbox poller off and the delivery
+sweep paused. This deployment does not establish ERP delivery or the spoken live acceptance
+checks in section 7. Rehearsal budget remains 28 of 30 used. Production was not promoted.
