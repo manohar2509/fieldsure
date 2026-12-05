@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSure technician screens, proposal v3</title>
+<style>
+  /* Tokens are the real ones from apps/web/src/styles/tokens.css, plus the ink header. */
+  :root {
+    --bg: #f7f5f0; --card: #fff; --text: #15151a; --muted: #55535c;
+    --line: #8a8794; --line-soft: #dcd9d0; --surface-2: #efede6;
+    --accent: #3b36c9; --accent-tint: #ecebfb; --on-accent: #fff;
+    --ink: #15151a; --ink-2: #23232b; --on-ink: #f4f3f8; --on-ink-muted: #b7b5c4;
+    --ok-bg: #e3f3e8; --ok-text: #0f6b34;
+    --warn-bg: #fff1cc; --warn-text: #5c3b00; --warn-line: #e0b84a;
+    --stop: #b42318; --stop-bg: #fdeceb; --stop-text: #8a1a12;
+    --speak: #0b6b6b; --speak-bg: #dff1ef;
+    --font: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 20px 64px; background: #e5e2d9; color: var(--text); font: 15px/1.45 var(--font); }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .note { margin: 0 0 20px; color: var(--muted); max-width: 78ch; }
+  .grid { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+  figure { margin: 0; display: grid; gap: 8px; width: 390px; max-width: 100%; }
+  figcaption { font-size: 13px; font-weight: 600; color: var(--muted); }
+  figcaption b { color: var(--text); }
+
+  .phone { height: 780px; background: var(--bg); border-radius: 22px; overflow: hidden;
+    display: flex; flex-direction: column; box-shadow: 0 0 0 1px #c9c5b9, 0 18px 40px rgb(21 21 26 / .12); }
+
+  /* Header: ink, thin, identity only. Title wraps to two lines and never cuts a word. */
+  .head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 8px 10px 8px 4px;
+    background: var(--ink); color: var(--on-ink); }
+  .head.home { padding-left: 16px; }
+  .back { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; color: var(--on-ink); }
+  .back:hover { background: var(--ink-2); }
+  .head .t { flex: 1; min-width: 0; line-height: 1.2; }
+  .head .t strong { display: block; font-size: 16px; font-weight: 600; }
+  .head .t span { font-size: 12.5px; color: var(--on-ink-muted); }
+  .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--on-ink); display: grid; place-items: center; margin-right: 10px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--ink-2); border: 1px solid #3a3a46;
+    display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+
+  /* The stepper: where am I, in four words. */
+  .steps { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px 16px 12px;
+    background: var(--ink); color: var(--on-ink-muted); font-size: 11.5px; font-weight: 500; }
+  .steps div { display: grid; gap: 5px; }
+  .steps div::before { content: ""; height: 3px; border-radius: 2px; background: #3a3a46; }
+  .steps .done::before { background: #8f8bf0; }
+  .steps .now { color: var(--on-ink); }
+  .steps .now::before { background: #fff; }
+
+  .body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); margin: 2px 0 -4px; }
+  h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+
+  /* Voice state: one card, icon + word + colour. */
+  .voice { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; background: var(--card);
+    border: 1px solid var(--line-soft); border-radius: 14px; }
+  .voice .ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: var(--accent-tint); color: var(--accent); }
+  .voice b { display: block; font-size: 16px; font-weight: 600; line-height: 1.2; }
+  .voice small { color: var(--muted); font-size: 13px; }
+  .voice.warn .ic { background: var(--warn-bg); color: var(--warn-text); }
+  .voice.go .ic { background: var(--ok-bg); color: var(--ok-text); }
+  .voice.off .ic { background: var(--surface-2); color: var(--muted); }
+  .voice .lvl { margin-left: auto; display: flex; gap: 3px; align-items: flex-end; height: 22px; }
+  .voice .lvl i { width: 4px; border-radius: 2px; background: var(--accent); }
+
+  /* Order card. */
+  .card { background: var(--card); border: 1px solid var(--line-soft); border-radius: 14px; overflow: hidden; }
+  .card > header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .card > header b { font-size: 15px; font-weight: 600; }
+  .card > header .chip { margin-left: auto; }
+  .line { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px;
+    border-bottom: 1px solid var(--line-soft); }
+  .line:last-of-type { border-bottom: 0; }
+  .line .m { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; }
+  .m.ok { background: var(--ok-bg); color: var(--ok-text); }
+  .m.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .m.stop { background: var(--stop-bg); color: var(--stop); }
+  .line strong { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.25; }
+  .line small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+  .line small.bad { color: var(--stop-text); font-weight: 500; }
+  .line .qty { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; }
+  .line .qty small { font-weight: 400; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px; background: var(--surface-2); }
+  .total span { color: var(--muted); font-size: 13.5px; }
+  .total b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600;
+    background: var(--accent-tint); color: #2d2aa0; white-space: nowrap; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok-text); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .chip.stop { background: var(--stop-bg); color: var(--stop-text); }
+  .chip.off { background: var(--surface-2); color: var(--muted); }
+
+  /* Attention card: the server's findings, in plain words, with what to do. */
+  .attn { border-radius: 14px; padding: 14px; display: grid; gap: 10px; border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-text); }
+  .attn.stop { border-color: #f0b4af; background: var(--stop-bg); color: var(--stop-text); }
+  .attn.ok { border-color: #b9dfc6; background: var(--ok-bg); color: var(--ok-text); }
+  .attn h3 { margin: 0; font-size: 15px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .attn ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opts button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; background: #fff; color: var(--text);
+    font: 600 14px var(--font); }
+  .hint { font-size: 13px; opacity: .9; }
+
+  /* Action bar: one main action, 60 px, 12 px corners, indigo. */
+  .bar { flex: none; display: grid; gap: 8px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); background: var(--card);
+    border-top: 1px solid var(--line-soft); }
+  button { font: inherit; cursor: pointer; }
+  .primary { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; width: 100%; border: 0; border-radius: 12px;
+    background: var(--accent); color: var(--on-accent); font-size: 17px; font-weight: 600; letter-spacing: .005em; }
+  .primary.stop { background: var(--stop); }
+  .ghost { min-height: 48px; width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--text); font-size: 15px; font-weight: 600; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* Home. */
+  .job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 14px; background: var(--card);
+    border: 1px solid var(--line-soft); border-radius: 14px; }
+  .job strong { font-size: 16px; font-weight: 600; }
+  .job .sub { grid-column: 1; font-size: 13.5px; color: var(--muted); }
+  .job .chip { grid-column: 1; justify-self: start; }
+  .job .go { grid-row: 1 / span 3; grid-column: 2; color: var(--muted); }
+  .job.need { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  .pool { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; background: transparent;
+    border: 1px dashed var(--line); border-radius: 14px; }
+  .pool .claim { grid-row: 1 / span 2; grid-column: 2; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--accent);
+    background: #fff; color: var(--accent); font-weight: 600; }
+
+  .receipt { display: grid; place-items: center; gap: 8px; padding: 18px 14px 6px; text-align: center; }
+  .receipt .big { width: 56px; height: 56px; border-radius: 50%; background: var(--ok-bg); color: var(--ok-text); display: grid; place-items: center; }
+  .receipt h2 { font-size: 22px; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; color: var(--muted); }
+  .read { padding: 16px 14px; background: var(--card); border: 2px solid var(--accent); border-radius: 14px; display: grid; gap: 10px; }
+  .read q { font-size: 19px; line-height: 1.4; font-weight: 500; quotes: none; }
+  .count { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M12 6.5v7M12 17.4v.1" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="logo" viewBox="0 0 24 24"><path d="M5 9v6M9 6v12M13 10v4M16.5 13l2.2 2.2 3.3-4" fill="none" stroke="#15151a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<h1>Technician screens, proposal v3</h1>
+<p class="note">Static mockup at 390 px, Paper and Indigo content under an ink header that matches the first page. One main action in indigo. Green, amber and red mean status only and always come with a mark and words. Every line of text here is a sentence the server already produces (findings, phase, totals); nothing is computed in the browser. Review only, no code change yet.</p>
+
+<div class="grid">
+
+<!-- 1 Home -->
+<figure><div class="phone">
+  <div class="head home"><span class="mark"><svg width="20" height="20"><use href="#logo"/></svg></span><div class="t"><strong>FieldSure</strong></div><span class="avatar">R</span></div>
+  <div class="body">
+    <h2>Namaste Ravi</h2>
+    <p class="muted">2 jobs today. 1 waits for you.</p>
+    <p class="eyebrow">TODAY</p>
+    <div class="job need"><strong>Sunrise Hospital</strong><span class="sub">VRF-02 · WO-4412</span><span class="chip warn">Manager said no</span><span class="go"><svg width="22" height="22"><use href="#next"/></svg></span></div>
+    <div class="job"><strong>Sunrise Hospital</strong><span class="sub">VRF-05 · WO-4420</span><span class="chip off">Nothing written yet</span><span class="go"><svg width="22" height="22"><use href="#next"/></svg></span></div>
+    <p class="eyebrow">OPEN, YOU CAN TAKE</p>
+    <div class="pool"><strong>Lakeview Mall</strong><span class="muted" style="font-size:13.5px">LM-01 · WO-4504 · Normal</span><button class="claim">Take job</button></div>
+    <div class="pool"><strong>Orion Data Centre</strong><span class="muted" style="font-size:13.5px">DC-03 · WO-4505 · Normal</span><button class="claim">Take job</button></div>
+  </div>
+</div><figcaption><b>1. Home.</b> A job that needs the technician is marked with an indigo edge and a status chip. Claim is a clear outline button, not a white box.</figcaption></figure>
+
+<!-- 2 Ready -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="now">Order</div><div>Manager</div><div>Read back</div><div>Saved</div></div>
+  <div class="body">
+    <div class="voice"><span class="ic"><svg width="22" height="22"><use href="#mic"/></svg></span><div><b>Listening</b><small>Say the repair</small></div><span class="lvl"><i style="height:6px"></i><i style="height:12px"></i><i style="height:8px"></i></span></div>
+    <h2>Say what you did</h2>
+    <p class="muted">Example: “Valve badalna hai”. I will write it here and check stock, contract and limits.</p>
+  </div>
+  <div class="bar"><button class="primary"><svg width="22" height="22"><use href="#mic"/></svg>Start talking</button></div>
+</div><figcaption><b>2. Ready.</b> The stepper shows where this job is. The state card is first and the only moving part.</figcaption></figure>
+
+<!-- 3 Drafting, all clear -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="now">Order</div><div>Manager</div><div>Read back</div><div>Saved</div></div>
+  <div class="body">
+    <div class="voice"><span class="ic"><svg width="22" height="22"><use href="#mic"/></svg></span><div><b>Listening</b><small>Say “wrong” to change</small></div></div>
+    <div class="card">
+      <header><b>Your order</b><span class="chip">Version 2</span></header>
+      <div class="line"><span class="m ok"><svg width="16" height="16"><use href="#check"/></svg></span><div><strong>Expansion valve</strong><small>Covered by contract · Van V-17</small></div><div class="qty">1 pc</div></div>
+      <div class="line"><span class="m ok"><svg width="16" height="16"><use href="#check"/></svg></span><div><strong>Pressure transducer</strong><small>Covered by contract · Van V-17</small></div><div class="qty">1 pc</div></div>
+      <div class="total"><span>Customer pays</span><b>₹0</b></div>
+    </div>
+    <div class="attn ok"><h3><svg width="18" height="18"><use href="#check"/></svg>No manager needed</h3><p class="hint">Everything is covered and in stock on your van.</p></div>
+  </div>
+  <div class="bar"><button class="primary">Read it back to me</button><button class="ghost"><svg width="0" height="0"></svg>Keep talking</button></div>
+</div><figcaption><b>3. Order is clear.</b> Each line has a tick, the part, where it comes from and why it is covered. “No manager needed” is stated, not left out.</figcaption></figure>
+
+<!-- 4 Blocked -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="now">Order</div><div>Manager</div><div>Read back</div><div>Saved</div></div>
+  <div class="body">
+    <div class="voice warn"><span class="ic"><svg width="22" height="22"><use href="#alert"/></svg></span><div><b>Needs your choice</b><small>2 things block this order</small></div></div>
+    <div class="card">
+      <header><b>Your order</b><span class="chip">Version 1</span></header>
+      <div class="line"><span class="m stop"><svg width="16" height="16"><use href="#stop"/></svg></span><div><strong>R410A gas</strong><small class="bad">Not enough on your van</small></div><div class="qty">3 kg</div></div>
+      <div class="line"><span class="m warn"><svg width="16" height="16"><use href="#alert"/></svg></span><div><strong>Pressure transducer</strong><small>Replaced here 19 days ago · Covered</small></div><div class="qty">1 pc</div></div>
+      <div class="total"><span>Customer pays</span><b>₹9,600</b></div>
+    </div>
+    <div class="attn stop"><h3><svg width="18" height="18"><use href="#stop"/></svg>R410A: pick where it comes from</h3>
+      <div class="opts"><button>Procurement</button><button>Van V-17 (1.2 kg)</button></div>
+      <p class="hint">Say “from procurement”, or tap.</p></div>
+  </div>
+  <div class="bar"><button class="primary"><svg width="22" height="22"><use href="#mic"/></svg>Talk</button></div>
+</div><figcaption><b>4. Blocked.</b> Today this case shows nothing. Here the blocking line is marked, and the server's options are buttons. Voice and tap do the same thing.</figcaption></figure>
+
+<!-- 5 Needs manager -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="now">Order</div><div>Manager</div><div>Read back</div><div>Saved</div></div>
+  <div class="body">
+    <div class="voice"><span class="ic"><svg width="22" height="22"><use href="#mic"/></svg></span><div><b>Listening</b><small>Order is ready to send</small></div></div>
+    <div class="card">
+      <header><b>Your order</b><span class="chip">Version 3</span></header>
+      <div class="line"><span class="m warn"><svg width="16" height="16"><use href="#alert"/></svg></span><div><strong>Pressure transducer</strong><small>Replaced here 19 days ago · Van V-17</small></div><div class="qty">1 pc</div></div>
+      <div class="line"><span class="m ok"><svg width="16" height="16"><use href="#check"/></svg></span><div><strong>R410A gas</strong><small>Customer pays · Van V-17</small></div><div class="qty">2 kg<small>₹6,400</small></div></div>
+      <div class="total"><span>Customer pays</span><b>₹6,400</b></div>
+    </div>
+    <div class="attn"><h3><svg width="18" height="18"><use href="#alert"/></svg>Priya must approve this</h3>
+      <ul><li>This part was replaced recently</li><li>More than your limit of ₹3,000</li></ul></div>
+  </div>
+  <div class="bar"><button class="primary">Send to Priya</button><button class="ghost">Keep talking</button></div>
+</div><figcaption><b>5. Needs a manager.</b> The reasons are the server's findings. One action sends it.</figcaption></figure>
+
+<!-- 6 Waiting -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="done">Order</div><div class="now">Manager</div><div>Read back</div><div>Saved</div></div>
+  <div class="body">
+    <div class="voice warn"><span class="ic"><svg width="22" height="22"><use href="#clock"/></svg></span><div><b>Priya is looking</b><small>Waiting <span class="count" style="color:inherit">0:42</span></small></div></div>
+    <div class="card">
+      <header><b>Sent to Priya</b><span class="chip warn">Waiting</span></header>
+      <div class="line"><span class="m warn"><svg width="16" height="16"><use href="#alert"/></svg></span><div><strong>Pressure transducer</strong><small>Replaced here 19 days ago</small></div><div class="qty">1 pc</div></div>
+      <div class="line"><span class="m ok"><svg width="16" height="16"><use href="#check"/></svg></span><div><strong>R410A gas</strong><small>More than your limit</small></div><div class="qty">2 kg</div></div>
+      <div class="total"><span>Customer pays</span><b>₹6,400</b></div>
+    </div>
+    <p class="muted">You can open another job. This screen updates when she answers.</p>
+  </div>
+  <div class="bar"><button class="primary">Open another job</button></div>
+</div><figcaption><b>6. Waiting.</b> The order stays visible and locked. The wait is a real timer; leaving is a choice, not a trap.</figcaption></figure>
+
+<!-- 7 Read back -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="done">Order</div><div class="done">Manager</div><div class="now">Read back</div><div>Saved</div></div>
+  <div class="body">
+    <div class="voice go"><span class="ic"><svg width="22" height="22"><use href="#check"/></svg></span><div><b>Say “haan confirm”</b><small>Window closes in <span class="count">0:24</span></small></div></div>
+    <div class="read"><span class="chip ok" style="justify-self:start"><svg width="14" height="14"><use href="#check"/></svg>Priya approved</span>
+      <q>Pressure transducer, 1 piece. R410A, 2 kilo. Customer pays ₹6,400. Say “haan confirm” to save.</q></div>
+  </div>
+  <div class="bar"><button class="primary">Confirm</button><button class="ghost">Change something</button></div>
+</div><figcaption><b>7. Read back.</b> The words are the ones the server will read. Confirm by voice or by tap, same result.</figcaption></figure>
+
+<!-- 8 Saved -->
+<figure><div class="phone">
+  <div class="head"><span class="back"><svg width="24" height="24"><use href="#back"/></svg></span><div class="t"><strong>Sunrise Hospital</strong><span>VRF-02 · WO-4412</span></div><span class="avatar">R</span></div>
+  <div class="steps"><div class="done">Order</div><div class="done">Manager</div><div class="done">Read back</div><div class="now">Saved</div></div>
+  <div class="body">
+    <div class="receipt"><span class="big"><svg width="30" height="30"><use href="#check"/></svg></span><h2>Saved once</h2><span class="mono">Receipt OP-2cf6bb6f</span></div>
+    <div class="card">
+      <header><b>What was saved</b><span class="chip ok">Sent to the ERP</span></header>
+      <div class="line"><span class="m ok"><svg width="16" height="16"><use href="#check"/></svg></span><div><strong>Pressure transducer</strong><small>Van V-17</small></div><div class="qty">1 pc</div></div>
+      <div class="line"><span class="m ok"><svg width="16" height="16"><use href="#check"/></svg></span><div><strong>R410A gas</strong><small>Van V-17</small></div><div class="qty">2 kg</div></div>
+      <div class="total"><span>Customer pays</span><b>₹6,400</b></div>
+    </div>
+    <p class="muted">Said it wrong? Say “cancel the last order”.</p>
+  </div>
+  <div class="bar"><button class="primary">Next job</button><button class="ghost">Details</button></div>
+</div><figcaption><b>8. Saved.</b> Same order card, now frozen and ticked. Receipt, ERP state and the next step are one tap away.</figcaption></figure>
+
+</div>
+</body>
+</html>
