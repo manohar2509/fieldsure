@@ -39,13 +39,16 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 ## Staging (`vaani-field-copilot-2026`, `asia-south1`)
 
 - Core `https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app`, worker `https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app`, web `https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app`.
-- Core, worker and web run Cloud Build `6506ef06` (the ablation, ERP live gate and demo rehearsal fixes are in) (`make deploy-staging-fast`, SUCCESS, 4 Dec 2026), built from main at `72d01c4`, which includes the dispatch, voice continuity, technician consistency and four-session work. Checked after the deploy: web page and `/manager` 200, `/v1/auth/config` shows the Google client id, demo login and `/v1/jobs` as Ravi 200, and the new sign-in line is in the web bundle. An earlier attempt (`49e4d9b8`) failed only because Docker Hub returned 429 when pulling the Python base image; retrying fixed it. Anything merged after `48b987b` reaches staging only with the next deploy.
+- Core, worker and web run Cloud Build `c11e6972` (`make deploy-staging-fast`, SUCCESS, 5 Dec 2026), built from main at `f24acbc`. It includes the new UI, the action view, the delivery sweep, flow-audit (resume says the phase and waits, at most two read-back prompts per version), context-diet (shorter tool replies) and the agent name Vira.
 - Deploys: `make deploy-staging` runs the full Cloud Build (lint, unit, integrity tests, images, deploy, about 10 minutes). `make deploy-staging-fast` (`infra/gcp/cloudbuild-fast.yaml`) skips the tests Cloud Build repeats and takes about 4 minutes. Both read `GOOGLE_OAUTH_CLIENT_ID` and `BOOTSTRAP_OPS_EMAILS` from the environment or from `.env` in the directory they run from; a git worktree has no `.env`, and without them Google Sign-In is off (`/v1/auth/config` shows `google_client_id: null`). Copy or export them first and remove the copy afterwards.
-- Seeded with the synthetic demo data on 5 Dec 2026, after the deploy (`make seed-staging`, which empties the demo tables). Demo login is on in staging only; `deploy.sh` refuses it for prod.
+- Seeded with the synthetic demo data on 5 Dec 2026 after build `33ac6987` (`make seed-staging`, which empties the demo tables); build `c11e6972` only renamed the agent, so the seed is current. Demo login is on in staging only; `deploy.sh` refuses it for prod.
 - Google Sign-In works on staging: the web URL is an authorised JavaScript origin of the OAuth client. A new web URL (prod, a custom domain) needs the same console step, and `http://localhost:5300` and `http://localhost:5173` for local sign-in.
 - Cloud Run reserves `/healthz`; the deploy probes `/v1/auth/config` instead.
 
 ## What is still open
+
+- **Agent name: Vira (decided by the owner, 5 Dec 2026).** Applied in app copy, the voice prompt and the new-job greeting; the product stays FieldSure. Not yet done: a check that the name does not clash with an existing product or trademark, and a live Gemini run of the greeting.
+- **Live checks still owed on build `c11e6972`:** the new resume wording (flow-audit), the context-diet regression risk (its saving rests on one complete live run), a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The rehearsal cap is 30 and 28 are used; only the owner can raise it, in the demo-rehearsal session.
 
 Owner decisions:
 1. **T-8** (default the only in-stock source for a line; changes R07). Plan in `docs/ux/implementation-plan.md`.
