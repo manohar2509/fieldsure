@@ -1,5 +1,10 @@
+import { Fragment } from "react";
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
+import { formatRupeesShort } from "../../core/money";
+import { InvoiceStatus } from "../InvoiceStatus";
+import { JobTimeline } from "../JobTimeline";
+import { ReportEditor } from "../report/ReportEditor";
 import { ReservationCard } from "../ReservationCard";
 import { Icon } from "../ui/Icon";
 import { Sheet } from "../ui/Sheet";
@@ -8,11 +13,15 @@ import { Sheet } from "../ui/Sheet";
 // it sits behind one tap.
 export function DetailsSheet({
   copy,
+  workOrderId,
+  tick,
   receipt,
   context,
   onClose,
 }: {
   copy: Copy;
+  workOrderId: string;
+  tick: number;
   receipt: ReceiptView | null;
   context: JobContext | null;
   onClose(): void;
@@ -22,7 +31,9 @@ export function DetailsSheet({
     receipt?.erp.status === "SYNCED"
       ? copy.syncOk
       : receipt?.erp.status === "FAILED"
-        ? copy.syncLate
+        ? receipt.outcome === "REPAIR_AUTHORISED"
+          ? copy.syncRefused
+          : copy.syncLate
         : copy.syncPending;
   const savedAt = receipt
     ? new Date(receipt.committed_at).toLocaleString([], {
@@ -60,6 +71,11 @@ export function DetailsSheet({
           </div>
         </section>
       )}
+      {receipt?.invoice && (
+        <div className="details-card">
+          <InvoiceStatus invoice={receipt.invoice} />
+        </div>
+      )}
       {context && (
         <div className="details-card">
           <ReservationCard context={context} />
@@ -76,6 +92,23 @@ export function DetailsSheet({
           </dl>
         </details>
       )}
+      {context?.rate_cards && context.rate_cards.length > 0 && (
+        <section className="details-card stack" aria-label="Service rate card">
+          <h3>Service rate card</h3>
+          <dl className="facts">
+            {context.rate_cards.map((rc) => (
+              <Fragment key={rc.service_id}>
+                <dt>{rc.name}</dt>
+                <dd>
+                  {formatRupeesShort(rc.rate_paise)} / {rc.unit}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </section>
+      )}
+      <ReportEditor copy={copy} workOrderId={workOrderId} tick={tick} />
+      <JobTimeline workOrderId={workOrderId} tick={tick} compact />
     </Sheet>
   );
 }

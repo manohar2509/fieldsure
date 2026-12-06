@@ -1,0 +1,328 @@
+{
+  "job": {
+    "ok": true,
+    "work_order_id": "WO-4511",
+    "status": "open",
+    "client_id": "CL-03",
+    "client_name": "Lakeview Mall (demo)",
+    "serial_no": "LM-01",
+    "contract_id": "C9",
+    "coverage": [
+      {
+        "part_id": "CT-01",
+        "covered": true
+      },
+      {
+        "part_id": "FD-01",
+        "covered": true
+      }
+    ],
+    "tech_cap_paise": 300000,
+    "client_preapproval_cap_paise": 500000,
+    "stock": [
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "PT-01",
+        "available": 1,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FD-01",
+        "available": 0,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "RF-32",
+        "available": 0,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "PT-01",
+        "available": 0,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "RF-410A",
+        "available": 5000,
+        "name": "R410A refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 0,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 0,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 0,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 0,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-37",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      }
+    ],
+    "draft_id": "edc076ab-225e-46d2-a50b-e9ed7720db2f",
+    "draft_version": 1,
+    "phase": "DRAFTING",
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "validate_draft",
+      "choose_option",
+      "request_approval",
+      "prepare_confirmation",
+      "get_operation_status"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0
+  },
+  "turns": {
+    "data": [
+      {
+        "id": "a046de48-9222-41ad-a80a-cce99e9d0755",
+        "speaker": "user",
+        "text": "LM-01 ka contactor kharab hai, ek naya chahiye.",
+        "created_at": "2026-12-05T12:34:35.286834+00:00"
+      },
+      {
+        "id": "a8f1843c-60e6-4601-8631-0571119bce98",
+        "speaker": "model",
+        "text": "Contactor, ek piece. Van se loon?",
+        "created_at": "2026-12-05T12:34:55.286834+00:00"
+      },
+      {
+        "id": "4a121f7b-b106-473d-9560-a335bde95d73",
+        "speaker": "user",
+        "text": "Ruko, valve theek hai, sirf sensor.",
+        "created_at": "2026-12-05T12:35:15.286834+00:00"
+      },
+      {
+        "id": "d7285daf-4892-4237-975d-7b8bb38be34c",
+        "speaker": "model",
+        "text": "Samajh gaya. Sirf sensor, ek piece.",
+        "created_at": "2026-12-05T12:35:35.286834+00:00"
+      }
+    ]
+  },
+  "actions": {
+    "data": [
+      {
+        "seq": 132,
+        "at": "2026-12-05T12:34:35.286834+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "LM-01 ka contactor kharab hai, ek naya chahiye.",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 133,
+        "at": "2026-12-05T12:35:05.286834+00:00",
+        "kind": "tool_call",
+        "outcome": "allowed",
+        "summary": "Asked for the part and the quantity",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 134,
+        "at": "2026-12-05T12:35:35.286834+00:00",
+        "kind": "decision",
+        "outcome": "allowed",
+        "summary": "The server priced the draft and checked stock",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 141,
+        "at": "2026-12-06T11:37:31.635028+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "The manager said no to version 1",
+        "code": null,
+        "reason": null,
+        "version": 1
+      }
+    ]
+  },
+  "draft": {
+    "ok": true,
+    "draft_id": "edc076ab-225e-46d2-a50b-e9ed7720db2f",
+    "work_order_id": "WO-4511",
+    "kind": "authorise",
+    "status": "awaiting_approval",
+    "phase": "DRAFTING",
+    "version": 1,
+    "canonical_hash": "7d790f4fe1431deb802f84891c6021d8726ed67be296b5d55966862ef703b754",
+    "lines": [
+      {
+        "part_id": "FM-01",
+        "qty": 1,
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "billable": true,
+        "coverage": "unknown",
+        "rate_paise": 280000,
+        "amount_paise": 280000,
+        "name": "Fan motor",
+        "unit": "pc"
+      }
+    ],
+    "notes": "",
+    "total_paise": 280000,
+    "findings": [
+      {
+        "rule": "R05",
+        "severity": "warn",
+        "code": "NOT_COVERED",
+        "message": "FM-01: coverage needs manager review",
+        "options": []
+      },
+      {
+        "rule": "R06",
+        "severity": "warn",
+        "code": "REPEAT_REPAIR",
+        "message": "FM-01 was replaced on WO-4522, 0 days ago",
+        "options": []
+      },
+      {
+        "rule": "R07",
+        "severity": "block",
+        "code": "INSUFFICIENT_STOCK",
+        "message": "Choose an available source for FM-01",
+        "options": [
+          "FM-01@PROCUREMENT"
+        ]
+      }
+    ],
+    "confirmation": null,
+    "approvals": [
+      {
+        "version": 1,
+        "canonical_hash": "7d790f4fe1431deb802f84891c6021d8726ed67be296b5d55966862ef703b754",
+        "decision": "rejected",
+        "superseded": false,
+        "manager_id": "M-03",
+        "decided_at": "2026-12-06T11:37:31.635028+00:00",
+        "note": "Quantity too high"
+      }
+    ],
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "validate_draft",
+      "choose_option",
+      "request_approval",
+      "prepare_confirmation",
+      "get_operation_status"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0,
+    "cancellation": null,
+    "remaining_total_paise": null
+  }
+}

@@ -6,6 +6,7 @@ import {
   identity,
   NOTE_MAX,
   overSentences,
+  partSourceWords,
   reasonChips,
   reasonGroups,
   rejectionNote,
@@ -168,5 +169,37 @@ describe("identity", () => {
   it("changes with the version and the hash, so a change is a new request", () => {
     expect(identity(approval())).not.toBe(identity(approval({ version: 3 })));
     expect(identity(approval())).not.toBe(identity(approval({ canonical_hash: "other" })));
+  });
+});
+
+describe("a part split across sources (S1d)", () => {
+  const item = () => {
+    const base = approval();
+    const line = base.lines[0]!;
+    return {
+      ...base,
+      lines: [
+        { ...line, qty: 2, warehouse_kind: "van" as const },
+        { ...line, qty: 1, warehouse_kind: "procurement" as const },
+      ],
+    };
+  };
+
+  it("names each source with its quantity", () => {
+    const { lines } = item();
+    expect(partSourceWords(en, lines, String)).toBe("2 from van · 1 to be ordered");
+    expect(partSourceWords(hi, lines, String)).toBe("2 van se · 1 mangwana hai");
+  });
+
+  it("uses the plain source for a part with one portion", () => {
+    expect(partSourceWords(en, [item().lines[0]!], String)).toBe("from van");
+  });
+
+  it("does not report a split as a change in quantity", () => {
+    const before = item();
+    const after = { ...item(), version: 2 };
+    expect(describeChange(en, before, after)).toEqual([]);
+    const more = { ...after, lines: [{ ...after.lines[0]!, qty: 3 }, after.lines[1]!] };
+    expect(describeChange(en, before, more)).toHaveLength(1);
   });
 });

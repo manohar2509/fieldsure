@@ -91,7 +91,8 @@ def _authorise_and_commit(engine, gas_qty=2000):
     return reply.receipt.operation_id, draft.draft_id, draft.version
 
 
-def _cancel_and_commit(engine, op_id, wo_version, draft_id, draft_version, qty=None):
+def _cancel_and_commit(engine, op_id, wo_version, draft_id, draft_version, qty=None,
+                       part_ids=None):
     with engine.begin() as conn:
         turn = sessions.advance_turn(conn, "s1")
         prop = tools.propose_cancellation(
@@ -102,7 +103,7 @@ def _cancel_and_commit(engine, op_id, wo_version, draft_id, draft_version, qty=N
                 ctx=ctx(draft_id, draft_version, turn=turn),
                 original_operation_id=op_id,
                 expected_work_order_version=wo_version,
-                part_ids=["RF-410A"],
+                part_ids=part_ids or ["RF-410A"],
                 quantities={"RF-410A": qty} if qty is not None else None,
             ),
             PgFences(conn),
@@ -286,3 +287,49 @@ def test_partial_cancellation_and_erpnext_timeout_recovery():
                 {"part_id": "RF-410A", "qty": 1000, "rate_paise": 320, "amount_paise": 320000}
             ],
         )
+
+
+def test_full_cancellation_withdraws_quotation_idempotently():
+    fake = FakeErpAdapter()
+    qref = fake.create_quotation(
+        "OP-1:authorise:quotation",
+        "WO-1",
+        [
+            {
+                "part_id": "RF-410A",
+                "qty": 1000,
+                "rate_paise": 320,
+                "amount_paise": 320000,
+                "client_id": "CL-01",
+            }
+        ],
+    )
+    out = fake.amend_quotation(
+        "OP-2:cancel:quotation",
+        qref,
+        "WO-1",
+        [],
+        client_id="CL-01",
+        original_event_id="OP-1:authorise:quotation",
+        expected_lines=[
+            {"part_id": "RF-410A", "qty": 1000, "rate_paise": 320, "amount_paise": 320000}
+        ],
+    )
+    assert out == qref
+    assert fake.quotations[qref.name]["docstatus"] == 2
+    assert fake.quotations[qref.name]["lines"] == []
+    # Idempotent retry succeeds.
+    assert (
+        fake.amend_quotation(
+            "OP-2:cancel:quotation",
+            qref,
+            "WO-1",
+            [],
+            client_id="CL-01",
+            original_event_id="OP-1:authorise:quotation",
+            expected_lines=[
+                {"part_id": "RF-410A", "qty": 1000, "rate_paise": 320, "amount_paise": 320000}
+            ],
+        )
+        == qref
+    )

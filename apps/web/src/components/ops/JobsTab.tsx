@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   ApiError,
   type Api,
@@ -25,7 +26,16 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { ToastRegion, useToasts } from "../ui/Toasts";
 import { useNarrow } from "../ui/useNarrow";
+import { InvoiceReviewPanel } from "./InvoiceReviewPanel";
 import { JobDetail } from "./JobDetail";
+import {
+  detailFromJob,
+  detailPayload,
+  detailProblem,
+  emptyDetail,
+  JobDetailFieldsForm,
+  type JobDetailValues,
+} from "./JobDetailForm";
 
 const PRIORITY_TONE: Record<DispatchWorkOrder["priority"], Tone> = {
   low: "neutral",
@@ -68,6 +78,8 @@ export function JobsTab({
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [showCreate, setShowCreate] = useState(false);
   const [assignTarget, setAssignTarget] = useState<DispatchWorkOrder | null>(null);
+  const [detail, setDetail] = useState<JobDetailValues>(emptyDetail);
+  const [editTarget, setEditTarget] = useState<DispatchWorkOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const { toasts, push, dismiss } = useToasts();
 
@@ -76,7 +88,8 @@ export function JobsTab({
   const [client, setClient] = useState("");
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [chosen, setChosen] = useState<string | null>(params.get("job"));
 
   const [clientId, setClientId] = useState("");
   const [serialNo, setSerialNo] = useState("");
@@ -133,6 +146,7 @@ export function JobsTab({
     setAssignedTo("");
     setPriority("normal");
     setNotes("");
+    setDetail(emptyDetail);
     setIdemKey(`wo-${Date.now()}`);
     setShowCreate(true);
   }
@@ -140,6 +154,11 @@ export function JobsTab({
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
     if (!api.createWorkOrder) return;
+    const problem = detailProblem(detail);
+    if (problem) {
+      push(problem, true);
+      return;
+    }
     setBusy(true);
     try {
       const created = await api.createWorkOrder({
@@ -148,6 +167,7 @@ export function JobsTab({
         assigned_to: assignedTo || null,
         priority,
         notes: notes.trim() || null,
+        ...detailPayload(detail),
         idempotency_key: idemKey || undefined,
       });
       setShowCreate(false);
@@ -163,6 +183,36 @@ export function JobsTab({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!api.editJobDetails || !editTarget) return;
+    const problem = detailProblem(detail);
+    if (problem) {
+      push(problem, true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.editJobDetails(editTarget.work_order_id, {
+        ...detailPayload(detail),
+        expected_version: editTarget.details_version,
+      });
+      push(`Saved the details of ${editTarget.work_order_id}`);
+      setEditTarget(null);
+      setReloadKey((k) => k + 1);
+      onChanged();
+    } catch (err) {
+      push(err instanceof Error ? err.message : "Could not save the details", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openEdit(w: DispatchWorkOrder) {
+    setDetail(detailFromJob(w));
+    setEditTarget(w);
   }
 
   async function handleAssign(event: FormEvent) {
@@ -270,6 +320,8 @@ export function JobsTab({
         api={api}
         tick={tick}
         narrow
+        onChanged={onChanged}
+        onEdit={openEdit}
         onClose={() => setChosen(null)}
       />
     );
@@ -277,6 +329,7 @@ export function JobsTab({
 
   return (
     <div className="stack-lg">
+      <InvoiceReviewPanel api={api} tick={tick} onChanged={onChanged} />
       <div className="section-title">
         <p className="muted">
           Post a job to a technician or leave it in the open pool for a technician to claim.
@@ -420,6 +473,8 @@ export function JobsTab({
                 api={api}
                 tick={tick}
                 narrow={false}
+                onChanged={onChanged}
+                onEdit={openEdit}
                 onClose={() => setChosen(null)}
               />
             )}
@@ -493,6 +548,7 @@ export function JobsTab({
                 ))}
               </select>
             </label>
+            <JobDetailFieldsForm value={detail} onChange={setDetail} />
             <label>
               Notes
               <input
@@ -504,6 +560,25 @@ export function JobsTab({
             </label>
             <button type="submit" className="brand primary" disabled={busy}>
               {busy ? "Posting…" : "Post work order"}
+            </button>
+          </form>
+        </Sheet>
+      )}
+
+      {editTarget && (
+        <Sheet
+          title={`Details of ${editTarget.work_order_id}`}
+          closeLabel="Cancel"
+          onClose={() => setEditTarget(null)}
+        >
+          <form className="stack-md" onSubmit={(e) => void handleEdit(e)}>
+            <p className="muted">
+              {editTarget.client_name} · {editTarget.serial_no}. Changing the details does not
+              change any draft or approval.
+            </p>
+            <JobDetailFieldsForm value={detail} onChange={setDetail} />
+            <button type="submit" className="brand primary" disabled={busy}>
+              {busy ? "Saving…" : "Save details"}
             </button>
           </form>
         </Sheet>

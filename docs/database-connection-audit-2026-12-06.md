@@ -1,0 +1,41 @@
+# Database connection audit, 6 December 2026
+
+Review only: no application changes, migration, deployment or paid voice run.
+Source review covers Core request dependencies, job reads, SSE, voice session storage, Worker stock and outbox paths. Read-only Cloud Run and Cloud SQL describe calls verified the staging limits below. This is not a concurrent-load acceptance result or an exhaustive proof of absence of leaks.
+
+## Verified capacity settings
+
+Staging Core: revision `fieldsure-core-staging-00032-rln`, 100% traffic, concurrency 80, revision max instances 5. Worker: `fieldsure-worker-staging-00031-ltx`, 100% traffic, concurrency 80, revision max instances 2. SQL instance is RUNNABLE, tier `db-f1-micro`, no explicit databaseFlags in the describe output. These describe calls do not establish running instance count, actual PostgreSQL max_connections or active/idle session breakdown.
+
+Business engine: pool_size 5, max_overflow 5 per process, pre_ping enabled. No explicit pool wait deadline or database statement/lock deadlines are configured by this factory. SQLAlchemy defaults apply. Core adds one dedicated LISTEN connection per process. With one process per container, configured instance maxima allow 75 business connections plus operational headroom, other environments and rollout overlap. This is an allowance, not an observed count or guaranteed deployment-wide ceiling. Revision limits must be evaluated with concurrent revisions and all services. Web has no business database pool.
+
+A live_sessions row is stored state, not a held connection. Voice audio and idle SSE subscribers do not each reserve a business connection. Queries and authorization do consume shared pool capacity.
+
+## Confirmed findings and treatment
+
+| Priority | Finding and evidence | Required treatment |
+|---|---|---|
+| High | Core job GET retains request dependency connection across Worker HTTP and opens a second connection for the final snapshot (`app/routes/jobs.py`, `app/deps.py`). | Use separate bounded scopes: access check, release, external refresh, final authorized REPEATABLE READ snapshot. Never return a result based solely on pre-refresh authorization. Cover all error paths. |
+| High | Worker stock route starts a transaction before ERP read (`worker/routes/tasks.py`, `worker/stock/mirror.py`). | Separate metadata read, external fetch and atomic mirror publication. Do not hold a connection during ERP I/O. |
+| High | Stock publication deletes/reinserts overlapping part rows; concurrent refreshes can race, and simply moving I/O outside the transaction permits older responses to overwrite newer ones. | Specify cross-instance refresh coordination and publication ordering before implementation. Avoid network calls while holding database locks. Process-local request coalescing alone cannot provide global ordering. Preserve explicit zero bins and complete freshness checks. |
+| High | Both staging services admit 80 concurrent requests per instance; business pools admit ten connections per process; no measured shared SQL budget. | Set role-specific pool, overflow, timeout, task concurrency and instance limits together after measuring database capacity. Reserve headroom for listeners, admin, migrations, both environments and deployment overlap. Do not increase pools to match HTTP concurrency. |
+| High | Outbox deliver holds a row lock and connection across ERP operations and adapter retries (`worker/outbox/dispatcher.py`). | Preserve current ordered/idempotent recovery semantics. Bound delivery concurrency, duplicate-task lock waiting and total external-operation duration. Moving network calls out requires a separately designed claim/lease/recovery protocol; it is not a mechanical refactor. |
+| Medium | SSE authorizes each event separately for every subscriber with database reads (`app/routes/events.py`, `workflows/event_access.py`). | Measure event fanout query rate and wait time; bound work/backlog and coalesce safe resync requests. Preserve current authorization and avoid long-lived access caches or event leakage. |
+| Medium | Every visible screen has a 60-second resync and event-triggered reloads (`core/useLiveTick.ts`). Job reads also refresh stock. | Add jitter and deduplicate concurrent/in-flight reload work without discarding a newer invalidation. Do not silently change stock freshness or fail-closed business rules. |
+| Medium | Local ADK DatabaseSessionService is constructed on voice opens, separately from business engine (`voice/session_store.py`, `voice/conversation.py`). | Audit SDK pool ownership/defaults and closure during connect failure, renewal, cancellation and drain. Budget these pools if they share a SQL server despite different database names. Managed Agent Engine storage does not consume this local ADK pool. Do not infer active backend from source alone. |
+| Medium | No factory-level checkout metrics, application_name labeling or explicit wait/statement/lock budgets in the business engine. | Add sanitized role/instance/revision observability, checkout duration/waits/timeouts, transaction age and database active/idle/idle-in-transaction breakdown. Choose timeouts per workload; commit and outbox need distinct semantics and recovery. |
+
+## Boundaries already implemented correctly
+
+Core owns one shared business engine per app process and disposes it at shutdown. Worker does likewise. Core has one independently managed LISTEN connection per process, with reconnect and cancellation handling. SSE heartbeat is an in-memory timeout, not a database query. SSE authorization and voice projection/checkpoint operations use scoped connections; synchronous event checks run in threads. Poller releases its pending-row scan connection before enqueue/delivery, and uses one local worker. CurrentUser JWT decoding itself opens no database connection; role/assignment checks elsewhere still require current facts. These observations do not prove all route lifetimes or production cleanup under load.
+
+## Implementation order and acceptance
+
+1. Capture actual server max_connections, reserved connections, pg_stat_activity grouped by application/database/state, current instance counts and all service/environment pool consumers. Use read-only SQL and current Cloud Run metrics; delayed connection charts alone cannot diagnose leaks. Never print credentials.
+2. Fix Core job scopes and Worker stock scopes together, with explicit cross-instance mirror publication correctness. Retain current authorization, consistent snapshots, freshness and business fencing.
+3. Configure bounded service pools and overload responses; coordinate Cloud Tasks dispatch, Worker concurrency and rollout budget. Keep no new paid infrastructure as the default. A pooler is optional later; LISTEN requires its own compatible direct/session connection.
+4. Reduce refresh duplication and add metrics. Preserve transactional commit, approval/version fences, operation IDs and outbox order. Browser disconnect does not guarantee a synchronous in-flight HTTP/ERP call stopped; bound actual operation lifetime and publication eligibility.
+5. Real-Postgres concurrency acceptance with fake ERP/voice: simultaneous job reads, pool saturation, slow/down ERP, overlapping parts with out-of-order replies, duplicate outbox tasks, SSE fanout, ownership changes during refresh, reconnect/cleanup and process restart. Verify bounded connection count and waits, no idle-in-transaction growth, no stale publication, correct authorization, no duplicate transaction/ERP writes and eventual outbox recovery. Include multi-process behavior, not just one process.
+6. Deploy only after these pass. During rollout inspect serving images, instance counts, SQL active/idle/transaction ages, pool errors and endpoint latency. Rollback must preserve compatible schema and transaction semantics. Post-deploy endpoint 200 checks supplement, but do not replace, concurrent-load evidence.
+
+Remaining measurement gaps: actual database limits and activity; active ADK backend; real running-instance metrics; Cloud Tasks dispatch limits; full auth/admin external-I/O scopes; measured per-request query counts and event rates; cancellation behavior under saturation. These must be closed before declaring the application capacity validated.

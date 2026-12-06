@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketDisconnect
 from services.core.app.auth import issue_token
 from services.core.db.repo.store import User, WorkOrder
 from services.core.voice import messages as m
-from services.core.voice.socket import router
+from services.core.voice.socket import receive_controls, router
 from tests.voice.fake_live import FakeClock, FakeLive
 
 KEY = "test-key-" * 8
@@ -51,6 +51,11 @@ def app(monkeypatch):
                         lambda self, actor: active.get(actor))
     monkeypatch.setattr("services.core.voice.socket.conversations.bind", lambda *a, **kw: "C-1")
     monkeypatch.setattr("services.core.voice.socket.conversations.release", lambda *a: None)
+    monkeypatch.setattr("services.core.voice.socket.erp_deliveries.refused_authorisation",
+                        lambda *a: None)
+    monkeypatch.setattr("services.core.voice.socket.pending_pickup_names", lambda *a: [])
+    monkeypatch.setattr(
+        "services.core.voice.socket.procurement_wf.waiting_note", lambda *a: "")
     monkeypatch.setattr("services.core.voice.socket.confirmation.close_open_windows",
                         lambda *args: 0)
     monkeypatch.setattr("services.core.voice.socket.sessions.close_session", lambda *args: None)
@@ -62,6 +67,31 @@ def app(monkeypatch):
 def hello(actor="T-17", role="technician"):
     return {"type": "hello", "token": issue_token(actor, role, key=KEY),
             "work_order_id": "WO-4412", "mode": "listening"}
+
+
+@pytest.mark.asyncio
+async def test_browser_speech_boundaries_reach_confirmation_reducer():
+    import json
+
+    class Browser:
+        def __init__(self):
+            self.frames = iter((
+                {"type": "websocket.receive", "text": json.dumps({"type": "speech_start"})},
+                {"type": "websocket.disconnect"},
+            ))
+
+        async def receive(self):
+            return next(self.frames)
+
+    events = []
+    runtime = SimpleNamespace(transport_ready=True, capture_seen=False,
+                              permitted_tools=None)
+    ports = SimpleNamespace(rt=runtime)
+    gateway = SimpleNamespace(feed=events.append)
+    await receive_controls(Browser(), gateway, ports)
+    assert runtime.capture_seen
+    assert [event.start for event in events] == [True]
+    assert all(isinstance(event, m.VoiceActivity) for event in events)
 
 
 def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
@@ -294,12 +324,12 @@ def test_resume_history_is_capped_by_size_and_cut_once_the_draft_is_summarised()
 
     turns = [{"speaker": "user", "text": f"turn {i} " + "x" * 400} for i in range(8)]
     text = resume_summary('{"phase": "IDLE"}', "reconnect", "en", recent_turns=turns)
-    assert text.count("user: turn") * 1 <= HISTORY_CHARS // 10 and "turn 7" in text
+    assert text.count('"kind": "user", "untrusted_text": "turn') * 1 <= HISTORY_CHARS // 10 and "turn 7" in text
     assert "x" * (TURN_CHARS + 1) not in text
     assert "turn 0" not in text  # the oldest turns are the ones that go
     with_draft = resume_summary('{"phase": "DRAFTING"}', "reconnect", "en", recent_turns=turns,
                                 draft_summary="2 pc Valve")
-    assert with_draft.count("user: turn") == 2 and "turn 7" in with_draft
+    assert with_draft.count('"kind": "user", "untrusted_text": "turn') == 2 and "turn 7" in with_draft
 
 
 def test_the_newest_turn_is_kept_even_when_it_alone_exceeds_the_size_cap():

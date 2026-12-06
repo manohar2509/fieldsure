@@ -6,8 +6,12 @@ import uuid
 
 from sqlalchemy import Connection, func, select
 
+from services.core.db.repo import dispatch as dispatch_repo
+from services.core.db.repo import invoices as invoices_repo
+from services.core.db.repo import procurement as procurement_repo
 from services.core.db.repo import store
 from services.core.db.tables import approvals, clients, confirmations, work_orders
+from services.core.domain import job_detail
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import (
     ApprovalView,
@@ -40,8 +44,12 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     if user.role not in READ_ALL_ROLES:
         query = query.where(w.assigned_to == user.id)
     jobs = []
-    for r in conn.execute(query).all():
+    rows = conn.execute(query).all()
+    details = dispatch_repo.job_details(conn, [r.id for r in rows])
+    waiting = procurement_repo.waiting_work_orders(conn, [r.id for r in rows])
+    for r in rows:
         draft = store.current_draft(conn, r.id)
+        d = details.get(r.id, {})
         jobs.append(
             JobSummary(
                 work_order_id=r.id,
@@ -53,6 +61,17 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
                 draft_id=draft.id if draft else None,
                 draft_version=draft.state.version if draft else None,
                 phase=store.phase_of(conn, draft).value,
+                priority=d.get("priority", "normal"),
+                symptom=d.get("symptom"),
+                site_name=d.get("site_name"),
+                site_address=d.get("site_address"),
+                contact_name=d.get("contact_name"),
+                contact_phone=d.get("contact_phone"),
+                scheduled_from=job_detail.iso(d.get("scheduled_from")),
+                scheduled_to=job_detail.iso(d.get("scheduled_to")),
+                sla_due_at=job_detail.iso(d.get("sla_due_at")),
+                waiting_for_part=r.id in waiting,
+                invoice=invoices_repo.view_for(conn, r.id, r.status),
             )
         )
     return jobs
@@ -121,7 +140,7 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
         if window
         else None
     )
-    catalogue = store.load_parts(conn)
+    catalogue = store.load_line_catalogue(conn)
     assert wo is not None
     findings = []
     if phase not in (Phase.COMMITTED, Phase.CLOSED):

@@ -24,9 +24,12 @@ export function useLiveTick(onEvent?: (event: CoreEvent) => void): {
     onResync: bump,
   });
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden") bump();
-    }, RESYNC_MS);
+    const timer = setInterval(
+      () => {
+        if (document.visibilityState !== "hidden") bump();
+      },
+      RESYNC_MS - Math.floor(Math.random() * 15_000),
+    );
     const onVisible = () => {
       if (document.visibilityState === "visible") bump();
     };

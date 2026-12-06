@@ -350,3 +350,18 @@ def test_concurrent_refresh_consumes_old_token_only_once(engine):
         assert len(rows) == 2
         assert [row["token_hash"] for row in rows if row["revoked_at"] is None] == ["first"]
         assert "second" not in [row["token_hash"] for row in rows]
+
+
+def test_google_identity_verification_does_not_hold_database_connection(client):
+    app = client.app
+    original = app.state.identity_verifier
+
+    class CheckedVerifier:
+        def verify_id_token(self, token):
+            assert app.state.engine.pool.checkedout() == 0
+            return original.verify_id_token(token)
+
+    app.state.identity_verifier = CheckedVerifier()
+    assert client.post("/v1/auth/google", json={"id_token": "tok-ops"}).status_code == 200
+    assert client.post("/v1/auth/google", json={"id_token": "invalid"}).status_code == 401
+    assert app.state.engine.pool.checkedout() == 0

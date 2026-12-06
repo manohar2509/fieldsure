@@ -13,7 +13,7 @@ from sqlalchemy import Connection
 from services.core.db.repo import auth as auth_repo
 from services.core.db.repo import sessions
 from services.core.domain.vocab import AuthProvider, Role, UserStatus
-from services.core.platform.auth import IdentityVerifier
+from services.core.platform.auth import IdentityVerifier, VerifiedIdentity
 
 ACCESS_TOKEN_TTL_SECONDS = 900  # 15 minutes
 REFRESH_TOKEN_TTL_DAYS = 14
@@ -68,6 +68,10 @@ def _issue_session_for_user(conn: Connection, user_id: str) -> tuple[dict[str, A
 def login_with_google(
     conn: Connection, verifier: IdentityVerifier | None, id_token: str
 ) -> tuple[dict[str, Any], str]:
+    return login_verified_google(conn, verify_google_identity(verifier, id_token))
+
+
+def verify_google_identity(verifier: IdentityVerifier | None, id_token: str):
     if verifier is None:
         raise AuthError(503, "Google Sign-In is not configured")
     try:
@@ -75,6 +79,12 @@ def login_with_google(
     except ValueError as exc:
         raise AuthError(401, str(exc)) from None
 
+    return identity
+
+
+def login_verified_google(
+    conn: Connection, identity: VerifiedIdentity,
+) -> tuple[dict[str, Any], str]:
     existing = auth_repo.get_user_by_identity(conn, identity.provider, identity.subject)
     if existing is not None:
         if existing["status"] == UserStatus.DISABLED.value:

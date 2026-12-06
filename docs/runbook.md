@@ -1065,3 +1065,217 @@ The shared budget helper now requires an existing valid ledger and locks updates
 ## Session continuity deployment, 6 December 2026
 
 [Deployment record](session-continuity-deployment-2026-12-06.md): main merge `c399b8e`, final source `797efd1`, successful cached Cloud Build `525c0f44-3340-413d-b223-d15e0846723a`. Core `00030-cw4`, Worker `00029-d46`, Web `00024-84f`, all Ready at 100% traffic with the same image tag. Migration execution `fieldsure-migrate-staging-knkdw` succeeded through head 0010. No reseed; auth configuration, fake ERP and disabled delivery preserved. REST/role/asset smoke passed. No post-deploy live voice run: counter remains capped at 54. The initial full build passed tests but was cancelled to reconcile overlapping deployments; see the record for exact scope.
+
+## Database connection pressure, 6 December 2026
+
+The read-only staging audit found PostgreSQL `max_connections=25` and three superuser-reserved slots. Deployment now budgets Core at two instances (service and revision limits), Worker at one, two pooled connections per process and no overflow. Core adds one dedicated LISTEN connection per process: normal application allowance is eight connections. Plan additional room for old revision shutdown, Cloud SQL agents, administration, migrations and any production workload sharing this server. Cloud Run scaling limits are not an absolute instantaneous connection guarantee. Do not activate another environment at its full allowance without recomputing this budget.
+
+`DB_POOL_TIMEOUT=5` bounds pool checkout waiting; DB connect timeout is five seconds. Pool saturation returns HTTP 503 with Retry-After, without retrying business mutations automatically. `DB_POOL_RECYCLE` replaces aged connections on checkout, not by an idle timer. Database sessions are labelled by Cloud Run service, and connection holds of two seconds or longer log a duration and pool status without SQL or credentials. Worker HTTP concurrency is two; Core remains 40 to accommodate long voice/SSE streams sharing short database operations.
+
+Job reads authorize, release the connection, refresh stock, then reauthorize in a fresh consistent snapshot. Worker reads required parts, releases the connection before ERP I/O, and atomically publishes the result under sorted part advisory transaction locks. A database-clock start timestamp prevents late older responses replacing newer published stock and conservatively measures freshness from refresh start. Complete fresh mirror fallback remains under 60 seconds; an excessively slow refresh fails closed. Duplicate locked outbox tasks return a retry rather than waiting on the row; the original delivery retains its lock across ERP writes to preserve ordering and crash recovery. Local ADK database services use NullPool to avoid keeping an idle pool per voice conversation; staging uses managed ADK storage.
+
+Visible-screen refresh intervals are spread over 45–60 seconds. Per-event SSE authorization still queries current permissions; its bounded queues and shared listener remain. Monitor fanout query load before increasing subscriber capacity. No permission cache, new pooler, paid infrastructure, schema migration or change to approval/confirmation/commit semantics is included.
+
+Validation and serving revision evidence are recorded in [the connection rollout record](database-connection-rollout-2026-12-06.md). The earlier [audit](database-connection-audit-2026-12-06.md) is historical; its original five-plus-two-instance allowance predates these limits.
+
+Follow-up after the first rollout: old idle sessions survived revision deletion briefly. Business connections now set PostgreSQL `idle_session_timeout=60000` and TCP keepalive probes; pre-ping replaces expired idle connections on the next request. This timeout does not terminate an open transaction. The dedicated LISTEN connection is labelled `<service>-events` and has the same 60-second server idle deadline. Its 20-second heartbeat retains a healthy listener; abandoned listeners expire too. Reconnect emits a resync hint because NOTIFY has no replay. Keepalives are best effort: Cloud SQL reported zero for the underlying socket setting, so cleanup relies on server idle expiry and heartbeats. A one-time cleanup terminated only three obsolete, idle staging sessions with no open transaction; current pools and the current listener were excluded.
+
+## ERP adapter fixes (step 1, 6 Dec 2026)
+
+Offline only: tests use `httpx` mock transports and the fake adapter. Nothing was written to a real ERP and staging still runs the fake adapter. Plan: `docs/erp-real-integration-plan.md`.
+
+What changed (worker only, frozen files untouched):
+- **Stock (F1).** `get_stock` reads `Bin.reserved_stock` (stock held by Stock Reservation Entries) into `StockLevel.reserved_qty`. `Bin.reserved_qty` (open Sales Order demand) is ignored. A Bin row without `reserved_stock` is refused, never read as zero. Core already clamps availability at zero (`validation.py`, `store.py`); a test covers reserved above actual.
+- **Sales Order per work order (F2, option A).** `services/worker/erp/sales_order.py` adds an optional `ensure_sales_order` capability (outside the frozen `base.py`). The dispatcher calls it before reserving. It finds the order by the fixed event id `WORKORDER:<work order id>:sales_order`, or creates one submitted order (customer = work order client, `reserve_stock` off, one line per part, price from the draft, `ERP_COMPANY`). Later authorises raise a line or add a line through `update_child_qty_rate`; retries are safe because reservations of the same event are not counted twice. `reserve()` then reserves against that line and checks stock available (actual minus reserved_stock). A static `ERP_RESERVATION_BINDINGS_JSON` binding still wins when it exists (WO-4412 is unchanged) and no order is made for it.
+- **Setup this needs.** A unique custom field `fieldsure_event_id` (Data) on Sales Order. `infra/erpnext/seed.py` adds it on the local site only. The live site gets it in step 2, by the owner.
+- **Completion (F3).** Invoice and credit note take `ERP_COMPANY` and `ERP_COST_CENTER` (required) and `ERP_INCOME_ACCOUNT`, `ERP_DEBIT_TO` (optional, sent only when set); missing required values give `ErpRejected` before any request. The credit note is a return Sales Invoice (`is_return`, `return_against`) with one negative line (qty -1, rate = amount, exact string paise) and no hand-set total; it is refused above the original `grand_total` or on a return. `issue_stock` adds `sales_order` and `sales_order_item` to each Stock Entry line when the order line is known.
+- **Id preflight (F5.3).** `python -m erp.live_gate ids --label <site>` (read-only, GET only) lists FieldSure ids missing from or extra in the ERP for Item, Customer, Serial No, Warehouse and Company. Exit 1 when any is missing.
+
+Unverified against real ERPNext until the step 3 live gate:
+1. Sales Order creation with `reserve_stock` off, and the `update_child_qty_rate` call (payload shape, allowed on a submitted order).
+2. A Stock Reservation Entry against a created order line, and `Bin.reserved_stock` moving as expected.
+3. `sales_order` and `sales_order_item` on Stock Entry lines consuming the reservation.
+4. Return invoice from one negative line (rate with qty -1), tax and account defaults, and the `ERP_*` account names on the site.
+5. Field names `reserved_stock` on Bin and a unique lookup by event id on Sales Order, Stock Entry and Sales Invoice.
+6. A second credit note against the same invoice (the adapter checks only the original total).
+
+## Live ERP step 3 gate (built 6 Dec 2026, not yet run)
+
+Built offline in `erp/live_gate.py` (tests in `tests/erp/test_live_gate.py`, httpx mock transport and the fake adapter). It has not been run against any real ERP. Plan: `docs/erp-real-integration-plan.md`, step 3.
+
+What it adds to the gate above: group `sales-order` (S1 to S4), group `completion` (C1 to C7), and the old checks as group `base` (A1 to E05). Every record carries an event id starting `LIVEGATE-<run id>`; the Sales Order's fixed id is `WORKORDER:LIVEGATE-<run id>-SO:sales_order` (and `-CO`), so cleanup matches that form too.
+
+| Check | Meaning |
+|---|---|
+| S1, S2 | `ensure_sales_order` creates one Sales Order, `find_by_event_id` finds it, a second call makes no duplicate |
+| S3, S4 | `Bin.reserved_stock` of RF-410A at V-17 rises by 200 g on reserve and returns after release |
+| C1 | completion setup: order for 300 g and a 300 g reservation |
+| C2 | stock issue (Material Issue linked to the order line) consumes the reservation: `reserved_stock` back to where it was |
+| C3 | Sales Invoice submitted; the detail shows the grand total (above 960.00 means tax was added) |
+| C4 | partial credit note (300.00) is a submitted return invoice with total -300.00, once, same ref on retry |
+| C5 | a second credit note above what is left (1.00 above what is left) is refused and creates nothing |
+| C6, C7 | lookup by event id works on Sales Order, Stock Entry and Sales Invoice; an unknown id finds nothing |
+| CLEAN | cancel then delete in order credit note, invoice, stock entry, reservations, quotation, visit, Sales Order; then count of records with the prefix must be 0 |
+
+Preflight role: the integration user (Stock User, Sales User, Accounts User, Maintenance User) is enough. The gate reads the custom field flags and the `reserved_qty` setting through `frappe.desk.form.load.getdoctype`, which those roles may call; it uses the Custom Field and Property Setter lists only when the key may read them. If a doctype's metadata is refused, P0 says which one (HTTP 403 means the key lacks read on that doctype).
+
+Safety: the default is a dry run (GET only) that prints every record it would create and the cleanup. A cap of 20 records per run is checked on the plan and again between groups (the plan is 12). `--write` on any site other than localhost also needs `--i-have-owner-approval`, and `--label` must contain the site name (the first part of the host). The completion group refuses to start unless `ERP_COMPANY`, `ERP_COST_CENTER`, `ERP_INCOME_ACCOUNT` and `ERP_DEBIT_TO` are set. Do not run it without the owner.
+
+Dry run (read-only), then the write run the owner approves:
+
+```bash
+set -a; . ./.env; set +a
+export ERP_COMPANY=CoolServ ERP_COST_CENTER='Main - CS' ERP_INCOME_ACCOUNT='Service - CS' ERP_DEBIT_TO='Debtors - CS'
+python -m erp.live_gate --target erpnext --label live-erpnext-fieldsure
+python -m erp.live_gate --target erpnext --label live-erpnext-fieldsure --write --i-have-owner-approval --json step3.json
+```
+
+`--only base`, `--only sales-order` or `--only completion` runs one group. Run the write command twice: the plan says every check must pass twice.
+
+Expected output ends with `[PASS] CLEAN: ... | removed 12, left 0` and `result: OK (... pass, 0 fail, 0 skipped)`.
+
+How to read a failure:
+- `[FAIL] S1 ... ErpRejected: ERPNext refused the request with 417` or 400: the Sales Order was refused. Check the `fieldsure_event_id` field on Sales Order, customer CL-01, items and the company.
+- `[FAIL] C3 ... ErpRejected: ... refused ... 417` (or 400): the invoice was refused. With the site defaults this is how a missing GST template or a wrong account shows: the adapter only reports the status code. Open the ERP's Error Log (or retry the same invoice by hand in the desk) to read the message. If it asks for a tax template, GST category or place of supply, stop and give the result to the owner: tax setup is the owner's decision (plan, decision 5). If it names an account or cost center, check the four `ERP_*` values against the chart of accounts. C4 to C7 then do not run; CLEAN still runs.
+- `[FAIL] C2 ... after issue N` where N is above the starting value: the stock issue did not consume the reservation, so ERPNext 16 needs another link or a different flow. Report it; do not change the adapter blindly.
+- `[FAIL] S3` with the same before and after: `Bin.reserved_stock` did not move, so the reservation was not against a counted line.
+- `[FAIL] C5 ... was accepted`: ERPNext allowed a credit above the invoice. The adapter only checks the original total, so this means a second return can over-credit; report it.
+- `[FAIL] CLEAN ... still in the ERP`: remove the listed prefix by hand (cancel, then delete, dependants first) before any other run.
+- `[FAIL] CAP`: the run would have created more than 20 records; nothing was created.
+
+## ERP completion fixes C2 and C5 (offline, 6 Dec 2026)
+
+Both come from the first live write run (plan section 8). Fixed in the adapter and tested offline only; **not yet re-run live**.
+
+**C2, choice and reasoning.** A Material Issue linked to the Sales Order line left `Bin.reserved_stock` unchanged, so stock would be counted down twice. Option (1) was chosen over a Delivery Note: `issue_stock` first reduces the line's one active reservation by the issued quantity with the existing `release_quantity` (proven live by A3), then creates the Stock Entry. It lives inside the adapter, so the frozen interface, the dispatcher and the gate share one flow. Retry safety: the Stock Entry is looked up by its event id first (found means the release already happened); each release has the fixed event id `<issue event>:release:<line>` and is stamped on the reservation as `fieldsure_last_event_id`, so a retry after a lost reply, or after a refused issue, sees the stamp and releases nothing more. Anything unclear (no active reservation, more than one, or less held than issued) is refused with `ErpRejected`, never guessed. The Sales Order link on the Stock Entry lines stays; whether it does harm after the reservation is gone is unverified. A Delivery Note remains the fallback if the live re-run shows otherwise.
+
+**C5.** `create_credit_note` now looks up its event id first (a retry returns the same record), then sums the submitted (docstatus 1) return invoices against the invoice, as exact paise from strings, and refuses an amount above original total minus those returns. Cancelled returns do not count.
+
+**Gate changes.** ERPNext will not delete a cancelled Sales Invoice or Stock Entry. Cleanup now cancels them and stops; CLEAN passes when none is still submitted and every other doctype is gone, and it lists the cancelled ones left behind. The dry run warns that a write run of the completion group permanently adds 3 Sales Invoices and 1 Stock Entry per run; name it with `--only completion`. The C2 check now reads "reservation reduced, then stock issued".
+
+## ERP delivery view (CR33)
+
+Ops sees failed and stuck ERP deliveries and can retry a failed one. A failed outbox row blocks every later row of its work order, so this is the way to unblock it.
+
+- List: `GET /v1/admin/erp-deliveries?status=failed|stuck|all&limit=`. Stuck means `PENDING` for over 10 minutes or with 5 or more attempts. The payload is never returned.
+- Retry: `POST /v1/admin/erp-deliveries/{event_id}/retry`. Only a `FAILED` row. It becomes `PENDING` with 0 attempts, same event id, and the worker picks it up on its next sweep or task. `last_error` stays until the next attempt replaces it. Any other status gives 409 `ILLEGAL_STATE`, an unknown id 404. One `audit_log` row `erp.delivery_retry` (actor, event id, previous error cut to 300) also appears in the Ops Activity list.
+- Dashboard: `ops.erp_failed` and `ops.erp_stuck` feed the Overview "Needs attention" items, which open the job. The Ops job side panel shows the error and a Retry button with a confirm step.
+- No skip and no "mark synced", by design. If the cause is permanent, fix it in the ERP and retry; otherwise cancel through the normal workflow.
+- Tests: `tests/integrity/test_erp_deliveries.py` (real Postgres), `apps/web/src/components/ops/ErpDeliveryPanel.test.tsx`, `OverviewTab.test.tsx`, `opsModel.test.ts`. Not run against a real ERP.
+
+## ERP refused the reservation after commit (S1e)
+
+Symptom: the technician sees "The office could not reserve the part", the agent says the same, and completion is refused. Ops sees a failed `authorise` delivery with the ERP error (Jobs tab, job side panel).
+
+1. Read the error. Insufficient stock: add stock in ERPNext. Missing Sales Order line or item: fix it there.
+2. Press Retry on the delivery. Same event id, so nothing is made twice.
+3. Once it is delivered the job works as normal; the technician needs no action.
+4. If the part cannot be supplied, the technician cancels it by voice and a manager approves. The cancellation reaches the ERP only after the failed authorisation is delivered (a failed row blocks later rows). There is no skip.
+
+Tests: `tests/integrity/test_erp_refusal.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web/src/components/tech/SavedView.test.tsx`. Not run against a real ERP or live Gemini.
+
+## A refused authorisation and its cancellation (CR34 option B, 6 Dec 2026)
+
+If the ERP permanently refuses an authorisation the row is `FAILED` and later rows wait. Ops fixes the cause in the ERP and uses Retry (CR33). If the part cannot be supplied, the technician cancels all lines by voice and the manager approves. That cancellation is then delivered with the note `nothing_in_erp` when the ERP holds no record of the authorisation. If the ERP holds part of it, or only some lines are cancelled, the cancellation keeps waiting: finish the retry or ask for a full cancellation. Rule: `services/worker/outbox/dispatcher.py`, tests: `tests/erp/test_refused_cancellation.py`.
+
+## Staging end-to-end smoke (6 Dec 2026)
+
+`python -m eval.staging_smoke --i-have-owner-approval` authorises and completes 800 g of R410A on WO-4412 as T-17 through the deployed staging core (tap confirm), then waits for both outbox rows to reach SYNCED on the real ERP. It needs no Gemini. It writes to the staging database and the ERP (a reservation, quotation, visits, a stock entry and a submitted invoice), so run it only with the owner's go-ahead. It reads the staging database URL from Secret Manager and needs this computer's address on the Cloud SQL authorised networks.
+
+Result of the first run (6 Dec 2026, before S1e): authorise SYNCED in about 40 seconds, complete SYNCED, invoice line billed on the work order's Sales Order, completion visit "Fully Completed". Clean up afterwards with an admin ERP key: cancel the Sales Invoice and the Stock Entry (the stock returns), delete the two visits and the quotation, then `make seed-staging`. Cancelled invoices and stock entries stay in the ERP.
+
+## Depot pick-up (S1c, CR35, 6 Dec 2026)
+
+A part reserved at a depot reaches the van only when the technician confirms it: tap Collected on the job screen, or say it (voice tool `confirm_pickup`). One confirmation, no read-back. `POST /v1/jobs/{id}/pickup` is the tap route.
+
+- **What the server does, in one transaction.** Depot `on_hand` and `reserved` go down, the van's go up, the reservation line moves to the van (`warehouse_id`) and `dispatched_qty` becomes the whole quantity, the job version goes up, one `pickup` outbox row (`<operation>:pickup`) is queued, with an audit row `pickup.confirmed` and an agent action.
+- **What the worker does** (after the authorisation is SYNCED): reduce the depot Stock Reservation Entry to nothing, post one Material Transfer depot to van (`<event>:transfer`), then reserve the same quantity on the van against the same Sales Order line (`<event>:reservation:<n>`). Each step looks up its event id first, so a retry after a partial run finishes the rest and creates nothing twice.
+- **Completion.** An uncollected depot part is refused with "Collect the part from the depot first". After pick-up the completion line is on the van, so the issue comes from the van and consumes the van reservation. The discrepancy rule still compares against what was reserved. Completion sets `dispatched_qty` back to 0 with `remaining_qty`.
+- **Limits.** The whole line is collected, never part of it. A collected part cannot be cancelled (existing `dispatched_qty` rule). Returning a part to the depot is not built. A technician with no van gets a plain refusal; the office must set one up.
+- **Live gate.** `python -m erp.live_gate --target erpnext --label <site> --only pickup` (dry run by default) checks T1 to T4: reservation exists, transfer moves the reservation (depot reserved stock falls, van rises), a second run duplicates nothing, the issue from the van consumes it. A write run adds 2 Stock Entries per run that are cancelled but never deletable. **Not run** against a real ERP: the owner approves live writes.
+- **Not proved until the live gate runs.** That ERPNext accepts a reservation on a warehouse other than the one named on the Sales Order line, and that it lets the Material Transfer through once the depot reservation is reduced.
+- Tests: `tests/integrity/test_s1c_pickup.py` (real Postgres), `tests/erp/test_s1c_transfer.py`, `tests/erp/test_live_gate.py`, `tests/voice/test_pickup_note.py`, `apps/web/src/components/tech/SavedView.test.tsx`.
+
+
+## Job detail on a work order (S2, CR36, 6 Dec 2026)
+
+A work order now carries a symptom, a site, a contact, a visit window and an SLA due time. Apply migration `0011_job_detail` (`make migrate`); jobs made before it keep working and show "No symptom recorded".
+
+- Ops posts a job with a symptom (required, 5 to 500 characters) and optional site, contact and window. Ops edits them later with "Edit details" on an open or authorised job. The edit is version fenced on `details_version`: a stale form gets 409 and must be reloaded.
+- Editing details never changes `work_orders.version`, a draft, an approval or a confirmation window. The audit row `work_order.details_edit` lists field names only.
+- SLA due time is computed, not stored: `created_at` plus 4 h (urgent), 8 h (high), 24 h (normal), 72 h (low). The table is `SLA_HOURS` in `services/core/domain/job_detail.py`.
+- The contact phone is shown to the assigned technician (tap to call), managers and Ops. It is never sent to the voice agent, the audit log, events, the outbox or the service report. Pool jobs show no contact until claimed.
+- The agent reads the symptom and site in the job context. It has no new tool and no way to change them.
+
+Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web` (`JobInfo`, `HomeView`, `Ops`, `Manager` tests). Not run against live Gemini or a real ERP.
+
+## Job timeline (S6, CR38)
+
+- `GET /v1/jobs/{wo}/timeline?audience=internal|customer&limit=` is read only and built from existing tables; it cannot change anything.
+- If a delivery looks wrong in the timeline, the Ops ERP delivery view (CR33) is still the place to retry.
+- Tests: `tests/unit/test_timeline.py`, `tests/integrity/test_job_timeline.py` (real Postgres), web `JobTimeline.test.tsx`. Not run against a deployed staging.
+## Procurement parts (S1b, CR37, 6 Dec 2026)
+
+Apply migration `0012_procurement` (`make migrate`). Settings, all optional environment variables on Core:
+
+- `PROCUREMENT_COST_LIMIT_PAISE` (default 500000, Rs 5,000, **provisional**): a draft whose parts to order cost the company more than this needs a manager (rule R12). Below it the cost is information only.
+- `PROCUREMENT_DEFAULT_LEAD_DAYS_MIN` and `_MAX` (default 2 and 3): the range spoken when a part has no lead time of its own and the ERP gives none. A per-part range is `parts.lead_time_days_min` and `_max`; the cost to the company is `parts.purchase_cost_paise` (when empty the customer price is used).
+
+ERP side: Material Request needs the custom field `fieldsure_event_id` (unique, like the other doctypes) before the worker can raise requests; the item must be a purchase item. The worker reconcile runs every 60 seconds and reads `per_ordered`, `per_received` and `status` of each open request and the Item `lead_time_days`.
+
+Live gate: `python erp/live_gate.py ... --only procurement` is a dry run unless `--write` is passed (the owner approves live writes). It creates one Material Request, looks it up twice, reads it and cancels it; cleanup deletes it. A site without the field fails check M1 by name and does not break the other groups.
+
+If a part arrived but the ERP shows nothing: Ops opens the job and taps Mark received. A failed `procurement` delivery shows in the ERP deliveries panel with Retry like any other.
+
+Tests: `tests/unit/test_procurement.py`, `tests/integrity/test_s1b_procurement.py` (real Postgres), `tests/erp/test_s1b_procurement.py`, `tests/voice/test_waiting_note.py`, `apps/web` (`PartsToOrder`, `SavedWaiting`, `techStage`). Not run against a real ERP or live Gemini.
+
+
+
+## One part from several sources (S1d, CR39, 6 Dec 2026)
+
+No new setting, migration or command. The server splits a needed quantity van first, then depot, then procurement. To see it: `make db-up`, `make reset-demo`, set van stock of `PT-01` to 2 (`V-17` has 0 by default), and as `T-17` ask for 4 pressure transducers. The draft has three lines (van 2, Madhapur depot 1, procurement 1) and the read-back says it.
+
+```bash
+FIELDSURE_TEST_PG_ADMIN_URL=postgresql+psycopg://fieldsure:fieldsure@localhost:5432/postgres PYTHONPATH=. .venv/bin/python -m pytest tests/integrity/test_s1d_split.py tests/unit/test_split.py tests/unit/test_split_rules.py
+```
+Measured 6 Dec 2026: 15 integrity and 33 unit tests pass; the real ERPNext path is not run.
+## Invoice mode, GST and payment status (S5, CR41, 6 Dec 2026)
+
+Settings (environment, per deployment):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `INVOICE_MODE` | `finance_review` | `finance_review` creates the Sales Invoice as a draft and Ops submits it; `auto` submits at completion. An unknown value means `finance_review`. Read by Core when the completion is committed and fixed in the outbox row |
+| `GST_RATE_BP` | `1800` | GST in basis points (18 percent), 0 to 2800. One tax line on the whole invoice, `(subtotal * rate + 5000) // 10000` |
+| `ERP_GST_ACCOUNT` | none | The ERP tax account the tax row posts to (worker). Without it an invoice with tax is refused, not guessed |
+
+Run it:
+- Apply the migration (`make migrate`), set `ERP_GST_ACCOUNT` on the worker, keep `INVOICE_MODE` unset for finance review.
+- Ops opens the Jobs tab: "Invoices to review" lists the drafts with the GST line and GSTIN. Submit queues an `invoice_submit` outbox row; the worker submits the draft in the ERP. "Client tax details" sets a client's GSTIN (15 characters, format only) and place of supply for invoices made after the save.
+- The worker reads each unpaid invoice every 60 seconds and keeps the state (draft, invoiced, paid, overdue). Nothing else writes it.
+- Live gate dry run, which writes nothing: `python -m erp.live_gate --target erpnext --label <site> --only invoice-review`. A write run (owner only, adds one permanent cancelled Sales Invoice) needs `--write`, `ERP_GST_ACCOUNT` and the owner's approval. It has not been run.
+
+Checked in tests only (fake adapter and a mocked ERPNext): the draft, the Actual tax row, submit and replay, the status read. Not checked against a real ERPNext: the India Compliance fields (`billing_address_gstin`, `customer_gstin`, `place_of_supply`) and submit by PUT of docstatus 1.
+
+## Service report (S4, CR40, 6 Dec 2026)
+
+Apply migration `0014_service_report` (`make migrate`; the number is final only at merge, S1d and S5 may also add a revision). Settings on Core, both optional:
+
+- `REPORT_PHOTO_BUCKET`: name of the private bucket. Unset means photo upload is off (409 "Photo storage is not set up"); notes, sign-off and links work without it. The bucket is **not created**: `infra/gcp/setup-photos.sh <staging|prod>` is for the owner to run (it makes the bucket, grants Core object access and the right to sign links as itself, and prints the variable). Then deploy Core with the variable.
+- `REPORT_PHOTO_RETENTION_MONTHS` (default 12, provisional): sets `retain_until` on each new photo. Existing photos keep the date they got.
+
+Customer link: Ops opens the job, chooses the hours and presses Make a link. The page shows the address once. A lost link cannot be read back (only its hash is stored): withdraw it and make a new one. The customer address is `<web address>/r/<token>`; add `?lang=hi-en` or `?lang=te-en` for the other words. Withdrawing a link works at once.
+
+Purge by hand (nothing runs it): in a Python shell with `DATABASE_URL` and the bucket variable set,
+
+```
+from services.core.db.engine import make_engine
+from services.core.platform.gcp.photos import make_photo_store
+from services.core.workflows.service_report import purge_expired
+with make_engine(DATABASE_URL).begin() as conn:
+    print(purge_expired(conn, make_photo_store()))
+```
+
+It deletes the object of each photo past `retain_until`, marks the row `purged_at` (the row stays as the record) and writes an audit row `service_report.photo_purged`. Run it only after the owner confirms the retention.
+
+Tests: `tests/unit/test_service_report.py`, `tests/integrity/test_service_report.py` (real Postgres, in-memory photo store), web `ReportEditor.test.tsx`, `ReportViews.test.tsx`, `ReportPrint.test.tsx`. Not verified: the Google adapter (signed links through the service account) and the bucket script, because nothing was created or run in the cloud.

@@ -8,6 +8,7 @@ import { Icon } from "../components/ui/Icon";
 import { AttentionCard } from "../components/tech/AttentionCard";
 import { Basket, useLineChanges } from "../components/tech/Basket";
 import { ConversationSheet } from "../components/tech/ConversationSheet";
+import { JobInfo } from "../components/tech/JobInfo";
 import { StageSteps } from "../components/tech/StageSteps";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -28,7 +29,14 @@ import { toDraftModel, type DraftModel } from "../core/draftModel";
 import { refusalView } from "../core/refusals";
 import { buildTimeline, clockOf, latestEvent } from "../core/techTimeline";
 import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
-import { ATTENTION_PHASES, stageOf, warehouseKinds, type Stage } from "../core/techStage";
+import {
+  ATTENTION_PHASES,
+  partsToCollect,
+  partsWaiting,
+  stageOf,
+  warehouseKinds,
+  type Stage,
+} from "../core/techStage";
 import {
   useCueOnChange,
   useCuePlayer,
@@ -322,6 +330,7 @@ function JobScreen({
   const services = useServices();
   const copy = useCopy();
   const online = useOnline();
+  const [infoNow] = useState(Date.now);
   const draft = useDraft(job.draft_id, tick);
   const context = useJobContext(job.work_order_id, tick);
   const api = services?.api;
@@ -336,6 +345,7 @@ function JobScreen({
     tick,
   );
   const [details, setDetails] = useState(false);
+  const [moreNoticesOpen, setMoreNoticesOpen] = useState(false);
   // The time the conversation was opened, which decides whether its first day reads "Today".
   const [chat, setChat] = useState<number | null>(null);
   const timeline = useMemo(
@@ -367,6 +377,18 @@ function JobScreen({
     return () => clearTimeout(timer);
   }, [windowEnds, reload]);
   const kinds = warehouseKinds(context.data);
+  const toCollect = partsToCollect(context.data, kinds);
+  const [collecting, setCollecting] = useState<"idle" | "busy" | "error">("idle");
+  const onCollect = () => {
+    const version = context.data?.work_order_version;
+    if (!api?.collectParts || version === undefined) return;
+    setCollecting("busy");
+    api
+      .collectParts(job.work_order_id, version)
+      .then(() => setCollecting("idle"))
+      .catch(() => setCollecting("error"))
+      .finally(reload);
+  };
   const operationId = draft.data ? `OP-${draft.data.draft_id}` : null;
   const receipt = useResource(
     services && stage === "saved" && operationId ? operationId : null,
@@ -479,6 +501,7 @@ function JobScreen({
 
   return (
     <>
+      <JobInfo job={job} copy={copy} now={infoNow} />
       <div className="job-head">
         <StageSteps
           stage={stage}
@@ -497,9 +520,26 @@ function JobScreen({
           onChat={() => setChat(Date.now())}
         />
       </div>
-      {notice?.node}
-      {queued.length > 0 && (
-        <p className="muted more-notices">{copy.job.moreNotices(queued.length)}</p>
+      {notice && (
+        <div className="fault-card" data-testid="fault-tray">
+          {notice.node}
+          {queued.length > 0 && (
+            <details
+              className="fault-more"
+              open={moreNoticesOpen}
+              onToggle={(e) => setMoreNoticesOpen(e.currentTarget.open)}
+            >
+              <summary>{copy.job.moreNotices(queued.length)}</summary>
+              {moreNoticesOpen && (
+                <div className="fault-more-list">
+                  {queued.map((item) => (
+                    <div key={item.key}>{item.node}</div>
+                  ))}
+                </div>
+              )}
+            </details>
+          )}
+        </div>
       )}
 
       {draftLoading && (
@@ -529,6 +569,13 @@ function JobScreen({
           kinds={kinds}
           copy={copy}
           voiceActive={voice.active}
+          waiting={partsWaiting(context.data)}
+          collect={{
+            parts: toCollect,
+            busy: collecting === "busy",
+            error: collecting === "error",
+            onCollect,
+          }}
           onNext={onBack}
           onStart={() => voice.start(job.work_order_id)}
           onDetails={() => setDetails(true)}
@@ -560,7 +607,8 @@ function JobScreen({
         <>
           <div className="tech-scroll">
             <h2 aria-live="polite">{copy.managerYes}</h2>
-            <p className="muted">{copy.listenWait}</p>
+            <p className="muted">{voice.active ? copy.approvedListening : copy.approvedNext}</p>
+            {model && <Basket draft={model} kinds={kinds} copy={copy} />}
           </div>
           <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
         </>
@@ -636,6 +684,8 @@ function JobScreen({
       {details && (
         <DetailsSheet
           copy={copy}
+          workOrderId={job.work_order_id}
+          tick={tick}
           receipt={receipt.data}
           context={context.data}
           onClose={() => setDetails(false)}

@@ -148,8 +148,108 @@ def test_malformed_draft_id_is_404_not_a_server_error(client, bad):
 
 
 def test_routes_do_not_change_anything(client, draft, engine):
-    before = engine.connect().execute(text("SELECT count(*) FROM audit_log")).scalar()
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT count(*) FROM audit_log")).scalar()
     client.get("/v1/jobs", headers=TECH)
     client.get("/v1/jobs/WO-4412", headers=TECH)
     client.get(f"/v1/drafts/{draft.draft_id}", headers=TECH)
-    assert engine.connect().execute(text("SELECT count(*) FROM audit_log")).scalar() == before
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM audit_log")).scalar() == before
+
+
+def test_job_refresh_releases_connection_and_rechecks_assignment(client):
+    from sqlalchemy import update
+
+    from services.core.db.tables import work_orders
+
+    pool = client.app.state.engine.pool
+
+    class ChangedAssignment:
+        def refresh(self, work_order_id):
+            assert pool.checkedout() == 0
+            with client.app.state.engine.begin() as conn:
+                conn.execute(update(work_orders).where(work_orders.c.id == work_order_id)
+                             .values(assigned_to="T-22"))
+            return False
+
+    client.app.state.stock_refresher = ChangedAssignment()
+    assert client.get("/v1/jobs/WO-4412", headers=TECH).status_code == 404
+    assert pool.checkedout() == 0
+
+
+def test_job_load_with_single_connection_pool(client, db_url):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy import create_engine
+
+    original = client.app.state.engine
+    small = create_engine(db_url, pool_size=1, max_overflow=0, pool_timeout=1)
+    client.app.state.engine = small
+
+    class CheckedRefresh:
+        def refresh(self, work_order_id):
+            return False
+
+    # Multiple simultaneous loads must serialize through the one connection without nesting.
+    client.app.state.stock_refresher = CheckedRefresh()
+    try:
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            statuses = list(executor.map(
+                lambda _: client.get("/v1/jobs/WO-4412", headers=TECH).status_code, range(12)))
+        assert statuses == [200] * 12
+        assert small.pool.checkedout() == 0
+    finally:
+        client.app.state.engine = original
+        small.dispose()
+
+
+def test_pool_saturation_returns_retryable_error_and_recovers(client, db_url):
+    from sqlalchemy import create_engine
+
+    original = client.app.state.engine
+    small = create_engine(db_url, pool_size=1, max_overflow=0, pool_timeout=0.05)
+    client.app.state.engine = small
+    try:
+        with small.connect():
+            response = client.get("/v1/jobs/WO-4412", headers=TECH)
+            assert response.status_code == 503
+            assert response.headers["Retry-After"] == "2"
+        assert client.get("/v1/jobs/WO-4412", headers=TECH).status_code == 200
+        assert small.pool.checkedout() == 0
+    finally:
+        client.app.state.engine = original
+        small.dispose()
+
+
+def test_business_pool_connections_have_server_side_idle_expiry(db_url):
+    from sqlalchemy import func, select
+
+    from services.core.db.engine import make_engine
+
+    engine = make_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(select(func.current_setting("idle_session_timeout"))).scalar() == "1min"
+            assert conn.execute(select(func.current_setting("tcp_keepalives_idle"))).scalar() == "60"
+    finally:
+        engine.dispose()
+
+
+def test_pool_recovers_after_server_expires_an_idle_connection(db_url):
+    import time
+
+    from sqlalchemy import func, select
+
+    from services.core.db.engine import make_engine
+
+    engine = make_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+            pid = conn.execute(select(func.pg_backend_pid())).scalar()
+            conn.execute(select(func.set_config("idle_session_timeout", "100ms", False)))
+        time.sleep(0.3)
+        with engine.connect() as conn:
+            assert conn.execute(select(func.pg_backend_pid())).scalar() != pid
+    finally:
+        engine.dispose()

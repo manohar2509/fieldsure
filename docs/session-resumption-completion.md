@@ -3,6 +3,8 @@
 Status: 6 December 2026, merged to main and deployed to staging. [Deployment record](session-continuity-deployment-2026-12-06.md): source `797efd1`, successful build `525c0f44`, migrations through 0010.
 Owner approved CR32. Migrations 0009 and 0010 are applied on staging.
 
+For a step-by-step diagram and plain-language explanation of the whole lifecycle, see [Session continuity: the full lifecycle](session-continuity-lifecycle.md).
+
 ## Identity and reconnects
 
 A logical conversation belongs to the storage namespace, technician and job. Every browser connection still creates a new safety session. After a healthy runner drain, the next connection retrieves the same ADK session. A persisted Gemini handle is eligible only with matching configuration and a recent checkpoint (currently ten minutes).

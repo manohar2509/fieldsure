@@ -19,6 +19,7 @@ export const EVENT_NAMES = [
   "cost.sample",
   "work_order.assigned",
   "agent.action",
+  "procurement.updated",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
@@ -49,6 +50,7 @@ export const TOOL_NAMES = [
   "propose_cancellation",
   "propose_completion",
   "propose_credit_note",
+  "confirm_pickup",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 

@@ -42,6 +42,7 @@ def test_open_pool_post_idempotency_and_atomic_claim(client):
         "assigned_to": None,
         "priority": "urgent",
         "notes": "Chiller alarm on floor 3",
+        "symptom": "Chiller alarm on floor 3, no cold air",
         "idempotency_key": "dispatch-req-001",
     }
     first = client.post("/v1/admin/work-orders", headers=ops_hdr, json=payload)
@@ -207,7 +208,7 @@ def test_ops_and_managers_can_list_jobs_when_the_open_pool_has_unassigned_work(c
     t17_hdr = {"Authorization": f"Bearer {issue_token('T-17', Role.TECHNICIAN.value)}"}
     posted = client.post("/v1/admin/work-orders", headers=ops_hdr, json={
         "client_id": "CL-01", "serial_no": "VRF-02", "assigned_to": None, "priority": "urgent",
-        "notes": "Open pool job", "idempotency_key": "list-jobs-001"})
+        "notes": "Open pool job", "symptom": "Open pool job symptom", "idempotency_key": "list-jobs-001"})
     assert posted.status_code == 200, posted.text
 
     ops_list = client.get("/v1/jobs", headers=ops_hdr)

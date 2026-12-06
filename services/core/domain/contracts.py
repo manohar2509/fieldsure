@@ -37,7 +37,7 @@ class ErrorCode(str, Enum):
     DUPLICATE_OPERATION = "DUPLICATE_OPERATION"
     # Added 3 Dec 2026 (change request 3). Each comes from the spec or the gate.
     ILLEGAL_STATE = "ILLEGAL_STATE"  # tool not allowed in the current phase
-    DUPLICATE_LINE = "DUPLICATE_LINE"  # add for a part already on the draft
+    DUPLICATE_LINE = "DUPLICATE_LINE"  # add for a part and source already on the draft (CR39)
     UNKNOWN_LINE = "UNKNOWN_LINE"  # remove or change a part not on the draft
     UNKNOWN_WAREHOUSE = "UNKNOWN_WAREHOUSE"  # stock source does not exist
     CLARIFY = "CLARIFY"  # raw phrase and quantity disagree (spec 7)
@@ -58,6 +58,7 @@ class RuleId(str, Enum):
     R09 = "R09"  # client pre-approval cap, cumulative per visit
     R10 = "R10"  # approval and confirmation match
     R11 = "R11"  # idempotency
+    R12 = "R12"  # procurement cost above the owner-set limit: manager approval (CR37)
 
 
 class Model(BaseModel):
@@ -70,7 +71,8 @@ RULES_VERSION = "v1"  # bump when rule logic changes, so old approvals stop matc
 class DraftLine(Model):
     part_id: str
     qty: Qty = Field(gt=0)
-    warehouse_id: str | None = None  # source chosen by the technician
+    warehouse_id: str | None = None  # source chosen by the technician (None for labour lines)
+    line_kind: Literal["part", "labour"] = "part"
     # The fields below are set by the server when the draft is priced (change request 5).
     # Whatever the model sends for them is overwritten, so the model never decides money.
     billable: bool = True
@@ -131,6 +133,7 @@ def canonical_hash(body: DraftBody) -> str:
                     "coverage": ln.coverage,
                     "rate_paise": ln.rate_paise,
                     "amount_paise": ln.amount_paise,
+                    **({"line_kind": ln.line_kind} if ln.line_kind != "part" else {}),
                 }
                 for ln in body.lines
             ),
@@ -240,6 +243,13 @@ class ProposeCancellation(Model):
     reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED"
 
 
+class ConfirmPickup(Model):
+    """The technician says the depot parts are in the van. No quantity: the server owns it."""
+
+    ctx: ToolContext
+    expected_work_order_version: int = Field(gt=0, strict=True)
+
+
 class ProposeCompletion(Model):
     ctx: ToolContext
     actual_lines: list[DraftLine]
@@ -275,4 +285,5 @@ TOOL_NAMES = (
     "propose_cancellation",
     "propose_completion",
     "propose_credit_note",
+    "confirm_pickup",
 )

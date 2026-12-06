@@ -133,6 +133,25 @@ def test_haan_confirm_after_arming_submits_one_confirmation():
     assert sub[0].turn == sim.state.turn and sim.state.committing and sim.state.window is None
 
 
+def test_browser_start_and_delayed_provider_start_count_as_one_confirmation_burst():
+    sim = Sim()
+    sim.armed_window()
+    sim.send(m.VoiceActivity(start=True), dt=0.1)  # browser capture signal
+    assert not of(sim.send(m.VoiceActivity(start=True), dt=0.1), m.CloseWindow)
+    acts = sim.send(m.InputTranscript("haan confirm", finished=True), dt=0.1)
+    assert len(of(acts, m.SubmitConfirmation)) == 1
+    assert not sim.state.speech_open
+
+
+def test_finished_transcript_closes_browser_burst_when_provider_omits_activity_end():
+    sim = Sim()
+    sim.armed_window()
+    sim.send(m.VoiceActivity(start=True), dt=0.1)
+    sim.send(m.InputTranscript("haan", finished=True), dt=0.1)
+    assert not sim.state.speech_open
+    assert sim.state.window is None  # an incomplete confirmation never commits
+
+
 def test_the_transcript_may_use_other_approved_phrases():
     for phrase in ("avunu confirm", "Yes, confirm.", "हाँ कन्फर्म"):
         sim = Sim()

@@ -165,3 +165,32 @@ def test_a_stale_mirror_does_not_override_the_local_stock_snapshot(conn):
     assert visible.available == 5000
     rule_snapshot = snapshot(conn, store.get_work_order(conn, "WO-4412"))
     assert rule_snapshot.stock[("V-17", "RF-410A")] == 5000
+
+
+def test_late_older_stock_response_does_not_replace_newer_publication(conn):
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 9, 0)], started_at=now)
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 2, 0)],
+                   started_at=now - timedelta(seconds=1))
+    assert rows(conn)[("V-17", "PT-01")] == (9, 0)
+
+
+def test_newer_stock_response_replaces_older_publication(conn):
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 2, 0)],
+                   started_at=now - timedelta(seconds=1))
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 9, 0)], started_at=now)
+    assert rows(conn)[("V-17", "PT-01")] == (9, 0)
+
+
+def test_reserved_stock_above_actual_never_gives_negative_availability(conn):
+    # Reservations from other documents can exceed what the bin holds after a stock correction.
+    put(conn, "RF-410A", "V-17", actual=300, reserved=500)
+    context = get_job_context(conn, "T-17", "WO-4412")
+    visible = next(s for s in context.stock if (s.warehouse_id, s.part_id) == ("V-17", "RF-410A"))
+    assert visible.available == 0
+    assert snapshot(conn, store.get_work_order(conn, "WO-4412")).stock[("V-17", "RF-410A")] == 0

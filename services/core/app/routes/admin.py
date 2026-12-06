@@ -1,17 +1,21 @@
 """Admin routes: POST /v1/admin/reset and POST /v1/admin/stress/{name}."""
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
 from services.core.app.deps import Conn, CurrentUser
+from services.core.app.routes.pending import respond
 from services.core.db import seed
 from services.core.db.repo import audit, sessions
 from services.core.db.repo import auth as auth_repo
 from services.core.db.repo.sessions import PgFences
+from services.core.db.tables import rate_cards as rate_cards_table
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftLine,
@@ -21,12 +25,24 @@ from services.core.domain.contracts import (
     ToolContext,
     ToolError,
 )
-from services.core.domain.results import ApprovalDecisionRequest
+from services.core.domain.invoice import valid_gstin
+from services.core.domain.results import (
+    ApprovalDecisionRequest,
+    ClientTax,
+    ErpDelivery,
+    ErpDeliveryRetried,
+    InvoiceReview,
+    InvoiceSubmitted,
+    ProcurementReceived,
+)
 from services.core.domain.vocab import InviteEmailStatus, Role
 from services.core.platform.email import send_invitation
 from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
 from services.core.workflows import dispatch as dispatch_wf
+from services.core.workflows import erp_deliveries as erp_wf
+from services.core.workflows import invoices as invoices_wf
+from services.core.workflows import procurement as procurement_wf
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +62,32 @@ def _require_ops(user: CurrentUser) -> None:
 def recent_events(user: CurrentUser, conn: Conn, limit: int = 50) -> list[dict[str, Any]]:
     _require_ops(user)
     return audit.recent(conn, max(1, min(limit, 200)))
+
+
+@router.get("/erp-deliveries", response_model=list[ErpDelivery])
+def erp_deliveries(
+    user: CurrentUser, conn: Conn,
+    status: Literal["failed", "stuck", "all"] = "failed",
+    limit: int = Query(50, ge=1, le=200),
+) -> list[ErpDelivery]:
+    _require_ops(user)
+    return erp_wf.listing(conn, status, limit)
+
+
+@router.post("/erp-deliveries/{event_id}/retry", response_model=ErpDeliveryRetried)
+def retry_erp_delivery(event_id: str, request: Request, user: CurrentUser):
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        with engine.begin() as write_conn:
+            result = erp_wf.retry(write_conn, user.id, event_id)
+    except erp_wf.UnknownDelivery:
+        raise HTTPException(status_code=404, detail="Unknown delivery") from None
+    if isinstance(result, ToolError):
+        return JSONResponse(status_code=409, content=result.model_dump(mode="json"))
+    return result
 
 
 @router.post("/reset")
@@ -361,3 +403,128 @@ def assign_admin_work_order(
             )
     except dispatch_wf.DispatchError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from None
+
+
+class ProcurementReceivedBody(BaseModel):
+    expected_work_order_version: int
+    original_operation_id: str
+
+
+@router.post(
+    "/work-orders/{work_order_id}/procurement/{line_no}/received",
+    response_model=ProcurementReceived,
+)
+def mark_part_received(
+    work_order_id: str, line_no: int, body: ProcurementReceivedBody, request: Request,
+    user: CurrentUser,
+):
+    """Ops override: the part arrived and the ERP does not show it yet (CR37)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        result = procurement_wf.mark_received(
+            write_conn, user.id, work_order_id, body.original_operation_id, line_no,
+            body.expected_work_order_version)
+    return respond(result)
+
+
+@router.get("/invoices", response_model=list[InvoiceReview])
+def invoice_review_list(
+    user: CurrentUser, conn: Conn,
+    state: Literal["draft_pending_review", "invoiced", "paid", "overdue", "all"] = (
+        "draft_pending_review"),
+    limit: int = Query(50, ge=1, le=200),
+) -> list[InvoiceReview]:
+    """Invoices for finance review (change request 41). Read only."""
+    _require_ops(user)
+    return invoices_wf.listing(conn, state, limit)
+
+
+@router.post("/work-orders/{work_order_id}/invoice/submit", response_model=InvoiceSubmitted)
+def submit_invoice(work_order_id: str, request: Request, user: CurrentUser):
+    """Ops reviewed the draft invoice: queue the ERP submit (change request 41)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        result = invoices_wf.submit(write_conn, user.id, work_order_id)
+    return respond(result)
+
+
+class ClientTaxBody(BaseModel):
+    gstin: str | None = None
+    place_of_supply: str | None = None
+
+    @field_validator("gstin")
+    @classmethod
+    def check_gstin(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        value = value.strip().upper()
+        if not valid_gstin(value):
+            raise ValueError("GSTIN must be 15 characters in the GST format")
+        return value
+
+    @field_validator("place_of_supply")
+    @classmethod
+    def check_place(cls, value: str | None) -> str | None:
+        if value is None or value.strip() == "":
+            return None
+        if not 2 <= len(value.strip()) <= 60:
+            raise ValueError("place of supply must be 2 to 60 characters")
+        return value.strip()
+
+
+@router.post("/clients/{client_id}/tax", response_model=ClientTax)
+def set_client_tax(client_id: str, body: ClientTaxBody, request: Request, user: CurrentUser):
+    """Set or clear a client's GSTIN and place of supply (change request 41)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        result = invoices_wf.set_client_tax(
+            write_conn, user.id, client_id, body.gstin, body.place_of_supply)
+    return respond(result)
+
+
+class UpdateRateCardBody(BaseModel):
+    default_rate_paise: int = Field(ge=0)
+    cost_paise: int = Field(default=0, ge=0)
+    active: bool = True
+
+
+@router.post("/rate-cards/{service_id}")
+def update_rate_card(
+    service_id: str, body: UpdateRateCardBody, request: Request, user: CurrentUser
+) -> dict[str, Any]:
+    """Ops maintains the default labour rate card table (change request 42)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        row = write_conn.execute(
+            update(rate_cards_table)
+            .where(rate_cards_table.c.id == service_id)
+            .values(
+                default_rate_paise=body.default_rate_paise,
+                cost_paise=body.cost_paise,
+                active=body.active,
+            )
+            .returning(
+                rate_cards_table.c.id,
+                rate_cards_table.c.name,
+                rate_cards_table.c.unit,
+                rate_cards_table.c.service_type,
+                rate_cards_table.c.default_rate_paise,
+                rate_cards_table.c.cost_paise,
+                rate_cards_table.c.active,
+            )
+        ).mappings().first()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Unknown rate card service")
+        return dict(row)

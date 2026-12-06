@@ -3,6 +3,7 @@ import type { Copy } from "../../core/copy";
 import { jobStatusKey, type JobStatusKey } from "../../core/techStage";
 import { Chip, type Tone } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
+import { SlaChip } from "./JobInfo";
 
 const TONE: Record<JobStatusKey, Tone> = {
   none: "neutral",
@@ -19,11 +20,13 @@ export function JobCard({
   job,
   copy,
   attention = false,
+  nowMs,
   onOpen,
 }: {
   job: JobSummary;
   copy: Copy;
   attention?: boolean;
+  nowMs: number;
   onOpen(workOrderId: string): void;
 }) {
   const key = jobStatusKey(job.phase);
@@ -39,8 +42,11 @@ export function JobCard({
         <span className="job-card-equipment">
           {job.serial_no} · {copy.jobNumber(job.work_order_id)}
         </span>
+        <span className="job-card-symptom">{job.symptom ?? copy.jobInfo.noSymptom}</span>
         <span className="meta">
           <Chip tone={TONE[key]}>{copy.jobStatus[key]}</Chip>
+          {job.waiting_for_part && <Chip tone="warn">{copy.partWaitTitle}</Chip>}
+          {job.status === "open" && <SlaChip due={job.sla_due_at} copy={copy} now={nowMs} />}
         </span>
       </span>
       <span className="job-card-go" aria-hidden="true">

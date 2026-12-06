@@ -1,0 +1,408 @@
+{
+  "at": "2026-12-06T06:10:18.847437+00:00",
+  "url": "https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app",
+  "before": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "fieldsure-core-staging",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "fieldsure-core-staging-events",
+        "state": "idle",
+        "connections": 2
+      }
+    ],
+    "long_transactions": 0
+  },
+  "warmup": 200,
+  "open_sse_streams": 3,
+  "with_sse": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "fieldsure-core-staging",
+        "state": "idle",
+        "connections": 3
+      },
+      {
+        "application_name": "fieldsure-core-staging-events",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "fieldsure-worker-staging",
+        "state": "idle",
+        "connections": 1
+      }
+    ],
+    "long_transactions": 0
+  },
+  "samples": [
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 3
+        },
+        {
+          "application_name": "fieldsure-core-staging-events",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 1
+        }
+      ],
+      "long_transactions": 0
+    },
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 3
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle in transaction",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging-events",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 2
+        }
+      ],
+      "long_transactions": 0
+    },
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 4
+        },
+        {
+          "application_name": "fieldsure-core-staging-events",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 2
+        }
+      ],
+      "long_transactions": 0
+    }
+  ],
+  "job_reads": [
+    {
+      "status": 200,
+      "seconds": 0.519
+    },
+    {
+      "status": 200,
+      "seconds": 0.542
+    },
+    {
+      "status": 200,
+      "seconds": 0.654
+    },
+    {
+      "status": 200,
+      "seconds": 0.608
+    },
+    {
+      "status": 200,
+      "seconds": 0.381
+    },
+    {
+      "status": 200,
+      "seconds": 0.399
+    },
+    {
+      "status": 200,
+      "seconds": 0.478
+    },
+    {
+      "status": 200,
+      "seconds": 0.486
+    },
+    {
+      "status": 200,
+      "seconds": 0.385
+    },
+    {
+      "status": 200,
+      "seconds": 0.385
+    },
+    {
+      "status": 200,
+      "seconds": 0.438
+    },
+    {
+      "status": 200,
+      "seconds": 0.42
+    }
+  ],
+  "after": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "fieldsure-core-staging",
+        "state": "idle",
+        "connections": 4
+      },
+      {
+        "application_name": "fieldsure-core-staging-events",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "fieldsure-worker-staging",
+        "state": "idle",
+        "connections": 2
+      }
+    ],
+    "long_transactions": 0
+  },
+  "idle_samples": [
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 4
+        },
+        {
+          "application_name": "fieldsure-core-staging-events",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 2
+        }
+      ],
+      "long_transactions": 0
+    },
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 4
+        },
+        {
+          "application_name": "fieldsure-core-staging-events",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 2
+        }
+      ],
+      "long_transactions": 0
+    },
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-core-staging-events",
+          "state": "idle",
+          "connections": 2
+        }
+      ],
+      "long_transactions": 0
+    }
+  ],
+  "idle_observation_seconds": 70,
+  "recovery_read": 200,
+  "after_recovery": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Main <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "DBeaver 26.3.0 - Metadata <fieldsure_staging>",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "fieldsure-core-staging",
+        "state": "idle",
+        "connections": 4
+      },
+      {
+        "application_name": "fieldsure-core-staging-events",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "fieldsure-worker-staging",
+        "state": "idle",
+        "connections": 2
+      }
+    ],
+    "long_transactions": 0
+  },
+  "logout": 200
+}

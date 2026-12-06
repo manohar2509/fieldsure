@@ -1,0 +1,64 @@
+{
+  "core": {
+    "ready_revision": "fieldsure-core-staging-00035-ts8",
+    "created": "2026-12-06T06:08:02.416423Z",
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100,
+        "revisionName": "fieldsure-core-staging-00035-ts8"
+      }
+    ],
+    "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/core:84317e8f-02c3-402b-9104-471cf2524ef9",
+    "concurrency": 40,
+    "service_max": "2",
+    "revision_max": "2",
+    "env": {
+      "FIELDSURE_AGENT_ENGINE_ID": "6461513177090752512",
+      "DB_POOL_SIZE": "2",
+      "DB_MAX_OVERFLOW": "0",
+      "DB_POOL_TIMEOUT": "5"
+    },
+    "revision_count": 1
+  },
+  "worker": {
+    "ready_revision": "fieldsure-worker-staging-00034-8ct",
+    "created": "2026-12-06T06:08:22.437424Z",
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100,
+        "revisionName": "fieldsure-worker-staging-00034-8ct"
+      }
+    ],
+    "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/worker:84317e8f-02c3-402b-9104-471cf2524ef9",
+    "concurrency": 2,
+    "service_max": "1",
+    "revision_max": "1",
+    "env": {
+      "DB_POOL_SIZE": "2",
+      "DB_MAX_OVERFLOW": "0",
+      "DB_POOL_TIMEOUT": "5",
+      "ERP_MODE": "fake",
+      "OUTBOX_POLLER_ENABLED": "false"
+    },
+    "revision_count": 1
+  },
+  "web": {
+    "ready_revision": "fieldsure-web-staging-00029-rrj",
+    "created": "2026-12-06T06:08:56.581582Z",
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100,
+        "revisionName": "fieldsure-web-staging-00029-rrj"
+      }
+    ],
+    "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/web:84317e8f-02c3-402b-9104-471cf2524ef9",
+    "concurrency": 80,
+    "service_max": "20",
+    "revision_max": "3",
+    "env": {},
+    "revision_count": 1
+  }
+}

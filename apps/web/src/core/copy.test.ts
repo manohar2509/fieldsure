@@ -56,7 +56,14 @@ describe("copy catalogue", () => {
 
 // The keys the technician screens read. The manager and dashboard words, the sign-in page hero
 // and the example card are not written in native script yet.
-const NOT_NATIVE_YET = new Set(["appName", "dash", "mgrx", "languageName", "elapsed"]);
+const NOT_NATIVE_YET = new Set([
+  "appName",
+  "dash",
+  "mgrx",
+  "languageName",
+  "elapsed",
+  "erpDelivery",
+]);
 const isManagerKey = (key: string) => key.startsWith("mgr");
 
 function leaves(value: unknown, path: string[] = []): { path: string; text: string }[] {
@@ -74,8 +81,10 @@ function leaves(value: unknown, path: string[] = []): { path: string; text: stri
 }
 
 // Words that stay in Latin letters on a native screen: the product name, the sign-in provider,
-// the web address scheme, and the Roman confirm phrase shown as a hint.
-const ALLOWED_LATIN = /FieldSure|Google|https|HAAN CONFIRM|AVUNU CONFIRM|hi-Latn|te-Latn/g;
+// the web address scheme, the tax names GST and GSTIN (printed on every invoice in Latin letters),
+// and the Roman confirm phrase shown as a hint.
+const ALLOWED_LATIN =
+  /FieldSure|Google|https|GSTIN|GST|HAAN CONFIRM|AVUNU CONFIRM|hi-Latn|te-Latn/g;
 
 describe("native script catalogue", () => {
   it("has the same keys, array lengths and function arities as English", () => {

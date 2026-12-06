@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import Connection, func, select
 
 from services.core.db.repo import bus, store
+from services.core.db.repo import invoices as invoices_repo
 from services.core.db.tables import (
     clients,
     contract_coverage,
@@ -18,6 +19,7 @@ from services.core.db.tables import (
     stock_mirror,
     warehouses,
 )
+from services.core.domain import procurement
 from services.core.domain.cancellation import (
     CancellationSelection as PolicySelection,
 )
@@ -42,7 +44,7 @@ from services.core.domain.rules.evaluate import Snapshot, evaluate
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.stock import STOCK_MIRROR_FRESH_FOR
-from services.core.domain.vocab import DraftKind, Role, WorkOrderStatus
+from services.core.domain.vocab import DraftKind, InvoiceState, Role, WorkOrderStatus
 from services.core.workflows.jobs import not_assigned
 
 
@@ -190,6 +192,17 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
         client_cap_paise=store.client_summary(conn, wo.client_id)[1],
         committed_paise=max(0, int(committed) - int(cancelled)),
         history=history,
+        part_cost_paise={
+            r.id: (r.purchase_cost_paise if r.purchase_cost_paise is not None
+                   else r.unit_price_paise)
+            for r in conn.execute(
+                select(parts.c.id, parts.c.purchase_cost_paise, parts.c.unit_price_paise))
+        },
+        procurement_limit_paise=procurement.cost_limit_paise(),
+        labour_limits={
+            rc.service_id: (rc.min_qty, rc.max_qty)
+            for rc in store.load_rate_cards(conn, serial_no=wo.serial_no)
+        },
     )
 
 
@@ -321,7 +334,10 @@ def _evaluated_completion(conn, wo, draft, snap):
         ), snap
 
     reservations = store.load_reservations(conn, wo.id)
-    expected_by_key = {(r.part_id, r.warehouse_id): r.remaining_qty for r in reservations}
+    expected_by_key: dict[tuple[str, str], int] = {}
+    for r in reservations:
+        key = (r.part_id, r.warehouse_id)
+        expected_by_key[key] = expected_by_key.get(key, 0) + r.remaining_qty
     findings: list[Finding] = []
     for ln in draft.body.lines:
         wh = ln.warehouse_id or ""
@@ -414,6 +430,16 @@ def _evaluated_credit_note(conn, wo, draft, snap):
                 severity="block",
                 code=ErrorCode.ILLEGAL_STATE,
                 message="Credit note requires a completed work order",
+            )
+        )
+    elif (invoice_row := invoices_repo.get(conn, wo.id)) is not None and (
+            invoice_row["state"] == InvoiceState.DRAFT_PENDING_REVIEW):
+        findings.append(
+            Finding(
+                rule=RuleId.R10,
+                severity="block",
+                code=ErrorCode.ILLEGAL_STATE,
+                message="The invoice is waiting for office review. Credit it after it is submitted",
             )
         )
     elif amount <= 0 or amount > remaining_creditable:

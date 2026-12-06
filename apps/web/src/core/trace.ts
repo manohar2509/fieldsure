@@ -83,8 +83,12 @@ export function sentence(event: CoreEvent): string {
       const ms = sampleMs(event);
       return ms === null ? "A timing sample was recorded" : `The agent replied in ${seconds(ms)}`;
     }
+    case "erp.delivery_retry":
+      return "Ops retried a failed office system delivery";
     case "agent.action":
       return text(event["summary"]) || "The agent took a step";
+    case "procurement.updated":
+      return "A part to order changed state";
     case "cost.sample":
       return "A cost sample was recorded";
     default:

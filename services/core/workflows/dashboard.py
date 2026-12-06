@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import Connection
 
 from services.core.db.repo import dashboard as repo
-from services.core.db.repo import store
+from services.core.db.repo import erp_deliveries, store
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.dashboard import (
     Dashboard,
@@ -55,6 +55,8 @@ def _ops(conn: Connection) -> OpsDashboard:
         "jobs_by_state": repo.jobs_by_state(conn),
         "waiting_on_manager": _waiting(repo.waiting_requests(conn, None)),
         "erp": repo.erp_sync(conn),
+        "erp_failed": erp_deliveries.count_failed(conn),
+        "erp_stuck": erp_deliveries.count_stuck(conn),
         "voice": repo.voice_health(conn),
         "pool": repo.open_pool(conn),
         "technicians": repo.technicians(conn, None),

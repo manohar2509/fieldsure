@@ -48,6 +48,8 @@ GATE: dict[str, frozenset[Phase]] = {
     "propose_cancellation": frozenset({Phase.IDLE, Phase.COMMITTED}),
     "propose_completion": frozenset({Phase.IDLE, Phase.COMMITTED}),
     "propose_credit_note": frozenset({Phase.IDLE, Phase.COMMITTED}),
+    # Collecting depot parts needs no draft: only a finished authorisation or an empty job.
+    "confirm_pickup": frozenset({Phase.IDLE, Phase.COMMITTED}),
 }
 
 _CANCEL_GATE: dict[str, frozenset[Phase]] = {
@@ -55,6 +57,7 @@ _CANCEL_GATE: dict[str, frozenset[Phase]] = {
     "get_operation_status": ALL,
     "resolve_part": _CANCEL_EDITING,
     "propose_cancellation": _CANCEL_EDITING,
+    "confirm_pickup": frozenset({Phase.COMMITTED}),
     "validate_draft": frozenset({Phase.DRAFTING}),
     "prepare_confirmation": frozenset(
         {Phase.DRAFTING, Phase.READING_BACK, Phase.AWAITING_CONFIRMATION}

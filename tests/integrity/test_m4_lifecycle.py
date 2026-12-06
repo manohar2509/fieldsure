@@ -27,7 +27,7 @@ from services.core.domain.vocab import OutboxStatus
 from services.core.workflows import approvals, commit, confirmation, tools
 from services.worker.erp.fake import FakeErpAdapter
 from services.worker.outbox import dispatcher
-from tests.integrity.helpers import ctx, patch
+from tests.integrity.helpers import collect, ctx, patch
 
 pytestmark = pytest.mark.integrity
 
@@ -39,15 +39,16 @@ def saved_engine(engine):
     return engine
 
 
-def _authorise(engine, gas_qty=2000):
+def _authorise(engine, gas_qty=2000, second_source="DEPOT-MADHAPUR", lines=None):
+    """Authorise a job through the whole voice flow. `lines` replaces the default two lines."""
     with engine.begin() as conn:
         sessions.open_session(conn, "T-17", "s1")
         draft = patch(
             conn,
             PgFences(conn),
-            add=[
+            add=lines or [
                 DraftLine(part_id="RF-410A", qty=gas_qty, warehouse_id="V-17"),
-                DraftLine(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR"),
+                DraftLine(part_id="PT-01", qty=1, warehouse_id=second_source),
             ],
         )
         tools.request_approval(
@@ -92,6 +93,7 @@ def _authorise(engine, gas_qty=2000):
 
 def test_t25_exact_completion_issues_stock_and_invoices_without_approval(saved_engine):
     auth_op, auth_draft, auth_ver = _authorise(saved_engine, gas_qty=2000)
+    assert not isinstance(collect(saved_engine), ToolError)
 
     with saved_engine.begin() as conn:
         turn = sessions.advance_turn(conn, "s1")
@@ -145,6 +147,7 @@ def test_t25_exact_completion_issues_stock_and_invoices_without_approval(saved_e
 
     erp = FakeErpAdapter()
     assert dispatcher.deliver(saved_engine, erp, f"{auth_op}:authorise").state == OutboxStatus.SYNCED
+    assert dispatcher.deliver(saved_engine, erp, f"{auth_op}:pickup").state == OutboxStatus.SYNCED
     assert (
         dispatcher.deliver(saved_engine, erp, f"{reply.receipt.operation_id}:complete").state
         == OutboxStatus.SYNCED
@@ -171,11 +174,12 @@ def test_t25_exact_completion_issues_stock_and_invoices_without_approval(saved_e
             )
         ).scalar_one()
         refs = json.loads(ob)
-        assert "stock_entry" in refs and "invoice" in refs
+        assert "stock_entry" in refs and "invoice" in refs and "visit" in refs
 
 
 def test_t26_t27_t28_discrepancy_credit_note_and_service_report(saved_engine, db_url, monkeypatch):
     auth_op, auth_draft, auth_ver = _authorise(saved_engine, gas_qty=2000)
+    assert not isinstance(collect(saved_engine), ToolError)
 
     # T26: discrepancy (used 1500 g instead of 2000 g) requires manager approval.
     with saved_engine.begin() as conn:
@@ -325,6 +329,7 @@ def test_t26_t27_t28_discrepancy_credit_note_and_service_report(saved_engine, db
 
     erp = FakeErpAdapter()
     assert dispatcher.deliver(saved_engine, erp, f"{auth_op}:authorise").state == OutboxStatus.SYNCED
+    assert dispatcher.deliver(saved_engine, erp, f"{auth_op}:pickup").state == OutboxStatus.SYNCED
     assert (
         dispatcher.deliver(saved_engine, erp, f"{comp_reply.receipt.operation_id}:complete").state
         == OutboxStatus.SYNCED

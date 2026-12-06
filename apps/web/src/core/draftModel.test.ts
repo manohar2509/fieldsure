@@ -16,6 +16,7 @@ const view = (over: Partial<DraftView> = {}): DraftView => ({
       part_id: "RF-410A",
       name: "R410A refrigerant gas",
       unit: "g",
+      line_kind: "part",
       qty: 3000,
       billable: true,
       coverage: "excluded",
@@ -26,6 +27,7 @@ const view = (over: Partial<DraftView> = {}): DraftView => ({
       part_id: "PT-01",
       name: "Pressure transducer",
       unit: "pc",
+      line_kind: "part",
       qty: 1,
       billable: false,
       coverage: "covered",
@@ -116,13 +118,13 @@ describe("toDraftModel", () => {
     );
     expect(model.findingCodes).toEqual(["TECH_CAP_EXCEEDED"]);
     expect(model.voidedApproval).toBe(true);
-    expect(model.lastDecision).toBe("approved");
+    expect(model.lastDecision).toBeNull();
     expect(toDraftModel(view()).voidedApproval).toBe(false);
   });
 
   it("takes the newest decision by time, not by position", () => {
     const decision = (decision: string, decided_at: string) => ({
-      version: 1,
+      version: 3,
       canonical_hash: "a",
       decision,
       superseded: false,
@@ -162,5 +164,52 @@ describe("diffLines", () => {
     expect(marks.get("RF-410A")).toBe("changed");
     expect(marks.get("NEW-1")).toBe("added");
     expect(removed.map((l) => l.partId)).toEqual(["PT-01"]);
+  });
+});
+
+describe("a part split across sources (S1d)", () => {
+  const split = (): DraftView => {
+    const base = view();
+    const gas = base.lines[0]!;
+    return {
+      ...base,
+      lines: [
+        gas,
+        { ...base.lines[1]!, qty: 2, warehouse_id: "V-17", billable: true, amount_paise: 800 },
+        {
+          ...base.lines[1]!,
+          qty: 1,
+          warehouse_id: "PROCUREMENT",
+          billable: true,
+          amount_paise: 400,
+        },
+      ],
+    };
+  };
+
+  it("shows one row for the part with the total and every portion", () => {
+    const model = toDraftModel(split());
+    expect(model.lines).toHaveLength(2);
+    const part = model.lines[1]!;
+    expect(part.qty).toBe(3);
+    expect(part.warehouseId).toBeNull();
+    expect(part.portions.map((p) => [p.warehouseId, p.qty])).toEqual([
+      ["V-17", 2],
+      ["PROCUREMENT", 1],
+    ]);
+  });
+
+  it("keeps a one-source part as one portion with its source", () => {
+    const part = toDraftModel(view()).lines[1]!;
+    expect(part.portions).toHaveLength(1);
+  });
+
+  it("marks a changed split as a change to that part", () => {
+    const before = toDraftModel(split()).lines;
+    const moved = split();
+    moved.lines[1] = { ...moved.lines[1]!, warehouse_id: "DEPOT-MADHAPUR" };
+    const diff = diffLines(before, toDraftModel(moved).lines);
+    expect(diff.marks.get("PT-01")).toBe("changed");
+    expect(diffLines(before, toDraftModel(split()).lines).marks.size).toBe(0);
   });
 });

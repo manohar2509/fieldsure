@@ -8,6 +8,7 @@ from services.core.workflows.drafts import apply_draft_patch
 from services.core.workflows.jobs import get_job_context
 from services.core.workflows.options import choose_option
 from services.core.workflows.parts import resolve_part
+from services.core.workflows.pickup import collect_depot_parts as confirm_pickup
 from services.core.workflows.status import get_operation_status
 from services.core.workflows.validation import validate_draft
 
@@ -23,6 +24,7 @@ __all__ = [
     "propose_completion",
     "propose_credit_note",
     "get_operation_status",
+    "confirm_pickup",
 ]
 
 
@@ -66,3 +68,4 @@ propose_cancellation = _with_phase(propose_cancellation)
 propose_completion = _with_phase(propose_completion)
 propose_credit_note = _with_phase(propose_credit_note)
 get_operation_status = _with_phase(get_operation_status)
+confirm_pickup = _with_phase(confirm_pickup)

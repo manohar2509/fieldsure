@@ -1,9 +1,9 @@
 """Audit trail: one row per decision, written in the same transaction as the change."""
 from __future__ import annotations
 
-from sqlalchemy import Connection, String, cast, insert, select
+from sqlalchemy import Connection, String, cast, func, insert, select
 
-from services.core.db.tables import audit_log, drafts
+from services.core.db.tables import audit_log, drafts, outbox
 
 
 def record(conn: Connection, correlation_id: str, actor: str, action: str, detail: dict) -> None:
@@ -18,6 +18,7 @@ RECENT_ACTIONS = (
     "draft.completion_proposed",
     "draft.credit_note_proposed",
     "draft.cancel_proposed",
+    "erp.delivery_retry",
 )
 
 
@@ -31,10 +32,11 @@ def recent(conn: Connection, limit: int) -> list[dict]:
             audit_log.c.at,
             audit_log.c.detail["version"].as_integer().label("version"),
             audit_log.c.detail["decision"].astext.label("decision"),
-            drafts.c.work_order_id,
+            func.coalesce(drafts.c.work_order_id, outbox.c.work_order_id).label("work_order_id"),
         )
         .select_from(
             audit_log.outerjoin(drafts, cast(drafts.c.id, String) == audit_log.c.correlation_id)
+            .outerjoin(outbox, outbox.c.event_id == audit_log.c.correlation_id)
         )
         .where(audit_log.c.action.in_(RECENT_ACTIONS))
         .order_by(audit_log.c.at.desc(), audit_log.c.id.desc())

@@ -3,10 +3,13 @@ from __future__ import annotations
 
 from sqlalchemy import Connection
 
+from services.core.db.repo import dispatch as dispatch_repo
 from services.core.db.repo import store
+from services.core.domain import job_detail
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import JobContext
 from services.core.domain.state.gate import allowed_tools
+from services.core.domain.vocab import Fulfilment, WorkOrderStatus
 
 
 def not_assigned() -> ToolError:
@@ -23,6 +26,7 @@ def get_job_context(conn: Connection, actor_id: str, work_order_id: str) -> JobC
     draft = store.current_draft(conn, wo.id)
     phase = store.phase_of(conn, draft)
     source_op, reservations, estimate = store.reservation_summary(conn, wo.id)
+    d = dispatch_repo.job_details(conn, [wo.id]).get(wo.id, {})
     return JobContext(
         work_order_id=wo.id, status=wo.status, client_id=wo.client_id, client_name=client_name,
         serial_no=wo.serial_no, contract_id=contract_id,
@@ -36,4 +40,15 @@ def get_job_context(conn: Connection, actor_id: str, work_order_id: str) -> JobC
         source_operation_id=source_op,
         reservation_lines=reservations,
         estimate_paise=estimate,
+        waiting_for_part=any(
+            v.fulfilment is not None and v.fulfilment != Fulfilment.RECEIVED
+            and v.remaining_qty > 0 for v in reservations
+        ) and wo.status == WorkOrderStatus.AUTHORISED,
+        symptom=d.get("symptom"),
+        site_name=d.get("site_name"),
+        site_address=d.get("site_address"),
+        scheduled_from=job_detail.iso(d.get("scheduled_from")),
+        scheduled_to=job_detail.iso(d.get("scheduled_to")),
+        sla_due_at=job_detail.iso(d.get("sla_due_at")),
+        rate_cards=store.load_rate_cards(conn, serial_no=wo.serial_no),
     )

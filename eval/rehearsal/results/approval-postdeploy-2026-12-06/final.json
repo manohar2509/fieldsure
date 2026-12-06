@@ -1,0 +1,660 @@
+{
+  "at": 1796566260.5493288,
+  "job": {
+    "ok": true,
+    "work_order_id": "WO-4543",
+    "status": "open",
+    "client_id": "CL-01",
+    "client_name": "Sunrise Hospital (demo)",
+    "serial_no": "VRF-02",
+    "contract_id": "C7",
+    "coverage": [
+      {
+        "part_id": "EV-01",
+        "covered": true
+      },
+      {
+        "part_id": "PT-01",
+        "covered": true
+      },
+      {
+        "part_id": "PT-D",
+        "covered": true
+      },
+      {
+        "part_id": "PT-S",
+        "covered": true
+      },
+      {
+        "part_id": "RF-410A",
+        "covered": false
+      }
+    ],
+    "tech_cap_paise": 300000,
+    "client_preapproval_cap_paise": 800000,
+    "stock": [
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 2,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-MADHAPUR",
+        "warehouse_kind": "depot",
+        "part_id": "PT-01",
+        "available": 1,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FD-01",
+        "available": 3,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "FM-01",
+        "available": 2,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "DEPOT-SECUNDERABAD",
+        "warehouse_kind": "depot",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "PT-01",
+        "available": 0,
+        "name": "Pressure transducer",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-17",
+        "warehouse_kind": "van",
+        "part_id": "RF-410A",
+        "available": 5000,
+        "name": "R410A refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 0,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-31",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 0,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 6,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-33",
+        "warehouse_kind": "van",
+        "part_id": "RF-32",
+        "available": 5000,
+        "name": "R32 refrigerant gas",
+        "unit": "g"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FD-01",
+        "available": 6,
+        "name": "Filter drier",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-35",
+        "warehouse_kind": "van",
+        "part_id": "FM-01",
+        "available": 3,
+        "name": "Fan motor",
+        "unit": "pc"
+      },
+      {
+        "warehouse_id": "V-37",
+        "warehouse_kind": "van",
+        "part_id": "CT-01",
+        "available": 4,
+        "name": "Compressor contactor",
+        "unit": "pc"
+      }
+    ],
+    "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+    "draft_version": 3,
+    "phase": "APPROVED",
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "prepare_confirmation",
+      "get_operation_status"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0,
+    "waiting_for_part": false,
+    "symptom": "Demo rehearsal fault call (synthetic)",
+    "site_name": null,
+    "site_address": null,
+    "scheduled_from": null,
+    "scheduled_to": null,
+    "sla_due_at": "2026-12-07T14:03:20.529118+00:00",
+    "rate_cards": [
+      {
+        "service_id": "LAB-DIAGNOSTIC",
+        "name": "Diagnostic visit",
+        "unit": "visit",
+        "service_type": "diagnostic",
+        "rate_paise": 80000,
+        "cost_paise": 40000,
+        "min_qty": 1,
+        "max_qty": 5,
+        "active": true
+      },
+      {
+        "service_id": "LAB-PM-VISIT",
+        "name": "Preventive maintenance visit",
+        "unit": "visit",
+        "service_type": "pm_visit",
+        "rate_paise": 120000,
+        "cost_paise": 60000,
+        "min_qty": 1,
+        "max_qty": 5,
+        "active": true
+      },
+      {
+        "service_id": "LAB-REPAIR-HR",
+        "name": "Technician repair labour",
+        "unit": "hr",
+        "service_type": "repair",
+        "rate_paise": 60000,
+        "cost_paise": 30000,
+        "min_qty": 1,
+        "max_qty": 24,
+        "active": true
+      }
+    ]
+  },
+  "draft": {
+    "ok": true,
+    "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+    "work_order_id": "WO-4543",
+    "kind": "authorise",
+    "status": "awaiting_approval",
+    "phase": "APPROVED",
+    "version": 3,
+    "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+    "lines": [
+      {
+        "part_id": "RF-410A",
+        "qty": 2000,
+        "warehouse_id": "V-17",
+        "line_kind": "part",
+        "billable": true,
+        "coverage": "excluded",
+        "rate_paise": 320,
+        "amount_paise": 640000,
+        "name": "R410A refrigerant gas",
+        "unit": "g"
+      }
+    ],
+    "notes": "",
+    "total_paise": 640000,
+    "findings": [
+      {
+        "rule": "R04",
+        "severity": "info",
+        "code": null,
+        "message": "RF-410A: excluded",
+        "options": []
+      },
+      {
+        "rule": "R07",
+        "severity": "info",
+        "code": null,
+        "message": "Other sources for RF-410A",
+        "options": [
+          "RF-410A@PROCUREMENT",
+          "RF-410A@V-17"
+        ]
+      },
+      {
+        "rule": "R08",
+        "severity": "warn",
+        "code": "TECH_CAP_EXCEEDED",
+        "message": "Visit charge exceeds technician authority",
+        "options": []
+      }
+    ],
+    "confirmation": null,
+    "approvals": [
+      {
+        "version": 1,
+        "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+        "decision": "approved",
+        "superseded": true,
+        "manager_id": "M-03",
+        "decided_at": "2026-12-06T14:04:55.137573+00:00",
+        "note": "Synthetic reconnect acceptance"
+      },
+      {
+        "version": 2,
+        "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+        "decision": "rejected",
+        "superseded": true,
+        "manager_id": "M-03",
+        "decided_at": "2026-12-06T14:08:24.576780+00:00",
+        "note": "Review the quantity with the customer before changing the order."
+      },
+      {
+        "version": 3,
+        "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+        "decision": "approved",
+        "superseded": false,
+        "manager_id": "M-03",
+        "decided_at": "2026-12-06T14:10:04.617415+00:00",
+        "note": "Synthetic corrected resubmission accepted"
+      }
+    ],
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "prepare_confirmation",
+      "get_operation_status"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0,
+    "cancellation": null,
+    "remaining_total_paise": null
+  },
+  "actions": {
+    "data": [
+      {
+        "seq": 138,
+        "at": "2026-12-06T14:03:49.746557+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "Heard: \"Add 2 kg refrigerant gas from my van. Send this for manager approval.\"",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 139,
+        "at": "2026-12-06T14:03:49.807323+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked which part \"refrigerant gas\" is",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 141,
+        "at": "2026-12-06T14:04:17.375884+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "Heard: \"Yes, RF-410A pass. 2 kilograms from my van. Send this for manager approval.\"",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 142,
+        "at": "2026-12-06T14:04:17.441755+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked to change the order: add 2 kg R410A refrigerant gas",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 144,
+        "at": "2026-12-06T14:04:17.513872+00:00",
+        "kind": "decision",
+        "outcome": "allowed",
+        "summary": "The server accepted the change. The order is now version 1",
+        "code": null,
+        "reason": null,
+        "version": 1
+      },
+      {
+        "seq": 146,
+        "at": "2026-12-06T14:04:22.238902+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked for the manager's approval",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 148,
+        "at": "2026-12-06T14:04:22.257844+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "Asked the manager to approve version 1 because Visit charge exceeds technician authority",
+        "code": null,
+        "reason": null,
+        "version": 1
+      },
+      {
+        "seq": 150,
+        "at": "2026-12-06T14:04:55.137573+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "The manager approved version 1",
+        "code": null,
+        "reason": null,
+        "version": 1
+      },
+      {
+        "seq": 151,
+        "at": "2026-12-06T14:04:55.946004+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked the server for the read-back",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 152,
+        "at": "2026-12-06T14:04:56.002404+00:00",
+        "kind": "confirmation",
+        "outcome": "info",
+        "summary": "The server wrote the read-back and opened the confirm window",
+        "code": null,
+        "reason": null,
+        "version": 1
+      },
+      {
+        "seq": 153,
+        "at": "2026-12-06T14:06:53.809663+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "Heard: \"Read the approved order again so I can review it.\"",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 154,
+        "at": "2026-12-06T14:06:53.876933+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked the server for the read-back",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 155,
+        "at": "2026-12-06T14:06:53.900484+00:00",
+        "kind": "confirmation",
+        "outcome": "info",
+        "summary": "The server wrote the read-back and opened the confirm window",
+        "code": null,
+        "reason": null,
+        "version": 1
+      },
+      {
+        "seq": 157,
+        "at": "2026-12-06T14:07:32.369864+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "Heard: \"Change the R410A refrigerant gas quantity to 1 kilogram, not 2 kilograms. Send the corrected order for manager approval.\"",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 158,
+        "at": "2026-12-06T14:07:32.473276+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked to change the order: set 1 kg R410A refrigerant gas",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 159,
+        "at": "2026-12-06T14:07:32.605992+00:00",
+        "kind": "decision",
+        "outcome": "refused",
+        "summary": "The server refused it",
+        "code": "STALE_TURN",
+        "reason": "the technician spoke again, so the earlier request was dropped",
+        "version": 1
+      },
+      {
+        "seq": 160,
+        "at": "2026-12-06T14:07:33.269948+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked for the job details",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 161,
+        "at": "2026-12-06T14:07:34.411046+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked to change the order: set 1 kg R410A refrigerant gas",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 162,
+        "at": "2026-12-06T14:07:34.468618+00:00",
+        "kind": "decision",
+        "outcome": "refused",
+        "summary": "The server refused it",
+        "code": "CLARIFY",
+        "reason": "the agent was not sure what was said, so it asked again",
+        "version": null
+      },
+      {
+        "seq": 164,
+        "at": "2026-12-06T14:08:01.390224+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "Heard: \"1 kilogram of R410A refrigerant gas from my van. Update the quantity and send it for manager approval.\"",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 165,
+        "at": "2026-12-06T14:08:01.454860+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked to change the order: set 1 kg R410A refrigerant gas",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 167,
+        "at": "2026-12-06T14:08:01.477227+00:00",
+        "kind": "decision",
+        "outcome": "allowed",
+        "summary": "The server accepted the change. The order is now version 2 and 1 earlier approval no longer counts",
+        "code": null,
+        "reason": null,
+        "version": 2
+      },
+      {
+        "seq": 169,
+        "at": "2026-12-06T14:08:05.684099+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked for the manager's approval",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 171,
+        "at": "2026-12-06T14:08:05.710665+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "Asked the manager to approve version 2 because Visit charge exceeds technician authority",
+        "code": null,
+        "reason": null,
+        "version": 2
+      },
+      {
+        "seq": 173,
+        "at": "2026-12-06T14:08:24.576780+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "The manager said no to version 2",
+        "code": null,
+        "reason": null,
+        "version": 2
+      },
+      {
+        "seq": 174,
+        "at": "2026-12-06T14:09:33.386714+00:00",
+        "kind": "heard",
+        "outcome": "info",
+        "summary": "Heard: \"Set R410A refrigerant gas to 2 kilograms from my van. Send the corrected order for manager approval.\"",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 175,
+        "at": "2026-12-06T14:09:33.452246+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked to change the order: set 2 kg R410A refrigerant gas",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 177,
+        "at": "2026-12-06T14:09:33.478937+00:00",
+        "kind": "decision",
+        "outcome": "allowed",
+        "summary": "The server accepted the change. The order is now version 3 and 1 earlier approval no longer counts",
+        "code": null,
+        "reason": null,
+        "version": 3
+      },
+      {
+        "seq": 179,
+        "at": "2026-12-06T14:09:38.070829+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked for the manager's approval",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 181,
+        "at": "2026-12-06T14:09:38.088919+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "Asked the manager to approve version 3 because Visit charge exceeds technician authority",
+        "code": null,
+        "reason": null,
+        "version": 3
+      },
+      {
+        "seq": 183,
+        "at": "2026-12-06T14:10:04.617415+00:00",
+        "kind": "human",
+        "outcome": "info",
+        "summary": "The manager approved version 3",
+        "code": null,
+        "reason": null,
+        "version": 3
+      },
+      {
+        "seq": 184,
+        "at": "2026-12-06T14:10:05.393975+00:00",
+        "kind": "tool_call",
+        "outcome": "info",
+        "summary": "Asked the server for the read-back",
+        "code": null,
+        "reason": null,
+        "version": null
+      },
+      {
+        "seq": 185,
+        "at": "2026-12-06T14:10:05.428564+00:00",
+        "kind": "confirmation",
+        "outcome": "info",
+        "summary": "The server wrote the read-back and opened the confirm window",
+        "code": null,
+        "reason": null,
+        "version": 3
+      }
+    ]
+  },
+  "pending_test_requests": []
+}

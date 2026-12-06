@@ -147,6 +147,45 @@ button.job-card:hover:not(:disabled) {
   color: var(--muted);
 }
 
+.job-card-symptom {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.job-info {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.job-info h2 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.job-info-symptom {
+  margin: 0;
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+
+.job-info-call {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 48px;
+  justify-self: start;
+  font-weight: var(--fw-semibold);
+}
+
 .job-card .meta {
   display: flex;
   flex-wrap: wrap;
@@ -1693,4 +1732,41 @@ button.job-card:hover:not(:disabled) {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.fault-card {
+  margin: var(--s-2) var(--s-4) 0;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.fault-card .banner,
+.fault-card .error {
+  margin: 0;
+}
+
+.fault-more {
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-md);
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--fs-sm);
+}
+
+.fault-more > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: var(--fw-medium);
+}
+
+.fault-more-list {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.tech .sheet-body {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
 }

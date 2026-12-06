@@ -1,7 +1,8 @@
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import type { DraftModel } from "../../core/draftModel";
-import type { SourceKind } from "../../core/techStage";
+import { waitingRange } from "../../core/techStage";
+import type { SourceKind, WaitingPart } from "../../core/techStage";
 import { Icon } from "../ui/Icon";
 import { ActionBar } from "./ActionBar";
 import { Basket } from "./Basket";
@@ -14,7 +15,12 @@ function syncStep(
 ): { text: string; tone: StepTone } | null {
   if (!receipt) return null;
   if (receipt.erp.status === "SYNCED") return { text: copy.syncOk, tone: "done" };
-  if (receipt.erp.status === "FAILED") return { text: copy.syncLate, tone: "late" };
+  if (receipt.erp.status === "FAILED") {
+    // A refused authorisation means the part is not held, which is more than a late update.
+    return receipt.outcome === "REPAIR_AUTHORISED"
+      ? { text: copy.syncRefused, tone: "late" }
+      : { text: copy.syncLate, tone: "late" };
+  }
   return { text: copy.syncPending, tone: "run" };
 }
 
@@ -68,6 +74,8 @@ export function SavedView({
   kinds,
   copy,
   voiceActive,
+  collect,
+  waiting,
   onNext,
   onStart,
   onDetails,
@@ -78,6 +86,10 @@ export function SavedView({
   kinds: Record<string, SourceKind>;
   copy: Copy;
   voiceActive: boolean;
+  // Depot parts still to collect, with the tap. The server moves them; nothing is claimed early.
+  collect?: { parts: string[]; busy: boolean; error: boolean; onCollect(): void };
+  // Procurement parts that have not arrived. Only the office can mark them received.
+  waiting?: WaitingPart[];
   onNext(): void;
   onStart(): void;
   onDetails(): void;
@@ -120,6 +132,27 @@ export function SavedView({
           </>
         )}
         <div className="saved-process">
+          {collect && collect.parts.length > 0 && (
+            <p className="notice" role="status">
+              {copy.collectLine(collect.parts.join(", "))}
+            </p>
+          )}
+          {waiting && waiting.length > 0 && (
+            <p className="notice" role="status">
+              <strong>{copy.partWaitTitle}. </strong>
+              {copy.partWaitLine(
+                waiting.map((part) => part.name).join(", "),
+                waitingRange(waiting)
+                  ? copy.partWaitDays(waitingRange(waiting)!.min, waitingRange(waiting)!.max)
+                  : "",
+              )}
+            </p>
+          )}
+          {collect?.error && (
+            <p className="banner" role="alert">
+              {copy.collectFailed}
+            </p>
+          )}
           <ReceiptSteps copy={copy} receipt={receipt} cancel={cancel} />
         </div>
         <button type="button" className="details-link" onClick={onDetails}>
@@ -132,7 +165,21 @@ export function SavedView({
             {copy.continueRepair}
           </button>
         )}
-        <button type="button" className="primary go" onClick={onNext}>
+        {collect && collect.parts.length > 0 && (
+          <button
+            type="button"
+            className="primary go"
+            disabled={collect.busy}
+            onClick={collect.onCollect}
+          >
+            {copy.collectButton}
+          </button>
+        )}
+        <button
+          type="button"
+          className={collect && collect.parts.length > 0 ? undefined : "primary go"}
+          onClick={onNext}
+        >
           {copy.nextJob}
         </button>
       </ActionBar>

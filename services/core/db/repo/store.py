@@ -23,6 +23,8 @@ from services.core.db.tables import (
     inventory,
     part_aliases,
     parts,
+    rate_card_rates,
+    rate_cards,
     reservation_lines,
     stock_mirror,
     users,
@@ -31,9 +33,15 @@ from services.core.db.tables import (
 )
 from services.core.domain.cancellation import ReservationLine
 from services.core.domain.contracts import DraftBody
-from services.core.domain.results import CoverageLine, PartInfo, ReservationView, StockLine
+from services.core.domain.results import (
+    CoverageLine,
+    PartInfo,
+    RateCardItem,
+    ReservationView,
+    StockLine,
+)
 from services.core.domain.rules.patching import Catalog
-from services.core.domain.rules.pricing import PricingInputs
+from services.core.domain.rules.pricing import PricingInputs, resolve_rate_paise
 from services.core.domain.state.phase import (
     ApprovalState,
     ConfirmationState,
@@ -176,6 +184,87 @@ def load_parts(conn: Connection) -> dict[str, PartInfo]:
     }
 
 
+def load_labour_items(conn: Connection) -> dict[str, PartInfo]:
+    rc = rate_cards.c
+    return {
+        r.id: PartInfo(part_id=r.id, name=r.name, unit=r.unit, min_qty=r.min_qty, max_qty=r.max_qty)
+        for r in conn.execute(select(rc.id, rc.name, rc.unit, rc.min_qty, rc.max_qty))
+    }
+
+
+def load_line_catalogue(conn: Connection) -> dict[str, PartInfo]:
+    """Parts plus labour/service items, keyed by id for read-back and draft views."""
+    items = load_parts(conn)
+    items.update(load_labour_items(conn))
+    return items
+
+
+def load_rate_cards(
+    conn: Connection, *, serial_no: str | None = None, active_only: bool = True
+) -> list[RateCardItem]:
+    rc = rate_cards.c
+    query = select(
+        rc.id, rc.name, rc.unit, rc.service_type, rc.default_rate_paise,
+        rc.cost_paise, rc.min_qty, rc.max_qty, rc.active,
+    ).order_by(rc.id)
+    if active_only:
+        query = query.where(rc.active.is_(True))
+    rows = conn.execute(query).all()
+    if not rows:
+        return []
+    tier: str | None = None
+    client_id: str | None = None
+    if serial_no is not None:
+        tier, client_id = _active_contract_scope(conn, serial_no)
+    overrides_by_service = _rate_overrides(conn)
+    return [
+        RateCardItem(
+            service_id=r.id,
+            name=r.name,
+            unit=r.unit,
+            service_type=r.service_type,
+            rate_paise=resolve_rate_paise(
+                r.default_rate_paise,
+                tier=tier,
+                client_id=client_id,
+                overrides=overrides_by_service.get(r.id, ()),
+            ),
+            cost_paise=r.cost_paise,
+            min_qty=r.min_qty,
+            max_qty=r.max_qty,
+            active=r.active,
+        )
+        for r in rows
+    ]
+
+
+def _rate_overrides(conn: Connection) -> dict[str, list[tuple[str | None, str | None, int]]]:
+    rcr = rate_card_rates.c
+    grouped: dict[str, list[tuple[str | None, str | None, int]]] = {}
+    for r in conn.execute(select(rcr.service_id, rcr.client_id, rcr.tier, rcr.rate_paise)):
+        grouped.setdefault(r.service_id, []).append((r.client_id, r.tier, r.rate_paise))
+    return grouped
+
+
+def _active_contract_scope(conn: Connection, serial_no: str) -> tuple[str | None, str | None]:
+    today = func.current_date()
+    eq = equipment.c
+    c = contracts.c
+    eq_row = conn.execute(
+        select(eq.client_id, eq.contract_id).where(eq.serial_no == serial_no)
+    ).first()
+    if eq_row is None:
+        return None, None
+    tier = conn.execute(
+        select(c.tier).where(
+            c.id == eq_row.contract_id,
+            c.valid_from <= today,
+            today <= c.valid_to,
+        )
+    ).scalar() if eq_row.contract_id else None
+    return tier, eq_row.client_id
+
+
 def load_aliases(conn: Connection) -> list[tuple[str, str]]:
     rows = conn.execute(select(part_aliases.c.alias, part_aliases.c.part_id))
     return [(r.alias, r.part_id) for r in rows]
@@ -189,10 +278,16 @@ def fitted_parts(conn: Connection, serial_no: str) -> set[str]:
 
 
 def load_catalog(conn: Connection, serial_no: str) -> Catalog:
+    rc = rate_cards.c
+    labour_limits = {
+        r.id: (r.min_qty, r.max_qty)
+        for r in conn.execute(select(rc.id, rc.min_qty, rc.max_qty).where(rc.active.is_(True)))
+    }
     return Catalog(
         limits={p.part_id: (p.min_qty, p.max_qty) for p in load_parts(conn).values()},
         warehouses=frozenset(r[0] for r in conn.execute(select(warehouses.c.id))),
         fitted=frozenset(fitted_parts(conn, serial_no)),
+        labour_limits=labour_limits,
     )
 
 
@@ -205,15 +300,24 @@ def contract_of(conn: Connection, serial_no: str) -> str | None:
 def load_pricing_inputs(conn: Connection, serial_no: str) -> PricingInputs:
     """The contract counts only while it is valid today. An expired one covers nothing."""
     today = func.current_date()
-    contract_id = conn.execute(
-        select(equipment.c.contract_id)
+    contract_row = conn.execute(
+        select(equipment.c.contract_id, contracts.c.tier, equipment.c.client_id)
         .select_from(equipment.join(contracts, contracts.c.id == equipment.c.contract_id))
         .where(
             equipment.c.serial_no == serial_no,
             contracts.c.valid_from <= today,
             today <= contracts.c.valid_to,
         )
-    ).scalar()
+    ).first()
+    contract_id = contract_row.contract_id if contract_row else None
+    tier = contract_row.tier if contract_row else None
+    client_id = (
+        contract_row.client_id
+        if contract_row
+        else conn.execute(
+            select(equipment.c.client_id).where(equipment.c.serial_no == serial_no)
+        ).scalar()
+    )
     covered = (
         {}
         if contract_id is None
@@ -229,7 +333,22 @@ def load_pricing_inputs(conn: Connection, serial_no: str) -> PricingInputs:
     rates = {
         r.id: r.unit_price_paise for r in conn.execute(select(parts.c.id, parts.c.unit_price_paise))
     }
-    return PricingInputs(contract_id=contract_id, covered=covered, rates=rates)
+    overrides = _rate_overrides(conn)
+    labour_rates = {
+        r.id: resolve_rate_paise(
+            r.default_rate_paise,
+            tier=tier,
+            client_id=client_id,
+            overrides=overrides.get(r.id, ()),
+        )
+        for r in conn.execute(select(rate_cards.c.id, rate_cards.c.default_rate_paise))
+    }
+    return PricingInputs(
+        contract_id=contract_id,
+        covered=covered,
+        rates=rates,
+        labour_rates=labour_rates,
+    )
 
 
 def client_summary(conn: Connection, client_id: str) -> tuple[str, int]:
@@ -313,6 +432,7 @@ def load_reservations(
         r.reserve,
         r.rate_paise,
         r.billable,
+        r.fulfilment,
     ).where(r.work_order_id == work_order_id)
     if original_operation_id is not None:
         query = query.where(r.original_operation_id == original_operation_id)
@@ -332,6 +452,7 @@ def load_reservations(
             reserve=row.reserve,
             rate_paise=row.rate_paise,
             billable=row.billable,
+            fulfilment=row.fulfilment,
         )
         for row in rows
     ]
@@ -357,6 +478,10 @@ def reservation_summary(
             r.reserve,
             r.rate_paise,
             r.billable,
+            r.fulfilment,
+            r.eta_days_min,
+            r.eta_days_max,
+            r.received_via,
         )
         .select_from(reservation_lines.join(parts, parts.c.id == r.part_id))
         .where(r.work_order_id == work_order_id)
@@ -378,6 +503,10 @@ def reservation_summary(
             reserve=row.reserve,
             rate_paise=row.rate_paise,
             billable=row.billable,
+            fulfilment=row.fulfilment,
+            eta_days_min=row.eta_days_min,
+            eta_days_max=row.eta_days_max,
+            received_via=row.received_via,
         )
         for row in rows
     ]

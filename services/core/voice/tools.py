@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from contextvars import ContextVar
@@ -27,10 +28,11 @@ from google.adk.tools import FunctionTool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
-from services.core.db.repo import auth, store
+from services.core.db.repo import auth, erp_deliveries, store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     ChooseOption,
+    ConfirmPickup,
     DraftLine,
     ErrorCode,
     GetOperationStatus,
@@ -44,6 +46,8 @@ from services.core.domain.contracts import (
     ToolError,
     ValidateDraft,
 )
+from services.core.domain.office_hold import refused_line
+from services.core.domain.pickup_note import collect_line
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
@@ -52,8 +56,11 @@ from services.core.platform.stock import StockRefresher, StockRefreshError
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
+from services.core.voice.guardrails import READ_TOOLS, rejected_input, untrusted_data
 from services.core.voice.model_reply import compact, lean_schema
+from services.core.workflows import procurement as procurement_wf
 from services.core.workflows import tools, views
+from services.core.workflows.completion import pending_pickup_names
 
 _call_scope: ContextVar[tuple[str, int, str] | None] = ContextVar("voice_call_scope", default=None)
 
@@ -97,7 +104,7 @@ def _magnitude_conflict(conn: Connection, quantities: dict[str, int]) -> str | N
     parts = store.load_parts(conn)
     for part_id, qty in quantities.items():
         part = parts.get(part_id)
-        if part is None or qty <= 0:
+        if part is None or qty <= 0 or part.unit not in ("g", "pc"):
             continue
         verdict = check_magnitude(
             Quantity(qty=qty, unit=part.unit, number=Fraction(qty)), part.min_qty, part.max_qty)
@@ -145,6 +152,10 @@ class SessionRuntime:
     pending_calls: set[asyncio.Task] = field(default_factory=set)
     require_capture: bool = False
     capture_seen: bool = False
+    enforce_input_guard: bool = False
+    permitted_tools: frozenset[str] | None = None
+    input_blocked: bool = False
+    server_inputs: deque[str] = field(default_factory=lambda: deque(maxlen=8))
 
     def opening_event(self, kind: str, draft_id: str | None, version: int | None,
                       decision: str | None = None) -> None:
@@ -181,8 +192,18 @@ class SessionRuntime:
         """The fence moved. The model's next output starts a new response."""
         if turn != self.turn:
             self.last_utterance = ""
+            self.input_blocked = False
+            if self.enforce_input_guard:
+                self.permitted_tools = READ_TOOLS
         self.turn = turn
         self.response_open = False
+
+    def accept_input(self, text: str) -> bool:
+        """A final transcript permits progression, but does not authenticate the speaker."""
+        self.last_utterance = text
+        self.input_blocked = rejected_input(text)
+        self.permitted_tools = READ_TOOLS if self.input_blocked else None
+        return not self.input_blocked
 
     def model_event(self) -> None:
         """Called for every model output, before any tool call it carries runs. The first one
@@ -197,9 +218,18 @@ class LineIn(BaseModel):
     """A line to add."""
 
     model_config = ConfigDict(extra="forbid")
-    part_id: str = Field(description="from resolve_part")
-    qty: int = Field(description="grams for gas, pieces for parts")
-    warehouse_id: str | None = Field(default=None, description="only if named")
+    part_id: str = Field(description="from resolve_part or rate_cards")
+    qty: int = Field(
+        description="whole quantity needed: grams for gas, pieces for parts, "
+                    "hours or visits for labour"
+    )
+    warehouse_id: str | None = Field(
+        default=None,
+        description="only if the technician named one place; else leave empty, the server "
+                    "splits the quantity over van, depot and order")
+    line_kind: Literal["part", "labour"] = Field(
+        default="part",
+        description="part for spare parts or refrigerant, labour for service/labour lines")
 
 
 class SourceChoice(BaseModel):
@@ -253,6 +283,13 @@ def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> di
         "lines": [{"part_id": ln.part_id, "name": ln.name, "qty": ln.qty, "unit": ln.unit,
                    "warehouse_id": ln.warehouse_id} for ln in view.lines],
     }
+    current_decision = next((a for a in reversed(view.approvals)
+                             if not a.superseded and a.version == view.version
+                             and a.canonical_hash == view.canonical_hash), None)
+    if current_decision is not None:
+        result["approval_decision"] = current_decision.decision
+        if current_decision.note:
+            result["manager_note"] = untrusted_data("manager_note", current_decision.note)
     blocks = [f.model_dump(mode="json") for f in view.findings if f.severity == "block"]
     if blocks:
         result["findings"] = blocks
@@ -261,6 +298,44 @@ def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> di
         if note:
             result["say_aloud"] = note
     return result
+
+
+def add_office_hold(conn: Connection, work_order_id: str, language: str | None,
+                    reply: dict[str, Any]) -> None:
+    """When the ERP refused the reservation, give the model the true sentence to say."""
+    if reply.get("ok") is not False and (
+            erp_deliveries.refused_authorisation(conn, work_order_id) is not None):
+        reply["office_hold"] = refused_line(language)
+        reply["office_hold_rule"] = (
+            "Say office_hold word for word. Never say the office has the part or that it is "
+            "synced. Do not complete the job; the technician may cancel the part.")
+
+
+def add_pickup_note(conn: Connection, work_order_id: str, language: str | None,
+                    reply: dict[str, Any]) -> None:
+    """Depot parts not collected yet: give the model the true sentence and the one tool to use."""
+    if reply.get("ok") is False:
+        return
+    names = pending_pickup_names(conn, work_order_id)
+    if names:
+        reply["pickup_note"] = collect_line(names, language)
+        reply["pickup_note_rule"] = (
+            "Say pickup_note when parts or the job come up. When the technician says they "
+            "collected the part, call confirm_pickup with work_order_version. Not before.")
+
+
+def add_waiting_note(conn: Connection, work_order_id: str, language: str | None,
+                     reply: dict[str, Any]) -> None:
+    """A part for the job has not arrived: give the model the true sentence, and no completion."""
+    if reply.get("ok") is False:
+        return
+    note = procurement_wf.waiting_note(conn, work_order_id, language)
+    if note:
+        reply["waiting_note"] = note
+        reply["waiting_note_rule"] = (
+            "Say waiting_note word for word when the part or the job comes up. Never promise a "
+            "date. Do not propose completion until the office has received the part. The "
+            "technician cannot confirm receipt.")
 
 
 def scope_job_context(conn: Connection, serial_no: str, reply: dict[str, Any]) -> None:
@@ -286,6 +361,7 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     ) -> dict | None:
         identity = (bound_session, rt.response_turn, rt.last_utterance)
         opening_wait = rt.opening_wait
+        permitted = rt.permitted_tools
         # Context belongs to this call, not to the mutable runtime of a later turn.
         if tool_context is not None:
             tool_context._fieldsure_scope = identity
@@ -302,6 +378,11 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                 if refused is None:
                     ctx = ToolContext(session_id=identity[0], turn_id=identity[1])
                     refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
+                if refused is None and permitted is not None and tool.name not in permitted:
+                    refused = ToolError(
+                        code=ErrorCode.CLARIFY,
+                        message=("This interaction does not permit that action. "
+                                 "Ask for fresh job instructions."))
                 if (refused is None and opening_wait and tool.name not in (
                         "get_job_context", "get_operation_status", "resolve_part")):
                     refused = ToolError(
@@ -395,6 +476,9 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 if not isinstance(result, ToolError):
                     scope_job_context(conn, rt.serial_no, reply)
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
+                    add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
+                    add_pickup_note(conn, rt.work_order_id, rt.profile_language, reply)
+                    add_waiting_note(conn, rt.work_order_id, rt.profile_language, reply)
                 return reply
 
         reply = await asyncio.to_thread(run)
@@ -433,11 +517,16 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         set_qty: dict[str, int] | None = None,
         notes: str | None = None,
     ) -> dict[str, Any]:
-        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0."""
+        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0.
+        Give the whole quantity; the server splits it. If the reply has source_note, say it
+        exactly."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
-                spoken = {ln.part_id: ln.qty for ln in add or []} | (set_qty or {})
+                spoken: dict[str, int] = {}
+                for ln in add or []:  # a part named with two sources is one spoken quantity
+                    spoken[ln.part_id] = spoken.get(ln.part_id, 0) + ln.qty
+                spoken |= set_qty or {}
                 refused = (_spoken_quantity_conflict(rt, conn, spoken)
                            or _magnitude_conflict(conn, spoken))
                 if refused is not None:
@@ -447,8 +536,15 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                         phase, draft_kind)
                 patch = ApplyDraftPatch(
                     ctx=ctx(draft_id, expected_version),
-                    add=[DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
-                         for ln in add or []],
+                    add=[
+                        DraftLine(
+                            part_id=ln.part_id,
+                            qty=ln.qty,
+                            warehouse_id=ln.warehouse_id,
+                            line_kind=ln.line_kind,
+                        )
+                        for ln in add or []
+                    ],
                     remove_part_ids=remove_part_ids or [],
                     set_qty=set_qty or {},
                     notes=notes,
@@ -631,6 +727,30 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
+    async def confirm_pickup(
+        expected_work_order_version: int,
+        expected_version: int | None = None,
+    ) -> dict[str, Any]:
+        """The technician says they collected the reserved depot parts from the depot.
+
+        Pass expected_work_order_version from get_job_context. The server moves the parts to the
+        van and needs no read-back or approval. Say only that the parts are in the van, naming
+        them from the reply; if it refuses, say the reason.
+        """
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                request = ConfirmPickup(
+                    ctx=ctx(draft_id, expected_version),
+                    expected_work_order_version=expected_work_order_version,
+                )
+                result = tools.confirm_pickup(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)
+                )
+                return _json(result, phase, draft_kind)
+
+        return await asyncio.to_thread(run)
+
     async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
         """Read approval, confirmation, receipt and ERP status."""
         def run() -> dict[str, Any]:
@@ -643,7 +763,9 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                                                  operation_id_for(draft_id) if draft_id else "")))
                 result = tools.get_operation_status(
                     conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
-                return _json(result, phase, draft_kind)
+                reply = _json(result, phase, draft_kind)
+                add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
+                return reply
         return await asyncio.to_thread(run)
 
     async def propose_completion(
@@ -657,7 +779,12 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 request = ProposeCompletion(
                     ctx=ctx(draft_id, expected_version),
                     actual_lines=[
-                        DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
+                        DraftLine(
+                            part_id=ln.part_id,
+                            qty=ln.qty,
+                            warehouse_id=ln.warehouse_id,
+                            line_kind=ln.line_kind,
+                        )
                         for ln in actual_lines
                     ],
                 )
@@ -702,7 +829,22 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             async def execute_call() -> Any:
                 if bound_session == rt.session_id:
                     await rt.begin_call(fn.__name__, kwargs)
-                reply = await fn(*args, **kwargs)
+                if rt.permitted_tools is not None and fn.__name__ not in rt.permitted_tools:
+                    def refusal() -> dict[str, Any]:
+                        scope = _call_scope.get() or (
+                            bound_session, rt.response_turn, rt.last_utterance)
+                        with rt.begin() as conn:
+                            phase, _, _, kind = _phase_and_version(rt, conn)
+                            stale = check_fences(rt.make_fences(conn), rt.actor_id,
+                                                 ToolContext(session_id=scope[0], turn_id=scope[1]))
+                            return _json(stale or ToolError(
+                                code=ErrorCode.CLARIFY,
+                                message=("This interaction permits reads only. "
+                                         "Repeat the job request."),
+                            ), phase, kind)
+                    reply = await asyncio.to_thread(refusal)
+                else:
+                    reply = await fn(*args, **kwargs)
                 if bound_session == rt.session_id:
                     await rt.observe(fn.__name__, kwargs, reply)
                 return reply
@@ -723,4 +865,4 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     return [observed(fn) for fn in (
         get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
         request_approval, prepare_confirmation, propose_cancellation, propose_completion,
-        propose_credit_note, get_operation_status)]
+        propose_credit_note, get_operation_status, confirm_pickup)]

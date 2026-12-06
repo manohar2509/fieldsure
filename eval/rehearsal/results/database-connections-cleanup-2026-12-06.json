@@ -1,0 +1,36 @@
+{
+  "scope": "idle staging sessions before first rollout; no open transaction",
+  "cutoff": "2026-12-06T05:49:00Z",
+  "sessions": [
+    {
+      "pid": 203309,
+      "terminated": true
+    },
+    {
+      "pid": 201528,
+      "terminated": true
+    },
+    {
+      "pid": 203310,
+      "terminated": true
+    }
+  ],
+  "legacy_listener_cleanup": {
+    "cutoff": "2026-12-06T06:08:02.416423Z",
+    "sessions": [
+      {
+        "pid": 204090,
+        "terminated": true
+      },
+      {
+        "pid": 204417,
+        "terminated": true
+      },
+      {
+        "pid": 203863,
+        "terminated": true
+      }
+    ],
+    "scope": "Only idle, transaction-free legacy listeners or unlabeled sessions predating final revision; final listener excluded"
+  }
+}

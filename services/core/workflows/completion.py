@@ -6,7 +6,7 @@ import json
 
 from sqlalchemy import Connection, insert, select, update
 
-from services.core.db.repo import audit, bus, store
+from services.core.db.repo import audit, bus, erp_deliveries, store
 from services.core.db.tables import (
     approvals,
     confirmations,
@@ -14,7 +14,10 @@ from services.core.db.tables import (
     drafts,
     operation_lines,
     operations,
+    parts,
+    warehouses,
 )
+from services.core.domain import procurement
 from services.core.domain.contracts import (
     RULES_VERSION,
     DraftBody,
@@ -27,11 +30,19 @@ from services.core.domain.contracts import (
     canonical_hash,
 )
 from services.core.domain.events import Event
+from services.core.domain.office_hold import COMPLETION_REFUSED
 from services.core.domain.results import PatchResult
 from services.core.domain.rules import pricing
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
-from services.core.domain.vocab import DraftKind, DraftStatus, Role, WorkOrderStatus
+from services.core.domain.vocab import (
+    DraftKind,
+    DraftStatus,
+    Fulfilment,
+    Role,
+    WarehouseKind,
+    WorkOrderStatus,
+)
 from services.core.workflows.jobs import not_assigned
 
 
@@ -39,15 +50,54 @@ def _correlation(ctx: ToolContext) -> str:
     return f"{ctx.session_id}:{ctx.turn_id}"
 
 
+NOT_COLLECTED = "Collect the part from the depot first, then complete the job"
+
+
+def uncollected_depot_parts(conn: Connection, reservations: list) -> set[str]:
+    """Parts reserved at a depot that the technician has not collected yet."""
+    depots = set(
+        conn.execute(
+            select(warehouses.c.id).where(warehouses.c.kind == WarehouseKind.DEPOT.value)
+        ).scalars()
+    )
+    return {
+        r.part_id for r in reservations
+        if r.reserve and r.warehouse_id in depots and r.remaining_qty > 0 and r.dispatched_qty == 0
+    }
+
+
+def unreceived_procurement(reservations: list) -> list:
+    """Procurement lines with quantity left whose part has not been received (CR37)."""
+    return [
+        r for r in reservations
+        if r.fulfilment is not None and r.remaining_qty > 0 and r.fulfilment != Fulfilment.RECEIVED
+    ]
+
+
+def pending_pickup_names(conn: Connection, work_order_id: str) -> list[str]:
+    """Names of the depot parts of a job that are still waiting to be collected."""
+    pending = uncollected_depot_parts(conn, store.load_reservations(conn, work_order_id))
+    if not pending:
+        return []
+    return list(conn.execute(
+        select(parts.c.name).where(parts.c.id.in_(pending)).order_by(parts.c.id)).scalars())
+
+
 def compute_discrepancy(
     reservations: list, actual_lines: list[DraftLine]
 ) -> dict[str, object] | None:
-    expected = {
-        (r.part_id, r.warehouse_id): r.remaining_qty
-        for r in reservations
-        if r.remaining_qty > 0
+    expected: dict[tuple[str, str], int] = {}
+    for r in reservations:
+        if r.remaining_qty > 0:
+            # Two portions of one part can sit in the same place after a pick-up (S1d).
+            key = (r.part_id, r.warehouse_id)
+            expected[key] = expected.get(key, 0) + r.remaining_qty
+    
+    actual = {
+        (ln.part_id, ln.warehouse_id or ""): ln.qty
+        for ln in actual_lines
+        if ln.line_kind == "part"
     }
-    actual = {(ln.part_id, ln.warehouse_id or ""): ln.qty for ln in actual_lines}
     extra = []
     short = []
     for key in sorted(set(expected) | set(actual)):
@@ -211,6 +261,13 @@ def propose_completion(
             phase=phase.value,
             allowed_tools=allowed_tools(phase, draft_kind),
         )
+    if erp_deliveries.refused_authorisation(conn, wo.id) is not None:
+        return ToolError(
+            code=ErrorCode.ILLEGAL_STATE,
+            message=COMPLETION_REFUSED,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft_kind),
+        )
 
     editing = (
         draft is not None
@@ -241,19 +298,71 @@ def propose_completion(
             message="No authorised operation found for this work order",
         )
     fitted = store.fitted_parts(conn, wo.serial_no)
+    labour_limits = {
+        rc.service_id: (rc.min_qty, rc.max_qty)
+        for rc in store.load_rate_cards(conn, serial_no=wo.serial_no)
+    }
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
+    if unreceived_procurement(reservations):
+        return ToolError(
+            code=ErrorCode.ILLEGAL_STATE,
+            message=procurement.NOT_RECEIVED,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft_kind),
+        )
+    uncollected = uncollected_depot_parts(conn, reservations)
+    for ln in request.actual_lines:
+        if ln.qty > 0 and ln.part_id in uncollected:
+            return ToolError(
+                code=ErrorCode.ILLEGAL_STATE,
+                message=NOT_COLLECTED,
+                phase=phase.value,
+                allowed_tools=allowed_tools(phase, draft_kind),
+            )
     orig_by_key = {(r.part_id, r.warehouse_id): r for r in reservations}
+    # A collected part now sits in the van. Whatever warehouse was named, it is issued from there.
+    collected_at = {r.part_id: r.warehouse_id for r in reservations if r.dispatched_qty > 0}
+    places: dict[str, set[str]] = {}
+    for r in reservations:
+        if r.remaining_qty > 0:
+            places.setdefault(r.part_id, set()).add(r.warehouse_id)
     seen_keys: set[tuple[str, str]] = set()
     priced_lines: list[DraftLine] = []
     for ln in request.actual_lines:
+        if ln.line_kind == "labour":
+            if ln.part_id not in labour_limits:
+                return ToolError(
+                    code=ErrorCode.UNKNOWN_PART,
+                    message=f"{ln.part_id} is not an active labour service",
+                )
+            key = (ln.part_id, "")
+            if key in seen_keys:
+                return ToolError(
+                    code=ErrorCode.DUPLICATE_LINE, message=f"Duplicate line for {ln.part_id}"
+                )
+            seen_keys.add(key)
+            priced_lines.extend(
+                pricing.price_lines(
+                    [DraftLine(part_id=ln.part_id, qty=ln.qty, line_kind="labour")], inputs
+                )
+            )
+            continue
         if ln.part_id not in fitted:
             return ToolError(
                 code=ErrorCode.UNKNOWN_PART,
                 message=f"{ln.part_id} is not fitted to {wo.serial_no}",
             )
+        if ln.warehouse_id is None and len(places.get(ln.part_id, ())) > 1:
+            return ToolError(
+                code=ErrorCode.UNKNOWN_WAREHOUSE,
+                message=f"{ln.part_id} came from more than one source. "
+                        "Say how many were used from each",
+            )
         wh = ln.warehouse_id or next(
             (r.warehouse_id for r in reservations if r.part_id == ln.part_id), ""
         )
+        if (ln.part_id, wh) not in orig_by_key:
+            wh = collected_at.get(ln.part_id, wh)
         if not wh:
             return ToolError(
                 code=ErrorCode.UNKNOWN_WAREHOUSE,

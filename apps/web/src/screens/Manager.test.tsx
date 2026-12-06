@@ -84,6 +84,15 @@ describe("Manager approvals", () => {
     expect(within(detail).getByText(/You approve exactly this order/)).toBeInTheDocument();
   });
 
+  it("shows the symptom and the site on the card, and says so when there is no symptom", async () => {
+    const fake = fakes();
+    show(fake);
+    const detail = await request();
+    expect(within(detail).getByText("Outdoor unit trips on high pressure")).toBeInTheDocument();
+    expect(within(detail).getByText("Site: East Block")).toBeInTheDocument();
+    expect(within(detail).queryByText(/555|tel:/)).toBeNull();
+  });
+
   it("shows no ids, rule codes, version or hash", async () => {
     show(fakes());
     const detail = await request();
@@ -151,6 +160,9 @@ describe("Manager approvals", () => {
     expect(fake.api.getJobActions).not.toHaveBeenCalled();
     await userEvent.click(within(detail).getByText("What the agent did"));
     await waitFor(() => expect(fake.api.getJobActions).toHaveBeenCalledWith("WO-4412"));
+    await waitFor(() =>
+      expect(fake.api.getJobTimeline).toHaveBeenCalledWith("WO-4412", "internal"),
+    );
   });
 
   it("has no refresh button", async () => {

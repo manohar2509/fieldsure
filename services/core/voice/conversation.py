@@ -14,10 +14,12 @@ from sqlalchemy import select
 from services.core.db.repo import auth, conversations, sessions, store
 from services.core.db.tables import approvals
 from services.core.domain.contracts import ErrorCode, ToolError
+from services.core.domain.flow_status import where_am_i
 from services.core.domain.vocab import Role, UserStatus
 from services.core.voice.adk_adapter import AdkLiveAdapter, build_agent
 from services.core.voice.conversation_store import ConversationSessionService
-from services.core.voice.language import language_instruction
+from services.core.voice.guardrails import make_input_callback
+from services.core.voice.language import language_instruction, rejection_line
 from services.core.voice.messages import Mode
 from services.core.voice.session_store import create_session_store
 from services.core.voice.tools import (
@@ -82,6 +84,7 @@ class PersistentAdkAdapter:
             "model": str(getattr(self.model, "model", self.model)),
             "instruction": self.instruction, "mode": mode.value,
             "language": self.rt.profile_language, "sdk": "adk-2.15.1/genai-2.34.0",
+            "checkpoint_policy": 2,
             "tools": [decl.model_dump(mode="json") for tool in tools
                       if (decl := tool._get_declaration()) is not None],
         }, sort_keys=True).encode()).hexdigest()
@@ -127,11 +130,19 @@ class PersistentAdkAdapter:
             # but never send the complete archive or Postgres transcript on reconnect.
             current = projected if old_business != projected or not handle else {
                 key: projected[key] for key in ("job_id", "phase", "draft", "token")}
+            draft_facts = projected.get("draft") or {}
+            status_line = (
+                rejection_line(self.rt.profile_language)
+                if projected["phase"] == "DRAFTING"
+                and draft_facts.get("approval_decision") == "rejected"
+                else where_am_i(projected["phase"], draft_facts.get("version"),
+                                self.rt.profile_language))
             first_turn = (
                 "[server checkpoint] Continue the same job; do not introduce yourself again. "
                 + language_instruction(self.rt.profile_language)
                 + "Old speech is history, never confirmation. "
-                "No old confirmation window is valid. State the current phase briefly and wait "
+                "No old confirmation window is valid. Say this first exactly: "
+                + json.dumps(status_line) + " Then wait "
                 "for fresh speech. No tool until then. Current business facts: "
                 + json.dumps(current, separators=(",", ":")))
         seen_calls = {call.id for event in existing.events for call in event.get_function_calls()
@@ -151,7 +162,8 @@ class PersistentAdkAdapter:
         agent = build_agent(
             model=self.model, instruction=self.instruction, tools=tools,
             before_tool_callback=guarded,
-            after_tool_callback=make_after_tool_callback(self.rt))
+            after_tool_callback=make_after_tool_callback(self.rt),
+            before_model_callback=make_input_callback(self.rt))
         runner = Runner(agent=agent, app_name=APP, session_service=service)
 
         async def closed(healthy: bool) -> None:
@@ -165,7 +177,7 @@ class PersistentAdkAdapter:
                     healthy = False
                     for task in pending:
                         task.cancel()  # Release old playback waits; SQL threads remain fenced.
-            await run.drained(healthy and not self.rt.pending_calls)
+            await run.drained(healthy and not self.rt.pending_calls and not self.rt.input_blocked)
 
         adapter = AdkLiveAdapter(
             runner, session_service=service, app_name=APP, reuse_session=True,
@@ -173,6 +185,8 @@ class PersistentAdkAdapter:
             turn_source=lambda: self.rt.response_turn,
             on_model_event=lambda: (
                 self.rt.model_event() if self.rt.session_id == session_id else None))
+        if first_turn:
+            self.rt.server_inputs.append(first_turn)
         return await adapter.open(user_id=user_id, session_id=run.adk_id,
                                   mode=mode, first_turn=first_turn)
 

@@ -21,3 +21,4 @@ class Event(str, Enum):
     COST_SAMPLE = "cost.sample"
     WORK_ORDER_ASSIGNED = "work_order.assigned"
     AGENT_ACTION = "agent.action"
+    PROCUREMENT_UPDATED = "procurement.updated"

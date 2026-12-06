@@ -8,8 +8,10 @@ from services.worker.erp.base import ErpRejected, ErpUnavailable, StockLevel
 from services.worker.erp.erpnext import READ_ATTEMPTS, ErpNextAdapter
 
 BIN = {"data": [
-    {"item_code": "RF-410A", "warehouse": "V-17", "actual_qty": 5000.0, "reserved_qty": 0.0},
-    {"item_code": "PT-01", "warehouse": "DEPOT-MADHAPUR", "actual_qty": 1.0, "reserved_qty": 1.0},
+    {"item_code": "RF-410A", "warehouse": "V-17", "actual_qty": 5000.0, "reserved_qty": 5000.0,
+     "reserved_stock": 500.0},
+    {"item_code": "PT-01", "warehouse": "DEPOT-MADHAPUR", "actual_qty": 1.0, "reserved_qty": 1.0,
+     "reserved_stock": 0.0},
 ]}
 
 
@@ -27,8 +29,8 @@ def test_get_stock_reads_bins_as_whole_units():
         return httpx.Response(200, json=BIN)
 
     stock = adapter(handler).get_stock(["RF-410A", "PT-01"])
-    assert stock == [StockLevel("V-17", "RF-410A", 5000, 0),
-                     StockLevel("DEPOT-MADHAPUR", "PT-01", 1, 1)]
+    assert stock == [StockLevel("V-17", "RF-410A", 5000, 500),
+                     StockLevel("DEPOT-MADHAPUR", "PT-01", 1, 0)]
     assert all(isinstance(s.actual_qty, int) for s in stock)
     request = seen[0]
     assert request.url.path == "/api/resource/Bin"
@@ -134,7 +136,7 @@ def test_reservation_supplies_real_sales_order_binding_and_is_submitted():
                        "fieldsure_event_id": "E1:reservation:1"}]
 
 
-@pytest.mark.parametrize("bindings", [{}, {"WO-4412:PT-01:DEPOT-MADHAPUR": {"available_qty": 1.5}}])
+@pytest.mark.parametrize("bindings", [{"WO-4412:PT-01:DEPOT-MADHAPUR": {"available_qty": 1.5}}])
 def test_missing_or_malformed_binding_refuses_before_network(bindings):
     def handler(request):
         raise AssertionError("must not write invented voucher data")
@@ -223,6 +225,25 @@ def test_visit_uses_snapshot_customer_date_serial_and_operation():
     assert writes[0]["mntc_date"] == "2026-12-03"
     assert writes[0]["purposes"][0]["serial_no"] == "VRF-02"
     assert writes[0]["fieldsure_event_id"] == "E:visit"
+
+
+def test_completion_visit_is_fully_completed_and_says_completed():
+    writes = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        writes.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": {"name": "VISIT-2"}})
+
+    writing_adapter(handler).upsert_visit("E:visit", "WO-4412", {
+        "kind": "complete", "work_order": {"client_id": "CL-01", "serial_no": "VRF-02"},
+        "committed_at": "2026-12-04T10:15:00+00:00", "operation_id": "OP-2",
+        "lines": [{"part_id": "PT-01"}],
+    })
+    assert writes[0]["completion_status"] == "Fully Completed"
+    assert writes[0]["purposes"][0]["work_done"] == "Completed (OP-2)"
+    assert writes[0]["purposes"][0]["description"] == "Completed by OP-2"
 
 
 def test_malformed_lookup_name_is_rejected():

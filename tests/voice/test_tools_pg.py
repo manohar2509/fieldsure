@@ -92,7 +92,8 @@ async def test_yes_to_gas_type_does_not_create_a_draft(conn, rt, tools):
 @pytest.mark.asyncio
 async def test_stock_source_block_does_not_hide_the_client_limit(rt, tools):
     rt.last_utterance = "five kilo gas"
-    patched = await tools["apply_draft_patch"](0, add=[LineIn(part_id="RF-410A", qty=5000)])
+    patched = await tools["apply_draft_patch"](0, add=[
+        LineIn(part_id="RF-410A", qty=5000, warehouse_id="DEPOT-MADHAPUR")])
     assert "Client ki limit se upar" in patched["say_aloud"]
     refused = await tools["request_approval"](patched["version"])
     assert refused["code"] == "INSUFFICIENT_STOCK" and not refused["approval_requested"]
@@ -318,9 +319,11 @@ async def test_resolve_part_takes_every_part_of_the_request_in_one_call(tools):
 
 @pytest.mark.asyncio
 async def test_a_patch_reply_already_carries_the_check_result(tools):
-    reply = await first_draft(tools)
+    reply = await tools["apply_draft_patch"](expected_version=0, add=[
+        LineIn(part_id="RF-410A", qty=3000, warehouse_id="DEPOT-MADHAPUR"),
+        LineIn(part_id="PT-01", qty=1)])
     assert reply["ok"] and reply["version"] == 1
-    # no stock source is chosen yet, so the check blocks and says where stock is
+    # the named source holds no gas, so the check blocks and says where stock is
     assert any(f["severity"] == "block" and f["options"] for f in reply["findings"])
     checked = await tools["validate_draft"](reply["version"])  # the version did not move
     assert checked["findings"] == reply["findings"]
@@ -349,3 +352,44 @@ async def test_choose_option_applies_each_choice_in_order_and_stops_at_the_first
                                            also=[SourceChoice(part_id="PT-01",
                                                               warehouse_id="PROCUREMENT")])
     assert refused["ok"] is False
+
+
+@pytest.mark.asyncio
+async def test_automatic_and_pending_turns_cannot_patch_but_fresh_speech_can(conn, rt):
+    from services.core.voice.guardrails import READ_TOOLS
+
+    callback = make_before_tool_callback(rt)
+    rt.permitted_tools = READ_TOOLS
+    refused = await callback(tool("apply_draft_patch"), {}, None)
+    assert refused["code"] == "CLARIFY"
+    assert store.current_draft(conn, rt.work_order_id) is None
+    functions = {fn.__name__: fn for fn in make_tools(rt)}
+    direct = await functions["apply_draft_patch"](0, add=[LineIn(part_id="PT-01", qty=1)])
+    assert direct["code"] == "CLARIFY"
+    assert store.current_draft(conn, rt.work_order_id) is None
+    assert await callback(tool("get_job_context"), {}, None) is None
+    rt.accept_input("one pressure sensor")
+    assert await callback(tool("apply_draft_patch"), {}, None) is None
+    functions = {fn.__name__: fn for fn in make_tools(rt)}
+    result = await functions["apply_draft_patch"](0, add=[LineIn(part_id="PT-01", qty=1)])
+    assert result["changed"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("replacement", [False, True], ids=["stale-turn", "stale-session"])
+async def test_interaction_denial_preserves_stale_error(conn, rt, replacement):
+    from services.core.voice.guardrails import READ_TOOLS
+
+    callback = make_before_tool_callback(rt)
+    functions = {fn.__name__: fn for fn in make_tools(rt)}
+    rt.permitted_tools = READ_TOOLS
+    if replacement:
+        sessions.open_session(conn, rt.actor_id, "replacement")
+        expected = "STALE_SESSION"
+    else:
+        sessions.advance_turn(conn, "s1")
+        expected = "STALE_TURN"
+    assert (await callback(tool("apply_draft_patch"), {}, None))["code"] == expected
+    assert (await functions["apply_draft_patch"](0, add=[
+        LineIn(part_id="PT-01", qty=1)]))["code"] == expected
+    assert store.current_draft(conn, rt.work_order_id) is None

@@ -7,6 +7,7 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import DBAPIError
 
 from services.core.db.repo import actions, audit, bus, store
+from services.core.db.repo import invoices as invoices_repo
 from services.core.db.repo.sessions import PgFences
 from services.core.db.tables import (
     approvals as approvals_table,
@@ -24,10 +25,13 @@ from services.core.db.tables import (
     operations,
     outbox,
     parts,
+    rate_cards,
     reservation_lines,
     warehouses,
     work_orders,
 )
+from services.core.domain import invoice as invoice_domain
+from services.core.domain import procurement
 from services.core.domain.cancellation import (
     CancellationSelection as PolicySelection,
 )
@@ -37,8 +41,16 @@ from services.core.domain.events import Event
 from services.core.domain.operations import operation_id_for
 from services.core.domain.results import CommitReply, ConfirmRequest
 from services.core.domain.state.fences import check_fences
-from services.core.domain.vocab import DraftKind, DraftStatus, OutboxStatus, Role, WorkOrderStatus
-from services.core.workflows import approvals, confirmation, validation
+from services.core.domain.vocab import (
+    DraftKind,
+    DraftStatus,
+    Fulfilment,
+    OutboxKind,
+    OutboxStatus,
+    Role,
+    WorkOrderStatus,
+)
+from services.core.workflows import approvals, completion, confirmation, validation
 from services.core.workflows.jobs import not_assigned
 
 
@@ -185,7 +197,7 @@ def _commit(conn, actor_id, request: ConfirmRequest):
         .values(accepted_at=now, method=request.channel, closed=True)
     )
     for line in body.lines:
-        if snap.sources[line.warehouse_id] == "procurement":
+        if line.line_kind == "labour" or snap.sources[line.warehouse_id] == "procurement":
             continue
         reserved = conn.execute(
             update(inventory)
@@ -216,18 +228,33 @@ def _commit(conn, actor_id, request: ConfirmRequest):
             committed_at=now,
         )
     )
+    lead = {
+        r.id: procurement.lead_range(r.lead_time_days_min, r.lead_time_days_max)
+        for r in conn.execute(
+            select(parts.c.id, parts.c.lead_time_days_min, parts.c.lead_time_days_max))
+    }
+    unit_cost = {
+        r.id: r.purchase_cost_paise if r.purchase_cost_paise is not None else r.unit_price_paise
+        for r in conn.execute(
+            select(parts.c.id, parts.c.purchase_cost_paise, parts.c.unit_price_paise))
+    }
+    units_of = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    procured_lines: list[dict] = []
     for number, line in enumerate(body.lines, 1):
         conn.execute(
             insert(operation_lines).values(
                 operation_id=operation_id,
                 line_no=number,
                 part_id=line.part_id,
-                warehouse_id=line.warehouse_id,
+                warehouse_id=line.warehouse_id or "",
                 qty=line.qty,
                 unit_price_paise=line.rate_paise,
                 billable=line.billable,
+                line_kind=line.line_kind,
             )
         )
+        if line.line_kind == "labour":
+            continue
         conn.execute(
             insert(reservation_lines).values(
                 reservation_id=f"{operation_id}:{number}",
@@ -244,21 +271,36 @@ def _commit(conn, actor_id, request: ConfirmRequest):
                 rate_paise=line.rate_paise,
                 billable=line.billable,
                 created_at=now,
+                **_procurement_columns(
+                    snap.sources[line.warehouse_id] == "procurement", line, lead, unit_cost),
             )
         )
+        if snap.sources[line.warehouse_id] == "procurement":
+            procured_lines.append({
+                "line_no": number, "part_id": line.part_id, "qty": line.qty,
+                "unit": units_of[line.part_id],
+                "lead_days_min": lead[line.part_id][0], "lead_days_max": lead[line.part_id][1],
+            })
     seq = conn.execute(
         select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
     ).scalar_one()
     event_id = f"{operation_id}:{draft.kind}"
     approval = approvals.decision_row(conn, draft) if result.needs_manager else None
     units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    units.update(dict(conn.execute(select(rate_cards.c.id, rate_cards.c.unit)).all()))
     payload_lines = [
         {
             "line_no": number,
             "unit": units[line.part_id],
             **line.model_dump(),
-            "source_kind": snap.sources[line.warehouse_id],
-            "reserve": snap.sources[line.warehouse_id] != "procurement",
+            "source_kind": (
+                "service" if line.line_kind == "labour" else snap.sources[line.warehouse_id]
+            ),
+            "reserve": (
+                False
+                if line.line_kind == "labour"
+                else snap.sources[line.warehouse_id] != "procurement"
+            ),
         }
         for number, line in enumerate(body.lines, 1)
     ]
@@ -300,6 +342,23 @@ def _commit(conn, actor_id, request: ConfirmRequest):
             status=OutboxStatus.PENDING,
         )
     )
+    if procured_lines:
+        # One purchase request row behind the authorisation (CR37). Only SYNCED proves the
+        # authorisation, so the worker raises the Material Requests after it.
+        request_event_id = f"{operation_id}:{OutboxKind.PROCUREMENT.value}"
+        conn.execute(
+            insert(outbox).values(
+                event_id=request_event_id, work_order_id=wo.id, seq=seq + 1,
+                kind=OutboxKind.PROCUREMENT.value, status=OutboxStatus.PENDING,
+                payload={
+                    "schema": 1, "event_id": request_event_id, "operation_id": operation_id,
+                    "receipt_id": operation_id, "kind": OutboxKind.PROCUREMENT.value,
+                    "seq": seq + 1, "committed_at": now.isoformat(),
+                    "original_event_id": event_id,
+                    "work_order": payload["work_order"], "lines": procured_lines,
+                },
+            )
+        )
     conn.execute(update(drafts).where(drafts.c.id == draft.id).values(status=DraftStatus.COMMITTED))
     conn.execute(
         update(work_orders)
@@ -742,16 +801,27 @@ def _commit_completion(
     now = datetime.now(UTC)
     window = _lock_and_verify_window(conn, actor_id, request, session, draft, digest, now)
 
-    reserved_by_key = {(r.warehouse_id, r.part_id): r for r in reservations}
-    actual_by_key = {(ln.warehouse_id or "", ln.part_id): ln for ln in body.lines}
+    if completion.unreceived_procurement(reservations):
+        refuse(ErrorCode.ILLEGAL_STATE, procurement.NOT_RECEIVED)
+    missing = completion.uncollected_depot_parts(conn, reservations)
+    if any(line.part_id in missing and line.qty > 0 for line in body.lines):
+        refuse(ErrorCode.ILLEGAL_STATE, completion.NOT_COLLECTED)
+    reserved_by_key: dict[tuple[str, str], list] = {}
+    for r in reservations:
+        # Two portions of one part can sit in the same place after a pick-up (S1d).
+        reserved_by_key.setdefault((r.warehouse_id, r.part_id), []).append(r)
+    actual_by_key = {
+        (ln.warehouse_id or "", ln.part_id): ln
+        for ln in body.lines
+        if ln.line_kind == "part"
+    }
     for key in sorted(set(reserved_by_key) | set(actual_by_key)):
         wh_id, part_id = key
-        res_line = reserved_by_key.get(key)
+        res_lines = reserved_by_key.get(key, [])
         act_line = actual_by_key.get(key)
-        rem_qty = res_line.remaining_qty if res_line else 0
         act_qty = act_line.qty if act_line else 0
         if snap.sources.get(wh_id) != "procurement":
-            release_reserved = rem_qty if (res_line and res_line.reserve) else 0
+            release_reserved = sum(r.remaining_qty for r in res_lines if r.reserve)
             extra = max(0, act_qty - release_reserved)
             updated = conn.execute(
                 update(inventory)
@@ -770,13 +840,18 @@ def _commit_completion(
             ).first()
             if updated is None:
                 refuse(ErrorCode.STOCK_CONFLICT, "Stock changed before completion issue")
-        if res_line is not None:
+        left = act_qty
+        for index, res_line in enumerate(res_lines):
+            # The issue is shared over the portions in order; the last one takes what is left.
+            take = left if index == len(res_lines) - 1 else min(left, res_line.remaining_qty)
+            left -= take
             conn.execute(
                 update(reservation_lines)
                 .where(reservation_lines.c.reservation_id == res_line.reservation_id)
                 .values(
                     remaining_qty=0,
-                    issued_qty=min(res_line.original_qty, res_line.issued_qty + act_qty),
+                    dispatched_qty=0,
+                    issued_qty=min(res_line.original_qty, res_line.issued_qty + take),
                 )
             )
 
@@ -805,10 +880,11 @@ def _commit_completion(
                 operation_id=operation_id,
                 line_no=number,
                 part_id=line.part_id,
-                warehouse_id=line.warehouse_id,
+                warehouse_id=line.warehouse_id or "",
                 qty=line.qty,
                 unit_price_paise=line.rate_paise,
                 billable=line.billable,
+                line_kind=line.line_kind,
             )
         )
     conn.execute(
@@ -824,6 +900,9 @@ def _commit_completion(
     ).scalar_one()
     event_id = f"{operation_id}:{draft.kind}"
     units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    units.update(dict(conn.execute(select(rate_cards.c.id, rate_cards.c.unit)).all()))
+    gstin, place_of_supply = invoices_repo.client_tax(conn, wo.client_id)
+    invoice_terms = invoice_domain.terms_for(result.total_paise, gstin, place_of_supply)
     payload = {
         "schema": 1,
         "event_id": event_id,
@@ -847,13 +926,20 @@ def _commit_completion(
                 "line_no": number,
                 "unit": units[line.part_id],
                 **line.model_dump(),
-                "source_kind": snap.sources[line.warehouse_id],
-                "reserve": snap.sources[line.warehouse_id] != "procurement",
+                "source_kind": (
+                    "service" if line.line_kind == "labour" else snap.sources[line.warehouse_id]
+                ),
+                "reserve": (
+                    False
+                    if line.line_kind == "labour"
+                    else snap.sources[line.warehouse_id] != "procurement"
+                ),
             }
             for number, line in enumerate(body.lines, 1)
         ],
         "discrepancy": discrepancy,
         "total_paise": result.total_paise,
+        "invoice": invoice_terms.as_payload(),
         "confirmation": {"channel": request.channel, "accepted_at": now.isoformat()},
         "notes": body.notes,
     }
@@ -1095,3 +1181,16 @@ def confirm_and_commit(begin, actor_id: str, request: ConfirmRequest, fences=Non
                 },
             )
     return error
+
+
+def _procurement_columns(
+    is_procurement: bool, line, lead: dict, unit_cost: dict
+) -> dict[str, object]:
+    """Fulfilment state and the information fields of a new procurement reservation line."""
+    if not is_procurement:
+        return {}
+    low, high = lead[line.part_id]
+    return {
+        "fulfilment": Fulfilment.REQUESTED.value, "eta_days_min": low, "eta_days_max": high,
+        "purchase_cost_paise": procurement.line_cost_paise(line.qty, unit_cost[line.part_id]),
+    }

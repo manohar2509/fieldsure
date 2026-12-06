@@ -2,6 +2,7 @@
 // decides money or approval.
 
 import type { DraftLine, DraftView } from "./api";
+import { groupByPart } from "./portions";
 import { formatRupees, formatRupeesShort } from "./money";
 import { formatQty } from "./units";
 import { isPhase, type Phase } from "./vocab";
@@ -30,6 +31,7 @@ export interface LineRow {
   partId: string;
   name: string;
   unit: string;
+  lineKind: "part" | "labour";
   source: string | null;
   qty: number;
   coverage: string;
@@ -40,6 +42,8 @@ export interface LineRow {
   qtyText: string;
   amountShort: string;
   warehouseId: string | null;
+  // S1d: every source of this part with its quantity. One entry unless the server split the need.
+  portions: { warehouseId: string | null; qty: number; qtyText: string }[];
 }
 
 // A rule result as the server sent it. The wording a technician reads comes from the code, not
@@ -111,10 +115,11 @@ export function toDraftModel(view: DraftView): DraftModel {
           ? PHASE_LABEL[phase]
           : view.phase,
     blocking: phase !== null && BLOCKING_PHASES.includes(phase),
-    lines: view.lines.map((line) => ({
+    lines: groupByPart(view.lines).map(({ line, portions }) => ({
       partId: line.part_id,
       name: line.name,
       unit: line.unit,
+      lineKind: line.line_kind ?? "part",
       source: line.warehouse_id ?? null,
       qty: line.qty,
       coverage: COVERAGE_LABEL[line.coverage],
@@ -123,7 +128,12 @@ export function toDraftModel(view: DraftView): DraftModel {
       amount: formatRupees(line.amount_paise),
       qtyText: formatQty(line.qty, line.unit),
       amountShort: formatRupeesShort(line.amount_paise),
-      warehouseId: line.warehouse_id ?? null,
+      warehouseId: portions.length > 1 ? null : (line.warehouse_id ?? null),
+      portions: portions.map((p) => ({
+        warehouseId: p.warehouse_id ?? null,
+        qty: p.qty,
+        qtyText: formatQty(p.qty, p.unit),
+      })),
     })),
     total: formatRupees(view.total_paise),
     totalShort: formatRupeesShort(view.total_paise),
@@ -146,7 +156,9 @@ export function toDraftModel(view: DraftView): DraftModel {
       options: f.options ?? [],
     })),
     voidedApproval: view.approvals.some((a) => a.decision === "approved" && a.superseded),
-    lastDecision: newestDecision(view.approvals),
+    lastDecision: newestDecision(
+      view.approvals.filter((a) => a.version === view.version && !a.superseded),
+    ),
     rejectionNote:
       view.approvals.find(
         (a) => a.decision === "rejected" && !a.superseded && a.version === view.version && a.note,
@@ -168,6 +180,10 @@ export interface LineDiff {
 const sameLine = (a: LineRow, b: LineRow) =>
   a.qty === b.qty &&
   a.warehouseId === b.warehouseId &&
+  a.portions.length === b.portions.length &&
+  a.portions.every(
+    (p, i) => p.warehouseId === b.portions[i]?.warehouseId && p.qty === b.portions[i]?.qty,
+  ) &&
   a.coverageCode === b.coverageCode &&
   a.amount === b.amount;
 

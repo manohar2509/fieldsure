@@ -6,7 +6,7 @@ import os
 from collections.abc import Mapping
 
 from services.worker.erp.base import ErpAdapter
-from services.worker.erp.erpnext import ErpNextAdapter
+from services.worker.erp.erpnext import ErpAccounts, ErpNextAdapter
 from services.worker.erp.fake import FakeErpAdapter
 
 
@@ -38,5 +38,6 @@ def make_adapter(env: Mapping[str, str] | None = None) -> ErpAdapter:
                 if len(parts) == 3 and parts[2] not in wh_map:
                     wh_map[parts[2]] = binding["warehouse"]
         return ErpNextAdapter(env["ERP_BASE_URL"], env["ERP_API_KEY"], env["ERP_API_SECRET"],
-                              reservation_bindings=bindings, warehouse_map=wh_map)
+                              reservation_bindings=bindings, warehouse_map=wh_map,
+                              accounts=ErpAccounts.from_env(env))
     raise RuntimeError(f"ERP_MODE must be fake or erpnext, not {mode!r}")
