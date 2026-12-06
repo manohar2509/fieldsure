@@ -9,7 +9,7 @@ from services.worker.deps import require_cloud_tasks
 from services.worker.erp.base import ErpRejected, ErpUnavailable
 from services.worker.outbox.dispatcher import deliver, pending_events
 from services.worker.reports.service_report import build_service_report
-from services.worker.stock.mirror import UnknownWorkOrder, stock_for_job
+from services.worker.stock.mirror import UnknownWorkOrder, refresh_job
 
 router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(require_cloud_tasks)])
 
@@ -29,8 +29,8 @@ def stock_refresh(request: Request, body: ReportBody | None = None):
     if body is None:
         raise HTTPException(status_code=422, detail="work_order_id is required")
     try:
-        with request.app.state.engine.begin() as conn:
-            snapshot = stock_for_job(conn, request.app.state.erp, body.work_order_id)
+        snapshot = refresh_job(
+            request.app.state.engine, request.app.state.erp, body.work_order_id)
     except UnknownWorkOrder:
         raise HTTPException(status_code=404, detail="work order not found") from None
     except ErpUnavailable as exc:

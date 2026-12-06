@@ -255,7 +255,12 @@ def create_session_store(env: dict[str, str] | None = None) -> BaseSessionServic
                 raise ValueError("ADK and business storage require different database names")
         from google.adk.sessions import DatabaseSessionService
 
-        return DatabaseSessionService(db_url=database_url)
+        # Each live runner owns its service. Never retain an idle pool per conversation.
+        from sqlalchemy.pool import NullPool
+
+        return DatabaseSessionService(
+            db_url=database_url, poolclass=NullPool,
+            connect_args={"connect_timeout": 5, "application_name": "fieldsure-adk"})
     if not engine_id:
         # Share disposable memory across browser reconnects in this event loop only.
         # No cross-process durability is claimed for this backend.

@@ -1,10 +1,12 @@
 """Engine and migration helpers. The database is reached only through DATABASE_URL."""
 from __future__ import annotations
 
+import logging
 import os
+import time
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 
 ALEMBIC_INI = Path(__file__).resolve().parent / "alembic.ini"
 
@@ -24,14 +26,36 @@ def _int_env(name: str, default: int) -> int:
 def make_engine(url: str | None = None) -> Engine:
     """One pool per process. A small database allows few connections in all, and every Cloud Run
     instance keeps its pool open while it lives, so a deployment sets DB_POOL_SIZE and
-    DB_MAX_OVERFLOW low. Idle connections older than DB_POOL_RECYCLE seconds are replaced."""
-    return create_engine(
+    DB_MAX_OVERFLOW low. Connections older than DB_POOL_RECYCLE seconds are replaced on checkout."""
+    size = _int_env("DB_POOL_SIZE", 5)
+    overflow = _int_env("DB_MAX_OVERFLOW", 5)
+    timeout = _int_env("DB_POOL_TIMEOUT", 5)
+    if size < 1 or overflow < 0 or timeout < 1:
+        raise ValueError("Database pool size and timeout must be positive; overflow nonnegative")
+    engine = create_engine(
         url or database_url(),
         pool_pre_ping=True,
-        pool_size=_int_env("DB_POOL_SIZE", 5),
-        max_overflow=_int_env("DB_MAX_OVERFLOW", 5),
+        pool_size=size,
+        max_overflow=overflow,
+        pool_timeout=timeout,
+        connect_args={"connect_timeout": 5, "application_name":
+                      os.environ.get("K_SERVICE", "fieldsure")[:63]},
         pool_recycle=_int_env("DB_POOL_RECYCLE", 300),
     )
+
+    @event.listens_for(engine, "checkout")
+    def checkout(connection, record, proxy):
+        record.info["checked_out_at"] = time.monotonic()
+
+    @event.listens_for(engine, "checkin")
+    def checkin(connection, record):
+        start = record.info.pop("checked_out_at", None)
+        if start is not None and (elapsed := time.monotonic() - start) >= 2:
+            logging.getLogger(__name__).warning(
+                "Database connection held %.3fs service=%s pool=%s",
+                elapsed, os.environ.get("K_SERVICE", "local"), engine.pool.status())
+
+    return engine
 
 
 def migrate(url: str | None = None, revision: str = "head") -> None:

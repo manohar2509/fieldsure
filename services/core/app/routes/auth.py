@@ -85,8 +85,9 @@ def google_login(body: GoogleLoginRequest, request: Request, response: Response)
     engine = _require_engine(request)
     verifier = getattr(request.app.state, "identity_verifier", None)
     try:
+        identity = auth_wf.verify_google_identity(verifier, body.id_token)
         with engine.begin() as conn:
-            account, raw_refresh = auth_wf.login_with_google(conn, verifier, body.id_token)
+            account, raw_refresh = auth_wf.login_verified_google(conn, identity)
     except auth_wf.AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
     _set_refresh_cookie(request, response, raw_refresh)

@@ -165,3 +165,23 @@ def test_a_stale_mirror_does_not_override_the_local_stock_snapshot(conn):
     assert visible.available == 5000
     rule_snapshot = snapshot(conn, store.get_work_order(conn, "WO-4412"))
     assert rule_snapshot.stock[("V-17", "RF-410A")] == 5000
+
+
+def test_late_older_stock_response_does_not_replace_newer_publication(conn):
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 9, 0)], started_at=now)
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 2, 0)],
+                   started_at=now - timedelta(seconds=1))
+    assert rows(conn)[("V-17", "PT-01")] == (9, 0)
+
+
+def test_newer_stock_response_replaces_older_publication(conn):
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 2, 0)],
+                   started_at=now - timedelta(seconds=1))
+    mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 9, 0)], started_at=now)
+    assert rows(conn)[("V-17", "PT-01")] == (9, 0)

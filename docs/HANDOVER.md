@@ -189,3 +189,7 @@ ledger and records the current build's targeted checks and remaining gaps.
 ## Session continuity guide
 
 For the end-to-end lifecycle diagram, the difference between Postgres, ADK and Gemini Live, reconnect paths, stale-call fences and acceptance limits, read [Session continuity: the full lifecycle](session-continuity-lifecycle.md). The implementation and deployment evidence remain in [the completion checkpoint](session-resumption-completion.md) and [the staging deployment record](session-continuity-deployment-2026-12-06.md).
+
+## Database connection resilience
+
+The owner-approved connection fixes, SQL capacity measurement, concurrency tests and staging rollout are tracked in [the database rollout record](database-connection-rollout-2026-12-06.md). The database allows 25 connections; deployment limits must follow that shared budget.

@@ -21,3 +21,16 @@ def test_a_deployment_can_make_the_pool_small(monkeypatch):
 def test_an_empty_setting_keeps_the_default(monkeypatch):
     monkeypatch.setenv("DB_POOL_SIZE", " ")
     assert make_engine(URL).pool.size() == 5
+
+
+def test_pool_wait_is_bounded_and_invalid_unbounded_configuration_is_rejected(monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("DB_POOL_TIMEOUT", "2")
+    assert make_engine(URL).pool.timeout() == 2
+    for name, value in (("DB_POOL_SIZE", "0"), ("DB_MAX_OVERFLOW", "-1"),
+                        ("DB_POOL_TIMEOUT", "0")):
+        with monkeypatch.context() as scoped:
+            scoped.setenv(name, value)
+            with pytest.raises(ValueError):
+                make_engine(URL)

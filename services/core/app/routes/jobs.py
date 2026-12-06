@@ -72,10 +72,15 @@ def get_job_actions(work_order_id: str, user: CurrentUser, conn: Conn) -> list[d
 
 
 @router.get("/{work_order_id}", response_model=JobContext)
-def get_job(work_order_id: str, request: Request, user: CurrentUser, conn: Conn):
+def get_job(work_order_id: str, request: Request, user: CurrentUser):
     # Check the caller's assignment before causing an upstream ERP read. Besides hiding job ids,
     # this prevents an authenticated but unauthorized caller from using Core as a refresh proxy.
-    result = tools.get_job_context(conn, user.id, work_order_id)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.connect() as conn:
+        conn = conn.execution_options(isolation_level="REPEATABLE READ")
+        result = tools.get_job_context(conn, user.id, work_order_id)
     if isinstance(result, ToolError):
         return not_found(result)
     refresher = getattr(request.app.state, "stock_refresher", None)
@@ -86,8 +91,7 @@ def get_job(work_order_id: str, request: Request, user: CurrentUser, conn: Conn)
             raise HTTPException(status_code=503, detail={
                 "ok": False, "code": ErrorCode.STOCK_UNAVAILABLE.value, "message": str(exc),
             }) from None
-        # The request connection is REPEATABLE READ and retains the snapshot from the
-        # authorization check above. Read again on a fresh connection to see the refresh.
+        # Reauthorize after the network wait and read one consistent refreshed snapshot.
         with request.app.state.engine.connect() as refreshed_conn:
             refreshed_conn = refreshed_conn.execution_options(isolation_level="REPEATABLE READ")
             result = tools.get_job_context(refreshed_conn, user.id, work_order_id)

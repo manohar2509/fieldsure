@@ -45,9 +45,11 @@ def pending_events(conn: Connection, limit: int = 100) -> list[str]:
 def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
     with engine.begin() as conn:
         row = conn.execute(select(outbox).where(outbox.c.event_id == event_id)
-                           .with_for_update()).mappings().first()
+                           .with_for_update(skip_locked=True)).mappings().first()
         if row is None:
-            return Delivery(event_id, "missing")
+            exists_row = conn.execute(select(outbox.c.id).where(
+                outbox.c.event_id == event_id)).first()
+            return Delivery(event_id, "busy", 5) if exists_row else Delivery(event_id, "missing")
         if row["status"] != OutboxStatus.PENDING:
             return Delivery(event_id, row["status"])
         predecessor = conn.execute(select(outbox.c.id).where(

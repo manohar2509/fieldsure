@@ -65,7 +65,7 @@ run_args=(--project "$PROJECT" --region "$REGION" --set-cloudsql-instances "$SQL
 database_url="DATABASE_URL=${SECRET_DB_URL}:latest"
 
 # The database is small and each instance keeps its pool open, so each instance holds few.
-db_pool=("DB_POOL_SIZE=${DB_POOL_SIZE:-2}" "DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-1}")
+db_pool=("DB_POOL_SIZE=${DB_POOL_SIZE:-2}" "DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-0}" "DB_POOL_TIMEOUT=${DB_POOL_TIMEOUT:-5}")
 
 core_env_file="$(mktemp)"
 worker_env_file="$(mktemp)"
@@ -103,7 +103,7 @@ gcloud run jobs execute "$job" --project "$PROJECT" --region "$REGION" --wait
 
 gcloud run deploy "$core" "${run_args[@]}" --image "$core_image" \
   --service-account "$SA_CORE" --allow-unauthenticated \
-  --min-instances 0 --max-instances 5 --cpu 1 --memory 512Mi --timeout 3600 --session-affinity \
+  --min-instances 0 --max 2 --max-instances 2 --concurrency 40 --cpu 1 --memory 512Mi --timeout 3600 --session-affinity \
   --set-secrets "$core_secrets" \
   --env-vars-file "$core_env_file"
 
@@ -125,7 +125,7 @@ write_env_file "$worker_env_file" "${worker_env[@]}" "ERP_RESERVATION_BINDINGS_J
 
 gcloud run deploy "$worker" "${run_args[@]}" --image "$worker_image" \
   --service-account "$SA_WORKER" --no-allow-unauthenticated \
-  "${worker_runtime[@]}" --max-instances 2 --cpu 1 --memory 512Mi \
+  "${worker_runtime[@]}" --max 1 --max-instances 1 --concurrency 2 --cpu 1 --memory 512Mi \
   --set-secrets "$worker_secrets" --env-vars-file "$worker_env_file"
 
 for caller in "$SA_INVOKER" "$SA_CORE"; do

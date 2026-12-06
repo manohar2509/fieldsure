@@ -55,7 +55,11 @@ def test_reserves_each_line_and_duplicate_tasks_return_same_records(engine):
     erp = FakeErpAdapter()
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: deliver(engine, erp, "OP-1:authorise"), range(2)))
-    assert [r.state for r in results] == ["SYNCED", "SYNCED"]
+    assert all(r.state in {"SYNCED", "busy"} for r in results)
+    for result in results:
+        if result.state == "busy":
+            assert result.retry_seconds > 0
+            assert deliver(engine, erp, "OP-1:authorise").state == "SYNCED"
     assert len(erp.records) == 4
     assert row(engine)["attempts"] == 1
     assert row(engine)["synced_at"] is not None
@@ -227,3 +231,15 @@ def test_one_queue_failure_does_not_starve_later_events(engine, monkeypatch):
     finally:
         poller.close()
     assert queue.jobs == [("good", 0)]
+
+
+def test_locked_outbox_delivery_returns_retry_without_external_writes(engine):
+    add(engine, snapshot())
+    erp = FakeErpAdapter()
+    with engine.begin() as conn:
+        conn.execute(select(outbox).where(outbox.c.event_id == "OP-1:authorise")
+                     .with_for_update()).first()
+        result = deliver(engine, erp, "OP-1:authorise")
+        assert result.state == "busy" and result.retry_seconds == 5
+        assert not erp.records
+    assert deliver(engine, erp, "OP-1:authorise").state == "SYNCED"

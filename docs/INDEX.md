@@ -48,3 +48,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Job conversation continuity implementation](session-resumption-completion.md): current reconnect behavior, intercepts, evidence and remaining live/deployment gates.
 
 - [Session continuity staging deployment](session-continuity-deployment-2026-12-06.md): main/build source, migrations, serving revisions, smoke checks and concurrent rollout reconciliation.
+
+- [Database connection rollout](database-connection-rollout-2026-12-06.md): pool budget, Core/Worker scopes, stock publication ordering and deployment checks.
