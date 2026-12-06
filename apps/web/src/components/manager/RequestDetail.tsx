@@ -259,6 +259,16 @@ export function RequestDetail({
           )}
         </div>
 
+        <p className="mgr-full">
+          <a
+            href={`/report/${encodeURIComponent(item.work_order_id)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {copy.report.reportButton}
+          </a>
+        </p>
+
         <details
           className="card mgr-full mgr-log"
           onToggle={(event) => setLogOpen(event.currentTarget.open)}

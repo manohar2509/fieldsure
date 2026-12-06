@@ -24,5 +24,7 @@ routers = [
     events.router,
     pending.router,
     reports.router,
+    reports.admin_router,
+    reports.public_router,
     voice_router,
 ]

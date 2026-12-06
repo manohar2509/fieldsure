@@ -330,3 +330,41 @@ work_order_turns = _table(
     _text("text", nullable=False),
     _ts("created_at", nullable=False, server_default=_NOW),
 )
+
+# Service report (CR40). Plain data for the customer document; no rule or price reads it.
+service_reports = _table(
+    "service_reports",
+    _text("work_order_id", primary_key=True),
+    _text("notes", nullable=False, server_default=sa.text("''")),
+    _int("version", nullable=False, server_default=sa.text("1")),
+    _text("updated_by"),
+    _ts("updated_at", nullable=False, server_default=_NOW),
+    _text("signed_name"), _text("signature_kind"), _text("signature_data"),
+    _ts("signed_at"), _text("signed_recorded_by"),
+)
+
+report_photos = _table(
+    "report_photos",
+    _text("id", primary_key=True),
+    _text("work_order_id", nullable=False),
+    _text("kind", nullable=False),
+    _text("content_type", nullable=False),
+    _int("size_bytes", nullable=False),
+    _text("sha256", nullable=False),
+    _text("storage_key", nullable=False),
+    _text("uploaded_by", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("retain_until", nullable=False),
+    _ts("purged_at"),
+)
+
+report_links = _table(
+    "report_links",
+    _text("id", primary_key=True),
+    _text("work_order_id", nullable=False),
+    _text("token_hash", nullable=False),
+    _text("created_by", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("expires_at", nullable=False),
+    _ts("revoked_at"), _text("revoked_by"),
+)
