@@ -1,6 +1,6 @@
 # Handover: read this first
 
-State on 5 Dec 2026, main after the flow-audit, context-diet, recordings-design, Vira and technician-flow follow-up merges. Main is the single source of truth. Nothing important lives only in a chat or a tool's memory. Older feature branches and worktrees are history, not a starting point.
+State on 6 Dec 2026. Main includes the prior flow/UI fixes, job-scoped ADK/Gemini continuity and Ops Insights spacing. Main is the single source of truth; deployment source and remaining acceptance gates are recorded below.
 
 The hackathon problem statement and our scorecard against it are in [problem-statement.md](problem-statement.md). Check it before choosing what to build next.
 
@@ -16,6 +16,8 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 4. Do not deploy, seed staging, promote or send live email without the owner. SMTP credentials are not in git.
 
 ## What is in main
+
+- **Session continuity (CR32), merged and deployed:** same-job ADK reuse after healthy drain, conditional Gemini handles, linked generations for uncertain writers, server-owned draft/approval projection and immutable tool-call fences. [Deployment record](session-continuity-deployment-2026-12-06.md): source `797efd1`, build `525c0f44`, migrations through 0010, all three services Ready at 100% traffic.
 
 - **Equipment part selection:** voice suggestions now use the equipment fitted catalogue, generic pressure-transducer names ask for the fitted variant, and resumed draft edits retain part/source IDs. Offline evidence and targeted staging results: [part-selection investigation](../eval/rehearsal/results/part-selection-2026-12-05.md).
 
@@ -71,7 +73,7 @@ The hackathon problem statement and our scorecard against it are in [problem-sta
 
 ## What is still open
 
-- **Session resumption, implementation on analysis branch:** [completion checkpoint](session-resumption-completion.md) records same-job ADK reuse, conditional cross-connection Gemini handles, business-state projection and immutable tool intercepts. CR32 is approved; migrations 0009/0010 are local branch work. Real Postgres and fake-provider browser acceptance passed. [Local Vertex results](../eval/rehearsal/results/session-resumption-live-2026-12-06.md) verify provider lifecycle recovery within cap 54; the separate managed storage contract probe also passed; physical browser/microphone with Gemini, combined managed runtime acceptance, merge and deployment remain gates. Main/deployed runtime is not changed by this branch.
+- **Session continuity acceptance:** implementation is merged and deployed ([record](session-continuity-deployment-2026-12-06.md)). Local real-Vertex lifecycle and separate managed storage checks passed. Physical browser/microphone with Gemini, combined managed runtime and full staging business-flow acceptance remain open. The shared live-test cap is exhausted at 54; deployment smoke used zero Gemini connections.
 - **Agent name: Vira (decided by the owner, 5 Dec 2026).** Applied in app copy, the voice prompt and the new-job greeting; the product stays FieldSure. Not yet done: a check that the name does not clash with an existing product or trademark, and a live Gemini run of the greeting.
 - **Live checks still owed on build `cd987467`:** the greetings, resume wording, microphone controls, cancel nudge, manager-timeout speech, stock behavior with a real ERP, a PENDING to SYNCED ERP receipt, and three clean rehearsal runs. The 5 Dec acceptance record ended at 38/50; its cap approval applied only to that run and does not authorize another one.
 - **Approved-resume read-back follow-up:** staging acceptance recorded a resume guard failure in [the technician flow result](../eval/rehearsal/results/technician-flow-acceptance-staging-2026-12-05.md). Commit `664e2ec` fixes the guard for finished input transcripts that arrive without a separate voice-activity event, with a regression test that preserves stale-transcript fencing. It is deployed in build `cd987467` but approved-resume read-back remains unaccepted until it is live-verified. The prior acceptance run's 50-session cap was used through socket 38; that approval applied only to that run.
