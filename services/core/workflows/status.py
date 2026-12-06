@@ -149,6 +149,11 @@ def pending(conn, actor_id):
                     for line in view.lines
                 ],
                 total_paise=total_paise,
+                procurement_cost_paise=sum(
+                    ln.qty * snap.part_cost_paise.get(ln.part_id, 0)
+                    for ln in draft.body.lines
+                    if snap.sources.get(ln.warehouse_id or "") == "procurement"
+                ),
                 caps=CapsView(
                     **cap_values,
                     over_tech_paise=max(0, counted - cap_values["tech_cap_paise"]),

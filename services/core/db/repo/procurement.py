@@ -13,7 +13,22 @@ from services.core.db.repo import audit, bus
 from services.core.db.tables import reservation_lines, work_orders
 from services.core.domain import procurement
 from services.core.domain.events import Event
-from services.core.domain.vocab import Fulfilment, ReceivedVia
+from services.core.domain.vocab import Fulfilment, ReceivedVia, WorkOrderStatus
+
+
+def waiting_work_orders(conn: Connection, work_order_ids: list[str] | None = None) -> set[str]:
+    """Authorised jobs that have a procurement line whose part has not been received."""
+    r = reservation_lines.c
+    query = (
+        select(r.work_order_id)
+        .select_from(reservation_lines.join(work_orders, work_orders.c.id == r.work_order_id))
+        .where(r.fulfilment.is_not(None), r.fulfilment != Fulfilment.RECEIVED.value,
+               r.remaining_qty > 0, work_orders.c.status == WorkOrderStatus.AUTHORISED.value)
+        .distinct()
+    )
+    if work_order_ids is not None:
+        query = query.where(r.work_order_id.in_(work_order_ids))
+    return set(conn.execute(query).scalars())
 
 
 def advance(

@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import Connection, and_, insert, select, update
 
 from services.core.db import tables as t
+from services.core.db.repo import procurement as procurement_repo
 from services.core.domain.job_detail import DETAIL_FIELDS, sla_due_at
 from services.core.domain.vocab import CLOSED_STATUSES, WorkOrderStatus
 
@@ -112,7 +113,11 @@ def list_admin_work_orders(conn: Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         _work_order_select().order_by(t.work_orders.c.created_at.desc(), t.work_orders.c.id)
     ).mappings().all()
-    return [_with_sla(r) for r in rows]
+    waiting = procurement_repo.waiting_work_orders(conn, [r["id"] for r in rows])
+    out = [_with_sla(r) for r in rows]
+    for row in out:
+        row["waiting_for_part"] = row["id"] in waiting
+    return out
 
 
 def list_available_work_orders(conn: Connection) -> list[dict[str, Any]]:
