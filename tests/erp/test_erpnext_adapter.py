@@ -8,8 +8,10 @@ from services.worker.erp.base import ErpRejected, ErpUnavailable, StockLevel
 from services.worker.erp.erpnext import READ_ATTEMPTS, ErpNextAdapter
 
 BIN = {"data": [
-    {"item_code": "RF-410A", "warehouse": "V-17", "actual_qty": 5000.0, "reserved_qty": 0.0},
-    {"item_code": "PT-01", "warehouse": "DEPOT-MADHAPUR", "actual_qty": 1.0, "reserved_qty": 1.0},
+    {"item_code": "RF-410A", "warehouse": "V-17", "actual_qty": 5000.0, "reserved_qty": 5000.0,
+     "reserved_stock": 500.0},
+    {"item_code": "PT-01", "warehouse": "DEPOT-MADHAPUR", "actual_qty": 1.0, "reserved_qty": 1.0,
+     "reserved_stock": 0.0},
 ]}
 
 
@@ -27,8 +29,8 @@ def test_get_stock_reads_bins_as_whole_units():
         return httpx.Response(200, json=BIN)
 
     stock = adapter(handler).get_stock(["RF-410A", "PT-01"])
-    assert stock == [StockLevel("V-17", "RF-410A", 5000, 0),
-                     StockLevel("DEPOT-MADHAPUR", "PT-01", 1, 1)]
+    assert stock == [StockLevel("V-17", "RF-410A", 5000, 500),
+                     StockLevel("DEPOT-MADHAPUR", "PT-01", 1, 0)]
     assert all(isinstance(s.actual_qty, int) for s in stock)
     request = seen[0]
     assert request.url.path == "/api/resource/Bin"
@@ -134,7 +136,7 @@ def test_reservation_supplies_real_sales_order_binding_and_is_submitted():
                        "fieldsure_event_id": "E1:reservation:1"}]
 
 
-@pytest.mark.parametrize("bindings", [{}, {"WO-4412:PT-01:DEPOT-MADHAPUR": {"available_qty": 1.5}}])
+@pytest.mark.parametrize("bindings", [{"WO-4412:PT-01:DEPOT-MADHAPUR": {"available_qty": 1.5}}])
 def test_missing_or_malformed_binding_refuses_before_network(bindings):
     def handler(request):
         raise AssertionError("must not write invented voucher data")

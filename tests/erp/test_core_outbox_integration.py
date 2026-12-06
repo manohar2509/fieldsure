@@ -62,7 +62,7 @@ def test_core_commit_payload_delivers_once_and_live_receipt_becomes_synced(engin
     assert deliver(engine, erp, event_id).state == "SYNCED"
     replay = confirm_and_commit(engine.begin, "T-17", request)
     assert replay.ok and replay.replayed
-    assert len(erp.records) == 4
+    assert len(erp.records) == 5
     with engine.connect() as conn:
         view = receipt_view(conn, "T-17", operation_id)
         assert view.erp.status == view.receipt.erp_status == "SYNCED"
@@ -91,7 +91,7 @@ def test_transient_erp_failure_keeps_committed_receipt_pending_until_recovery(en
     with engine.connect() as conn:
         view = receipt_view(conn, "T-17", operation_id)
         assert view.erp.status == "SYNCED" and view.erp.attempts == 2
-    assert len(erp.records) == 4
+    assert len(erp.records) == 5
 
 
 def test_real_erp_without_sales_order_binding_exposes_failed_receipt(engine):
@@ -100,7 +100,7 @@ def test_real_erp_without_sales_order_binding_exposes_failed_receipt(engine):
     from services.worker.erp.erpnext import ErpNextAdapter
 
     def no_network(request):
-        raise AssertionError("missing ERP binding must fail before any request")
+        raise AssertionError("missing ERP company must fail before any request")
 
     operation_id, event_id, _ = authorise(engine)
     erp = ErpNextAdapter("https://erp.test", "synthetic", "synthetic",
@@ -112,4 +112,4 @@ def test_real_erp_without_sales_order_binding_exposes_failed_receipt(engine):
     with engine.connect() as conn:
         view = receipt_view(conn, "T-17", operation_id)
         assert view.erp.status == view.receipt.erp_status == "FAILED"
-        assert "binding missing or invalid" in view.erp.last_error
+        assert "ERP_COMPANY" in view.erp.last_error
