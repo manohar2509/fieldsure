@@ -58,6 +58,7 @@ class RuleId(str, Enum):
     R09 = "R09"  # client pre-approval cap, cumulative per visit
     R10 = "R10"  # approval and confirmation match
     R11 = "R11"  # idempotency
+    R12 = "R12"  # procurement cost above the owner-set limit: manager approval (CR37)
 
 
 class Model(BaseModel):

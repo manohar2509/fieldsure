@@ -17,6 +17,9 @@ class Snapshot:
     client_cap_paise: int
     committed_paise: int = 0
     history: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
+    # R12 (CR37): cost to FieldSure per base unit, and the owner-set limit for one draft.
+    part_cost_paise: dict[str, int] = field(default_factory=dict)
+    procurement_limit_paise: int = 0
 
 
 def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
@@ -68,6 +71,20 @@ def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
             )
         elif len(options) > 1:
             add(RuleId.R07, "info", None, f"Other sources for {part}", options)
+    procured = sum(
+        line.qty * snapshot.part_cost_paise.get(line.part_id, 0)
+        for line in body.lines
+        if snapshot.sources.get(line.warehouse_id or "") == "procurement"
+    )
+    if procured > snapshot.procurement_limit_paise:
+        add(
+            RuleId.R12,
+            "warn",
+            ErrorCode.APPROVAL_REQUIRED,
+            f"Parts to order cost the company {procured} paise, above the limit",
+        )
+    elif procured:
+        add(RuleId.R12, "info", None, f"Parts to order cost the company {procured} paise")
     total = snapshot.committed_paise + sum(line.amount_paise for line in body.lines)
     if total > snapshot.tech_cap_paise:
         add(

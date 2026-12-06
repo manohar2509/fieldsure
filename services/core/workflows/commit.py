@@ -34,10 +34,19 @@ from services.core.domain.cancellation import (
 from services.core.domain.cancellation import evaluate_cancellation
 from services.core.domain.contracts import ErrorCode, Receipt, ToolContext, ToolError
 from services.core.domain.events import Event
+from services.core.domain import procurement
 from services.core.domain.operations import operation_id_for
 from services.core.domain.results import CommitReply, ConfirmRequest
 from services.core.domain.state.fences import check_fences
-from services.core.domain.vocab import DraftKind, DraftStatus, OutboxStatus, Role, WorkOrderStatus
+from services.core.domain.vocab import (
+    DraftKind,
+    DraftStatus,
+    Fulfilment,
+    OutboxKind,
+    OutboxStatus,
+    Role,
+    WorkOrderStatus,
+)
 from services.core.workflows import approvals, completion, confirmation, validation
 from services.core.workflows.jobs import not_assigned
 
@@ -216,6 +225,18 @@ def _commit(conn, actor_id, request: ConfirmRequest):
             committed_at=now,
         )
     )
+    lead = {
+        r.id: procurement.lead_range(r.lead_time_days_min, r.lead_time_days_max)
+        for r in conn.execute(
+            select(parts.c.id, parts.c.lead_time_days_min, parts.c.lead_time_days_max))
+    }
+    unit_cost = {
+        r.id: r.purchase_cost_paise if r.purchase_cost_paise is not None else r.unit_price_paise
+        for r in conn.execute(
+            select(parts.c.id, parts.c.purchase_cost_paise, parts.c.unit_price_paise))
+    }
+    units_of = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    procured_lines: list[dict] = []
     for number, line in enumerate(body.lines, 1):
         conn.execute(
             insert(operation_lines).values(
@@ -244,8 +265,16 @@ def _commit(conn, actor_id, request: ConfirmRequest):
                 rate_paise=line.rate_paise,
                 billable=line.billable,
                 created_at=now,
+                **_procurement_columns(
+                    snap.sources[line.warehouse_id] == "procurement", line, lead, unit_cost),
             )
         )
+        if snap.sources[line.warehouse_id] == "procurement":
+            procured_lines.append({
+                "line_no": number, "part_id": line.part_id, "qty": line.qty,
+                "unit": units_of[line.part_id],
+                "lead_days_min": lead[line.part_id][0], "lead_days_max": lead[line.part_id][1],
+            })
     seq = conn.execute(
         select(func.coalesce(func.max(outbox.c.seq), 0) + 1).where(outbox.c.work_order_id == wo.id)
     ).scalar_one()
@@ -300,6 +329,23 @@ def _commit(conn, actor_id, request: ConfirmRequest):
             status=OutboxStatus.PENDING,
         )
     )
+    if procured_lines:
+        # One purchase request row behind the authorisation (CR37). Only SYNCED proves the
+        # authorisation, so the worker raises the Material Requests after it.
+        request_event_id = f"{operation_id}:{OutboxKind.PROCUREMENT.value}"
+        conn.execute(
+            insert(outbox).values(
+                event_id=request_event_id, work_order_id=wo.id, seq=seq + 1,
+                kind=OutboxKind.PROCUREMENT.value, status=OutboxStatus.PENDING,
+                payload={
+                    "schema": 1, "event_id": request_event_id, "operation_id": operation_id,
+                    "receipt_id": operation_id, "kind": OutboxKind.PROCUREMENT.value,
+                    "seq": seq + 1, "committed_at": now.isoformat(),
+                    "original_event_id": event_id,
+                    "work_order": payload["work_order"], "lines": procured_lines,
+                },
+            )
+        )
     conn.execute(update(drafts).where(drafts.c.id == draft.id).values(status=DraftStatus.COMMITTED))
     conn.execute(
         update(work_orders)
@@ -742,6 +788,8 @@ def _commit_completion(
     now = datetime.now(UTC)
     window = _lock_and_verify_window(conn, actor_id, request, session, draft, digest, now)
 
+    if completion.unreceived_procurement(reservations):
+        refuse(ErrorCode.ILLEGAL_STATE, procurement.NOT_RECEIVED)
     missing = completion.uncollected_depot_parts(conn, reservations)
     if any(line.part_id in missing and line.qty > 0 for line in body.lines):
         refuse(ErrorCode.ILLEGAL_STATE, completion.NOT_COLLECTED)
@@ -1099,3 +1147,16 @@ def confirm_and_commit(begin, actor_id: str, request: ConfirmRequest, fences=Non
                 },
             )
     return error
+
+
+def _procurement_columns(
+    is_procurement: bool, line, lead: dict, unit_cost: dict
+) -> dict[str, object]:
+    """Fulfilment state and the information fields of a new procurement reservation line."""
+    if not is_procurement:
+        return {}
+    low, high = lead[line.part_id]
+    return {
+        "fulfilment": Fulfilment.REQUESTED.value, "eta_days_min": low, "eta_days_max": high,
+        "purchase_cost_paise": procurement.line_cost_paise(line.qty, unit_cost[line.part_id]),
+    }

@@ -244,9 +244,51 @@ class PickupSnapshot(BaseModel):
         return self
 
 
+class ProcurementLine(BaseModel):
+    model_config = ConfigDict(extra="ignore", strict=True)
+    line_no: StrictInt = Field(gt=0)
+    part_id: str
+    unit: Literal["g", "pc"]
+    qty: StrictInt = Field(gt=0)
+    lead_days_min: StrictInt = Field(ge=0)
+    lead_days_max: StrictInt = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if self.lead_days_max < self.lead_days_min:
+            raise ValueError("lead time range is upside down")
+        return self
+
+
+class ProcurementSnapshot(BaseModel):
+    """Ask purchasing for the parts a technician cannot take from a van or depot (CR37)."""
+
+    model_config = ConfigDict(extra="allow", strict=True)
+    schema_version: Literal[1] = Field(alias="schema")
+    event_id: str
+    operation_id: str
+    receipt_id: str
+    original_event_id: str
+    kind: Literal["procurement"]
+    seq: StrictInt = Field(gt=1)
+    committed_at: str
+    work_order: WorkOrder
+    lines: list[ProcurementLine] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_lines(self):
+        datetime.fromisoformat(self.committed_at)
+        if len({line.line_no for line in self.lines}) != len(self.lines):
+            raise ValueError("duplicate line number")
+        return self
+
+
 def parse_snapshot(
     payload: dict,
-) -> Snapshot | CancelSnapshot | CompleteSnapshot | CreditNoteSnapshot | PickupSnapshot:
+) -> (Snapshot | CancelSnapshot | CompleteSnapshot | CreditNoteSnapshot | PickupSnapshot
+      | ProcurementSnapshot):
+    if payload.get("kind") == "procurement":
+        return ProcurementSnapshot.model_validate(payload)
     if payload.get("kind") == "pickup":
         return PickupSnapshot.model_validate(payload)
     if payload.get("kind") == "cancel" or payload.get("schema") == 2:

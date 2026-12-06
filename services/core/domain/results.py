@@ -113,6 +113,16 @@ class PickupResult(Model):
     work_order_version: int
 
 
+class ProcurementReceived(Model):
+    """Ops marked a procurement line received. `replayed` is true when it already was."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    work_order_version: int
+    part_id: str
+    line_no: int
+
+
 class PatchResult(Model):
     ok: Literal[True] = True
     draft_id: str

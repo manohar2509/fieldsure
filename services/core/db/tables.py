@@ -126,7 +126,10 @@ contract_coverage = _table(
 
 parts = _table("parts", _text("id", primary_key=True), _text("name", nullable=False),
                _text("unit", nullable=False), _bigint("unit_price_paise", nullable=False),
-               _bigint("min_qty", nullable=False), _bigint("max_qty", nullable=False))
+               _bigint("min_qty", nullable=False), _bigint("max_qty", nullable=False),
+               # Procurement (CR37): lead time range in days and cost to FieldSure per base unit.
+               _int("lead_time_days_min"), _int("lead_time_days_max"),
+               _bigint("purchase_cost_paise"))
 
 part_aliases = _table("part_aliases", _text("alias", primary_key=True),
                       _text("part_id", primary_key=True))
@@ -276,6 +279,10 @@ reservation_lines = _table(
     _bigint("rate_paise", nullable=False),
     _bool("billable", nullable=False),
     _ts("created_at", nullable=False, server_default=_NOW),
+    # Procurement lines only (CR37). The server owns these; never the model or the technician.
+    _text("fulfilment"), _int("eta_days_min"), _int("eta_days_max"),
+    _bigint("purchase_cost_paise"), _ts("received_at"), _text("received_by"),
+    _text("received_via"),
 )
 
 cancellation_allocations = _table(

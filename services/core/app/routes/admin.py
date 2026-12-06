@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
 from services.core.app.deps import Conn, CurrentUser
+from services.core.app.routes.pending import respond
 from services.core.db import seed
 from services.core.db.repo import audit, sessions
 from services.core.db.repo import auth as auth_repo
@@ -24,6 +25,7 @@ from services.core.domain.contracts import (
 )
 from services.core.domain.results import (
     ApprovalDecisionRequest,
+    ProcurementReceived,
     ErpDelivery,
     ErpDeliveryRetried,
 )
@@ -33,6 +35,7 @@ from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
 from services.core.workflows import dispatch as dispatch_wf
 from services.core.workflows import erp_deliveries as erp_wf
+from services.core.workflows import procurement as procurement_wf
 
 log = logging.getLogger(__name__)
 
@@ -393,3 +396,28 @@ def assign_admin_work_order(
             )
     except dispatch_wf.DispatchError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from None
+
+
+class ProcurementReceivedBody(BaseModel):
+    expected_work_order_version: int
+    original_operation_id: str
+
+
+@router.post(
+    "/work-orders/{work_order_id}/procurement/{line_no}/received",
+    response_model=ProcurementReceived,
+)
+def mark_part_received(
+    work_order_id: str, line_no: int, body: ProcurementReceivedBody, request: Request,
+    user: CurrentUser,
+):
+    """Ops override: the part arrived and the ERP does not show it yet (CR37)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        result = procurement_wf.mark_received(
+            write_conn, user.id, work_order_id, body.original_operation_id, line_no,
+            body.expected_work_order_version)
+    return respond(result)

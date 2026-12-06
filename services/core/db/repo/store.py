@@ -313,6 +313,7 @@ def load_reservations(
         r.reserve,
         r.rate_paise,
         r.billable,
+        r.fulfilment,
     ).where(r.work_order_id == work_order_id)
     if original_operation_id is not None:
         query = query.where(r.original_operation_id == original_operation_id)
@@ -332,6 +333,7 @@ def load_reservations(
             reserve=row.reserve,
             rate_paise=row.rate_paise,
             billable=row.billable,
+            fulfilment=row.fulfilment,
         )
         for row in rows
     ]

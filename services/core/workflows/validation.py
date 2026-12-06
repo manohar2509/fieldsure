@@ -37,6 +37,7 @@ from services.core.domain.contracts import (
 )
 from services.core.domain.events import Event
 from services.core.domain.results import ValidateReply
+from services.core.domain import procurement
 from services.core.domain.rules import pricing
 from services.core.domain.rules.evaluate import Snapshot, evaluate
 from services.core.domain.state.fences import Fences, check_fences
@@ -190,6 +191,13 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
         client_cap_paise=store.client_summary(conn, wo.client_id)[1],
         committed_paise=max(0, int(committed) - int(cancelled)),
         history=history,
+        part_cost_paise={
+            r.id: (r.purchase_cost_paise if r.purchase_cost_paise is not None
+                   else r.unit_price_paise)
+            for r in conn.execute(
+                select(parts.c.id, parts.c.purchase_cost_paise, parts.c.unit_price_paise))
+        },
+        procurement_limit_paise=procurement.cost_limit_paise(),
     )
 
 
