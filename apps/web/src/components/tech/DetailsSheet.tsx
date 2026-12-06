@@ -1,6 +1,7 @@
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import { JobTimeline } from "../JobTimeline";
+import { ReportEditor } from "../report/ReportEditor";
 import { ReservationCard } from "../ReservationCard";
 import { Sheet } from "../ui/Sheet";
 
@@ -44,6 +45,7 @@ export function DetailsSheet({
         </dl>
       )}
       {context && <ReservationCard context={context} />}
+      <ReportEditor copy={copy} workOrderId={workOrderId} tick={tick} />
       <JobTimeline workOrderId={workOrderId} tick={tick} compact />
     </Sheet>
   );
