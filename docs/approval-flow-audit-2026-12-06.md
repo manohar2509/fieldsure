@@ -60,3 +60,17 @@ Dedicated synthetic jobs remain for audit; there are no pending test approval re
 Focused rerun after the reported-job correlation: 113 web tests, 89 voice tests and 23 real-Postgres approval/continuity tests passed. Coverage includes decision delivery/resync, expired confirmation recovery, superseded decisions, duplicate manager decisions, stale versions and rejection on reconnect. No additional Gemini session or audio was used.
 
 Staging had advanced to Core revision `fieldsure-core-staging-00039-q6p`, serving build `04f4a375-be19-4f71-bd27-d941dbf802aa` (successful build created 11:50:25 UTC). Read-only inspection of that build's source archive confirmed it does not contain this branch's checkpoint policy or approved-screen guidance. Therefore the manager/technician flow is **not yet cleared end to end on staging**, even though focused branch checks pass. Remaining gate: deploy these fixes, then verify approve → read-back → expiry/recovery → fresh confirmation and reject → explicit note/status → reconnect → corrected draft/resubmission in the deployed browser/voice flow. ERP remediation stays with the separate ERP work session.
+
+## Deployment completed
+
+Owner authorized merge, push and staging deployment. Main was advanced to `997481d`, combining the approval/guardrail branch with the already merged S1c depot-pickup and S2 job-detail work. One test-file merge conflict retained both independent tests. Combined checks passed: **1,725 Python**, **452 real-Postgres**, **798 web** tests; Ruff, mypy (157 files), web lint and production build passed. Local ignored API types were regenerated for the merged routes before building.
+
+Cloud Build **`0b46e1a8-ee67-43f0-a609-730484b0548e`** completed **SUCCESS**, deploying that source through the cached build path after full local checks. The prior concurrent deployment was allowed to finish first. Migration completed. Verified all three services at **100% traffic**, with matching image tags:
+
+| Service | Serving revision |
+| --- | --- |
+| Core | `fieldsure-core-staging-00041-426` |
+| Worker | `fieldsure-worker-staging-00040-jn5` |
+| Web | `fieldsure-web-staging-00034-wfr` |
+
+Post-deploy authenticated reads of manager approvals, WO-4511 and its draft succeeded. WO-4511 retains its version-1 rejection and note, DRAFTING phase and no confirmation. Worker remains `ERP_MODE=erpnext`, in-process outbox poller false, pool size 2 with overflow 0; scheduled sweep remains ENABLED. No seed, direct ERP mutation or additional Gemini connection was used. New live spoken-message and physical-browser acceptance is still pending; deployment smoke does not close that gate. ERP cancellation remediation remains owned by the separate ERP session.

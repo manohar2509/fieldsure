@@ -209,3 +209,7 @@ Database rollout complete: source `e6b87a6`, staging build `84317e8f` succeeded.
 ## Approval audit checkpoint, 6 December 2026
 
 [Approval flow audit](approval-flow-audit-2026-12-06.md) supersedes the earlier fake-ERP and exhausted-at-54 statements for this later observation: staging is using real ERPNext with the scheduler enabled; the approved test run ended at 58 of cap 60. Manager decisions persisted in live tests and WO-4511's reported rejection was verified. Branch messaging/recovery fixes passed checks but are not deployed. Full cancellation failed after ERP reservation release because all quotation lines would be removed; this remains an open end-to-end blocker. Read the audit before retrying or claiming clean ERP compensation.
+
+### Approval fixes deployed
+
+Owner-authorized main merge `997481d` is deployed by successful build `0b46e1a8`. Core `00041-426`, Worker `00040-jn5`, Web `00034-wfr` each serve 100%. Combined checks and authenticated approval/job smoke passed; fresh live voice acceptance remains pending. Exact evidence and remaining gates: [approval audit](approval-flow-audit-2026-12-06.md#deployment-completed).
