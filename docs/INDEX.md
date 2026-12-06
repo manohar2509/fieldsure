@@ -44,6 +44,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - Ask for a report that starts with the result and the numbers, and keep it under about 400 words. Detail goes in a doc it commits.
 - Fresh context for a self-contained task. A fork only while the conversation is short.
 
+- [Session continuity lifecycle](session-continuity-lifecycle.md): plain-language layer map, end-to-end reconnect diagram, clean and uncertain handoffs, tool fences, migrations and acceptance limits.
 - [Job conversation continuity implementation](session-resumption-completion.md): current reconnect behavior, intercepts, evidence and remaining live/deployment gates.
 
 - [Session continuity staging deployment](session-continuity-deployment-2026-12-06.md): main/build source, migrations, serving revisions, smoke checks and concurrent rollout reconciliation.

@@ -185,3 +185,7 @@ rehearsal results still lack targeted post-fix verification of D1-D4, O2 and O4.
 rehearsal runs, remaining acceptance matrix rows and ERP sync acceptance remain open. The previous
 run's cap approval does not carry forward. The later Ravi approval investigation located the
 ledger and records the current build's targeted checks and remaining gaps.
+
+## Session continuity guide
+
+For the end-to-end lifecycle diagram, the difference between Postgres, ADK and Gemini Live, reconnect paths, stale-call fences and acceptance limits, read [Session continuity: the full lifecycle](session-continuity-lifecycle.md). The implementation and deployment evidence remain in [the completion checkpoint](session-resumption-completion.md) and [the staging deployment record](session-continuity-deployment-2026-12-06.md).
