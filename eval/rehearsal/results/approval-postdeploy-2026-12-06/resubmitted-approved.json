@@ -1,0 +1,126 @@
+{
+  "at": 1796566204.228383,
+  "before": {
+    "ok": true,
+    "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+    "work_order_id": "WO-4543",
+    "kind": "authorise",
+    "status": "awaiting_approval",
+    "phase": "AWAITING_APPROVAL",
+    "version": 3,
+    "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+    "lines": [
+      {
+        "part_id": "RF-410A",
+        "qty": 2000,
+        "warehouse_id": "V-17",
+        "line_kind": "part",
+        "billable": true,
+        "coverage": "excluded",
+        "rate_paise": 320,
+        "amount_paise": 640000,
+        "name": "R410A refrigerant gas",
+        "unit": "g"
+      }
+    ],
+    "notes": "",
+    "total_paise": 640000,
+    "findings": [
+      {
+        "rule": "R04",
+        "severity": "info",
+        "code": null,
+        "message": "RF-410A: excluded",
+        "options": []
+      },
+      {
+        "rule": "R07",
+        "severity": "info",
+        "code": null,
+        "message": "Other sources for RF-410A",
+        "options": [
+          "RF-410A@PROCUREMENT",
+          "RF-410A@V-17"
+        ]
+      },
+      {
+        "rule": "R08",
+        "severity": "warn",
+        "code": "TECH_CAP_EXCEEDED",
+        "message": "Visit charge exceeds technician authority",
+        "options": []
+      }
+    ],
+    "confirmation": null,
+    "approvals": [
+      {
+        "version": 1,
+        "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+        "decision": "approved",
+        "superseded": true,
+        "manager_id": "M-03",
+        "decided_at": "2026-12-06T14:04:55.137573+00:00",
+        "note": "Synthetic reconnect acceptance"
+      },
+      {
+        "version": 2,
+        "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+        "decision": "rejected",
+        "superseded": true,
+        "manager_id": "M-03",
+        "decided_at": "2026-12-06T14:08:24.576780+00:00",
+        "note": "Review the quantity with the customer before changing the order."
+      }
+    ],
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "request_approval",
+      "get_operation_status"
+    ],
+    "work_order_version": 1,
+    "source_operation_id": null,
+    "reservation_lines": [],
+    "estimate_paise": 0,
+    "cancellation": null,
+    "remaining_total_paise": null
+  },
+  "old_version": {
+    "status": 409,
+    "body": {
+      "ok": false,
+      "code": "STALE_VERSION",
+      "message": "The draft changed",
+      "current_version": 3,
+      "phase": null,
+      "allowed_tools": []
+    }
+  },
+  "wrong_hash": {
+    "status": 409,
+    "body": {
+      "ok": false,
+      "code": "APPROVAL_MISMATCH",
+      "message": "The draft hash changed",
+      "current_version": null,
+      "phase": null,
+      "allowed_tools": []
+    }
+  },
+  "valid": {
+    "ok": true,
+    "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+    "version": 3,
+    "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+    "decision": "approved",
+    "phase": "APPROVED",
+    "allowed_tools": [
+      "get_job_context",
+      "resolve_part",
+      "apply_draft_patch",
+      "prepare_confirmation",
+      "get_operation_status"
+    ]
+  }
+}

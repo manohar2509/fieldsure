@@ -60,3 +60,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Conversation guardrails implementation](conversation-guardrails-implementation.md): first server protection layer, offline/database evidence and explicit remaining intent, output, speaker and live acceptance gaps.
 
 - [Approval flow staging audit](approval-flow-audit-2026-12-06.md): WO-4511 rejection correlation, real deployed approve/reject evidence, branch messaging fixes, tests and unresolved full-cancellation ERP failure.
+
+- [Post-deploy approval acceptance](approval-postdeploy-acceptance-2026-12-06.md): live approval/rejection, expiry, reconnect, corrections, resubmission and stale/hash checks; build/reset separation and explicit commit/ERP limits.

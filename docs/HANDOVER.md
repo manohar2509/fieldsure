@@ -219,3 +219,7 @@ Database rollout complete: source `e6b87a6`, staging build `84317e8f` succeeded.
 ### Approval fixes deployed
 
 Owner-authorized main merge `997481d` is deployed by successful build `0b46e1a8`. Core `00041-426`, Worker `00040-jn5`, Web `00034-wfr` each serve 100%. Combined checks and authenticated approval/job smoke passed; fresh live voice acceptance remains pending. Exact evidence and remaining gates: [approval audit](approval-flow-audit-2026-12-06.md#deployment-completed).
+
+### Post-deploy approval acceptance
+
+[Live targeted acceptance](approval-postdeploy-acceptance-2026-12-06.md) passed approval/rejection messaging, expiry recovery, approved/rejected reconnect, correction/resubmission and old-version/hash refusals through read-back. Staging resets interrupted earlier cases; final cases identify build `9ff0ad08` separately. Shared budget is now 64/64, with 57.05 seconds synthesized input used in this run. New-build final commit, ERP and physical microphone acceptance remain open. No test reservation was created.

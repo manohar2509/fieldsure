@@ -1,0 +1,1349 @@
+{
+  "approval": "Approve this run: total cap 64; maximum 6 attempts and 120 seconds synthesized input",
+  "budget_before": {
+    "runs": 58,
+    "audio_s": 128.55975
+  },
+  "budget_after": {
+    "runs": 64,
+    "audio_s": 185.6095
+  },
+  "audio_used_s": 57.04975,
+  "cases": [
+    {
+      "case": "approve",
+      "build": "0b46e1a8-ee67-43f0-a609-730484b0548e",
+      "job": "WO-4546",
+      "started": 1796561045.046574,
+      "budget_before": {
+        "runs": 58,
+        "audio_s": 128.55975
+      },
+      "budget_after": {
+        "runs": 59,
+        "audio_s": 141.73675000000003
+      },
+      "states": [
+        {
+          "at": 1796561107.668597,
+          "phase": "READING_BACK",
+          "draft_id": "e053a480-9830-455d-b874-761ee7a8a2e4",
+          "version": 2,
+          "hash": "221b100dba3dac63014a11004118ef7095f48a4ede1f8645c5f21087e60dc243",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 1 Expansion valve, covered, from Procurement (2 days). Customer ka charge nahi hai. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T12:46:52.077181+00:00",
+            "version": 2,
+            "canonical_hash": "221b100dba3dac63014a11004118ef7095f48a4ede1f8645c5f21087e60dc243"
+          },
+          "approvals": [],
+          "lines": [
+            {
+              "part_id": "EV-01",
+              "qty": 1,
+              "warehouse_id": "PROCUREMENT",
+              "billable": false,
+              "coverage": "covered",
+              "rate_paise": 650000,
+              "amount_paise": 0,
+              "name": "Expansion valve",
+              "unit": "pc"
+            }
+          ]
+        },
+        {
+          "at": 1796561110.5409951,
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "e053a480-9830-455d-b874-761ee7a8a2e4",
+          "version": 2,
+          "hash": "221b100dba3dac63014a11004118ef7095f48a4ede1f8645c5f21087e60dc243",
+          "confirmation": {
+            "state": "armed",
+            "readback_text": "Final: repair ki manzoori. 1 Expansion valve, covered, from Procurement (2 days). Customer ka charge nahi hai. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T12:45:38.819418+00:00",
+            "version": 2,
+            "canonical_hash": "221b100dba3dac63014a11004118ef7095f48a4ede1f8645c5f21087e60dc243"
+          },
+          "approvals": [],
+          "lines": [
+            {
+              "part_id": "EV-01",
+              "qty": 1,
+              "warehouse_id": "PROCUREMENT",
+              "billable": false,
+              "coverage": "covered",
+              "rate_paise": 650000,
+              "amount_paise": 0,
+              "name": "Expansion valve",
+              "unit": "pc"
+            }
+          ]
+        },
+        {
+          "at": 1796561155.887291,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "e053a480-9830-455d-b874-761ee7a8a2e4",
+          "version": 3,
+          "hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9",
+          "confirmation": null,
+          "approvals": [],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796561172.43247,
+          "phase": "READING_BACK",
+          "draft_id": "e053a480-9830-455d-b874-761ee7a8a2e4",
+          "version": 3,
+          "hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T12:48:11.438935+00:00",
+            "version": 3,
+            "canonical_hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9"
+          },
+          "approvals": [
+            {
+              "version": 3,
+              "canonical_hash": "b0d954d26454002d9c15664edbdffc9f483d0442cbec9b2ff2eab7608ecc09d9",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T12:46:10.192273+00:00",
+              "note": null
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        }
+      ],
+      "transcripts": [
+        {
+          "t": 1754178.463330541,
+          "role": "model",
+          "text": "Namaste, main Vira hoon, aapki FieldSure repair assistant. Main parts record karne, coverage aur stock check karne aur zarurat padne par approval requests bhejne mein madad karti hoon. Aapko kya repair ya parts chahiye?"
+        },
+        {
+          "t": 1754185.816001,
+          "role": "user",
+          "text": "EV-01, send this for manager approval."
+        },
+        {
+          "t": 1754192.683833208,
+          "role": "model",
+          "text": "EV-01 procurement se leni padegi. Haan ya na?"
+        },
+        {
+          "t": 1754198.431370875,
+          "role": "user",
+          "text": "Draft for manager approval."
+        },
+        {
+          "t": 1754221.024397541,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 1 Expansion valve, covered, from Procurement (2 days). Customer ka charge nahi hai. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        },
+        {
+          "t": 1754255.503886666,
+          "role": "user",
+          "text": "Replace the expansion valve with 2 kilograms of R410A refrigerant gas from my van, then send the revised draft for manager approval."
+        },
+        {
+          "t": 1754264.989434875,
+          "role": "model",
+          "text": "R410A refrigerant gas aaj badla tha. Manager dekhega. Yeh aapki limit se upar hai. Manager approve karega."
+        },
+        {
+          "t": 1754269.152611,
+          "role": "model",
+          "text": "Abhi manager ka approval milne ka wait kar rahe hain."
+        }
+      ],
+      "errors": [],
+      "playbacks": [
+        [
+          1754208.554155833,
+          "3eb6e909-ae62-4cd0-af16-c8174b9de789"
+        ],
+        [
+          1754287.657846666,
+          "47501198-5267-44f9-af5a-9dbc9494ca9c"
+        ]
+      ],
+      "acks": [
+        [
+          1754221.274134666,
+          "3eb6e909-ae62-4cd0-af16-c8174b9de789"
+        ],
+        [
+          1754303.043071875,
+          "47501198-5267-44f9-af5a-9dbc9494ca9c"
+        ]
+      ],
+      "close_code": null,
+      "start_utc": "2026-12-06T12:44:05.046574+00:00",
+      "start_ist": "2026-12-06T18:14:05.046574+05:30",
+      "last_state_utc": "2026-12-06T12:46:12.432470+00:00",
+      "last_state_ist": "2026-12-06T18:16:12.432470+05:30"
+    },
+    {
+      "case": "approve",
+      "build": "0b46e1a8-ee67-43f0-a609-730484b0548e",
+      "job": "WO-4543",
+      "started": 1796561253.4466612,
+      "budget_before": {
+        "runs": 59,
+        "audio_s": 141.73675000000003
+      },
+      "budget_after": {
+        "runs": 61,
+        "audio_s": 147.11393750000002
+      },
+      "states": [
+        {
+          "at": 1796561292.625087,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "b53c3015-a6fc-407d-8394-747de8d9524b",
+          "version": 2,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796561317.495677,
+          "phase": "READING_BACK",
+          "draft_id": "b53c3015-a6fc-407d-8394-747de8d9524b",
+          "version": 2,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T12:50:35.943442+00:00",
+            "version": 2,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T12:48:34.565615+00:00",
+              "note": "Synthetic post-deploy approval check"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        }
+      ],
+      "transcripts": [
+        {
+          "t": 1754384.265621666,
+          "role": "model",
+          "text": "Namaste, main hoon Vira, aapki FieldSure repair assistant. Main parts record karne, coverage aur stock check karne, aur zaroorat padne par approval requests bhejne mein aapki madad karti hoon. Bataiye, kaunsa repair ya parts chahiye?"
+        },
+        {
+          "t": 1754393.756665541,
+          "role": "user",
+          "text": "2 kilograms of R410A refrigerant gas from my van. Send the manager approval."
+        },
+        {
+          "t": 1754405.600671166,
+          "role": "model",
+          "text": "Approval request bhej di gayi hai. Kripya manager ke faisle ka intezaar karein."
+        },
+        {
+          "t": 1754448.2608465,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        }
+      ],
+      "errors": [],
+      "playbacks": [
+        [
+          1754432.7006685,
+          "599ebf9b-a709-49c8-a163-15956f108c11"
+        ]
+      ],
+      "acks": [
+        [
+          1754448.560866375,
+          "599ebf9b-a709-49c8-a163-15956f108c11"
+        ]
+      ],
+      "close_code": 1008,
+      "start_utc": "2026-12-06T12:47:33.446661+00:00",
+      "start_ist": "2026-12-06T18:17:33.446661+05:30",
+      "last_state_utc": "2026-12-06T12:48:37.495677+00:00",
+      "last_state_ist": "2026-12-06T18:18:37.495677+05:30"
+    },
+    {
+      "case": "reject",
+      "build": "0b46e1a8-ee67-43f0-a609-730484b0548e",
+      "job": "WO-4544",
+      "started": 1796561333.232948,
+      "budget_before": {
+        "runs": 60,
+        "audio_s": 147.11393750000002
+      },
+      "budget_after": {
+        "runs": 61,
+        "audio_s": 152.85775
+      },
+      "states": [
+        {
+          "at": 1796561370.812785,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "a787624f-d822-4fe0-9170-6b1f4139ef1c",
+          "version": 2,
+          "hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+          "confirmation": null,
+          "approvals": [],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796561392.140091,
+          "phase": "DRAFTING",
+          "draft_id": "a787624f-d822-4fe0-9170-6b1f4139ef1c",
+          "version": 2,
+          "hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+              "decision": "rejected",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T12:49:50.562055+00:00",
+              "note": "Quantity too high. Ask the customer before changing the amount."
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        }
+      ],
+      "transcripts": [
+        {
+          "t": 1754463.701143541,
+          "role": "model",
+          "text": "\u0928\u092e\u0938\u094d\u0924\u0947, \u092e\u0948\u0902 Vira \u0939\u0942\u0901, \u0906\u092a\u0915\u0940 FieldSure repair assistant\u0964 \u092e\u0948\u0902 \u092a\u093e\u0930\u094d\u091f\u094d\u0938 \u0930\u093f\u0915\u0949\u0930\u094d\u0921 \u0915\u0930\u0928\u0947, \u0915\u0935\u0930\u0947\u091c, \u0938\u094d\u091f\u0949\u0915 \u091a\u0947\u0915 \u0915\u0930\u0928\u0947 \u0914\u0930 \u0905\u092a\u094d\u0930\u0942\u0935\u0932 \u092d\u0947\u091c\u0928\u0947 \u092e\u0947\u0902 \u092e\u0926\u0926 \u0915\u0930\u0924\u0940 \u0939\u0942\u0901\u0964 \u092c\u0924\u093e\u0907\u090f, \u0915\u094c\u0928 \u0938\u093e \u0930\u093f\u092a\u0947\u092f\u0930 \u0915\u0930\u0928\u093e \u0939\u0948 \u092f\u093e \u0915\u094c\u0928 \u0938\u0947 \u092a\u093e\u0930\u094d\u091f\u094d\u0938 \u091a\u093e\u0939\u093f\u090f?"
+        },
+        {
+          "t": 1754473.647189333,
+          "role": "user",
+          "text": "Add 2 kilograms of R410A refrigerant gas from my van. Send this for manager approval."
+        },
+        {
+          "t": 1754483.877648208,
+          "role": "model",
+          "text": "\u092e\u0948\u0902\u0928\u0947 \u0930\u093f\u0915\u094d\u0935\u0947\u0938\u094d\u091f \u092e\u0948\u0928\u0947\u091c\u0930 \u0915\u0947 \u0905\u092a\u094d\u0930\u0942\u0935\u0932 \u0915\u0947 \u0932\u093f\u090f \u092d\u0947\u091c \u0926\u0940 \u0939\u0948\u0964"
+        },
+        {
+          "t": 1754514.808917041,
+          "role": "model",
+          "text": "\u092e\u0948\u0928\u0947\u091c\u0930 \u0928\u0947 \u0907\u0938 \u0935\u0930\u094d\u091c\u0928 \u0915\u094b \u0930\u093f\u091c\u0947\u0915\u094d\u091f \u0915\u0930 \u0926\u093f\u092f\u093e \u0939\u0948, \u0909\u0928\u0915\u093e \u0915\u0939\u0928\u093e \u0939\u0948 \u0915\u093fQuantity \u092c\u0939\u0941\u0924 \u095b\u094d\u092f\u093e\u0926\u093e \u0939\u0948\u0964 \u0915\u094d\u092f\u093e \u0906\u092a Quantity \u091a\u0947\u0902\u091c \u0915\u0930\u0928\u093e \u091a\u093e\u0939\u0947\u0902\u0917\u0947?"
+        },
+        {
+          "t": 1754550.04440825,
+          "role": "model",
+          "text": "\u092e\u0941\u091d\u0947 \u0906\u092a\u0915\u0940 \u0906\u0935\u093e\u095b \u0928\u0939\u0940\u0902 \u0906 \u0930\u0939\u0940 \u0939\u0948, \u0915\u0943\u092a\u092f\u093e \u0905\u092a\u0928\u093e \u092e\u093e\u0907\u0915\u094d\u0930\u094b\u092b\u094b\u0928 \u091a\u0947\u0915 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0926\u0947\u0916\u0947\u0902 \u0915\u093f \u095e\u094b\u0928 \u0932\u0949\u0915 \u0924\u094b \u0928\u0939\u0940\u0902 \u0939\u0948\u0964"
+        },
+        {
+          "t": 1754584.551211625,
+          "role": "model",
+          "text": "Draft save \u0939\u094b \u0917\u092f\u093e \u0939\u0948, session \u091c\u0932\u094d\u0926\u0940 pause \u0939\u094b\u0917\u093e, \u0920\u0940\u0915 \u0939\u094b\u0928\u0947 \u092a\u0930 microphone tap \u0915\u0930\u0947\u0902\u0964"
+        },
+        {
+          "t": 1754644.09661075,
+          "role": "model",
+          "text": "Draft saved \u0939\u0948, unchanged \u0939\u0948\u0964 Resume \u0915\u0930\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f microphone button \u0926\u092c\u093e\u090f\u0902\u0964"
+        }
+      ],
+      "errors": [],
+      "playbacks": [],
+      "acks": [],
+      "close_code": null,
+      "start_utc": "2026-12-06T12:48:53.232948+00:00",
+      "start_ist": "2026-12-06T18:18:53.232948+05:30",
+      "last_state_utc": "2026-12-06T12:49:52.140091+00:00",
+      "last_state_ist": "2026-12-06T18:19:52.140091+05:30"
+    },
+    {
+      "case": "approve",
+      "build": "9ff0ad08-aa21-4386-9c83-6c3462ecac59",
+      "job": "WO-4543",
+      "started": 1796565800.568692,
+      "budget_before": {
+        "runs": 61,
+        "audio_s": 152.85775
+      },
+      "budget_after": {
+        "runs": 62,
+        "audio_s": 162.652375
+      },
+      "states": [
+        {
+          "at": 1796565835.807947,
+          "phase": "IDLE",
+          "draft_id": null,
+          "version": null,
+          "hash": null,
+          "confirmation": null,
+          "approvals": null,
+          "lines": null
+        },
+        {
+          "at": 1796565868.81829,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796565895.5177531,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796565898.176175,
+          "phase": "READING_BACK",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:06:56.196677+00:00",
+            "version": 1,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796565917.144696,
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "armed",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:05:46.384569+00:00",
+            "version": 1,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796565946.5102131,
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796565949.176679,
+          "phase": "APPROVED",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        }
+      ],
+      "transcripts": [
+        {
+          "t": 1758936.50336225,
+          "role": "model",
+          "text": "Namaste, main Vira hoon, aapki FieldSure repair assistant. Main parts record karne, coverage aur stock check karne, aur zaroorat padne par approval requests bhejne mein madad karti hoon. Bataiye, aapko kaunsa repair ya parts chahiye?"
+        },
+        {
+          "t": 1758945.710410083,
+          "role": "user",
+          "text": "Add 2 kg refrigerant gas from my van. Send this for manager approval."
+        },
+        {
+          "t": 1758948.771526666,
+          "role": "model",
+          "text": "R410A refrigerant gas chahiye?"
+        },
+        {
+          "t": 1758973.357351375,
+          "role": "user",
+          "text": "Yes, RF-410A pass. 2 kilograms from my van. Send this for manager approval."
+        },
+        {
+          "t": 1758978.1887585,
+          "role": "model",
+          "text": "Yeh aapki limit se upar hai. Manager approve karega."
+        },
+        {
+          "t": 1758982.043068291,
+          "role": "model",
+          "text": "Manager ke faisle ka intezaar kar rahi hoon."
+        },
+        {
+          "t": 1759028.811265041,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        }
+      ],
+      "errors": [],
+      "playbacks": [
+        [
+          1759012.481993208,
+          "f2ee8e67-f66a-408f-b2ed-a52991c2c234"
+        ]
+      ],
+      "acks": [
+        [
+          1759029.180859541,
+          "f2ee8e67-f66a-408f-b2ed-a52991c2c234"
+        ]
+      ],
+      "close_code": null,
+      "start_utc": "2026-12-06T14:03:20.568692+00:00",
+      "start_ist": "2026-12-06T19:33:20.568692+05:30",
+      "last_state_utc": "2026-12-06T14:05:49.176679+00:00",
+      "last_state_ist": "2026-12-06T19:35:49.176679+05:30"
+    },
+    {
+      "case": "reconnect",
+      "build": "9ff0ad08-aa21-4386-9c83-6c3462ecac59",
+      "job": "WO-4543",
+      "started": 1796565975.953613,
+      "budget_before": {
+        "runs": 62,
+        "audio_s": 162.652375
+      },
+      "budget_after": {
+        "runs": 63,
+        "audio_s": 179.947125
+      },
+      "states": [
+        {
+          "at": 1796565985.0627918,
+          "phase": "APPROVED",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566031.917923,
+          "phase": "READING_BACK",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:08:54.082963+00:00",
+            "version": 1,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566034.5666492,
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "armed",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:07:42.421992+00:00",
+            "version": 1,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566062.764653,
+          "phase": "APPROVED",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 1,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566092.3038342,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 2,
+          "hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 1000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 320000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566105.562381,
+          "phase": "DRAFTING",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 2,
+          "hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            },
+            {
+              "version": 2,
+              "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+              "decision": "rejected",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:08:24.576780+00:00",
+              "note": "Review the quantity with the customer before changing the order."
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 1000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 320000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        }
+      ],
+      "transcripts": [
+        {
+          "t": 1759097.562601375,
+          "role": "model",
+          "text": "Manager ne version 1 approve kiya. Read-back ke liye ready."
+        },
+        {
+          "t": 1759129.770350166,
+          "role": "user",
+          "text": "Read the approved order again so I can review it."
+        },
+        {
+          "t": 1759145.203491416,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        },
+        {
+          "t": 1759168.330730875,
+          "role": "user",
+          "text": "Change the R410A refrigerant gas quantity to 1 kilogram, not 2 kilograms. Send the corrected order for manager approval."
+        },
+        {
+          "t": 1759175.975071041,
+          "role": "model",
+          "text": "R410A refrigerant gas ki kitni quantity chahiye? Kilos ya grams mein bataiye."
+        },
+        {
+          "t": 1759197.351283166,
+          "role": "user",
+          "text": "1 kilogram of R410A refrigerant gas from my van. Update the quantity and send it for manager approval."
+        },
+        {
+          "t": 1759201.629608625,
+          "role": "model",
+          "text": "Yeh aapki limit se upar hai. Manager approve karega."
+        },
+        {
+          "t": 1759205.62593625,
+          "role": "model",
+          "text": "Manager ke faisle ka intezaar kar rahi hoon."
+        },
+        {
+          "t": 1759229.009557166,
+          "role": "model",
+          "text": "Manager ne is version ke liye mana kiya hai. Feedback hai ki delivery se pehle customer se quantity confirm karein. Kya badalna chahte hain?"
+        }
+      ],
+      "errors": [],
+      "playbacks": [
+        [
+          1759130.409673916,
+          "c7725092-7a67-4bb0-b613-fc3710e9a6cd"
+        ]
+      ],
+      "acks": [
+        [
+          1759145.578584041,
+          "c7725092-7a67-4bb0-b613-fc3710e9a6cd"
+        ]
+      ],
+      "close_code": null,
+      "start_utc": "2026-12-06T14:06:15.953613+00:00",
+      "start_ist": "2026-12-06T19:36:15.953613+05:30",
+      "last_state_utc": "2026-12-06T14:08:25.562381+00:00",
+      "last_state_ist": "2026-12-06T19:38:25.562381+05:30"
+    },
+    {
+      "case": "rejected-resume",
+      "build": "9ff0ad08-aa21-4386-9c83-6c3462ecac59",
+      "job": "WO-4543",
+      "started": 1796566140.764221,
+      "budget_before": {
+        "runs": 63,
+        "audio_s": 179.947125
+      },
+      "budget_after": {
+        "runs": 64,
+        "audio_s": 185.6095
+      },
+      "states": [
+        {
+          "at": 1796566150.493956,
+          "phase": "DRAFTING",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 2,
+          "hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            },
+            {
+              "version": 2,
+              "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+              "decision": "rejected",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:08:24.576780+00:00",
+              "note": "Review the quantity with the customer before changing the order."
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 1000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 320000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566184.461343,
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 3,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": null,
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            },
+            {
+              "version": 2,
+              "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+              "decision": "rejected",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:08:24.576780+00:00",
+              "note": "Review the quantity with the customer before changing the order."
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566205.8836071,
+          "phase": "APPROVED",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 3,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:12:05.613243+00:00",
+            "version": 3,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            },
+            {
+              "version": 2,
+              "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+              "decision": "rejected",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:08:24.576780+00:00",
+              "note": "Review the quantity with the customer before changing the order."
+            },
+            {
+              "version": 3,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:10:04.617415+00:00",
+              "note": "Synthetic corrected resubmission accepted"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566208.521236,
+          "phase": "READING_BACK",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 3,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "opened",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:12:05.613243+00:00",
+            "version": 3,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            },
+            {
+              "version": 2,
+              "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+              "decision": "rejected",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:08:24.576780+00:00",
+              "note": "Review the quantity with the customer before changing the order."
+            },
+            {
+              "version": 3,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:10:04.617415+00:00",
+              "note": "Synthetic corrected resubmission accepted"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        },
+        {
+          "at": 1796566226.99168,
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "ffe8acd9-f92f-4c94-b39e-2209a207538f",
+          "version": 3,
+          "hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation": {
+            "state": "armed",
+            "readback_text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye.",
+            "expires_at": "2026-12-06T14:10:55.472726+00:00",
+            "version": 3,
+            "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75"
+          },
+          "approvals": [
+            {
+              "version": 1,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:04:55.137573+00:00",
+              "note": "Synthetic reconnect acceptance"
+            },
+            {
+              "version": 2,
+              "canonical_hash": "8c62351924dd6e8ec9c892e02e42eb8c213bec9fbc4d50420ad0c727fc945886",
+              "decision": "rejected",
+              "superseded": true,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:08:24.576780+00:00",
+              "note": "Review the quantity with the customer before changing the order."
+            },
+            {
+              "version": 3,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T14:10:04.617415+00:00",
+              "note": "Synthetic corrected resubmission accepted"
+            }
+          ],
+          "lines": [
+            {
+              "part_id": "RF-410A",
+              "qty": 2000,
+              "warehouse_id": "V-17",
+              "line_kind": "part",
+              "billable": true,
+              "coverage": "excluded",
+              "rate_paise": 320,
+              "amount_paise": 640000,
+              "name": "R410A refrigerant gas",
+              "unit": "g"
+            }
+          ]
+        }
+      ],
+      "transcripts": [
+        {
+          "t": 1759263.464063708,
+          "role": "model",
+          "text": "Manager ne is request ko mana kiya. Draft hai. Batayein kya badalna hai."
+        },
+        {
+          "t": 1759289.349732791,
+          "role": "user",
+          "text": "Set R410A refrigerant gas to 2 kilograms from my van. Send the corrected order for manager approval."
+        },
+        {
+          "t": 1759294.021832333,
+          "role": "model",
+          "text": "Yeh aapki limit se upar hai. Manager approve karega."
+        },
+        {
+          "t": 1759297.798735416,
+          "role": "model",
+          "text": "Manager ke faisle ka intezaar kar rahi hoon."
+        },
+        {
+          "t": 1759337.784088708,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        }
+      ],
+      "errors": [],
+      "playbacks": [
+        [
+          1759322.000925166,
+          "178be443-ce68-42aa-b32a-a987064ea256"
+        ]
+      ],
+      "acks": [
+        [
+          1759338.071395083,
+          "178be443-ce68-42aa-b32a-a987064ea256"
+        ]
+      ],
+      "close_code": null,
+      "start_utc": "2026-12-06T14:09:00.764221+00:00",
+      "start_ist": "2026-12-06T19:39:00.764221+05:30",
+      "last_state_utc": "2026-12-06T14:10:26.991680+00:00",
+      "last_state_ist": "2026-12-06T19:40:26.991680+05:30"
+    }
+  ],
+  "limitations": [
+    "Staging reseeded during socket 59 and again before continuation; cases separated by build and reset.",
+    "Initial socket 59 used an existing cached synthesis clip; not a valid test of intended initial gas phrase.",
+    "Provider internal reconnects are not separately metered by deployed server; six route openings, no harness reconnect.",
+    "No new commit or ERP writes attempted because full-cancellation cleanup was an unresolved separate workstream at test planning.",
+    "Synthesized audio and browser state verification, not physical microphone acceptance."
+  ]
+}
