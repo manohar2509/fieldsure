@@ -1229,3 +1229,21 @@ If a part arrived but the ERP shows nothing: Ops opens the job and taps Mark rec
 
 Tests: `tests/unit/test_procurement.py`, `tests/integrity/test_s1b_procurement.py` (real Postgres), `tests/erp/test_s1b_procurement.py`, `tests/voice/test_waiting_note.py`, `apps/web` (`PartsToOrder`, `SavedWaiting`, `techStage`). Not run against a real ERP or live Gemini.
 
+## Invoice mode, GST and payment status (S5, CR41, 6 Dec 2026)
+
+Settings (environment, per deployment):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `INVOICE_MODE` | `finance_review` | `finance_review` creates the Sales Invoice as a draft and Ops submits it; `auto` submits at completion. An unknown value means `finance_review`. Read by Core when the completion is committed and fixed in the outbox row |
+| `GST_RATE_BP` | `1800` | GST in basis points (18 percent), 0 to 2800. One tax line on the whole invoice, `(subtotal * rate + 5000) // 10000` |
+| `ERP_GST_ACCOUNT` | none | The ERP tax account the tax row posts to (worker). Without it an invoice with tax is refused, not guessed |
+
+Run it:
+- Apply the migration (`make migrate`), set `ERP_GST_ACCOUNT` on the worker, keep `INVOICE_MODE` unset for finance review.
+- Ops opens the Jobs tab: "Invoices to review" lists the drafts with the GST line and GSTIN. Submit queues an `invoice_submit` outbox row; the worker submits the draft in the ERP. "Client tax details" sets a client's GSTIN (15 characters, format only) and place of supply for invoices made after the save.
+- The worker reads each unpaid invoice every 60 seconds and keeps the state (draft, invoiced, paid, overdue). Nothing else writes it.
+- Live gate dry run, which writes nothing: `python -m erp.live_gate --target erpnext --label <site> --only invoice-review`. A write run (owner only, adds one permanent cancelled Sales Invoice) needs `--write`, `ERP_GST_ACCOUNT` and the owner's approval. It has not been run.
+
+Checked in tests only (fake adapter and a mocked ERPNext): the draft, the Actual tax row, submit and replay, the status read. Not checked against a real ERPNext: the India Compliance fields (`billing_address_gstin`, `customer_gstin`, `place_of_supply`) and submit by PUT of docstatus 1.
+
