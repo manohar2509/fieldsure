@@ -668,6 +668,7 @@ async def receive_controls(socket: WebSocket, gateway: Gateway, ports: SocketPor
             if kind == "speech_start" and set(msg) == {"type"}:
                 ports.rt.capture_seen = True
                 ports.rt.permitted_tools = READ_TOOLS
+                gateway.feed(m.VoiceActivity(start=True))
                 continue
             if kind == "ptt_start":
                 ports.rt.capture_seen = True

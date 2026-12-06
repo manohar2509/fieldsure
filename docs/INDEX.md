@@ -62,3 +62,4 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Approval flow staging audit](approval-flow-audit-2026-12-06.md): WO-4511 rejection correlation, real deployed approve/reject evidence, branch messaging fixes, tests and unresolved full-cancellation ERP failure.
 
 - [Post-deploy approval acceptance](approval-postdeploy-acceptance-2026-12-06.md): live approval/rejection, expiry, reconnect, corrections, resubmission and stale/hash checks; build/reset separation and explicit commit/ERP limits.
+- [WO-4543 confirmation incident](confirmation-incident-2026-12-06.md): heard confirmation without commit, browser speech-boundary repair, local checks and live acceptance gap.

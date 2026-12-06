@@ -433,6 +433,9 @@ def _on_input_transcript(r: _Run, e: m.InputTranscript) -> None:
     if not e.finished:
         return  # partial transcripts are never used (spec 9.2)
     s = r.s
+    # Browser voice start is authoritative when Live omits activity events. A finished
+    # transcript ends that burst even if Live also omitted ACTIVITY_END.
+    r.set(speech_open=False)
     burst = s.bursts[0] if s.bursts else None
     r.set(bursts=s.bursts[1:])
     if s.cut_readback and not is_non_speech(e.text):

@@ -223,3 +223,5 @@ Owner-authorized main merge `997481d` is deployed by successful build `0b46e1a8`
 ### Post-deploy approval acceptance
 
 [Live targeted acceptance](approval-postdeploy-acceptance-2026-12-06.md) passed approval/rejection messaging, expiry recovery, approved/rejected reconnect, correction/resubmission and old-version/hash refusals through read-back. Staging resets interrupted earlier cases; final cases identify build `9ff0ad08` separately. Shared budget is now 64/64, with 57.05 seconds synthesized input used in this run. New-build final commit, ERP and physical microphone acceptance remain open. No test reservation was created.
+
+[WO-4543 confirmation incident](confirmation-incident-2026-12-06.md): later live use recorded two finished `Haan confirm` transcripts but no commit. The browser speech-boundary event was not reaching the confirmation reducer. A local Core/Web fix and focused tests are complete; it is not deployed or live rechecked.

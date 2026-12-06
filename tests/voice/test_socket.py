@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketDisconnect
 from services.core.app.auth import issue_token
 from services.core.db.repo.store import User, WorkOrder
 from services.core.voice import messages as m
-from services.core.voice.socket import router
+from services.core.voice.socket import receive_controls, router
 from tests.voice.fake_live import FakeClock, FakeLive
 
 KEY = "test-key-" * 8
@@ -67,6 +67,31 @@ def app(monkeypatch):
 def hello(actor="T-17", role="technician"):
     return {"type": "hello", "token": issue_token(actor, role, key=KEY),
             "work_order_id": "WO-4412", "mode": "listening"}
+
+
+@pytest.mark.asyncio
+async def test_browser_speech_boundaries_reach_confirmation_reducer():
+    import json
+
+    class Browser:
+        def __init__(self):
+            self.frames = iter((
+                {"type": "websocket.receive", "text": json.dumps({"type": "speech_start"})},
+                {"type": "websocket.disconnect"},
+            ))
+
+        async def receive(self):
+            return next(self.frames)
+
+    events = []
+    runtime = SimpleNamespace(transport_ready=True, capture_seen=False,
+                              permitted_tools=None)
+    ports = SimpleNamespace(rt=runtime)
+    gateway = SimpleNamespace(feed=events.append)
+    await receive_controls(Browser(), gateway, ports)
+    assert runtime.capture_seen
+    assert [event.start for event in events] == [True]
+    assert all(isinstance(event, m.VoiceActivity) for event in events)
 
 
 def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
