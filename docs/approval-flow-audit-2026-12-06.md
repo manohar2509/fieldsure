@@ -54,3 +54,9 @@ Vira also prematurely said the gas was cancelled before confirmation during clea
 - [Approved recovery gap](../eval/rehearsal/results/approval-flow-2026-12-06/approved-no-recovery.png), [rejection UI](../eval/rehearsal/results/approval-flow-2026-12-06/rejected-technician.png), [confirmed receipt](../eval/rehearsal/results/approval-flow-2026-12-06/confirmed-technician.png), [manager history](../eval/rehearsal/results/approval-flow-2026-12-06/manager-decisions.png).
 
 Dedicated synthetic jobs remain for audit; there are no pending test approval requests. Original user jobs were not edited. No deployment, reseed, ERP configuration change or new cloud resource was made. This audit does not constitute three clean rehearsal runs or clearance to claim the full flow is fixed.
+
+## Follow-up manager/technician recheck
+
+Focused rerun after the reported-job correlation: 113 web tests, 89 voice tests and 23 real-Postgres approval/continuity tests passed. Coverage includes decision delivery/resync, expired confirmation recovery, superseded decisions, duplicate manager decisions, stale versions and rejection on reconnect. No additional Gemini session or audio was used.
+
+Staging had advanced to Core revision `fieldsure-core-staging-00039-q6p`, serving build `04f4a375-be19-4f71-bd27-d941dbf802aa` (successful build created 11:50:25 UTC). Read-only inspection of that build's source archive confirmed it does not contain this branch's checkpoint policy or approved-screen guidance. Therefore the manager/technician flow is **not yet cleared end to end on staging**, even though focused branch checks pass. Remaining gate: deploy these fixes, then verify approve → read-back → expiry/recovery → fresh confirmation and reject → explicit note/status → reconnect → corrected draft/resubmission in the deployed browser/voice flow. ERP remediation stays with the separate ERP work session.
