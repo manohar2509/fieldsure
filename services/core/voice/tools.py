@@ -46,6 +46,7 @@ from services.core.domain.contracts import (
     ValidateDraft,
 )
 from services.core.domain.office_hold import refused_line
+from services.core.domain.pickup_note import collect_line
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
@@ -56,6 +57,7 @@ from services.core.understanding.numbers import Clarify, Quantity, parse_quantit
 from services.core.voice import spoken_notes
 from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
+from services.core.workflows.completion import pending_pickup_names
 
 _call_scope: ContextVar[tuple[str, int, str] | None] = ContextVar("voice_call_scope", default=None)
 
@@ -276,6 +278,19 @@ def add_office_hold(conn: Connection, work_order_id: str, language: str | None,
             "synced. Do not complete the job; the technician may cancel the part.")
 
 
+def add_pickup_note(conn: Connection, work_order_id: str, language: str | None,
+                    reply: dict[str, Any]) -> None:
+    """Depot parts not collected yet: give the model the true sentence and the one tool to use."""
+    if reply.get("ok") is False:
+        return
+    names = pending_pickup_names(conn, work_order_id)
+    if names:
+        reply["pickup_note"] = collect_line(names, language)
+        reply["pickup_note_rule"] = (
+            "Say pickup_note when parts or the job come up. When the technician says they "
+            "collected the part, call confirm_pickup with work_order_version. Not before.")
+
+
 def scope_job_context(conn: Connection, serial_no: str, reply: dict[str, Any]) -> None:
     """Give Live one authoritative fitted catalogue; contract coverage and stock are not fitment."""
     fitted = store.fitted_parts(conn, serial_no)
@@ -409,6 +424,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     scope_job_context(conn, rt.serial_no, reply)
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
                     add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
+                    add_pickup_note(conn, rt.work_order_id, rt.profile_language, reply)
                 return reply
 
         reply = await asyncio.to_thread(run)

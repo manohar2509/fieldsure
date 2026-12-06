@@ -14,6 +14,7 @@ from services.core.db.tables import (
     drafts,
     operation_lines,
     operations,
+    parts,
     warehouses,
 )
 from services.core.domain.contracts import (
@@ -61,6 +62,15 @@ def uncollected_depot_parts(conn: Connection, reservations: list) -> set[str]:
         r.part_id for r in reservations
         if r.reserve and r.warehouse_id in depots and r.remaining_qty > 0 and r.dispatched_qty == 0
     }
+
+
+def pending_pickup_names(conn: Connection, work_order_id: str) -> list[str]:
+    """Names of the depot parts of a job that are still waiting to be collected."""
+    pending = uncollected_depot_parts(conn, store.load_reservations(conn, work_order_id))
+    if not pending:
+        return []
+    return list(conn.execute(
+        select(parts.c.name).where(parts.c.id.in_(pending)).order_by(parts.c.id)).scalars())
 
 
 def compute_discrepancy(

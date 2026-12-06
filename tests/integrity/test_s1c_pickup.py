@@ -256,3 +256,19 @@ def test_the_tap_route(job, db_url, monkeypatch):
         ctx_json = client.get("/v1/jobs/WO-4412", headers=auth("T-17", "technician")).json()
         line = [ln for ln in ctx_json["reservation_lines"] if ln["part_id"] == "PT-01"][0]
         assert line["warehouse_id"] == "V-17" and line["dispatched_qty"] == 1
+
+
+def test_the_job_context_for_the_model_names_the_part_until_it_is_collected(job):
+    engine, *_ = job
+    from services.core.voice.tools import add_pickup_note
+
+    def reply():
+        out: dict = {"ok": True}
+        with engine.begin() as conn:
+            add_pickup_note(conn, "WO-4412", "en", out)
+        return out
+
+    before = reply()
+    assert "Pressure transducer" in before["pickup_note"] and "pickup_note_rule" in before
+    collect(engine)
+    assert "pickup_note" not in reply()
