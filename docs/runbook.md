@@ -1117,6 +1117,8 @@ What it adds to the gate above: group `sales-order` (S1 to S4), group `completio
 | C6, C7 | lookup by event id works on Sales Order, Stock Entry and Sales Invoice; an unknown id finds nothing |
 | CLEAN | cancel then delete in order credit note, invoice, stock entry, reservations, quotation, visit, Sales Order; then count of records with the prefix must be 0 |
 
+Preflight role: the integration user (Stock User, Sales User, Accounts User, Maintenance User) is enough. The gate reads the custom field flags and the `reserved_qty` setting through `frappe.desk.form.load.getdoctype`, which those roles may call; it uses the Custom Field and Property Setter lists only when the key may read them. If a doctype's metadata is refused, P0 says which one (HTTP 403 means the key lacks read on that doctype).
+
 Safety: the default is a dry run (GET only) that prints every record it would create and the cleanup. A cap of 20 records per run is checked on the plan and again between groups (the plan is 12). `--write` on any site other than localhost also needs `--i-have-owner-approval`, and `--label` must contain the site name (the first part of the host). The completion group refuses to start unless `ERP_COMPANY`, `ERP_COST_CENTER`, `ERP_INCOME_ACCOUNT` and `ERP_DEBIT_TO` are set. Do not run it without the owner.
 
 Dry run (read-only), then the write run the owner approves:

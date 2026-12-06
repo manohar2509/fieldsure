@@ -32,6 +32,8 @@ ENV = {"ERP_BASE_URL": "https://erp.example.test", "ERP_API_KEY": "key-value", "
 class FakeFrappe(httpx.BaseTransport):
     def __init__(self, *, custom_fields: list[dict] | None = None) -> None:
         self.docs: dict[str, dict[str, dict]] = collections.defaultdict(dict)
+        self.forbidden: set[str] = set()  # path fragments answered with 403 (a key without admin roles)
+        self.reserved_editable = 1
         self.deleted: list[str] = []
         self.undeletable: set[tuple[str, str]] = set()
         self.refuse_invoices = False  # imitates a site that refuses invoices (no GST or account set up)
@@ -48,6 +50,15 @@ class FakeFrappe(httpx.BaseTransport):
         self.requests.append((request.method, request.url.path))
         path = unquote(request.url.path)
         params = dict(request.url.params)
+        if any(frag in path for frag in self.forbidden):
+            return httpx.Response(403, json={})
+        if path.endswith("getdoctype"):
+            dt = params["doctype"]
+            fields = [{"fieldname": f["fieldname"], "unique": f["unique"], "allow_on_submit": f["allow_on_submit"]}
+                      for f in self.custom_fields if f["dt"] == dt] + [{"fieldname": "name"}]
+            if dt == "Stock Reservation Entry":
+                fields.append({"fieldname": "reserved_qty", "allow_on_submit": self.reserved_editable})
+            return _ok({"docs": [{"name": dt, "fields": fields}]})
         if path.endswith("get_versions"):
             return _ok({"message": {"frappe": {"version": "15.1.0"}, "erpnext": {"version": "15.2.0"}}})
         parts = path.removeprefix("/api/resource/").split("/")
@@ -424,3 +435,75 @@ def test_write_guards_allow_local_and_approved_named_sites() -> None:
 def test_only_flag_works_on_the_default_fake_target(capsys: pytest.CaptureFixture[str]) -> None:
     # the fake target needs no site and no approval
     assert live_gate.main(["--only", "completion"], ENV) == 0
+
+
+# ----------------------------------------------------------------------------------------------
+# Preflight with an integration user that cannot read Custom Field or Property Setter
+
+
+def _pre(server: FakeFrappe) -> dict[str, live_gate.Check]:
+    return by_id(live_gate.run(live_gate.erpnext_target("t", ENV, server), write=False, run_id="p1"))
+
+
+def test_preflight_falls_back_to_doctype_metadata_when_custom_field_is_403() -> None:
+    server = FakeFrappe()
+    server.forbidden = {"Custom Field", "Property Setter"}
+    got = _pre(server)
+    assert "P0" not in got
+    assert got["P2"].status == PASS and "getdoctype" in got["P2"].detail
+    assert got["P3"].status == PASS and "getdoctype" in got["P3"].detail
+    assert {m for m, _ in server.requests} == {"GET"}
+
+
+def test_metadata_path_still_fails_on_a_missing_unique_flag_or_missing_field() -> None:
+    server = FakeFrappe()
+    server.forbidden = {"Custom Field", "Property Setter"}
+    for f in server.custom_fields:
+        if f["dt"] == "Sales Order":
+            f["unique"] = 0
+    server.custom_fields = [f for f in server.custom_fields if not (f["dt"] == "Quotation" and f["fieldname"] == "fieldsure_last_event_id")]
+    got = _pre(server)
+    assert got["P2"].status == FAIL
+    assert "Sales Order.fieldsure_event_id not unique" in got["P2"].detail
+    assert "Quotation.fieldsure_last_event_id" in got["P2"].detail
+
+
+def test_metadata_path_reports_reserved_qty_not_editable_as_fail() -> None:
+    server = FakeFrappe()
+    server.forbidden = {"Custom Field", "Property Setter"}
+    server.reserved_editable = 0
+    assert _pre(server)["P3"].status == FAIL
+
+
+def test_property_setter_403_alone_uses_metadata_for_p3_only() -> None:
+    server = FakeFrappe()
+    server.forbidden = {"Property Setter"}
+    got = _pre(server)
+    assert got["P2"].status == PASS and "Custom Field list" in got["P2"].detail
+    assert got["P3"].status == PASS and "getdoctype" in got["P3"].detail
+
+
+def test_admin_key_keeps_the_old_path() -> None:
+    got = _pre(FakeFrappe())
+    assert "Custom Field and Property Setter lists" in got["P2"].detail
+
+
+def test_a_403_on_getdoctype_fails_with_a_clear_message() -> None:
+    server = FakeFrappe()
+    server.forbidden = {"Custom Field", "getdoctype"}
+    got = _pre(server)
+    assert got["P0"].status == FAIL and "HTTP 403" in got["P0"].detail and "Stock User" in got["P0"].detail
+    assert "P2" not in got
+
+
+def test_other_http_errors_on_custom_field_are_not_hidden_by_the_fallback() -> None:
+    server = FakeFrappe()
+    original = server.handle_request
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        if "Custom Field" in request.url.path:
+            return httpx.Response(500, json={})
+        return original(request)
+
+    server.handle_request = broken  # type: ignore[method-assign]
+    assert _pre(server)["P0"].status == FAIL
