@@ -6,8 +6,10 @@ import uuid
 
 from sqlalchemy import Connection, func, select
 
+from services.core.db.repo import dispatch as dispatch_repo
 from services.core.db.repo import store
 from services.core.db.tables import approvals, clients, confirmations, work_orders
+from services.core.domain import job_detail
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import (
     ApprovalView,
@@ -40,8 +42,11 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     if user.role not in READ_ALL_ROLES:
         query = query.where(w.assigned_to == user.id)
     jobs = []
-    for r in conn.execute(query).all():
+    rows = conn.execute(query).all()
+    details = dispatch_repo.job_details(conn, [r.id for r in rows])
+    for r in rows:
         draft = store.current_draft(conn, r.id)
+        d = details.get(r.id, {})
         jobs.append(
             JobSummary(
                 work_order_id=r.id,
@@ -53,6 +58,15 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
                 draft_id=draft.id if draft else None,
                 draft_version=draft.state.version if draft else None,
                 phase=store.phase_of(conn, draft).value,
+                priority=d.get("priority", "normal"),
+                symptom=d.get("symptom"),
+                site_name=d.get("site_name"),
+                site_address=d.get("site_address"),
+                contact_name=d.get("contact_name"),
+                contact_phone=d.get("contact_phone"),
+                scheduled_from=job_detail.iso(d.get("scheduled_from")),
+                scheduled_to=job_detail.iso(d.get("scheduled_to")),
+                sla_due_at=job_detail.iso(d.get("sla_due_at")),
             )
         )
     return jobs

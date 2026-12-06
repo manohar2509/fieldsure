@@ -39,6 +39,18 @@ class DraftKind(StrEnum):
     CREDIT_NOTE = "credit_note"
 
 
+class WarehouseKind(StrEnum):
+    VAN = "van"
+    DEPOT = "depot"
+    PROCUREMENT = "procurement"
+
+
+class OutboxKind(StrEnum):
+    """Outbox kinds that are not a draft kind. The others reuse DraftKind values."""
+
+    PICKUP = "pickup"
+
+
 class OutboxStatus(StrEnum):
     PENDING = "PENDING"
     SYNCED = "SYNCED"

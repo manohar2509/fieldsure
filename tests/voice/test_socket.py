@@ -53,6 +53,7 @@ def app(monkeypatch):
     monkeypatch.setattr("services.core.voice.socket.conversations.release", lambda *a: None)
     monkeypatch.setattr("services.core.voice.socket.erp_deliveries.refused_authorisation",
                         lambda *a: None)
+    monkeypatch.setattr("services.core.voice.socket.pending_pickup_names", lambda *a: [])
     monkeypatch.setattr("services.core.voice.socket.confirmation.close_open_windows",
                         lambda *args: 0)
     monkeypatch.setattr("services.core.voice.socket.sessions.close_session", lambda *args: None)

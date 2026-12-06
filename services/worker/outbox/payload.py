@@ -206,9 +206,49 @@ class CreditNoteSnapshot(BaseModel):
         return self
 
 
+class PickupLine(BaseModel):
+    model_config = ConfigDict(extra="ignore", strict=True)
+    original_line_no: StrictInt = Field(gt=0)
+    part_id: str
+    unit: Literal["g", "pc"]
+    qty: StrictInt = Field(gt=0)
+    from_warehouse_id: str = Field(min_length=1)
+    to_warehouse_id: str = Field(min_length=1)
+    reservation_event_id: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_line(self):
+        if self.from_warehouse_id == self.to_warehouse_id:
+            raise ValueError("pick-up needs two different warehouses")
+        return self
+
+
+class PickupSnapshot(BaseModel):
+    model_config = ConfigDict(extra="allow", strict=True)
+    schema_version: Literal[1] = Field(alias="schema")
+    event_id: str
+    operation_id: str
+    receipt_id: str
+    original_event_id: str
+    kind: Literal["pickup"]
+    seq: StrictInt = Field(gt=0)
+    committed_at: str
+    work_order: WorkOrder
+    lines: list[PickupLine] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_lines(self):
+        datetime.fromisoformat(self.committed_at)
+        if len({line.original_line_no for line in self.lines}) != len(self.lines):
+            raise ValueError("duplicate line number")
+        return self
+
+
 def parse_snapshot(
     payload: dict,
-) -> Snapshot | CancelSnapshot | CompleteSnapshot | CreditNoteSnapshot:
+) -> Snapshot | CancelSnapshot | CompleteSnapshot | CreditNoteSnapshot | PickupSnapshot:
+    if payload.get("kind") == "pickup":
+        return PickupSnapshot.model_validate(payload)
     if payload.get("kind") == "cancel" or payload.get("schema") == 2:
         return CancelSnapshot.model_validate(payload)
     if payload.get("kind") == "complete":

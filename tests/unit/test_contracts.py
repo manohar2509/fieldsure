@@ -42,7 +42,7 @@ def test_quantities_must_be_positive_integers():
 
 def test_no_commit_tool_exists():
     assert not any("commit" in n for n in TOOL_NAMES)
-    assert len(TOOL_NAMES) == 11
+    assert len(TOOL_NAMES) == 12
 
 
 def test_event_names_are_unique():

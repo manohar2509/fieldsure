@@ -151,3 +151,26 @@ Closes gap G7 with no frozen file.
 - **Recovery.** Ops fixes the cause in the ERP (add stock or the missing Sales Order line) and uses Retry. The same event id and lookup-before-create make it safe. If the part cannot be supplied, the technician cancels it by voice and the manager approves, as for any cancellation; no new commit path and no skip.
 - **Known limit.** The ERP side of a cancellation needs the original authorisation to be synced, and a failed row blocks later rows. So the cancellation is saved in FieldSure at once, but reaches the ERP only after Ops makes the retry succeed. A permanent refusal therefore needs an Ops "abandon" action, which is a new route (`docs/api.md`, frozen) and is left for the owner to decide.
 
+## 11. CR34 option B built (6 Dec 2026, branch `claude/cr34-option-b`)
+
+Closes the known limit of S1e without a frozen file.
+
+- A full cancellation of a FAILED authorisation is now delivered even though its predecessor is FAILED, but only when all of these hold: the failed row is the only unsynced row ahead of it, it is that authorisation's own cancellation, the cancellation removes every line, and the ERP holds no record of the authorisation (no reservation, quotation or visit found by event id).
+- The cancellation ends `SYNCED` with `erp_ref = {"nothing_in_erp": true, ...}` and makes no ERP write. The failed authorisation stays `FAILED` and visible to Ops.
+- Still blocked: a partial cancellation, an authorisation the ERP partly recorded (Ops fixes the cause and retries, or the cancel waits), and any case where the ERP cannot be reached to check.
+- A Sales Order the work order already has in the ERP is left as it is (it holds no reservation).
+
+## 12. S1c built (6 Dec 2026, branch `claude/s1c-depot-pickup-eb14fb`, CR35): depot pick-up
+
+Closes gap G1. Frozen files changed through CR35: `docs/api.md` (one route), `services/worker/erp/base.py` (`transfer_to_van`), `services/core/domain/contracts.py` (`ConfirmPickup`, tool name `confirm_pickup`). No schema change.
+
+- **How it works.** The technician taps Collected (or says it). The server collects every depot line of the job that is reserved and not collected, in one transaction: stock and the reservation line move to the technician's van, `dispatched_qty` advances, the job version goes up, and a `pickup` outbox row asks the ERP for the transfer. No read-back, no approval, no quantity from the model or the tap.
+- **ERP.** Release the depot reservation, post a Material Transfer depot to van, reserve on the van against the same Sales Order line; each step has its own event id and looks up before it creates. Completion then issues from the van.
+- **Decisions made in the build.** Completion of a depot part that was never collected is refused (plain reason) rather than issued from the depot. A collected part cannot be cancelled. Whole line only, no partial pick-up. Return to depot is not built.
+- **Screens.** Collected is the one primary action on the saved screen while a depot part waits; the server-written sentence (`services/core/domain/pickup_note.py`) is shown there and said by the agent on resume and in `get_job_context`.
+- **Open.** Live gate group `pickup` has not been run against a real ERP. A technician without a van profile cannot collect. Owner decision still open: should the office be able to collect on the technician's behalf (a Ops route)? Not built.
+
+
+## 13. S2 built (6 Dec 2026, branch `claude/s2-job-detail-532ef4`, CR36)
+
+Gap F1 is closed for the fields the owner approved: symptom (required on create), site name and address, contact name and phone, a visit window, and an SLA due time computed from priority and creation time (urgent 4 h, high 8 h, normal 24 h, low 72 h). They are plain text for people: no rule, price or draft hash reads them, so editing them voids nothing. Ops posts and edits them; the technician card and job screen show them with a tap-to-call link; the manager approval card shows symptom and site; the agent reads symptom and site; the service report prints symptom, site and window (not the contact). Section 4 slice S2 is done except "priority" and "notes", which already existed. Remaining for later slices: a customer record that owns the site and contact (today they are typed per job), and a customer message when the technician is on the way.

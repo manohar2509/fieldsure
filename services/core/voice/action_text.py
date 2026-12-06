@@ -54,6 +54,8 @@ def describe_call(name: str, args: dict[str, Any], parts: dict[str, PartInfo]) -
             return "Proposed marking the repair complete"
         case "propose_credit_note":
             return "Proposed a credit note"
+        case "confirm_pickup":
+            return "Said the depot parts are collected"
         case "get_operation_status":
             return "Asked whether the save went through"
         case _:

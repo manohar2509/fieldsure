@@ -98,6 +98,15 @@ CLIENT_OF = {"VRF-02": "CL-01", "VRF-05": "CL-01", **{s: c for s, c, _ in UNITS}
 Line = tuple[str, int]  # part id, quantity
 
 
+# Synthetic job detail (CR36), rotated over the demo jobs.
+SYMPTOMS = [
+    ("Unit not cooling, compressor starts then stops", "Main plant room"),
+    ("Water leaking from the indoor unit drain pan", "Second floor ward"),
+    ("Error code on the controller, fan runs but no cold air", "Server room"),
+    ("Loud vibration from the outdoor unit at start-up", "Roof plant deck"),
+]
+
+
 @dataclass(frozen=True)
 class Job:
     wo: str
@@ -323,9 +332,12 @@ class _Ctx:
 
     def _wo(self, wo: str, serial: str, tech: str | None, status: str,
             created: datetime) -> dict[str, Any]:
+        symptom, site = SYMPTOMS[int(wo.split("-")[1]) % len(SYMPTOMS)]
         return {"id": wo, "client_id": CLIENT_OF[serial], "serial_no": serial,
                 "assigned_to": tech, "status": status, "tech_cap_paise": 300000,
-                "created_at": created, "created_by": "O-01"}
+                "created_at": created, "created_by": "O-01",
+                "symptom": symptom, "site_name": site, "contact_name": "Site desk",
+                "contact_phone": "+91 555 010 0100"}
 
     def committed(self, job: Job) -> None:
         manager = MANAGER_OF[job.tech]

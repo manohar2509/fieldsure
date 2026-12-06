@@ -1,13 +1,15 @@
 """Enterprise work order dispatch, open-pool claiming, and version-fenced reassignment."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Connection
 
+from services.core.db.repo import audit, bus, store
 from services.core.db.repo import auth as auth_repo
-from services.core.db.repo import bus, store
 from services.core.db.repo import dispatch as dispatch_repo
+from services.core.domain import job_detail
 from services.core.domain.events import Event
 from services.core.domain.vocab import Role, UserStatus, WorkOrderStatus
 
@@ -55,6 +57,13 @@ def create_work_order(
     priority: str = "normal",
     notes: str | None = None,
     idempotency_key: str | None = None,
+    symptom: str | None = None,
+    site_name: str | None = None,
+    site_address: str | None = None,
+    contact_name: str | None = None,
+    contact_phone: str | None = None,
+    scheduled_from: datetime | None = None,
+    scheduled_to: datetime | None = None,
 ) -> dict[str, Any]:
     clean_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
     if clean_key is not None:
@@ -66,6 +75,14 @@ def create_work_order(
 
     if priority not in ALLOWED_PRIORITIES:
         raise DispatchError(422, "INVALID_PRIORITY", f"Unsupported priority '{priority}'")
+
+    details = _clean_details(
+        {"symptom": symptom, "site_name": site_name, "site_address": site_address,
+         "contact_name": contact_name, "contact_phone": contact_phone,
+         "scheduled_from": scheduled_from, "scheduled_to": scheduled_to}
+    )
+    if details["symptom"] is None:
+        raise DispatchError(422, "INVALID_DETAIL", "symptom is required (5 to 500 characters)")
 
     equip = dispatch_repo.get_equipment(conn, serial_no)
     if equip is None or equip["client_id"] != client_id:
@@ -100,6 +117,7 @@ def create_work_order(
         notes=notes.strip() if notes and notes.strip() else None,
         created_by=created_by,
         idempotency_key=clean_key,
+        details=details,
     )
     bus.publish(
         conn,
@@ -113,6 +131,71 @@ def create_work_order(
         },
     )
     return created
+
+
+def _clean_details(raw: dict[str, Any]) -> dict[str, Any]:
+    try:
+        cleaned = job_detail.clean_details(raw)
+        start = cleaned.get("scheduled_from")
+        end = cleaned.get("scheduled_to")
+        job_detail.check_schedule(start, end)
+    except job_detail.InvalidDetail as exc:
+        raise DispatchError(422, "INVALID_DETAIL", str(exc)) from None
+    return cleaned
+
+
+def edit_details(
+    conn: Connection,
+    *,
+    actor_id: str,
+    work_order_id: str,
+    expected_version: int,
+    fields: dict[str, Any],
+) -> dict[str, Any]:
+    """Ops edits the detail fields of an open or authorised job (CR36).
+
+    Fenced on `details_version`. `work_orders.version`, drafts and approvals are not touched,
+    because no rule, price or draft hash reads these fields.
+    """
+    wo = store.lock_work_order(conn, work_order_id)
+    if wo is None:
+        raise DispatchError(404, "NOT_ASSIGNED", f"Work order {work_order_id} not found")
+    if wo.status not in (WorkOrderStatus.OPEN.value, WorkOrderStatus.AUTHORISED.value):
+        raise DispatchError(409, "ILLEGAL_STATE", f"Work order is {wo.status}")
+    current = dispatch_repo.get_dispatch_work_order(conn, work_order_id)
+    assert current is not None
+    if int(current["details_version"]) != expected_version:
+        raise DispatchError(409, "STALE_VERSION", "Job details changed; refresh and retry",
+                            current_version=int(current["details_version"]))
+    values = _clean_details(fields)
+    if "symptom" in values and values["symptom"] is None:
+        raise DispatchError(422, "INVALID_DETAIL", "symptom cannot be cleared")
+    merged_start = values.get("scheduled_from", current["scheduled_from"])
+    merged_end = values.get("scheduled_to", current["scheduled_to"])
+    try:
+        job_detail.check_schedule(merged_start, merged_end)
+    except job_detail.InvalidDetail as exc:
+        raise DispatchError(422, "INVALID_DETAIL", str(exc)) from None
+    if not values:
+        return current
+    dispatch_repo.update_work_order_details(
+        conn, work_order_id=work_order_id, values=values, expected_version=expected_version
+    )
+    updated = dispatch_repo.get_dispatch_work_order(conn, work_order_id)
+    assert updated is not None
+    # Field names only: the contact phone and the other values never reach the audit log.
+    audit.record(conn, work_order_id, actor_id, "work_order.details_edit",
+                 {"work_order_id": work_order_id, "fields": sorted(values),
+                  "details_version": int(updated["details_version"])})
+    bus.publish(
+        conn,
+        Event.WORK_ORDER_ASSIGNED,
+        work_order_id=work_order_id,
+        correlation_id=work_order_id,
+        version=int(updated["version"]),
+        data={"assigned_to": updated["assigned_to"], "mode": "details"},
+    )
+    return updated
 
 
 def claim_work_order(

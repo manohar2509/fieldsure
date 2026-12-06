@@ -32,6 +32,7 @@ from services.core.db.repo import auth, erp_deliveries, store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     ChooseOption,
+    ConfirmPickup,
     DraftLine,
     ErrorCode,
     GetOperationStatus,
@@ -46,6 +47,7 @@ from services.core.domain.contracts import (
     ValidateDraft,
 )
 from services.core.domain.office_hold import refused_line
+from services.core.domain.pickup_note import collect_line
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
@@ -57,6 +59,7 @@ from services.core.voice import spoken_notes
 from services.core.voice.guardrails import READ_TOOLS, rejected_input, untrusted_data
 from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
+from services.core.workflows.completion import pending_pickup_names
 
 _call_scope: ContextVar[tuple[str, int, str] | None] = ContextVar("voice_call_scope", default=None)
 
@@ -298,6 +301,19 @@ def add_office_hold(conn: Connection, work_order_id: str, language: str | None,
             "synced. Do not complete the job; the technician may cancel the part.")
 
 
+def add_pickup_note(conn: Connection, work_order_id: str, language: str | None,
+                    reply: dict[str, Any]) -> None:
+    """Depot parts not collected yet: give the model the true sentence and the one tool to use."""
+    if reply.get("ok") is False:
+        return
+    names = pending_pickup_names(conn, work_order_id)
+    if names:
+        reply["pickup_note"] = collect_line(names, language)
+        reply["pickup_note_rule"] = (
+            "Say pickup_note when parts or the job come up. When the technician says they "
+            "collected the part, call confirm_pickup with work_order_version. Not before.")
+
+
 def scope_job_context(conn: Connection, serial_no: str, reply: dict[str, Any]) -> None:
     """Give Live one authoritative fitted catalogue; contract coverage and stock are not fitment."""
     fitted = store.fitted_parts(conn, serial_no)
@@ -437,6 +453,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     scope_job_context(conn, rt.serial_no, reply)
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
                     add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
+                    add_pickup_note(conn, rt.work_order_id, rt.profile_language, reply)
                 return reply
 
         reply = await asyncio.to_thread(run)
@@ -673,6 +690,30 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
+    async def confirm_pickup(
+        expected_work_order_version: int,
+        expected_version: int | None = None,
+    ) -> dict[str, Any]:
+        """The technician says they collected the reserved depot parts from the depot.
+
+        Pass expected_work_order_version from get_job_context. The server moves the parts to the
+        van and needs no read-back or approval. Say only that the parts are in the van, naming
+        them from the reply; if it refuses, say the reason.
+        """
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                request = ConfirmPickup(
+                    ctx=ctx(draft_id, expected_version),
+                    expected_work_order_version=expected_work_order_version,
+                )
+                result = tools.confirm_pickup(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)
+                )
+                return _json(result, phase, draft_kind)
+
+        return await asyncio.to_thread(run)
+
     async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
         """Read approval, confirmation, receipt and ERP status."""
         def run() -> dict[str, Any]:
@@ -782,4 +823,4 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     return [observed(fn) for fn in (
         get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
         request_approval, prepare_confirmation, propose_cancellation, propose_completion,
-        propose_credit_note, get_operation_status)]
+        propose_credit_note, get_operation_status, confirm_pickup)]

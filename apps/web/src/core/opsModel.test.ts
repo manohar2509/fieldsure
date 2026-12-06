@@ -18,6 +18,15 @@ const wo = (over: Partial<DispatchWorkOrder>): DispatchWorkOrder => ({
   notes: null,
   created_by: null,
   created_at: "2026-12-05T09:00:00Z",
+  symptom: "Outdoor unit trips on high pressure",
+  site_name: "East Block",
+  site_address: "Plot 12, Madhapur",
+  contact_name: "Anil Rao",
+  contact_phone: "+91 555 010 4412",
+  scheduled_from: null,
+  scheduled_to: null,
+  sla_due_at: "2026-12-05T09:00:00Z",
+  details_version: 1,
   ...over,
 });
 

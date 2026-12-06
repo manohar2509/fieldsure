@@ -360,11 +360,72 @@ describe("Ops Jobs", () => {
     expect(within(sheet).getByRole("option", { name: "Ravi" })).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent(/U-RAVI|CL-01/);
     await userEvent.selectOptions(within(sheet).getByLabelText("Dispatch priority"), "urgent");
+    await userEvent.type(within(sheet).getByLabelText("Job symptom"), "Chiller trips on start");
+    await userEvent.type(within(sheet).getByLabelText("Job site name"), "East Block");
+    await userEvent.type(within(sheet).getByLabelText("Job contact phone"), "+91 555 010 0000");
     await userEvent.click(within(sheet).getByRole("button", { name: "Post work order" }));
     expect(fake.api.createWorkOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ client_id: "CL-01", serial_no: "VRF-02", priority: "urgent" }),
+      expect.objectContaining({
+        client_id: "CL-01",
+        serial_no: "VRF-02",
+        priority: "urgent",
+        symptom: "Chiller trips on start",
+        site_name: "East Block",
+        site_address: null,
+        contact_phone: "+91 555 010 0000",
+        scheduled_from: null,
+      }),
     );
     expect(await screen.findByText(/Posted WO-4500/)).toBeInTheDocument();
+  });
+
+  it("does not post a job with a symptom that is too short or a phone with letters", async () => {
+    const fake = fakes();
+    show(fake, "/ops/jobs");
+    await userEvent.click(await screen.findByRole("button", { name: "Post work order" }));
+    const sheet = screen.getByRole("dialog", { name: "Post work order" });
+    await userEvent.type(within(sheet).getByLabelText("Job symptom"), "abc");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Post work order" }));
+    expect(fake.api.createWorkOrder).not.toHaveBeenCalled();
+    await userEvent.clear(within(sheet).getByLabelText("Job symptom"));
+    await userEvent.type(within(sheet).getByLabelText("Job symptom"), "Chiller trips on start");
+    await userEvent.type(within(sheet).getByLabelText("Job contact phone"), "call me");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Post work order" }));
+    expect(fake.api.createWorkOrder).not.toHaveBeenCalled();
+    expect(await screen.findByText(/digits, spaces, plus and dash/)).toBeInTheDocument();
+  });
+
+  it("edits the details of an open job with the version it was shown", async () => {
+    const fake = fakes();
+    show(fake, "/ops/jobs");
+    await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
+    const panel = await screen.findByRole("region", { name: "WO-4412 Aurora Mall" });
+    expect(within(panel).getByText("Outdoor unit trips on high pressure")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Edit details" }));
+    const sheet = screen.getByRole("dialog", { name: "Details of WO-4412" });
+    const site = within(sheet).getByLabelText("Job site name");
+    await userEvent.clear(site);
+    await userEvent.type(site, "West Block");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save details" }));
+    expect(fake.api.editJobDetails).toHaveBeenCalledWith(
+      "WO-4412",
+      expect.objectContaining({ site_name: "West Block", expected_version: 1 }),
+    );
+    expect(await screen.findByText("Saved the details of WO-4412")).toBeInTheDocument();
+  });
+
+  it("offers no edit on a closed job", async () => {
+    const fake = fakes();
+    fake.api.listAdminWorkOrders!.mockResolvedValue({
+      work_orders: [dispatchOrder({ status: "completed" })],
+      clients: [],
+      equipment: [],
+    });
+    show(fake, "/ops/jobs");
+    await userEvent.click(await screen.findByRole("button", { name: "All" }));
+    await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
+    const panel = await screen.findByRole("region", { name: "WO-4412 Aurora Mall" });
+    expect(within(panel).queryByRole("button", { name: "Edit details" })).toBeNull();
   });
 
   it("does not say the pool is empty before the list has answered", async () => {

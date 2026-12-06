@@ -2,6 +2,10 @@
 
 Only the earliest unsynced row per work order is eligible. FAILED and SUPERSEDED predecessors
 also block successors: only SYNCED proves that ERP accepted the preceding operation.
+
+One exception (change request 34, option B): a full cancellation of a FAILED authorisation may
+go ahead when the ERP holds no record of that authorisation. There is nothing to undo, so the
+cancellation ends SYNCED with a note saying nothing was in the ERP. The failed row stays FAILED.
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from services.worker.outbox.payload import (
     CancelSnapshot,
     CompleteSnapshot,
     CreditNoteSnapshot,
+    PickupSnapshot,
     Snapshot,
     parse_snapshot,
 )
@@ -35,9 +40,13 @@ class Delivery:
 
 def pending_events(conn: Connection, limit: int = 100) -> list[str]:
     previous = outbox.alias("previous")
+    # A cancel row may also be picked up behind a FAILED authorisation; deliver() decides whether
+    # that cancellation really clears it (full cancel, nothing in the ERP) or still waits.
     blocked = exists(select(previous.c.id).where(
         previous.c.work_order_id == outbox.c.work_order_id,
-        previous.c.seq < outbox.c.seq, previous.c.status != OutboxStatus.SYNCED))
+        previous.c.seq < outbox.c.seq, previous.c.status != OutboxStatus.SYNCED,
+        ~((outbox.c.kind == "cancel") & (previous.c.kind == "authorise")
+          & (previous.c.status == OutboxStatus.FAILED))))
     return list(conn.execute(select(outbox.c.event_id).where(
         outbox.c.status == OutboxStatus.PENDING, ~blocked,
     ).order_by(outbox.c.id).limit(limit)).scalars())
@@ -53,11 +62,15 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
             return Delivery(event_id, "busy", 5) if exists_row else Delivery(event_id, "missing")
         if row["status"] != OutboxStatus.PENDING:
             return Delivery(event_id, row["status"])
-        predecessor = conn.execute(select(outbox.c.id).where(
+        waiting = conn.execute(select(outbox.c.event_id, outbox.c.kind, outbox.c.status,
+                                      outbox.c.payload).where(
             outbox.c.work_order_id == row["work_order_id"], outbox.c.seq < row["seq"],
-            outbox.c.status != OutboxStatus.SYNCED).limit(1)).first()
-        if predecessor:
-            return Delivery(event_id, "blocked", 5)
+            outbox.c.status != OutboxStatus.SYNCED)).mappings().all()
+        refused = False
+        if waiting:
+            if not _cancels_refused_authorisation(erp, row, waiting):
+                return Delivery(event_id, "blocked", 5)
+            refused = True
         attempts = row["attempts"] + 1
         try:
             snapshot = parse_snapshot(row["payload"])
@@ -66,11 +79,15 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
                     or snapshot.kind != row["kind"]):
                 raise ErpRejected("outbox identity differs from its snapshot")
             if isinstance(snapshot, CancelSnapshot):
-                refs = cancel(conn, erp, snapshot)
+                refs = ({"nothing_in_erp": True, "original_event_id": snapshot.original_event_id,
+                         "releases": [], "unsupported_procurement": []}
+                        if refused else cancel(conn, erp, snapshot))
             elif isinstance(snapshot, CompleteSnapshot):
                 refs = complete(erp, snapshot)
             elif isinstance(snapshot, CreditNoteSnapshot):
                 refs = credit_note(conn, erp, snapshot)
+            elif isinstance(snapshot, PickupSnapshot):
+                refs = pickup(conn, erp, snapshot)
             else:
                 refs = authorise(erp, snapshot)
         except (ErpError, ValidationError) as err:
@@ -86,6 +103,33 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
             last_error=None, synced_at=func.clock_timestamp()))
         _publish(conn, row, "synced")
         return Delivery(event_id, OutboxStatus.SYNCED)
+
+
+def _cancels_refused_authorisation(erp: ErpAdapter, row, waiting) -> bool:
+    """True when the only rows ahead are one FAILED authorisation that this row fully cancels
+    and the ERP holds no record of it. Anything else (a partial cancel, a partly delivered
+    authorisation, an unreachable ERP) keeps the row waiting."""
+    if row["kind"] != "cancel" or len(waiting) != 1:
+        return False
+    failed = waiting[0]
+    if failed["kind"] != "authorise" or failed["status"] != OutboxStatus.FAILED:
+        return False
+    try:
+        cancel_snapshot = parse_snapshot(row["payload"])
+        original = parse_snapshot(failed["payload"])
+    except ValidationError:
+        return False
+    if (not isinstance(cancel_snapshot, CancelSnapshot) or not isinstance(original, Snapshot)
+            or cancel_snapshot.original_event_id != failed["event_id"]
+            or cancel_snapshot.remaining_lines or original.event_id != failed["event_id"]):
+        return False
+    keys = [f"{failed['event_id']}:reservation:{line.line_no}"
+            for line in original.lines if line.reserve]
+    keys += [f"{failed['event_id']}:quotation", f"{failed['event_id']}:visit"]
+    try:
+        return all(erp.find_by_event_id(key) is None for key in keys)
+    except ErpError:
+        return False
 
 
 def _publish(conn, row, state):
@@ -224,6 +268,32 @@ def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
         erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id, visit_data)
     )
     return refs
+
+
+def pickup(conn: Connection, erp: ErpAdapter, snapshot: PickupSnapshot) -> dict:
+    """Material Transfer depot to van. The depot reservation is read from the authorisation row,
+    which is SYNCED because every earlier row of the work order is."""
+    orig_row = conn.execute(select(outbox).where(
+        outbox.c.event_id == snapshot.original_event_id,
+        outbox.c.work_order_id == snapshot.work_order.id)).mappings().first()
+    if orig_row is None or orig_row["status"] != OutboxStatus.SYNCED or not orig_row["erp_ref"]:
+        raise ErpRejected("original authorisation outbox row is not synced")
+    held = {item["line_no"]: item
+            for item in json.loads(orig_row["erp_ref"]).get("reservations", [])}
+    lines = []
+    for line in snapshot.lines:
+        reservation = held.get(line.original_line_no)
+        if reservation is None:
+            raise ErpRejected(f"missing original ERP reservation for line {line.original_line_no}")
+        lines.append({
+            "line_no": line.original_line_no, "part_id": line.part_id, "qty": line.qty,
+            "from_warehouse_id": line.from_warehouse_id, "to_warehouse_id": line.to_warehouse_id,
+            "reservation": {"doctype": reservation["doctype"], "name": reservation["name"]},
+            "reservation_event_id": line.reservation_event_id})
+    transfer = erp.transfer_to_van(f"{snapshot.event_id}", snapshot.work_order.id, lines)
+    return {"stock_entry": vars(transfer),
+            "van_reservations": [f"{snapshot.event_id}:reservation:{ln['line_no']}"
+                                 for ln in lines]}
 
 
 def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:

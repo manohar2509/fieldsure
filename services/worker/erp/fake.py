@@ -177,6 +177,48 @@ class FakeErpAdapter(ErpAdapter):
                     state["consumed"] = True
         return self._create(event_id, "Stock Entry")
 
+    def transfer_to_van(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+        if not lines:
+            raise ErpRejected("transfer needs at least one line")
+        for line in lines:
+            if type(line["qty"]) is not int or line["qty"] <= 0:
+                raise ErpRejected("transfer quantity must be positive integer base units")
+            if line["from_warehouse_id"] == line["to_warehouse_id"]:
+                raise ErpRejected("transfer needs two different warehouses")
+        for line in lines:
+            self.release_quantity(
+                f"{event_id}:release:{line['line_no']}", ErpRef(**line["reservation"]),
+                line["qty"], 0, part_id=line["part_id"], warehouse_id=line["from_warehouse_id"],
+                original_event_id=line["reservation_event_id"])
+        transfer_id = f"{event_id}:transfer"
+        if transfer_id not in self.records:
+            for line in lines:
+                self._move_stock(line["part_id"], line["from_warehouse_id"],
+                                 line["to_warehouse_id"], line["qty"])
+        self.payloads.setdefault(transfer_id, {"work_order_id": work_order_id, "lines": lines})
+        ref = self._create(transfer_id, "Stock Entry")
+        for line in lines:
+            self.reserve(f"{event_id}:reservation:{line['line_no']}", work_order_id,
+                         line["part_id"], line["to_warehouse_id"], line["qty"])
+        return ref
+
+    def _move_stock(self, part_id: str, source: str, target: str, qty: int) -> None:
+        moved = False
+        for index, level in enumerate(self.stock):
+            if level.part_id != part_id:
+                continue
+            if level.warehouse_id == source:
+                if level.actual_qty < qty:
+                    raise ErpRejected(f"not enough {part_id} in {source} to transfer")
+                self.stock[index] = StockLevel(source, part_id, level.actual_qty - qty,
+                                               level.reserved_qty)
+            elif level.warehouse_id == target:
+                self.stock[index] = StockLevel(target, part_id, level.actual_qty + qty,
+                                               level.reserved_qty)
+                moved = True
+        if not moved:
+            self.stock.append(StockLevel(target, part_id, qty, 0))
+
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
         ref = self._create(event_id, "Sales Invoice")

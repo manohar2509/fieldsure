@@ -21,6 +21,15 @@ const pool = (over: Partial<DispatchWorkOrder> = {}): DispatchWorkOrder => ({
   notes: null,
   created_by: null,
   created_at: "2026-12-05T00:00:00Z",
+  symptom: "Outdoor unit trips on high pressure",
+  site_name: "East Block",
+  site_address: "Plot 12, Madhapur",
+  contact_name: "Anil Rao",
+  contact_phone: "+91 555 010 4412",
+  scheduled_from: null,
+  scheduled_to: null,
+  sla_due_at: "2026-12-05T09:00:00Z",
+  details_version: 1,
   ...over,
 });
 
@@ -89,5 +98,35 @@ describe("HomeView", () => {
   ] as const)("has the empty state in %s", (lang, text) => {
     view({ jobs: [] }, lang);
     expect(screen.getByRole("heading", { name: text })).toBeInTheDocument();
+  });
+
+  it("shows the symptom on each card, or says there is none", () => {
+    view({
+      jobs: [
+        job({ work_order_id: "WO-1", client_name: "A Client", symptom: "No cold air" }),
+        job({ work_order_id: "WO-2", client_name: "B Client", symptom: null }),
+      ],
+    });
+    expect(screen.getByText("No cold air")).toBeInTheDocument();
+    expect(screen.getByText("No symptom recorded")).toBeInTheDocument();
+  });
+
+  it("marks an open job that is past its due time, and says it in Hinglish", () => {
+    view(
+      { jobs: [job({ client_name: "Late Client", sla_due_at: "2020-01-01T00:00:00Z" })] },
+      "hi-en",
+    );
+    expect(screen.getByText("Der ho gayi")).toBeInTheDocument();
+  });
+
+  it("does not show a late mark for a job that is not due yet", () => {
+    view({ jobs: [job({ sla_due_at: "2999-01-01T00:00:00Z" })] });
+    expect(screen.queryByText("Overdue")).toBeNull();
+  });
+
+  it("shows no contact on a job in the pool", () => {
+    view({ availableJobs: [pool({ contact_phone: null, symptom: "Fan noise" })] });
+    expect(screen.getByText("Fan noise")).toBeInTheDocument();
+    expect(screen.queryByText(/555/)).toBeNull();
   });
 });

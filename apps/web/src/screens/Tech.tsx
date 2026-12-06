@@ -8,6 +8,7 @@ import { Icon } from "../components/ui/Icon";
 import { AttentionCard } from "../components/tech/AttentionCard";
 import { Basket, useLineChanges } from "../components/tech/Basket";
 import { ConversationSheet } from "../components/tech/ConversationSheet";
+import { JobInfo } from "../components/tech/JobInfo";
 import { StageSteps } from "../components/tech/StageSteps";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -28,7 +29,13 @@ import { toDraftModel, type DraftModel } from "../core/draftModel";
 import { refusalView } from "../core/refusals";
 import { buildTimeline, clockOf, latestEvent } from "../core/techTimeline";
 import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
-import { ATTENTION_PHASES, stageOf, warehouseKinds, type Stage } from "../core/techStage";
+import {
+  ATTENTION_PHASES,
+  partsToCollect,
+  stageOf,
+  warehouseKinds,
+  type Stage,
+} from "../core/techStage";
 import {
   useCueOnChange,
   useCuePlayer,
@@ -322,6 +329,7 @@ function JobScreen({
   const services = useServices();
   const copy = useCopy();
   const online = useOnline();
+  const [infoNow] = useState(Date.now);
   const draft = useDraft(job.draft_id, tick);
   const context = useJobContext(job.work_order_id, tick);
   const api = services?.api;
@@ -367,6 +375,18 @@ function JobScreen({
     return () => clearTimeout(timer);
   }, [windowEnds, reload]);
   const kinds = warehouseKinds(context.data);
+  const toCollect = partsToCollect(context.data, kinds);
+  const [collecting, setCollecting] = useState<"idle" | "busy" | "error">("idle");
+  const onCollect = () => {
+    const version = context.data?.work_order_version;
+    if (!api?.collectParts || version === undefined) return;
+    setCollecting("busy");
+    api
+      .collectParts(job.work_order_id, version)
+      .then(() => setCollecting("idle"))
+      .catch(() => setCollecting("error"))
+      .finally(reload);
+  };
   const operationId = draft.data ? `OP-${draft.data.draft_id}` : null;
   const receipt = useResource(
     services && stage === "saved" && operationId ? operationId : null,
@@ -479,6 +499,7 @@ function JobScreen({
 
   return (
     <>
+      <JobInfo job={job} copy={copy} now={infoNow} />
       <div className="job-head">
         <StageSteps
           stage={stage}
@@ -529,6 +550,12 @@ function JobScreen({
           kinds={kinds}
           copy={copy}
           voiceActive={voice.active}
+          collect={{
+            parts: toCollect,
+            busy: collecting === "busy",
+            error: collecting === "error",
+            onCollect,
+          }}
           onNext={onBack}
           onStart={() => voice.start(job.work_order_id)}
           onDetails={() => setDetails(true)}

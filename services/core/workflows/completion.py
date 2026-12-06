@@ -14,6 +14,8 @@ from services.core.db.tables import (
     drafts,
     operation_lines,
     operations,
+    parts,
+    warehouses,
 )
 from services.core.domain.contracts import (
     RULES_VERSION,
@@ -32,12 +34,43 @@ from services.core.domain.results import PatchResult
 from services.core.domain.rules import pricing
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
-from services.core.domain.vocab import DraftKind, DraftStatus, Role, WorkOrderStatus
+from services.core.domain.vocab import (
+    DraftKind,
+    DraftStatus,
+    Role,
+    WarehouseKind,
+    WorkOrderStatus,
+)
 from services.core.workflows.jobs import not_assigned
 
 
 def _correlation(ctx: ToolContext) -> str:
     return f"{ctx.session_id}:{ctx.turn_id}"
+
+
+NOT_COLLECTED = "Collect the part from the depot first, then complete the job"
+
+
+def uncollected_depot_parts(conn: Connection, reservations: list) -> set[str]:
+    """Parts reserved at a depot that the technician has not collected yet."""
+    depots = set(
+        conn.execute(
+            select(warehouses.c.id).where(warehouses.c.kind == WarehouseKind.DEPOT.value)
+        ).scalars()
+    )
+    return {
+        r.part_id for r in reservations
+        if r.reserve and r.warehouse_id in depots and r.remaining_qty > 0 and r.dispatched_qty == 0
+    }
+
+
+def pending_pickup_names(conn: Connection, work_order_id: str) -> list[str]:
+    """Names of the depot parts of a job that are still waiting to be collected."""
+    pending = uncollected_depot_parts(conn, store.load_reservations(conn, work_order_id))
+    if not pending:
+        return []
+    return list(conn.execute(
+        select(parts.c.name).where(parts.c.id.in_(pending)).order_by(parts.c.id)).scalars())
 
 
 def compute_discrepancy(
@@ -250,7 +283,18 @@ def propose_completion(
         )
     fitted = store.fitted_parts(conn, wo.serial_no)
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
+    uncollected = uncollected_depot_parts(conn, reservations)
+    for ln in request.actual_lines:
+        if ln.qty > 0 and ln.part_id in uncollected:
+            return ToolError(
+                code=ErrorCode.ILLEGAL_STATE,
+                message=NOT_COLLECTED,
+                phase=phase.value,
+                allowed_tools=allowed_tools(phase, draft_kind),
+            )
     orig_by_key = {(r.part_id, r.warehouse_id): r for r in reservations}
+    # A collected part now sits in the van. Whatever warehouse was named, it is issued from there.
+    collected_at = {r.part_id: r.warehouse_id for r in reservations if r.dispatched_qty > 0}
     seen_keys: set[tuple[str, str]] = set()
     priced_lines: list[DraftLine] = []
     for ln in request.actual_lines:
@@ -262,6 +306,7 @@ def propose_completion(
         wh = ln.warehouse_id or next(
             (r.warehouse_id for r in reservations if r.part_id == ln.part_id), ""
         )
+        wh = collected_at.get(ln.part_id, wh)
         if not wh:
             return ToolError(
                 code=ErrorCode.UNKNOWN_WAREHOUSE,

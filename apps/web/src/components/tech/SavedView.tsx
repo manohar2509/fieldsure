@@ -73,6 +73,7 @@ export function SavedView({
   kinds,
   copy,
   voiceActive,
+  collect,
   onNext,
   onStart,
   onDetails,
@@ -83,6 +84,8 @@ export function SavedView({
   kinds: Record<string, SourceKind>;
   copy: Copy;
   voiceActive: boolean;
+  // Depot parts still to collect, with the tap. The server moves them; nothing is claimed early.
+  collect?: { parts: string[]; busy: boolean; error: boolean; onCollect(): void };
   onNext(): void;
   onStart(): void;
   onDetails(): void;
@@ -112,6 +115,16 @@ export function SavedView({
             <p className="muted">{copy.sayCancel}</p>
           </>
         )}
+        {collect && collect.parts.length > 0 && (
+          <p className="notice" role="status">
+            {copy.collectLine(collect.parts.join(", "))}
+          </p>
+        )}
+        {collect?.error && (
+          <p className="banner" role="alert">
+            {copy.collectFailed}
+          </p>
+        )}
         <ReceiptSteps copy={copy} receipt={receipt} cancel={cancel} />
         <button type="button" onClick={onDetails}>
           {copy.details}
@@ -123,7 +136,21 @@ export function SavedView({
             {copy.start}
           </button>
         )}
-        <button type="button" className="primary go" onClick={onNext}>
+        {collect && collect.parts.length > 0 && (
+          <button
+            type="button"
+            className="primary go"
+            disabled={collect.busy}
+            onClick={collect.onCollect}
+          >
+            {copy.collectButton}
+          </button>
+        )}
+        <button
+          type="button"
+          className={collect && collect.parts.length > 0 ? undefined : "primary go"}
+          onClick={onNext}
+        >
           {copy.nextJob}
         </button>
       </ActionBar>

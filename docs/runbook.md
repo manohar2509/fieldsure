@@ -1174,3 +1174,37 @@ Symptom: the technician sees "The office could not reserve the part", the agent 
 
 Tests: `tests/integrity/test_erp_refusal.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web/src/components/tech/SavedView.test.tsx`. Not run against a real ERP or live Gemini.
 
+## A refused authorisation and its cancellation (CR34 option B, 6 Dec 2026)
+
+If the ERP permanently refuses an authorisation the row is `FAILED` and later rows wait. Ops fixes the cause in the ERP and uses Retry (CR33). If the part cannot be supplied, the technician cancels all lines by voice and the manager approves. That cancellation is then delivered with the note `nothing_in_erp` when the ERP holds no record of the authorisation. If the ERP holds part of it, or only some lines are cancelled, the cancellation keeps waiting: finish the retry or ask for a full cancellation. Rule: `services/worker/outbox/dispatcher.py`, tests: `tests/erp/test_refused_cancellation.py`.
+
+## Staging end-to-end smoke (6 Dec 2026)
+
+`python -m eval.staging_smoke --i-have-owner-approval` authorises and completes 800 g of R410A on WO-4412 as T-17 through the deployed staging core (tap confirm), then waits for both outbox rows to reach SYNCED on the real ERP. It needs no Gemini. It writes to the staging database and the ERP (a reservation, quotation, visits, a stock entry and a submitted invoice), so run it only with the owner's go-ahead. It reads the staging database URL from Secret Manager and needs this computer's address on the Cloud SQL authorised networks.
+
+Result of the first run (6 Dec 2026, before S1e): authorise SYNCED in about 40 seconds, complete SYNCED, invoice line billed on the work order's Sales Order, completion visit "Fully Completed". Clean up afterwards with an admin ERP key: cancel the Sales Invoice and the Stock Entry (the stock returns), delete the two visits and the quotation, then `make seed-staging`. Cancelled invoices and stock entries stay in the ERP.
+
+## Depot pick-up (S1c, CR35, 6 Dec 2026)
+
+A part reserved at a depot reaches the van only when the technician confirms it: tap Collected on the job screen, or say it (voice tool `confirm_pickup`). One confirmation, no read-back. `POST /v1/jobs/{id}/pickup` is the tap route.
+
+- **What the server does, in one transaction.** Depot `on_hand` and `reserved` go down, the van's go up, the reservation line moves to the van (`warehouse_id`) and `dispatched_qty` becomes the whole quantity, the job version goes up, one `pickup` outbox row (`<operation>:pickup`) is queued, with an audit row `pickup.confirmed` and an agent action.
+- **What the worker does** (after the authorisation is SYNCED): reduce the depot Stock Reservation Entry to nothing, post one Material Transfer depot to van (`<event>:transfer`), then reserve the same quantity on the van against the same Sales Order line (`<event>:reservation:<n>`). Each step looks up its event id first, so a retry after a partial run finishes the rest and creates nothing twice.
+- **Completion.** An uncollected depot part is refused with "Collect the part from the depot first". After pick-up the completion line is on the van, so the issue comes from the van and consumes the van reservation. The discrepancy rule still compares against what was reserved. Completion sets `dispatched_qty` back to 0 with `remaining_qty`.
+- **Limits.** The whole line is collected, never part of it. A collected part cannot be cancelled (existing `dispatched_qty` rule). Returning a part to the depot is not built. A technician with no van gets a plain refusal; the office must set one up.
+- **Live gate.** `python -m erp.live_gate --target erpnext --label <site> --only pickup` (dry run by default) checks T1 to T4: reservation exists, transfer moves the reservation (depot reserved stock falls, van rises), a second run duplicates nothing, the issue from the van consumes it. A write run adds 2 Stock Entries per run that are cancelled but never deletable. **Not run** against a real ERP: the owner approves live writes.
+- **Not proved until the live gate runs.** That ERPNext accepts a reservation on a warehouse other than the one named on the Sales Order line, and that it lets the Material Transfer through once the depot reservation is reduced.
+- Tests: `tests/integrity/test_s1c_pickup.py` (real Postgres), `tests/erp/test_s1c_transfer.py`, `tests/erp/test_live_gate.py`, `tests/voice/test_pickup_note.py`, `apps/web/src/components/tech/SavedView.test.tsx`.
+
+
+## Job detail on a work order (S2, CR36, 6 Dec 2026)
+
+A work order now carries a symptom, a site, a contact, a visit window and an SLA due time. Apply migration `0011_job_detail` (`make migrate`); jobs made before it keep working and show "No symptom recorded".
+
+- Ops posts a job with a symptom (required, 5 to 500 characters) and optional site, contact and window. Ops edits them later with "Edit details" on an open or authorised job. The edit is version fenced on `details_version`: a stale form gets 409 and must be reloaded.
+- Editing details never changes `work_orders.version`, a draft, an approval or a confirmation window. The audit row `work_order.details_edit` lists field names only.
+- SLA due time is computed, not stored: `created_at` plus 4 h (urgent), 8 h (high), 24 h (normal), 72 h (low). The table is `SLA_HOURS` in `services/core/domain/job_detail.py`.
+- The contact phone is shown to the assigned technician (tap to call), managers and Ops. It is never sent to the voice agent, the audit log, events, the outbox or the service report. Pool jobs show no contact until claimed.
+- The agent reads the symptom and site in the job context. It has no new tool and no way to change them.
+
+Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web` (`JobInfo`, `HomeView`, `Ops`, `Manager` tests). Not run against live Gemini or a real ERP.

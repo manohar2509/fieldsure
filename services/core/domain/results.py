@@ -89,6 +89,28 @@ class JobContext(Model):
     source_operation_id: str | None = None
     reservation_lines: list[ReservationView] = Field(default_factory=list)
     estimate_paise: int = 0
+    # Job detail (CR36). Server-written, never the contact name or phone: the agent reads this.
+    symptom: str | None = None
+    site_name: str | None = None
+    site_address: str | None = None
+    scheduled_from: str | None = None
+    scheduled_to: str | None = None
+    sla_due_at: str | None = None
+
+
+class PickupLine(Model):
+    part_id: str
+    name: str
+    qty: int
+
+
+class PickupResult(Model):
+    """Depot parts moved to the van. `replayed` is true when they already were."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    lines: list[PickupLine]
+    work_order_version: int
 
 
 class PatchResult(Model):
@@ -115,6 +137,16 @@ class JobSummary(Model):
     draft_id: str | None
     draft_version: int | None
     phase: str
+    # Job detail (CR36). The contact is for the assigned technician and managers, never the agent.
+    priority: str = "normal"
+    symptom: str | None = None
+    site_name: str | None = None
+    site_address: str | None = None
+    contact_name: str | None = None
+    contact_phone: str | None = None
+    scheduled_from: str | None = None
+    scheduled_to: str | None = None
+    sla_due_at: str | None = None
 
 
 class ApprovalView(Model):
@@ -268,6 +300,8 @@ class ApprovalItem(Model):
     lines: list[ApprovalLineView]
     total_paise: int
     caps: CapsView
+    symptom: str | None = None  # job detail (CR36): shown on the card, never priced
+    site_name: str | None = None
 
 
 class CancellationFyi(Model):

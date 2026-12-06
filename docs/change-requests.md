@@ -26,7 +26,9 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 21 | Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (`schema.sql`, `docs/api.md`, `events.py`) | Approved by owner 4 Dec 2026; applied in migration `0006` |
 | 22 | Work-order conversation continuity (`work_order_turns` and `GET /v1/jobs/{work_order_id}/turns`) | Approved by owner 4 Dec 2026; implementation in progress (`0007`) |
 | 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Approved by owner 6 Dec 2026, in build |
-| 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Proposed 6 Dec 2026, owner to choose option A or B |
+| 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Option B chosen by owner 6 Dec 2026, built (no frozen file); option A not built |
+| 35 | Depot pick-up: Material Transfer depot to van (`docs/api.md`, `base.py`, `contracts.py`; no schema change) | Approved by owner 6 Dec 2026 ("Yes, start S1c"), built on `claude/s1c-depot-pickup-eb14fb` |
+| 36 | Job detail fields on a work order (`docs/api.md`, migration 0011, no change to `schema.sql`) | Approved by owner 6 Dec 2026 ("Yes, start S2"), built on branch `claude/s2-job-detail-532ef4` |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -583,9 +585,9 @@ Status: approved by the owner on 6 December 2026 with the stuck thresholds as wr
 
 **Approved by owner:** yes, 6 December 2026 ("approve and build").
 
-## 34. Way out of a permanently refused authorisation - proposed
+## 34. Way out of a permanently refused authorisation - option B built
 
-Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design.md` section 10). Nothing is built. The owner chooses between option A and B below, or rejects both.
+Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design.md` section 10). The owner chose option B the same day ("Build option B") and it is built on branch `claude/cr34-option-b`; option A is not built and stays the fallback. Rule in `services/worker/outbox/dispatcher.py` (`_cancels_refused_authorisation`); tests in `tests/erp/test_refused_cancellation.py`.
 
 **Why.** When the ERP permanently refuses an authorisation (stock gone in the ERP, a missing master record that cannot be added), the outbox row is `FAILED` and every later row of the work order waits behind it, because only `SYNCED` proves the ERP accepted the predecessor (`services/worker/outbox/dispatcher.py`). S1e stops completion and tells the technician, and Ops can fix the cause and retry (CR33). If the cause cannot be fixed, the technician can cancel the authorisation by voice and the manager approves, but that cancellation row sits behind the failed row and never reaches the ERP. The work order stays blocked. CR33 rules out "skip" and "mark as synced", and this CR keeps that rule: nothing may claim the ERP accepted something it did not.
 
@@ -607,4 +609,47 @@ Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design
 
 **Tests (either option).** Real Postgres: a failed authorise with no ERP record plus a full cancellation reaches `SYNCED` and unblocks later rows; a failed authorise with one record keeps blocking; a partial cancellation does not unblock; completion stays refused (S1e); no duplicate ERP record on retry. Option A adds: only `FAILED` authorise rows with no records can be abandoned, a reason is required, 403 for manager and technician, audit row written, `ABANDONED` is never reported as synced.
 
-**Owner decision needed:** A, B, or neither.
+**Owner decision:** B (6 December 2026). A stays available if Ops must close a job whose technician cannot be reached.
+
+## 35. Depot pick-up: Material Transfer depot to van (S1c)
+
+Status: approved by owner 6 December 2026 ("Yes, start S1c"); built on branch `claude/s1c-depot-pickup-eb14fb`. Design: `docs/enterprise-job-flow-design.md` sections 7, 9 and 12 (gap G1).
+
+**Why.** A depot line is reserved at the depot, but nothing moves the part to the van. `reservation_lines.dispatched_qty` exists (migration 0004) and cancellation reads it, but nothing sets it. At completion the stock is issued from the depot, so FieldSure and ERP stock of both warehouses are wrong after a depot job.
+
+**What.**
+1. `docs/api.md`: `POST /v1/jobs/{work_order_id}/pickup` (technician, body `{expected_work_order_version}`). One tap confirms the collection of every depot line of the job that is not yet collected. No read-back (owner decision 3). Reply: `{ok, replayed, lines: [{part_id, qty}], work_order_version}`. Errors: 404 not assigned, 409 `ILLEGAL_STATE` (nothing to collect, ERP refused the authorisation, no van, job not authorised), 409 `STALE_VERSION`, 409 `STOCK_CONFLICT`. Not a draft write: it changes no price, line or approval.
+2. `contracts.py`: new model `ConfirmPickup` (ctx, `expected_work_order_version`) and the tool name `confirm_pickup` in `TOOL_NAMES`. Same fences as other tools: session and turn fence, `expected_work_order_version`, phase gate (allowed when no draft is open, or after a commit). The model passes no quantity, line or warehouse: the server collects exactly what it reserved at the depot.
+3. `base.py`: new adapter method `transfer_to_van(event_id, work_order_id, lines) -> ErpRef`. Each line: `part_id, qty, from_warehouse_id, to_warehouse_id, reservation (doctype, name), reservation_event_id, reservation_line_no`. The adapter releases the depot reservation, posts a Material Transfer Stock Entry depot to van, and reserves the same quantity on the van against the same Sales Order line, each step with its own event id and lookup before create. Returns the Stock Entry.
+4. Outbox kind `pickup` (no CHECK on `outbox.kind`, so no schema change). Event id `<original operation id>:pickup`, so a second tap cannot create a second row. It waits behind every earlier row of the work order (only SYNCED proves the predecessor).
+5. `events.py`: unchanged. The screens get `commit.done` with `outcome: "PARTS_COLLECTED"`, and `erp.sync` from the worker.
+6. `schema.sql`: unchanged. The reservation line moves with the part: `reservation_lines.warehouse_id` changes from the depot to the technician's van and `dispatched_qty` becomes the whole remaining quantity. Inventory moves in the same transaction (depot on hand and reserved down, van on hand and reserved up). Completion then issues from the van, and sets `dispatched_qty` to 0 with `remaining_qty` (the existing CHECK `dispatched_qty <= remaining_qty`).
+
+**Rules.** Assigned technician only. The line must be a depot reservation with unissued stock. Whole quantity only (integer base units). A second tap is a replay, not an error, and moves nothing. The work order version goes up, so a cancellation proposed before the pick-up is stale. A collected quantity cannot be cancelled (existing rule: `dispatched_qty` is not cancellable); returning a part is not built. Completion with a depot line that was never collected is refused with a plain reason ("Collect the part from the depot first").
+
+**Safety.** The model proposes nothing and decides nothing: the tool carries no business value. One Postgres transaction, lock order: live session (shared), work order, reservation lines, inventory sorted by (warehouse, part). Audit row `pickup.confirmed`, an agent action row, and the outbox row in the same transaction. No money is touched. ERP write only through the outbox worker with `fieldsure_event_id` on every record.
+
+**Tests.** Real Postgres: pick-up moves reservation and inventory, bumps the version, writes outbox, audit and action; a second tap replays; wrong technician, manager, ops get refused; van line and procurement line are not touched; no van gives a refusal; refused authorisation blocks it; completion after pick-up issues from the van and leaves both warehouses right; completion before pick-up is refused; cancellation of a collected line is refused; voice tool fences (stale session, stale turn, stale version). Worker with the fake ERP: transfer, retry makes no duplicate, order behind the authorisation, failure keeps later rows waiting; ERPNext adapter with `httpx.MockTransport`. Web: Collected button, copy in three languages.
+
+**Not verified.** ERPNext behaviour of releasing, transferring and re-reserving against the Sales Order line is proved only by the live gate (new check in the completion group). Not run: the owner approves live writes.
+
+## 36. Job detail fields on a work order (S2, gap F1)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start S2"). Built on branch `claude/s2-job-detail-532ef4`.
+
+**Why.** A work order holds only client, asset, technician, status, cap, priority and notes. The technician, manager and Ops screens lack the context a real job needs (what is wrong, where, who to call, when), and the service report has nothing to print (`docs/enterprise-job-flow-design.md`, F1).
+
+**What.**
+1. Alembic revision `0011_job_detail.py` (the next free number on 6 Dec 2026; if another branch also adds 0011, renumber at merge and fix `down_revision`). `schema.sql` stays the v1 baseline, as for revisions 0004 to 0010. New nullable columns on `work_orders`: `symptom`, `site_name`, `site_address`, `contact_name`, `contact_phone`, `scheduled_from`, `scheduled_to`, plus `details_version integer NOT NULL DEFAULT 1`. CHECK constraints: symptom 5 to 500 characters, site name at most 200, site address at most 400, schedule `scheduled_from < scheduled_to` when both are set.
+2. `sla_due_at` is not stored. The server computes it as `created_at` plus 4 hours (urgent), 8 (high), 24 (normal) or 72 (low). It is read only in every response.
+3. `POST /v1/admin/work-orders` accepts the new optional fields; `symptom` is required on create. The idempotency rule is unchanged: a replay with the same key returns the existing job; a replay with different fields keeps the existing behaviour (the existing job is returned, nothing is rewritten).
+4. New route `POST /v1/admin/work-orders/{work_order_id}/details` (Ops only): body `{expected_version, ...fields}`. `expected_version` is compared with `details_version`, so a stale form returns 409 `STALE_VERSION`. Allowed while the job is `open` or `authorised`; any other status gives 409 `ILLEGAL_STATE`. Writes an `audit_log` row `work_order.details_edit` (field names only, never values) and publishes the existing `work_order.assigned` event with `mode: "details"` so screens refresh (`events.py` is not changed).
+5. Responses: `GET /v1/jobs`, `GET /v1/jobs/available`, `GET /v1/admin/work-orders` and the claim reply carry the fields. `GET /v1/jobs/{wo}` (the job context the agent also reads) carries symptom, site, schedule and SLA but never the contact phone. `GET /v1/approvals` items carry symptom and site. `GET /v1/reports/{wo}` carries symptom, site and the scheduled window.
+
+**Safety.**
+1. The fields are never read by rules, pricing or the canonical draft hash. Editing them bumps `details_version` only; `work_orders.version`, drafts, approvals and confirmation windows are untouched, so nothing is voided.
+2. The model gets no new tool. It receives symptom and site in the job context; the contact phone and name are never sent to it.
+3. The contact phone is personal data: never written to logs, events, the audit row or the outbox payload.
+4. Role isolation: only Ops may create or edit; manager and technician get 403. A technician sees only their own jobs' fields; a manager sees symptom and site on the approval card.
+
+**Tests.** Unit: field validation and the SLA table (positive and negative). Real Postgres: create with fields, replay, stale edit, edit on a completed job refused, edit leaves `version`, drafts and approvals untouched, audit row has no values, 403 for manager and technician, report carries the fields. Web: Ops form, technician card, manager card, copy in en, hi-en, te-en.

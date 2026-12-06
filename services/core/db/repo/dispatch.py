@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import Connection, and_, insert, select, update
 
 from services.core.db import tables as t
+from services.core.domain.job_detail import DETAIL_FIELDS, sla_due_at
 from services.core.domain.vocab import CLOSED_STATUSES, WorkOrderStatus
 
 
@@ -76,6 +77,14 @@ def _work_order_select():
             w.notes,
             w.created_by,
             w.created_at,
+            w.symptom,
+            w.site_name,
+            w.site_address,
+            w.contact_name,
+            w.contact_phone,
+            w.scheduled_from,
+            w.scheduled_to,
+            w.details_version,
         )
         .select_from(
             t.work_orders.join(t.clients, w.client_id == c.id)
@@ -89,14 +98,21 @@ def get_dispatch_work_order(conn: Connection, work_order_id: str) -> dict[str, A
     row = conn.execute(
         _work_order_select().where(t.work_orders.c.id == work_order_id)
     ).mappings().first()
-    return dict(row) if row is not None else None
+    return _with_sla(row) if row is not None else None
+
+
+def _with_sla(row: Any) -> dict[str, Any]:
+    """The row plus `sla_due_at`, which is computed and never stored."""
+    out = dict(row)
+    out["sla_due_at"] = sla_due_at(out["created_at"], out["priority"])
+    return out
 
 
 def list_admin_work_orders(conn: Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         _work_order_select().order_by(t.work_orders.c.created_at.desc(), t.work_orders.c.id)
     ).mappings().all()
-    return [dict(r) for r in rows]
+    return [_with_sla(r) for r in rows]
 
 
 def list_available_work_orders(conn: Connection) -> list[dict[str, Any]]:
@@ -110,7 +126,10 @@ def list_available_work_orders(conn: Connection) -> list[dict[str, Any]]:
         )
         .order_by(t.work_orders.c.created_at.desc(), t.work_orders.c.id)
     ).mappings().all()
-    return [dict(r) for r in rows]
+    out = [_with_sla(r) for r in rows]
+    for row in out:  # the pool is visible to every technician: no customer contact before a claim
+        row["contact_name"] = row["contact_phone"] = None
+    return out
 
 
 def create_work_order(
@@ -125,9 +144,11 @@ def create_work_order(
     notes: str | None,
     created_by: str,
     idempotency_key: str | None,
+    details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     conn.execute(
         insert(t.work_orders).values(
+            **(details or {}),
             id=work_order_id,
             client_id=client_id,
             serial_no=serial_no,
@@ -144,6 +165,44 @@ def create_work_order(
     created = get_dispatch_work_order(conn, work_order_id)
     assert created is not None
     return created
+
+
+def update_work_order_details(
+    conn: Connection,
+    *,
+    work_order_id: str,
+    values: dict[str, Any],
+    expected_version: int,
+) -> int:
+    """Write detail fields only. `work_orders.version` is not touched, so no approval is voided."""
+    assert set(values) <= set(DETAIL_FIELDS)
+    res = conn.execute(
+        update(t.work_orders)
+        .where(
+            and_(
+                t.work_orders.c.id == work_order_id,
+                t.work_orders.c.details_version == expected_version,
+            )
+        )
+        .values(**values, details_version=t.work_orders.c.details_version + 1)
+    )
+    return int(res.rowcount or 0)
+
+
+def job_details(conn: Connection, work_order_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Detail fields (with the computed SLA due time) for the screens, keyed by work order id."""
+    w = t.work_orders.c
+    rows = conn.execute(
+        select(w.id, w.priority, w.created_at, w.symptom, w.site_name, w.site_address,
+               w.contact_name, w.contact_phone, w.scheduled_from, w.scheduled_to)
+        .where(w.id.in_(work_order_ids))
+    ).mappings().all()
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        d = dict(r)
+        d["sla_due_at"] = sla_due_at(d["created_at"], d["priority"])
+        out[str(d.pop("id"))] = d
+    return out
 
 
 def atomic_claim_work_order(

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { copyFor } from "../../core/copy";
 import { toDraftModel } from "../../core/draftModel";
 import { draft, receipt } from "../../test/fakes";
@@ -52,5 +53,42 @@ describe("SavedView office row", () => {
     const copy = show("en", "SYNCED");
     expect(screen.getByText(copy.syncOk)).toBeInTheDocument();
     expect(screen.queryByText(copy.syncRefused)).not.toBeInTheDocument();
+  });
+});
+
+describe("SavedView depot pick-up", () => {
+  function showCollect(language: "en" | "hi-en" | "te-en", parts: string[], onCollect = vi.fn()) {
+    const copy = copyFor(language);
+    render(
+      <SavedView
+        draft={model}
+        context={null}
+        receipt={null}
+        kinds={{}}
+        copy={copy}
+        voiceActive={false}
+        collect={{ parts, busy: false, error: false, onCollect }}
+        onNext={() => {}}
+        onStart={() => {}}
+        onDetails={() => {}}
+      />,
+    );
+    return { copy, onCollect };
+  }
+
+  it.each(["en", "hi-en", "te-en"] as const)(
+    "offers one Collected tap and says which part to collect (%s)",
+    async (language) => {
+      const { copy, onCollect } = showCollect(language, ["Pressure transducer"]);
+      expect(screen.getByText(copy.collectLine("Pressure transducer"))).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: copy.collectButton }));
+      expect(onCollect).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("shows no Collected button when nothing is waiting at the depot", () => {
+    const { copy } = showCollect("en", []);
+    expect(screen.queryByRole("button", { name: copy.collectButton })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: copy.nextJob })).toBeInTheDocument();
   });
 });

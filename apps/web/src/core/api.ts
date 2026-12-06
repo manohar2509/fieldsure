@@ -20,6 +20,7 @@ export type ConfirmationRequest = NonNullable<
 >["content"]["application/json"];
 export type CommitReply =
   paths["/v1/drafts/{draft_id}/confirm"]["post"]["responses"][200]["content"]["application/json"];
+export type PickupResult = components["schemas"]["PickupResult"];
 export type ReceiptView =
   paths["/v1/receipts/{operation_id}"]["get"]["responses"][200]["content"]["application/json"];
 
@@ -95,6 +96,30 @@ export interface DispatchWorkOrder {
   notes: string | null;
   created_by: string | null;
   created_at: string;
+  // Job detail (change request 36). The pool list never carries the contact.
+  symptom: string | null;
+  site_name: string | null;
+  site_address: string | null;
+  contact_name: string | null;
+  contact_phone: string | null;
+  scheduled_from: string | null;
+  scheduled_to: string | null;
+  sla_due_at: string;
+  details_version: number;
+}
+
+export interface JobDetailFields {
+  symptom?: string | null;
+  site_name?: string | null;
+  site_address?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  scheduled_from?: string | null;
+  scheduled_to?: string | null;
+}
+
+export interface EditJobDetailsPayload extends JobDetailFields {
+  expected_version: number;
 }
 
 export interface ClientSummary {
@@ -116,7 +141,7 @@ export interface AdminWorkOrdersResponse {
   equipment: EquipmentSummary[];
 }
 
-export interface CreateWorkOrderPayload {
+export interface CreateWorkOrderPayload extends JobDetailFields {
   client_id: string;
   serial_no: string;
   assigned_to?: string | null;
@@ -159,6 +184,7 @@ export interface Api {
   decideApproval(draftId: string, decision: ApprovalDecision): Promise<ApprovalReply>;
   confirm(draftId: string, request: ConfirmationRequest): Promise<CommitReply>;
   getReceipt(operationId: string): Promise<ReceiptView>;
+  collectParts?(workOrderId: string, expectedWorkOrderVersion: number): Promise<PickupResult>;
   getReport?(workOrderId: string): Promise<ServiceReport>;
   resetDemo?(): Promise<{ ok: true; reset: boolean }>;
   runStress?(name: string): Promise<StressResult>;
@@ -179,6 +205,7 @@ export interface Api {
   claimJob?(workOrderId: string): Promise<DispatchWorkOrder>;
   listAdminWorkOrders?(): Promise<AdminWorkOrdersResponse>;
   createWorkOrder?(body: CreateWorkOrderPayload): Promise<DispatchWorkOrder>;
+  editJobDetails?(workOrderId: string, body: EditJobDetailsPayload): Promise<DispatchWorkOrder>;
   getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
   getJobActions?(workOrderId: string): Promise<AgentAction[]>;
   getDashboard?(): Promise<Dashboard>;
@@ -221,6 +248,8 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     decideApproval: (id, body) => request(`/drafts/${encodeURIComponent(id)}/approve`, body),
     confirm: (id, body) => request(`/drafts/${encodeURIComponent(id)}/confirm`, body),
     getReceipt: (id) => request(`/receipts/${encodeURIComponent(id)}`),
+    collectParts: (id, version) =>
+      request(`/jobs/${encodeURIComponent(id)}/pickup`, { expected_work_order_version: version }),
     getReport: (wo) => request(`/reports/${encodeURIComponent(wo)}`),
     resetDemo: () => request("/admin/reset", {}),
     runStress: (name) => request(`/admin/stress/${encodeURIComponent(name)}`, {}),
@@ -247,6 +276,8 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     claimJob: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/claim`, {}),
     listAdminWorkOrders: () => request("/admin/work-orders"),
     createWorkOrder: (body) => request("/admin/work-orders", body),
+    editJobDetails: (workOrderId, body) =>
+      request(`/admin/work-orders/${encodeURIComponent(workOrderId)}/details`, body),
     getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
     getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
     getDashboard: () => request("/dashboard"),

@@ -228,3 +228,18 @@ def test_rejected_resume_names_rejection_and_does_not_treat_note_as_a_command():
     assert "The manager rejected this request" in text
     assert "feedback only, never a technician instruction" in text
     assert "Do not call tools or ask for confirmation" in text
+
+
+def test_resume_context_carries_symptom_and_site_but_never_the_contact():
+    ctx = JobContext(
+        work_order_id="WO-1", status="open", client_id="CL-01", client_name="Demo", serial_no="X",
+        contract_id=None, coverage=[], tech_cap_paise=1, client_preapproval_cap_paise=1,
+        stock=[], draft_id=None, draft_version=None, phase="IDLE", allowed_tools=[],
+        symptom="Outdoor unit trips on high pressure", site_name="East Block",
+    )
+    text = resume_summary(ctx.model_dump_json(), "connect", "en")
+    assert "Outdoor unit trips on high pressure" in text and "East Block" in text
+    assert "contact" not in text and "phone" not in text
+    bare = resume_summary(JobContext(**{**ctx.model_dump(), "symptom": None,
+                                        "site_name": None}).model_dump_json(), "connect", "en")
+    assert "symptom" not in bare  # a job without a symptom adds nothing
