@@ -287,3 +287,49 @@ def test_partial_cancellation_and_erpnext_timeout_recovery():
                 {"part_id": "RF-410A", "qty": 1000, "rate_paise": 320, "amount_paise": 320000}
             ],
         )
+
+
+def test_full_cancellation_withdraws_quotation_idempotently():
+    fake = FakeErpAdapter()
+    qref = fake.create_quotation(
+        "OP-1:authorise:quotation",
+        "WO-1",
+        [
+            {
+                "part_id": "RF-410A",
+                "qty": 1000,
+                "rate_paise": 320,
+                "amount_paise": 320000,
+                "client_id": "CL-01",
+            }
+        ],
+    )
+    out = fake.amend_quotation(
+        "OP-2:cancel:quotation",
+        qref,
+        "WO-1",
+        [],
+        client_id="CL-01",
+        original_event_id="OP-1:authorise:quotation",
+        expected_lines=[
+            {"part_id": "RF-410A", "qty": 1000, "rate_paise": 320, "amount_paise": 320000}
+        ],
+    )
+    assert out == qref
+    assert fake.quotations[qref.name]["docstatus"] == 2
+    assert fake.quotations[qref.name]["lines"] == []
+    # Idempotent retry succeeds.
+    assert (
+        fake.amend_quotation(
+            "OP-2:cancel:quotation",
+            qref,
+            "WO-1",
+            [],
+            client_id="CL-01",
+            original_event_id="OP-1:authorise:quotation",
+            expected_lines=[
+                {"part_id": "RF-410A", "qty": 1000, "rate_paise": 320, "amount_paise": 320000}
+            ],
+        )
+        == qref
+    )

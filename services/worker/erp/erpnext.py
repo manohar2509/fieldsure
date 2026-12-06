@@ -348,14 +348,11 @@ class ErpNextAdapter(ErpAdapter):
         original_event_id: str,
         expected_lines: list[dict],
     ) -> ErpRef:
-        if not lines:
-            raise ErpRejected("cannot remove every remaining quotation item")
         if quotation.doctype != "Quotation":
             raise ErpRejected("quotation ref must be Quotation")
         doc = self._get_doc(quotation.doctype, quotation.name)
         if (
-            doc.get("docstatus") != 0
-            or doc.get("party_name") != client_id
+            doc.get("party_name") != client_id
             or doc.get("fieldsure_event_id") != original_event_id
             or doc.get("currency", "INR") != "INR"
         ):
@@ -393,6 +390,44 @@ class ErpNextAdapter(ErpAdapter):
                 ))
             return out
 
+        if not lines:
+            if doc.get("docstatus") == 2 and doc.get("fieldsure_last_event_id") == event_id:
+                return quotation
+            if doc.get("docstatus") not in (0, 1):
+                raise ErpRejected("ERPNext quotation identity or status mismatch")
+            if norm_doc(doc.get("items")) != norm_expected(expected_lines):
+                raise ErpRejected("ERPNext quotation items changed outside FieldSure")
+            modified = doc.get("modified")
+            if doc.get("docstatus") == 0:
+                self._put_doc(
+                    quotation,
+                    {
+                        "docstatus": 1,
+                        "fieldsure_last_event_id": event_id,
+                        "modified": modified,
+                    },
+                    lambda updated: (
+                        updated.get("fieldsure_last_event_id") == event_id
+                        and updated.get("docstatus") == 1
+                    ),
+                )
+                modified = self._get_doc(quotation.doctype, quotation.name).get("modified")
+            self._put_doc(
+                quotation,
+                {
+                    "docstatus": 2,
+                    "fieldsure_last_event_id": event_id,
+                    "modified": modified,
+                },
+                lambda updated: (
+                    updated.get("fieldsure_last_event_id") == event_id
+                    and updated.get("docstatus") == 2
+                ),
+            )
+            return quotation
+
+        if doc.get("docstatus") != 0:
+            raise ErpRejected("ERPNext quotation identity or status mismatch")
         target_norm = norm_expected(lines)
         if doc.get("fieldsure_last_event_id") == event_id:
             if norm_doc(doc.get("items")) != target_norm:

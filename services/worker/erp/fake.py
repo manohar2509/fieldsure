@@ -140,8 +140,6 @@ class FakeErpAdapter(ErpAdapter):
         original_event_id: str,
         expected_lines: list[dict],
     ) -> ErpRef:
-        if not lines:
-            raise ErpRejected("cannot remove every remaining quotation item")
         if quotation.doctype != "Quotation":
             raise ErpRejected("quotation ref must be Quotation")
         state = self.quotations.get(quotation.name)
@@ -158,6 +156,21 @@ class FakeErpAdapter(ErpAdapter):
                 )
                 for item in items
             ]
+
+        if not lines:
+            if state["last_event_id"] == event_id and state["docstatus"] == 2:
+                return quotation
+            if (
+                state["docstatus"] != 0
+                or state["client_id"] != client_id
+                or state["original_event_id"] != original_event_id
+                or norm(state["lines"]) != norm(expected_lines)
+            ):
+                raise ErpRejected("quotation state does not match expected withdrawal")
+            state["lines"] = []
+            state["docstatus"] = 2
+            state["last_event_id"] = event_id
+            return quotation
 
         if state["last_event_id"] == event_id:
             if norm(state["lines"]) != norm(lines):

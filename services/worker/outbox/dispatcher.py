@@ -255,7 +255,7 @@ def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
                 for ln in snapshot.remaining_lines
             ]
         else:
-            raise ErpRejected("cannot remove every remaining quotation item")
+            after_lines = []
         refs["quotation"] = vars(
             erp.amend_quotation(
                 f"{snapshot.event_id}:quotation",
