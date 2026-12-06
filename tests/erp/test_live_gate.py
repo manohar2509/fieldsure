@@ -167,3 +167,45 @@ def test_main_needs_a_label_and_does_not_print_credentials(capsys: pytest.Captur
     assert live_gate.main([], ENV) == 0
     out = capsys.readouterr().out
     assert SECRET not in out and "key-value" not in out and "result: OK" in out
+
+
+def _ids_env():
+    return {**ENV, "ERP_COMPANY": "CoolServ"}
+
+
+def _fetcher(lists):
+    return lambda doctype: lists[doctype]
+
+
+FULL = {"Item": ["PT-01", "EV-01", "RF-410A", "PT-S", "PT-D"], "Customer": ["CL-01"],
+        "Serial No": ["VRF-02", "VRF-05"], "Warehouse": ["V-17 - CS", "DEPOT-MADHAPUR - CS"],
+        "Company": ["CoolServ"]}
+
+
+def test_id_preflight_is_clean_when_ids_match():
+    rows = live_gate.id_preflight(_fetcher(FULL), live_gate.fieldsure_ids(_ids_env()))
+    assert rows == []
+    assert "All FieldSure ids exist" in live_gate.render_ids(rows)
+
+
+def test_id_preflight_lists_missing_and_extra_ids():
+    lists = {**FULL, "Item": ["PT-01", "RF-410A", "OLD-9"], "Customer": []}
+    rows = live_gate.id_preflight(_fetcher(lists), live_gate.fieldsure_ids(_ids_env()))
+    assert ("Part", "EV-01", "MISSING") in rows and ("Part", "OLD-9", "EXTRA") in rows
+    assert ("Client", "CL-01", "MISSING") in rows
+    text = live_gate.render_ids(rows)
+    assert "MISSING" in text and "EXTRA" in text
+
+
+def test_ids_command_is_read_only_and_exits_non_zero_when_missing(capsys):
+    seen = []
+
+    def handler(request):
+        seen.append(request.method)
+        doctype = request.url.path.rsplit("/", 1)[-1].replace("%20", " ")
+        return httpx.Response(200, json={"data": [{"name": n} for n in FULL.get(doctype, [])
+                                                  if n != "VRF-05"]})
+
+    code = live_gate.ids_main(["--label", "t"], _ids_env(), httpx.MockTransport(handler))
+    assert code == 1 and set(seen) == {"GET"}
+    assert "VRF-05" in capsys.readouterr().out
