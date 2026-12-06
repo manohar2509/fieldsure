@@ -69,3 +69,50 @@ S1 should go first: it fixes real ERP inconsistencies and needs no approval from
 - Photos and signatures are personal data. Keep them out of the outbox payload; store references only.
 - A linked invoice makes completion depend on the Sales Order existing. If the order is missing, completion must fail loudly with a retry, never create an unlinked invoice.
 - Changing `docstatus` policy changes ledger behaviour: test on the live gate before staging.
+
+## 7. Parts sourcing after approval: van, depot, procurement (checked 6 Dec 2026)
+
+### What the code does today
+| Source | At commit (FieldSure) | At commit (ERP, outbox) | At completion |
+|---|---|---|---|
+| Van | `inventory.reserved` raised on the van (`commit.py:188`); reservation line `reserve=true` | Stock Reservation Entry on the van warehouse, under the work order's Sales Order | Stock issued from the van (Material Issue), invoice raised |
+| Depot | Reserved on the depot, not the van | Reservation on the depot warehouse | Stock issued **from the depot**, though the technician must have physically brought it to the job |
+| Procurement | Nothing reserved; line saved with `reserve=false` | **Nothing.** The worker records `unsupported_procurement` and skips the line (`dispatcher.py:116,153,235`) | No stock issue; the invoice still bills the line; completion checks skip procurement (`validation.py:328`) |
+
+### Gaps (each verified in code)
+- **G1 Depot has no movement.** There is no Material Transfer depot to van. `dispatched_qty` exists in the schema and is read by cancellation, but nothing ever sets it. The ERP stock of the van and depot is therefore wrong after a job: the depot is debited, the van never gets the part.
+- **G2 Procurement is invisible to ERP.** No Material Request, Purchase Order or Purchase Receipt. Nobody in purchasing learns a part is needed. The "2 days" is only the warehouse name.
+- **G3 No fulfilment state.** A work order is `open, authorised, completion_review, completed, cancelled`. There is no "waiting for part", "part collected" or "part received". Completion can be committed for a procurement line that never arrived, and the invoice then bills a part nobody supplied.
+- **G4 No second visit.** A part that arrives in two days means a second visit, but the model has one authorise and one complete per work order.
+- **G5 No split across sources.** A part can appear once on a draft (`DUPLICATE_LINE`), so 2 units cannot be taken as 1 from the van and 1 from the depot.
+- **G6 Source change after approval.** The approval hash covers `warehouse_id`, so changing source after approval voids it and asks the manager again. That is correct and safe, but nothing tells the technician why.
+- **G7 ERP can refuse after FieldSure committed.** FieldSure reserves first and the ERP reservation runs later. If ERP stock is short, the delivery FAILs and blocks later rows of that work order. Ops can see and retry it (CR33), but the technician was already told it is saved.
+- **G8 Cancellation and procurement.** Cancelling a procurement line releases nothing (`reserve=false`), so a purchase request that does not exist cannot be cancelled either. Once G2 is fixed, cancellation must also cancel or return the purchase.
+
+### Target behaviour
+Per line, a fulfilment state that the server owns:
+
+- Van: `reserved` then `issued` at completion. No change.
+- Depot: `reserved` (depot) then `collected` (Material Transfer depot to van, posted when the technician confirms pick-up by voice or tap) then `issued` from the van. `dispatched_qty` advances at pick-up. The reservation moves with the part.
+- Procurement: `requested` (Material Request in ERP, linked to the work order, with the supplier lead time as ETA) then `ordered` then `received` (Purchase Receipt into the depot or van, posted by Ops or by the ERP) then `collected`, then `issued`. The work order shows "waiting for part". The technician and manager are notified when it is received. Completion for that line is refused until `received`.
+- Split lines: allow one part from more than one source, each with its own state.
+- A job with a pending procurement line can be completed in two visits: visit 1 authorises and records work done, visit 2 completes after the part arrives. Needs a decision (open question below).
+- The read-back says the source in plain words ("from your van", "from Madhapur depot, you collect it", "ordered, about 2 days").
+- When ERP refuses a reservation after commit, the technician and Ops see "stock changed, choose another source" and the line returns to drafting through a normal new version, never a silent fix.
+
+### Build slices added by this review
+| Slice | Content | Frozen files |
+|---|---|---|
+| S1b | Procurement: Material Request in ERP, status read-back, block completion until received | `schema.sql` (fulfilment state), `events.py`, `base.py` (new adapter methods), `api.md` (CR) |
+| S1c | Depot: Material Transfer on pick-up, advance `dispatched_qty`, correct van and depot stock | `base.py`, `api.md` (CR) |
+| S1d | Split sources and the plain-language read-back for each source | `contracts.py` (CR) |
+| S1e | ERP-refused reservation: technician-visible recovery | none |
+
+S1 (invoice and visit linking) stays first and independent. S1b to S1e come before S2 to S6 because they decide whether stock and invoices are right at all.
+
+### Open questions for the owner
+1. Does a procurement line allow a second visit, or must the work order wait before it can be completed?
+2. Who confirms receipt of a procured part: Ops, the depot keeper, or the ERP Purchase Receipt alone?
+3. Does the technician confirm depot pick-up by voice, by tap, or both?
+4. Is the supplier lead time a fixed number per part, or read from ERP?
+5. Should procurement cost enter the manager's approval (cost to FieldSure, not the customer)?
