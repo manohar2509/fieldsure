@@ -91,7 +91,8 @@ def _authorise_and_commit(engine, gas_qty=2000):
     return reply.receipt.operation_id, draft.draft_id, draft.version
 
 
-def _cancel_and_commit(engine, op_id, wo_version, draft_id, draft_version, qty=None):
+def _cancel_and_commit(engine, op_id, wo_version, draft_id, draft_version, qty=None,
+                       part_ids=None):
     with engine.begin() as conn:
         turn = sessions.advance_turn(conn, "s1")
         prop = tools.propose_cancellation(
@@ -102,7 +103,7 @@ def _cancel_and_commit(engine, op_id, wo_version, draft_id, draft_version, qty=N
                 ctx=ctx(draft_id, draft_version, turn=turn),
                 original_operation_id=op_id,
                 expected_work_order_version=wo_version,
-                part_ids=["RF-410A"],
+                part_ids=part_ids or ["RF-410A"],
                 quantities={"RF-410A": qty} if qty is not None else None,
             ),
             PgFences(conn),

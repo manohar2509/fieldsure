@@ -151,3 +151,12 @@ Closes gap G7 with no frozen file.
 - **Recovery.** Ops fixes the cause in the ERP (add stock or the missing Sales Order line) and uses Retry. The same event id and lookup-before-create make it safe. If the part cannot be supplied, the technician cancels it by voice and the manager approves, as for any cancellation; no new commit path and no skip.
 - **Known limit.** The ERP side of a cancellation needs the original authorisation to be synced, and a failed row blocks later rows. So the cancellation is saved in FieldSure at once, but reaches the ERP only after Ops makes the retry succeed. A permanent refusal therefore needs an Ops "abandon" action, which is a new route (`docs/api.md`, frozen) and is left for the owner to decide.
 
+## 11. CR34 option B built (6 Dec 2026, branch `claude/cr34-option-b`)
+
+Closes the known limit of S1e without a frozen file.
+
+- A full cancellation of a FAILED authorisation is now delivered even though its predecessor is FAILED, but only when all of these hold: the failed row is the only unsynced row ahead of it, it is that authorisation's own cancellation, the cancellation removes every line, and the ERP holds no record of the authorisation (no reservation, quotation or visit found by event id).
+- The cancellation ends `SYNCED` with `erp_ref = {"nothing_in_erp": true, ...}` and makes no ERP write. The failed authorisation stays `FAILED` and visible to Ops.
+- Still blocked: a partial cancellation, an authorisation the ERP partly recorded (Ops fixes the cause and retries, or the cancel waits), and any case where the ERP cannot be reached to check.
+- A Sales Order the work order already has in the ERP is left as it is (it holds no reservation).
+
