@@ -25,7 +25,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 17 | Enterprise auth, refresh sessions, role profiles and user management (`schema.sql`, `docs/api.md`) | Approved by owner 4 Dec 2026; applied in migration `0005` |
 | 21 | Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (`schema.sql`, `docs/api.md`, `events.py`) | Approved by owner 4 Dec 2026; applied in migration `0006` |
 | 22 | Work-order conversation continuity (`work_order_turns` and `GET /v1/jobs/{work_order_id}/turns`) | Approved by owner 4 Dec 2026; implementation in progress (`0007`) |
-| 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Proposed 6 Dec 2026, waiting for the owner |
+| 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Approved by owner 6 Dec 2026, in build |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -560,7 +560,7 @@ From the Ops portal plan (`docs/ux/ops-redesign.md`). The Ops activity list only
 
 ## 33. Ops view and retry of failed ERP deliveries (docs/api.md) - proposed
 
-Status: proposed on 6 December 2026, waiting for the owner. Plan: `docs/erp-real-integration-plan.md` step 4.
+Status: approved by the owner on 6 December 2026 with the stuck thresholds as written (pending over 10 minutes, or pending with 5 or more attempts); in build. Plan: `docs/erp-real-integration-plan.md` step 4.
 
 **Why.** Once staging uses the real ERP (plan step 5), a delivery can be refused for a reason outside FieldSure: a master record missing in the ERP, stock changed there, a plan limit. The worker marks the outbox row `FAILED` and, by design, every later row of that work order waits behind it (only a `SYNCED` row proves the ERP accepted the step before). Today nobody can see this or act on it: the technician's receipt shows the error, Ops has no list, no counter and no retry, and a `PENDING` row that never gets delivered looks the same as one still in flight.
 
@@ -578,7 +578,7 @@ Status: proposed on 6 December 2026, waiting for the owner. Plan: `docs/erp-real
 
 **Tests.** Real Postgres: list returns only failed rows by default and never the payload; stuck selects the right rows; retry flips only `FAILED`, resets attempts, keeps the event id, writes the audit row; a second retry and a retry of `SYNCED` or `PENDING` give 409; unknown id gives 404; manager and technician get 403; a retried row is delivered by the worker (fake ERP) and a duplicate record is not created when the first attempt had already created it (lookup). Web: Needs-attention items, Retry confirm and disabled state while saving, no button for non-failed rows, nothing shown to manager or technician.
 
-**Open for the owner.** The 10 minute and 5 attempt thresholds for "stuck"; whether Ops may also see the error text of rows that failed for a technician's job (assumed yes, Ops sees all jobs); approval of the two routes.
+**Decided by the owner (6 Dec 2026).** The thresholds as written; Ops sees the error text of every job.
 
-**Approved by owner:** not yet.
+**Approved by owner:** yes, 6 December 2026 ("approve and build").
 
