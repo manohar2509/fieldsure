@@ -7,6 +7,7 @@ from services.core.db.repo import store
 from services.core.db.repo import timeline as timeline_repo
 from services.core.domain import timeline as tl
 from services.core.domain.contracts import ErrorCode, ToolError
+from services.core.domain.vocab import Role
 
 
 def job_timeline(
@@ -19,6 +20,6 @@ def job_timeline(
     raw = timeline_repo.load(conn, work_order_id)
     if raw is None:
         return ToolError(code=ErrorCode.NOT_ASSIGNED, message="This job is not assigned to you")
-    entries = tl.for_viewer(tl.build_entries(raw), audience, actor.role)
+    entries = tl.for_viewer(tl.build_entries(raw), audience, Role(actor.role))
     return tl.JobTimeline(work_order_id=work_order_id, audience=audience,
                           entries=entries[-limit:], truncated=len(entries) > limit)
