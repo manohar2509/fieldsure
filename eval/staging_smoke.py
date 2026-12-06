@@ -30,7 +30,9 @@ from services.core.domain.contracts import (
     DraftLine,
     PrepareConfirmation,
     ProposeCompletion,
+    RequestApproval,
     ToolContext,
+    ValidateDraft,
 )
 from services.core.workflows import tools
 
@@ -41,6 +43,8 @@ WORK_ORDER = "WO-4412"
 TECHNICIAN = "T-17"
 GAS = DraftLine(part_id="RF-410A", qty=800, warehouse_id="V-17")
 WAIT_SECONDS = 300
+APPROVAL_WAIT = 600
+WEB = "https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app"
 
 
 def _engine():
@@ -55,6 +59,36 @@ def _engine():
 
 def _ctx(session: str, draft_id: str | None = None, version: int | None = None) -> ToolContext:
     return ToolContext(session_id=session, turn_id=0, draft_id=draft_id, expected_version=version)
+
+
+def _ready_to_confirm(engine, session: str, draft, headers: dict) -> None:
+    """Validate, then read back. When the rules ask for a manager (a repeat repair in the demo
+    history does), send the request and WAIT for a person to approve it in the Manager screen:
+    this tool never approves anything itself."""
+    with engine.begin() as conn:
+        check = tools.validate_draft(conn, TECHNICIAN, WORK_ORDER, ValidateDraft(
+            ctx=_ctx(session, draft.draft_id, draft.version)), PgFences(conn))
+        assert check.ok, check
+        if check.needs_manager:
+            sent = tools.request_approval(conn, TECHNICIAN, WORK_ORDER, RequestApproval(
+                ctx=_ctx(session, draft.draft_id, draft.version)), PgFences(conn))
+            assert sent.ok, sent
+    if check.needs_manager:
+        reasons = [f.message for f in check.findings if f.severity == "warn"]
+        print(f"WAITING for a manager to approve draft {draft.draft_id[:8]} ({reasons}).")
+        print(f"Open {WEB} as a manager and approve it; waiting up to {APPROVAL_WAIT} seconds.")
+        deadline = time.monotonic() + APPROVAL_WAIT
+        while time.monotonic() < deadline:
+            view = httpx.get(f"{CORE}/v1/drafts/{draft.draft_id}", headers=headers).json()
+            if view.get("phase") == "APPROVED":
+                break
+            time.sleep(5)
+        else:
+            raise SystemExit("No approval arrived in time; nothing was confirmed.")
+    with engine.begin() as conn:
+        prompt = tools.prepare_confirmation(conn, TECHNICIAN, WORK_ORDER, PrepareConfirmation(
+            ctx=_ctx(session, draft.draft_id, draft.version)), PgFences(conn))
+        assert prompt.ok, prompt
 
 
 def _confirm_and_wait(label: str, draft, headers: dict) -> str:
@@ -89,18 +123,14 @@ def main() -> int:
         draft = tools.apply_draft_patch(conn, TECHNICIAN, WORK_ORDER, ApplyDraftPatch(
             ctx=_ctx(f"smoke-a-{stamp}"), add=[GAS]), PgFences(conn))
         assert draft.ok, draft
-        prompt = tools.prepare_confirmation(conn, TECHNICIAN, WORK_ORDER, PrepareConfirmation(
-            ctx=_ctx(f"smoke-a-{stamp}", draft.draft_id, draft.version)), PgFences(conn))
-        assert prompt.ok, prompt
+    _ready_to_confirm(engine, f"smoke-a-{stamp}", draft, headers)
     first = _confirm_and_wait("authorise", draft, headers)
     with engine.begin() as conn:
         sessions.open_session(conn, TECHNICIAN, f"smoke-b-{stamp}")
         done = tools.propose_completion(conn, TECHNICIAN, WORK_ORDER, ProposeCompletion(
             ctx=_ctx(f"smoke-b-{stamp}"), actual_lines=[GAS]), PgFences(conn))
         assert done.ok, done
-        prompt = tools.prepare_confirmation(conn, TECHNICIAN, WORK_ORDER, PrepareConfirmation(
-            ctx=_ctx(f"smoke-b-{stamp}", done.draft_id, done.version)), PgFences(conn))
-        assert prompt.ok, prompt
+    _ready_to_confirm(engine, f"smoke-b-{stamp}", done, headers)
     second = _confirm_and_wait("complete", done, headers)
     ok = first == second == "SYNCED"
     print("result:", "OK" if ok else f"FAIL ({first}, {second})")
