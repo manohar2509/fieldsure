@@ -98,4 +98,15 @@ describe("ErpDeliveryPanel", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("gives Ops the next step for a refused authorisation, and not for a completion", async () => {
+    show([row()]);
+    expect(await screen.findByText(/refused to reserve the part/)).toBeInTheDocument();
+  });
+
+  it("shows no refusal step for another kind of failed delivery", async () => {
+    show([row({ kind: "complete" })]);
+    await screen.findByText(/Item PT-01 not found/);
+    expect(screen.queryByText(/refused to reserve the part/)).not.toBeInTheDocument();
+  });
 });

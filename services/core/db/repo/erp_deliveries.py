@@ -64,3 +64,18 @@ def reset_to_pending(conn: Connection, row_id: int) -> None:
     """Back to PENDING with no attempts. last_error stays until the next attempt replaces it."""
     conn.execute(update(outbox).where(outbox.c.id == row_id).values(
         status=OutboxStatus.PENDING, attempts=0))
+
+
+def refused_authorisation(conn: Connection, work_order_id: str) -> dict[str, Any] | None:
+    """The FAILED authorisation delivery of a job, if any: the ERP refused to reserve the parts
+    after FieldSure committed. Oldest first. Event id and cut error only, never the payload."""
+    row = conn.execute(
+        select(outbox.c.event_id, outbox.c.last_error).where(
+            outbox.c.work_order_id == work_order_id, outbox.c.kind == "authorise",
+            outbox.c.status == OutboxStatus.FAILED).order_by(outbox.c.seq).limit(1)
+    ).mappings().first()
+    if row is None:
+        return None
+    error = row["last_error"]
+    return {"event_id": row["event_id"],
+            "last_error": None if error is None else error[:ERROR_CHARS]}

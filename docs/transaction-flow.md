@@ -71,6 +71,7 @@ Status: **T** tested here, **E** already covered by an earlier test (named), **M
 | 36 | Live stock refresh | OIDC worker route refreshes the mirror; rule availability is capped by live and local stock; stale cache is ignored and unavailable stock fails closed | `tests/erp/test_stock_refresh_route.py`, `tests/integrity/test_stock_mirror.py`, `tests/voice/test_tools_pg.py` | T |
 | 37 | Approval refused above client limit | Blocking client cap takes priority over manager warnings; no sent/waiting claim without a successful request; blocked resume uses current findings | `tests/voice/test_tools_pg.py`, `test_reducer_rescue.py`; [targeted live evidence](../eval/rehearsal/results/ravi-approval-2026-12-05.md) | T, M |
 | 38 | Gas type confirmed without weight | With captured speech, a gas-type yes cannot supply a weight; ask before adding gas | `tests/voice/test_spoken_quantity.py`, `test_tools_pg.py`; same targeted live evidence | T, M |
+| 39 | The ERP refuses to reserve a part after FieldSure committed (stock short, Sales Order line missing) | The delivery goes FAILED. The technician screen and the agent say the office could not reserve the part and the part is not held, never "synced". Completion is refused (`ILLEGAL_STATE`). Ops sees the error and the next step on the job. After Ops fixes the cause and retries, the delivery syncs and completion works again | `tests/integrity/test_erp_refusal.py`, `tests/voice/test_resume_continuity.py`, `SavedView.test.tsx`, `ErpDeliveryPanel.test.tsx` | T |
 
 ## Root causes
 

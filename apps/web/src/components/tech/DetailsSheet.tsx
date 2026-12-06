@@ -31,7 +31,9 @@ export function DetailsSheet({
             {receipt.erp.status === "SYNCED"
               ? copy.syncOk
               : receipt.erp.status === "FAILED"
-                ? copy.syncLate
+                ? receipt.outcome === "REPAIR_AUTHORISED"
+                  ? copy.syncRefused
+                  : copy.syncLate
                 : copy.syncPending}
           </dd>
         </dl>
