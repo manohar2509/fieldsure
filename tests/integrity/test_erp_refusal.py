@@ -15,7 +15,7 @@ from services.core.workflows import tools
 from services.worker.erp.base import ErpRejected
 from services.worker.erp.fake import FakeErpAdapter
 from services.worker.outbox import dispatcher
-from tests.integrity.helpers import ctx
+from tests.integrity.helpers import collect, ctx
 from tests.integrity.test_m4_lifecycle import _authorise
 
 pytestmark = pytest.mark.integrity
@@ -68,6 +68,7 @@ def test_completion_is_refused_while_the_office_has_not_reserved(authorised):
 
 def test_completion_is_allowed_before_failure_and_after_ops_retry(authorised):
     engine, op, draft_id, version = authorised
+    assert not isinstance(collect(engine), ToolError)
     assert not isinstance(complete(engine, draft_id, version), ToolError)
     dispatcher.deliver(engine, RefusingErp(), f"{op}:authorise")
     assert isinstance(complete(engine, draft_id, version), ToolError)

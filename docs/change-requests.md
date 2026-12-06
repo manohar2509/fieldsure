@@ -27,6 +27,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 22 | Work-order conversation continuity (`work_order_turns` and `GET /v1/jobs/{work_order_id}/turns`) | Approved by owner 4 Dec 2026; implementation in progress (`0007`) |
 | 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Approved by owner 6 Dec 2026, in build |
 | 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Option B chosen by owner 6 Dec 2026, built (no frozen file); option A not built |
+| 35 | Depot pick-up: Material Transfer depot to van (`docs/api.md`, `base.py`, `contracts.py`; no schema change) | Approved by owner 6 Dec 2026 ("Yes, start S1c"), in build |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -608,3 +609,25 @@ Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design
 **Tests (either option).** Real Postgres: a failed authorise with no ERP record plus a full cancellation reaches `SYNCED` and unblocks later rows; a failed authorise with one record keeps blocking; a partial cancellation does not unblock; completion stays refused (S1e); no duplicate ERP record on retry. Option A adds: only `FAILED` authorise rows with no records can be abandoned, a reason is required, 403 for manager and technician, audit row written, `ABANDONED` is never reported as synced.
 
 **Owner decision:** B (6 December 2026). A stays available if Ops must close a job whose technician cannot be reached.
+
+## 35. Depot pick-up: Material Transfer depot to van (S1c)
+
+Status: approved by owner 6 December 2026 ("Yes, start S1c"); built on branch `claude/s1c-depot-pickup-eb14fb`. Design: `docs/enterprise-job-flow-design.md` sections 7, 9 and 12 (gap G1).
+
+**Why.** A depot line is reserved at the depot, but nothing moves the part to the van. `reservation_lines.dispatched_qty` exists (migration 0004) and cancellation reads it, but nothing sets it. At completion the stock is issued from the depot, so FieldSure and ERP stock of both warehouses are wrong after a depot job.
+
+**What.**
+1. `docs/api.md`: `POST /v1/jobs/{work_order_id}/pickup` (technician, body `{expected_work_order_version}`). One tap confirms the collection of every depot line of the job that is not yet collected. No read-back (owner decision 3). Reply: `{ok, replayed, lines: [{part_id, qty}], work_order_version}`. Errors: 404 not assigned, 409 `ILLEGAL_STATE` (nothing to collect, ERP refused the authorisation, no van, job not authorised), 409 `STALE_VERSION`, 409 `STOCK_CONFLICT`. Not a draft write: it changes no price, line or approval.
+2. `contracts.py`: new model `ConfirmPickup` (ctx, `expected_work_order_version`) and the tool name `confirm_pickup` in `TOOL_NAMES`. Same fences as other tools: session and turn fence, `expected_work_order_version`, phase gate (allowed when no draft is open, or after a commit). The model passes no quantity, line or warehouse: the server collects exactly what it reserved at the depot.
+3. `base.py`: new adapter method `transfer_to_van(event_id, work_order_id, lines) -> ErpRef`. Each line: `part_id, qty, from_warehouse_id, to_warehouse_id, reservation (doctype, name), reservation_event_id, reservation_line_no`. The adapter releases the depot reservation, posts a Material Transfer Stock Entry depot to van, and reserves the same quantity on the van against the same Sales Order line, each step with its own event id and lookup before create. Returns the Stock Entry.
+4. Outbox kind `pickup` (no CHECK on `outbox.kind`, so no schema change). Event id `<original operation id>:pickup`, so a second tap cannot create a second row. It waits behind every earlier row of the work order (only SYNCED proves the predecessor).
+5. `events.py`: unchanged. The screens get `commit.done` with `outcome: "PARTS_COLLECTED"`, and `erp.sync` from the worker.
+6. `schema.sql`: unchanged. The reservation line moves with the part: `reservation_lines.warehouse_id` changes from the depot to the technician's van and `dispatched_qty` becomes the whole remaining quantity. Inventory moves in the same transaction (depot on hand and reserved down, van on hand and reserved up). Completion then issues from the van, and sets `dispatched_qty` to 0 with `remaining_qty` (the existing CHECK `dispatched_qty <= remaining_qty`).
+
+**Rules.** Assigned technician only. The line must be a depot reservation with unissued stock. Whole quantity only (integer base units). A second tap is a replay, not an error, and moves nothing. The work order version goes up, so a cancellation proposed before the pick-up is stale. A collected quantity cannot be cancelled (existing rule: `dispatched_qty` is not cancellable); returning a part is not built. Completion with a depot line that was never collected is refused with a plain reason ("Collect the part from the depot first").
+
+**Safety.** The model proposes nothing and decides nothing: the tool carries no business value. One Postgres transaction, lock order: live session (shared), work order, reservation lines, inventory sorted by (warehouse, part). Audit row `pickup.confirmed`, an agent action row, and the outbox row in the same transaction. No money is touched. ERP write only through the outbox worker with `fieldsure_event_id` on every record.
+
+**Tests.** Real Postgres: pick-up moves reservation and inventory, bumps the version, writes outbox, audit and action; a second tap replays; wrong technician, manager, ops get refused; van line and procurement line are not touched; no van gives a refusal; refused authorisation blocks it; completion after pick-up issues from the van and leaves both warehouses right; completion before pick-up is refused; cancellation of a collected line is refused; voice tool fences (stale session, stale turn, stale version). Worker with the fake ERP: transfer, retry makes no duplicate, order behind the authorisation, failure keeps later rows waiting; ERPNext adapter with `httpx.MockTransport`. Web: Collected button, copy in three languages.
+
+**Not verified.** ERPNext behaviour of releasing, transferring and re-reserving against the Sales Order line is proved only by the live gate (new check in the completion group). Not run: the owner approves live writes.

@@ -25,6 +25,7 @@ from services.worker.outbox.payload import (
     CancelSnapshot,
     CompleteSnapshot,
     CreditNoteSnapshot,
+    PickupSnapshot,
     Snapshot,
     parse_snapshot,
 )
@@ -85,6 +86,8 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
                 refs = complete(erp, snapshot)
             elif isinstance(snapshot, CreditNoteSnapshot):
                 refs = credit_note(conn, erp, snapshot)
+            elif isinstance(snapshot, PickupSnapshot):
+                refs = pickup(conn, erp, snapshot)
             else:
                 refs = authorise(erp, snapshot)
         except (ErpError, ValidationError) as err:
@@ -265,6 +268,32 @@ def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
         erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id, visit_data)
     )
     return refs
+
+
+def pickup(conn: Connection, erp: ErpAdapter, snapshot: PickupSnapshot) -> dict:
+    """Material Transfer depot to van. The depot reservation is read from the authorisation row,
+    which is SYNCED because every earlier row of the work order is."""
+    orig_row = conn.execute(select(outbox).where(
+        outbox.c.event_id == snapshot.original_event_id,
+        outbox.c.work_order_id == snapshot.work_order.id)).mappings().first()
+    if orig_row is None or orig_row["status"] != OutboxStatus.SYNCED or not orig_row["erp_ref"]:
+        raise ErpRejected("original authorisation outbox row is not synced")
+    held = {item["line_no"]: item
+            for item in json.loads(orig_row["erp_ref"]).get("reservations", [])}
+    lines = []
+    for line in snapshot.lines:
+        reservation = held.get(line.original_line_no)
+        if reservation is None:
+            raise ErpRejected(f"missing original ERP reservation for line {line.original_line_no}")
+        lines.append({
+            "line_no": line.original_line_no, "part_id": line.part_id, "qty": line.qty,
+            "from_warehouse_id": line.from_warehouse_id, "to_warehouse_id": line.to_warehouse_id,
+            "reservation": {"doctype": reservation["doctype"], "name": reservation["name"]},
+            "reservation_event_id": line.reservation_event_id})
+    transfer = erp.transfer_to_van(f"{snapshot.event_id}", snapshot.work_order.id, lines)
+    return {"stock_entry": vars(transfer),
+            "van_reservations": [f"{snapshot.event_id}:reservation:{ln['line_no']}"
+                                 for ln in lines]}
 
 
 def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:

@@ -148,6 +148,16 @@ class ErpNextAdapter(ErpAdapter):
     def _static_binding(self, work_order_id: str, part_id: str, warehouse_id: str) -> object:
         return self._reservation_bindings.get(f"{work_order_id}:{part_id}:{warehouse_id}")
 
+    def _static_binding_any(self, work_order_id: str, part_id: str, warehouse_id: str) -> object:
+        """The static binding for this warehouse, else the job's only binding for the part (the
+        part was collected from the depot, so the van no longer has a binding of its own)."""
+        exact = self._static_binding(work_order_id, part_id, warehouse_id)
+        if exact is not None:
+            return exact
+        prefix = f"{work_order_id}:{part_id}:"
+        found = [b for key, b in self._reservation_bindings.items() if key.startswith(prefix)]
+        return found[0] if len(found) == 1 else None
+
     def _binding(self, work_order_id: str, part_id: str, warehouse_id: str, qty: int) -> dict:
         key = f"{work_order_id}:{part_id}:{warehouse_id}"
         binding = self._static_binding(work_order_id, part_id, warehouse_id)
@@ -502,7 +512,7 @@ class ErpNextAdapter(ErpAdapter):
         warehouse_id = line.get("warehouse_id")
         if not warehouse_id:
             return {}
-        static = self._static_binding(work_order_id, line["part_id"], warehouse_id)
+        static = self._static_binding_any(work_order_id, line["part_id"], warehouse_id)
         if isinstance(static, dict):
             order, row, held = (static.get("voucher_no"), static.get("voucher_detail_no"),
                                 static.get("voucher_qty"))
@@ -510,8 +520,9 @@ class ErpNextAdapter(ErpAdapter):
             ref = self.find_by_event_id(sales_order_event_id(work_order_id))
             if ref is None or ref.doctype != "Sales Order":
                 return {}
-            item = _so_item(self._get_doc(ref.doctype, ref.name), line["part_id"],
-                            self._erp_warehouse(warehouse_id))
+            doc = self._get_doc(ref.doctype, ref.name)
+            item = (_so_item(doc, line["part_id"], self._erp_warehouse(warehouse_id))
+                    or _so_item_by_part(doc, line["part_id"]))
             order, row, held = (ref.name, item["name"], _whole(item.get("qty", 0))) if item \
                 else (None, None, 0)
         if not (isinstance(order, str) and isinstance(row, str) and isinstance(held, int)):
@@ -520,16 +531,73 @@ class ErpNextAdapter(ErpAdapter):
 
     def _issue_link(self, work_order_id: str, part_id: str,
                     warehouse_id: str) -> tuple[str, str] | None:
-        static = self._static_binding(work_order_id, part_id, warehouse_id)
+        static = self._static_binding_any(work_order_id, part_id, warehouse_id)
         if isinstance(static, dict):
             order, line = static.get("voucher_no"), static.get("voucher_detail_no")
             return (order, line) if isinstance(order, str) and isinstance(line, str) else None
         ref = self.find_by_event_id(sales_order_event_id(work_order_id))
         if ref is None or ref.doctype != "Sales Order":
             return None
-        item = _so_item(self._get_doc(ref.doctype, ref.name), part_id,
-                        self._erp_warehouse(warehouse_id))
+        doc = self._get_doc(ref.doctype, ref.name)
+        item = (_so_item(doc, part_id, self._erp_warehouse(warehouse_id))
+                or _so_item_by_part(doc, part_id))
         return (ref.name, item["name"]) if item else None
+
+    def transfer_to_van(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+        if not lines:
+            raise ErpRejected("transfer needs at least one line")
+        for line in lines:
+            if type(line["qty"]) is not int or line["qty"] <= 0:
+                raise ErpRejected("transfer quantity must be positive integer base units")
+            if line["from_warehouse_id"] == line["to_warehouse_id"]:
+                raise ErpRejected("transfer needs two different warehouses")
+        # 1. Reduce the depot reservation first: ERPNext will not move reserved stock. Each line
+        #    has its own event id, so a retry that finds it done moves on.
+        for line in lines:
+            self.release_quantity(
+                f"{event_id}:release:{line['line_no']}", ErpRef(**line["reservation"]),
+                line["qty"], 0, part_id=line["part_id"], warehouse_id=line["from_warehouse_id"],
+                original_event_id=line["reservation_event_id"])
+        # 2. One Material Transfer for the whole pick-up. `_create` looks the event id up first.
+        data: dict = {"stock_entry_type": "Material Transfer", "docstatus": 1, "items": [
+            {"item_code": ln["part_id"], "qty": ln["qty"],
+             "s_warehouse": self._erp_warehouse(ln["from_warehouse_id"]),
+             "t_warehouse": self._erp_warehouse(ln["to_warehouse_id"])} for ln in lines]}
+        if self._accounts.company:
+            data["company"] = self._accounts.company
+        transfer = self._create(f"{event_id}:transfer", "Stock Entry", data)
+        # 3. Reserve the same quantity on the van, against the order line the depot one held.
+        for line in lines:
+            reservation_id = f"{event_id}:reservation:{line['line_no']}"
+            if self.find_by_event_id(reservation_id) is not None:
+                continue  # made by an earlier attempt; its own hold would count against stock
+            binding = self._van_binding(work_order_id, line)
+            self._create(reservation_id, "Stock Reservation Entry", {
+                **{k: binding[k] for k in ("voucher_no", "voucher_detail_no", "company",
+                                           "stock_uom", "available_qty", "voucher_qty")},
+                "item_code": line["part_id"],
+                "warehouse": self._erp_warehouse(line["to_warehouse_id"]),
+                "reserved_qty": line["qty"], "voucher_type": "Sales Order",
+                "reservation_based_on": "Qty", "docstatus": 1})
+        return transfer
+
+    def _van_binding(self, work_order_id: str, line: dict) -> dict:
+        """The order line the depot reservation was made on, with the van's stock as available."""
+        part, source, target = line["part_id"], line["from_warehouse_id"], line["to_warehouse_id"]
+        binding = self._static_binding(work_order_id, part, source)
+        if binding is None:
+            binding = self._sales_order_binding(work_order_id, part, source)
+        if not isinstance(binding, dict):
+            raise ErpRejected(f"ERP reservation binding missing for {work_order_id}:{part}")
+        van = sum(b.actual_qty - b.reserved_qty for b in self.get_stock([part])
+                  if b.warehouse_id == target)
+        binding = {**binding, "available_qty": van}
+        text = ("voucher_no", "voucher_detail_no", "company", "stock_uom")
+        if (any(not isinstance(binding.get(k), str) or not binding[k] for k in text)
+                or any(type(binding.get(k)) is not int or binding[k] < line["qty"]
+                       for k in ("available_qty", "voucher_qty"))):
+            raise ErpRejected(f"ERP van reservation binding invalid for {work_order_id}:{part}")
+        return binding
 
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         if not lines:
@@ -753,6 +821,14 @@ def _so_item(doc: dict, part_id: str, erp_warehouse: str) -> dict | None:
                 and item.get("warehouse") in (erp_warehouse, None, "")):
             return item
     return None
+
+
+def _so_item_by_part(doc: dict, part_id: str) -> dict | None:
+    """The one order line for a part, whatever warehouse it names. After a pick-up the reservation
+    sits on the van while the order line still names the depot. Two lines: refuse to guess."""
+    found = [item for item in doc.get("items") or []
+             if isinstance(item, dict) and item.get("item_code") == part_id]
+    return found[0] if len(found) == 1 else None
 
 
 def _to_paise(value: object) -> int:

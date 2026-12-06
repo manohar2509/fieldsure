@@ -9,6 +9,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/jobs` | technician | Jobs assigned to me |
 | GET | `/v1/jobs/available` | technician | Unassigned open pool jobs available to claim |
 | POST | `/v1/jobs/{work_order_id}/claim` | technician | Atomically claim an unassigned open job |
+| POST | `/v1/jobs/{work_order_id}/pickup` | technician | Tap: the reserved depot parts are collected. Body `{expected_work_order_version}`. Moves each depot line to the technician's van and queues the ERP Material Transfer (`pickup` outbox row). Returns `{ok, replayed, lines: [{part_id, name, qty}], work_order_version}`; a second call replays and moves nothing. 409 `ILLEGAL_STATE` (nothing to collect, no van, ERP refused the authorisation), 409 `STALE_VERSION`, 409 `STOCK_CONFLICT`, 404 not assigned. The voice tool `confirm_pickup` does the same (change request 35) |
 | GET | `/v1/jobs/{wo}` | any | Job context after a worker stock refresh |
 | GET | `/v1/jobs/{work_order_id}/turns` | any | Recent voice conversation turns for this work order |
 | GET | `/v1/jobs/{work_order_id}/actions` | any | The agent action timeline for this work order, oldest first: what was heard, each tool call, each server decision, each human step. Same access as `/turns` (change request 25) |

@@ -31,6 +31,7 @@ from services.core.db.repo import auth, erp_deliveries, store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     ChooseOption,
+    ConfirmPickup,
     DraftLine,
     ErrorCode,
     GetOperationStatus,
@@ -644,6 +645,30 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
 
         return await asyncio.to_thread(run)
 
+    async def confirm_pickup(
+        expected_work_order_version: int,
+        expected_version: int | None = None,
+    ) -> dict[str, Any]:
+        """The technician says they collected the reserved depot parts from the depot.
+
+        Pass expected_work_order_version from get_job_context. The server moves the parts to the
+        van and needs no read-back or approval. Say only that the parts are in the van, naming
+        them from the reply; if it refuses, say the reason.
+        """
+        def run() -> dict[str, Any]:
+            with rt.begin() as conn:
+                phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
+                request = ConfirmPickup(
+                    ctx=ctx(draft_id, expected_version),
+                    expected_work_order_version=expected_work_order_version,
+                )
+                result = tools.confirm_pickup(
+                    conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn)
+                )
+                return _json(result, phase, draft_kind)
+
+        return await asyncio.to_thread(run)
+
     async def get_operation_status(operation_id: str | None = None) -> dict[str, Any]:
         """Read approval, confirmation, receipt and ERP status."""
         def run() -> dict[str, Any]:
@@ -738,4 +763,4 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     return [observed(fn) for fn in (
         get_job_context, resolve_part, apply_draft_patch, validate_draft, choose_option,
         request_approval, prepare_confirmation, propose_cancellation, propose_completion,
-        propose_credit_note, get_operation_status)]
+        propose_credit_note, get_operation_status, confirm_pickup)]

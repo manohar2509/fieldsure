@@ -18,6 +18,21 @@ def ctx(draft_id=None, version=None, session="s1", turn=0):
     return ToolContext(session_id=session, turn_id=turn, draft_id=draft_id, expected_version=version)
 
 
+def collect(engine, actor="T-17", wo=WO, version=None):
+    """The technician taps Collected. Returns the pick-up result or its ToolError."""
+    from services.core.domain.contracts import ConfirmPickup
+    from services.core.workflows import tools as workflow_tools
+
+    with engine.begin() as conn:
+        if version is None:
+            version = conn.execute(
+                text("SELECT version FROM work_orders WHERE id = :wo"), {"wo": wo}).scalar_one()
+        return workflow_tools.confirm_pickup(
+            conn, actor, wo,
+            ConfirmPickup(ctx=ToolContext(session_id="tap", turn_id=0),
+                          expected_work_order_version=version), None)
+
+
 def patch(conn, fences, actor="T-17", wo=WO, **kw):
     c = ctx(kw.pop("draft_id", None), kw.pop("version", None), kw.pop("session", "s1"),
             kw.pop("turn", 0))

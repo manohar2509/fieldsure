@@ -91,6 +91,21 @@ class JobContext(Model):
     estimate_paise: int = 0
 
 
+class PickupLine(Model):
+    part_id: str
+    name: str
+    qty: int
+
+
+class PickupResult(Model):
+    """Depot parts moved to the van. `replayed` is true when they already were."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    lines: list[PickupLine]
+    work_order_version: int
+
+
 class PatchResult(Model):
     ok: Literal[True] = True
     draft_id: str

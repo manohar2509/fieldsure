@@ -38,7 +38,7 @@ from services.core.domain.operations import operation_id_for
 from services.core.domain.results import CommitReply, ConfirmRequest
 from services.core.domain.state.fences import check_fences
 from services.core.domain.vocab import DraftKind, DraftStatus, OutboxStatus, Role, WorkOrderStatus
-from services.core.workflows import approvals, confirmation, validation
+from services.core.workflows import approvals, completion, confirmation, validation
 from services.core.workflows.jobs import not_assigned
 
 
@@ -742,6 +742,9 @@ def _commit_completion(
     now = datetime.now(UTC)
     window = _lock_and_verify_window(conn, actor_id, request, session, draft, digest, now)
 
+    missing = completion.uncollected_depot_parts(conn, reservations)
+    if any(line.part_id in missing and line.qty > 0 for line in body.lines):
+        refuse(ErrorCode.ILLEGAL_STATE, completion.NOT_COLLECTED)
     reserved_by_key = {(r.warehouse_id, r.part_id): r for r in reservations}
     actual_by_key = {(ln.warehouse_id or "", ln.part_id): ln for ln in body.lines}
     for key in sorted(set(reserved_by_key) | set(actual_by_key)):
@@ -776,6 +779,7 @@ def _commit_completion(
                 .where(reservation_lines.c.reservation_id == res_line.reservation_id)
                 .values(
                     remaining_qty=0,
+                    dispatched_qty=0,
                     issued_qty=min(res_line.original_qty, res_line.issued_qty + act_qty),
                 )
             )
