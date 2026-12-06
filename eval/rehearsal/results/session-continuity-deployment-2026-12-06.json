@@ -1,0 +1,170 @@
+{
+  "source": "797efd1d7a4e2c6ea8af36333a7de7bac93b2128",
+  "build": "525c0f44-3340-413d-b223-d15e0846723a",
+  "build_status": "SUCCESS",
+  "build_started": "2026-12-06T04:00:49.593619356Z",
+  "build_finished": "2026-12-06T04:08:58.003719Z",
+  "verified_at": "2026-12-06T04:10:54.677858+00:00",
+  "services": {
+    "core": {
+      "revision": "fieldsure-core-staging-00030-cw4",
+      "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/core:525c0f44-3340-413d-b223-d15e0846723a",
+      "ready": true,
+      "traffic_percent": 100,
+      "url": "https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app"
+    },
+    "worker": {
+      "revision": "fieldsure-worker-staging-00029-d46",
+      "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/worker:525c0f44-3340-413d-b223-d15e0846723a",
+      "ready": true,
+      "traffic_percent": 100,
+      "url": "https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app"
+    },
+    "web": {
+      "revision": "fieldsure-web-staging-00024-84f",
+      "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/web:525c0f44-3340-413d-b223-d15e0846723a",
+      "ready": true,
+      "traffic_percent": 100,
+      "url": "https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app"
+    }
+  },
+  "migration": {
+    "execution": "fieldsure-migrate-staging-knkdw",
+    "status": "EXECUTION_SUCCEEDED",
+    "head": "0010",
+    "image_tag": "525c0f44-3340-413d-b223-d15e0846723a",
+    "resolved_digest": "sha256:37c111ddd804f46c6b7859b2461943b6ba53172ee46182fc7c4d6466a94d696e"
+  },
+  "worker_delivery": {
+    "erp_mode": "fake",
+    "poller_enabled": false,
+    "scheduler_state": "PAUSED"
+  },
+  "smoke": {
+    "at": "2026-12-06T04:10:03.695114+00:00",
+    "checks": [
+      {
+        "actor": "T-17",
+        "path": "/v1/jobs",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "T-17",
+        "path": "/v1/jobs/available",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "T-17",
+        "path": "/v1/admin/users",
+        "expected": 403,
+        "status": 403
+      },
+      {
+        "actor": "T-17",
+        "path": "/v1/approvals",
+        "expected": 403,
+        "status": 403
+      },
+      {
+        "actor": "T-17",
+        "path": "/v1/auth/logout",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "M-03",
+        "path": "/v1/approvals",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "M-03",
+        "path": "/v1/admin/users",
+        "expected": 403,
+        "status": 403
+      },
+      {
+        "actor": "M-03",
+        "path": "/v1/jobs/available",
+        "expected": 403,
+        "status": 403
+      },
+      {
+        "actor": "M-03",
+        "path": "/v1/auth/logout",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "O-01",
+        "path": "/v1/dashboard",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "O-01",
+        "path": "/v1/admin/users",
+        "expected": 200,
+        "status": 200
+      },
+      {
+        "actor": "O-01",
+        "path": "/v1/approvals",
+        "expected": 403,
+        "status": 403
+      },
+      {
+        "actor": "O-01",
+        "path": "/v1/jobs/available",
+        "expected": 403,
+        "status": 403
+      },
+      {
+        "actor": "O-01",
+        "path": "/v1/auth/logout",
+        "expected": 200,
+        "status": 200
+      }
+    ],
+    "gemini_attempts": 0,
+    "oauth_configured": true,
+    "oauth_fingerprint": "9b440e5f0eab8c9d51595ea2c41577ed1b92c080df85cdd1fb47ce2138c84a2a",
+    "oauth_preserved": true,
+    "web_root_status": 200,
+    "assets": [
+      {
+        "path": "/assets/index-CSThVPAp.js",
+        "status": 200
+      },
+      {
+        "path": "/assets/index-DNrpTsL2.css",
+        "status": 200
+      }
+    ],
+    "passed": true
+  },
+  "checks": {
+    "python_unit": 1548,
+    "postgres_integrity": 384,
+    "web": 744,
+    "ruff": "PASS",
+    "mypy": "PASS",
+    "web_lint_types_build": "PASS"
+  },
+  "merge_commit": "c399b8ef52ce6fab8733cf69d78650aaae07a80d",
+  "post_deploy_gemini_attempts": 0,
+  "limitations": [
+    "No post-deploy Gemini or physical microphone acceptance; prior run exhausted total cap 54.",
+    "Managed ADK storage and local Vertex adapter acceptance are separate earlier checks, not a staging full-flow claim."
+  ],
+  "initial_full_build": {
+    "id": "005924c3-4039-4f91-baf1-e7177d41e6e2",
+    "status": "CANCELLED",
+    "lint": "PASS",
+    "unit_tests": "PASS",
+    "integrity_tests": "PASS",
+    "reason": "Concurrent older-worktree deployment and incoming CSS fix required final rollout from current main."
+  }
+}
