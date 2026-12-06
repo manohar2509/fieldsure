@@ -26,6 +26,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { ToastRegion, useToasts } from "../ui/Toasts";
 import { useNarrow } from "../ui/useNarrow";
+import { InvoiceReviewPanel } from "./InvoiceReviewPanel";
 import { JobDetail } from "./JobDetail";
 import {
   detailFromJob,
@@ -328,6 +329,7 @@ export function JobsTab({
 
   return (
     <div className="stack-lg">
+      <InvoiceReviewPanel api={api} tick={tick} onChanged={onChanged} />
       <div className="section-title">
         <p className="muted">
           Post a job to a technician or leave it in the open pool for a technician to claim.

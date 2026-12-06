@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import Connection, func, select
 
 from services.core.db.repo import bus, store
+from services.core.db.repo import invoices as invoices_repo
 from services.core.db.tables import (
     clients,
     contract_coverage,
@@ -43,7 +44,7 @@ from services.core.domain.rules.evaluate import Snapshot, evaluate
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.stock import STOCK_MIRROR_FRESH_FOR
-from services.core.domain.vocab import DraftKind, Role, WorkOrderStatus
+from services.core.domain.vocab import DraftKind, InvoiceState, Role, WorkOrderStatus
 from services.core.workflows.jobs import not_assigned
 
 
@@ -425,6 +426,16 @@ def _evaluated_credit_note(conn, wo, draft, snap):
                 severity="block",
                 code=ErrorCode.ILLEGAL_STATE,
                 message="Credit note requires a completed work order",
+            )
+        )
+    elif (invoice_row := invoices_repo.get(conn, wo.id)) is not None and (
+            invoice_row["state"] == InvoiceState.DRAFT_PENDING_REVIEW):
+        findings.append(
+            Finding(
+                rule=RuleId.R10,
+                severity="block",
+                code=ErrorCode.ILLEGAL_STATE,
+                message="The invoice is waiting for office review. Credit it after it is submitted",
             )
         )
     elif amount <= 0 or amount > remaining_creditable:

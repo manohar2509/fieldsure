@@ -14,6 +14,7 @@ from services.worker.erp.base import (
     ErpAdapter,
     ErpRef,
     ErpRejected,
+    InvoiceStatus,
     PartRequestStatus,
     StockLevel,
 )
@@ -34,6 +35,8 @@ class FakeErpAdapter(ErpAdapter):
         self.reservations: dict[str, dict] = {}
         self.quotations: dict[str, dict] = {}
         self.invoice_totals: dict[str, int] = {}
+        self.invoice_states: dict[str, dict] = {}
+        self.submits: list[str] = []
         self.credited: dict[str, int] = {}
         self.part_requests: dict[str, dict] = {}
 
@@ -262,11 +265,38 @@ class FakeErpAdapter(ErpAdapter):
         request["cancelled"] = True
         return True
 
-    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
-        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
+    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict],
+                       terms: dict | None = None) -> ErpRef:
+        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines,
+                                            "terms": terms})
         ref = self._create(event_id, "Sales Invoice")
-        self.invoice_totals.setdefault(ref.name, sum(int(line["amount_paise"]) for line in lines))
+        subtotal = sum(int(line["amount_paise"]) for line in lines)
+        tax = int(terms["tax_paise"]) if terms else 0
+        self.invoice_totals.setdefault(ref.name, subtotal)
+        self.invoice_states.setdefault(
+            ref.name, {"docstatus": 0 if terms and terms["mode"] == "finance_review" else 1,
+                       "status": "Draft" if terms and terms["mode"] == "finance_review"
+                       else "Unpaid", "grand_total": subtotal + tax,
+                       "outstanding": subtotal + tax})
         return ref
+
+    def submit_invoice(self, event_id: str, invoice: ErpRef) -> ErpRef:
+        state = self.invoice_states.get(invoice.name)
+        if invoice.doctype != "Sales Invoice" or state is None:
+            raise ErpRejected("no such Sales Invoice to submit")
+        if state["status"] == "Cancelled":
+            raise ErpRejected("a cancelled invoice cannot be submitted")
+        if state["docstatus"] == 0:
+            state.update(docstatus=1, status="Unpaid")
+            self.submits.append(event_id)
+        return invoice
+
+    def invoice_status(self, invoice: ErpRef) -> InvoiceStatus | None:
+        state = self.invoice_states.get(invoice.name)
+        if state is None:
+            return None
+        return InvoiceStatus(state["status"], state["docstatus"], state["grand_total"],
+                             state["outstanding"])
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:

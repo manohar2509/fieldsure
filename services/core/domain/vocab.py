@@ -50,6 +50,24 @@ class OutboxKind(StrEnum):
 
     PICKUP = "pickup"
     PROCUREMENT = "procurement"
+    INVOICE_SUBMIT = "invoice_submit"
+
+
+class InvoiceMode(StrEnum):
+    """What completion does with the Sales Invoice (CR41). `finance_review` is the default."""
+
+    AUTO = "auto"
+    FINANCE_REVIEW = "finance_review"
+
+
+class InvoiceState(StrEnum):
+    """Read-only invoice state shown on the job. `not_invoiced` is the absence of a row."""
+
+    NOT_INVOICED = "not_invoiced"
+    DRAFT_PENDING_REVIEW = "draft_pending_review"
+    INVOICED = "invoiced"
+    PAID = "paid"
+    OVERDUE = "overdue"
 
 
 class Fulfilment(StrEnum):

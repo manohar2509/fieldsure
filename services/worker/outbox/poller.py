@@ -8,6 +8,7 @@ from sqlalchemy import Engine
 
 from services.worker.erp.base import ErpAdapter
 from services.worker.outbox.dispatcher import deliver, pending_events
+from services.worker.outbox.invoices import reconcile as reconcile_invoices
 from services.worker.outbox.procurement import reconcile
 from services.worker.platform.jobs import JobQueue
 
@@ -51,6 +52,10 @@ class Poller:
                 reconcile(self.engine, self.erp)
             except Exception:
                 log.exception("procurement reconcile failed; continuing")
+            try:
+                reconcile_invoices(self.engine, self.erp)
+            except Exception:
+                log.exception("invoice reconcile failed; continuing")
         active = set(events)
         self.next_try = {key: value for key, value in self.next_try.items() if key in active}
 

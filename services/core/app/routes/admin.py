@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 from services.core.app.deps import Conn, CurrentUser
@@ -23,10 +23,14 @@ from services.core.domain.contracts import (
     ToolContext,
     ToolError,
 )
+from services.core.domain.invoice import valid_gstin
 from services.core.domain.results import (
     ApprovalDecisionRequest,
+    ClientTax,
     ErpDelivery,
     ErpDeliveryRetried,
+    InvoiceReview,
+    InvoiceSubmitted,
     ProcurementReceived,
 )
 from services.core.domain.vocab import InviteEmailStatus, Role
@@ -35,6 +39,7 @@ from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
 from services.core.workflows import dispatch as dispatch_wf
 from services.core.workflows import erp_deliveries as erp_wf
+from services.core.workflows import invoices as invoices_wf
 from services.core.workflows import procurement as procurement_wf
 
 log = logging.getLogger(__name__)
@@ -420,4 +425,65 @@ def mark_part_received(
         result = procurement_wf.mark_received(
             write_conn, user.id, work_order_id, body.original_operation_id, line_no,
             body.expected_work_order_version)
+    return respond(result)
+
+
+@router.get("/invoices", response_model=list[InvoiceReview])
+def invoice_review_list(
+    user: CurrentUser, conn: Conn,
+    state: Literal["draft_pending_review", "invoiced", "paid", "overdue", "all"] = (
+        "draft_pending_review"),
+    limit: int = Query(50, ge=1, le=200),
+) -> list[InvoiceReview]:
+    """Invoices for finance review (change request 41). Read only."""
+    _require_ops(user)
+    return invoices_wf.listing(conn, state, limit)
+
+
+@router.post("/work-orders/{work_order_id}/invoice/submit", response_model=InvoiceSubmitted)
+def submit_invoice(work_order_id: str, request: Request, user: CurrentUser):
+    """Ops reviewed the draft invoice: queue the ERP submit (change request 41)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        result = invoices_wf.submit(write_conn, user.id, work_order_id)
+    return respond(result)
+
+
+class ClientTaxBody(BaseModel):
+    gstin: str | None = None
+    place_of_supply: str | None = None
+
+    @field_validator("gstin")
+    @classmethod
+    def check_gstin(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        value = value.strip().upper()
+        if not valid_gstin(value):
+            raise ValueError("GSTIN must be 15 characters in the GST format")
+        return value
+
+    @field_validator("place_of_supply")
+    @classmethod
+    def check_place(cls, value: str | None) -> str | None:
+        if value is None or value.strip() == "":
+            return None
+        if not 2 <= len(value.strip()) <= 60:
+            raise ValueError("place of supply must be 2 to 60 characters")
+        return value.strip()
+
+
+@router.post("/clients/{client_id}/tax", response_model=ClientTax)
+def set_client_tax(client_id: str, body: ClientTaxBody, request: Request, user: CurrentUser):
+    """Set or clear a client's GSTIN and place of supply (change request 41)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        result = invoices_wf.set_client_tax(
+            write_conn, user.id, client_id, body.gstin, body.place_of_supply)
     return respond(result)

@@ -577,3 +577,37 @@ def test_a_site_without_the_marker_on_material_request_still_cleans_up_the_other
     target = live_gate.erpnext_target("test-site", ENV, server)
     got = by_id(live_gate.run(target, write=True, run_id="m3", groups=("pickup",)))
     assert got["CLEAN"].status == PASS
+
+
+def test_invoice_review_group_is_opt_in_and_never_in_a_default_run() -> None:
+    assert "invoice-review" not in live_gate.GROUPS and "invoice-review" in live_gate.OPT_IN_GROUPS
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    default = by_id(live_gate.run(target, write=False, run_id="i0"))
+    assert "Sales Invoice (draft" not in str(default["WRITE"].records)
+
+
+def test_invoice_review_dry_run_on_erpnext_writes_nothing_and_warns() -> None:
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    dry = by_id(live_gate.run(target, write=False, run_id="i1", groups=("invoice-review",)))
+    assert "would create Sales Invoice (draft, then submitted) <- LIVEGATE-i1:ir:invoice" in str(
+        dry["WRITE"].records)
+    assert "1 submitted Sales Invoice with a GST tax row" in dry["WRITE"].detail
+    assert not server.docs["Sales Invoice"] and not server.docs["Sales Order"]
+    assert all(method == "GET" for method, _ in server.requests)
+
+
+def test_invoice_review_write_needs_the_gst_account_in_the_environment() -> None:
+    with pytest.raises(SystemExit, match="ERP_GST_ACCOUNT"):
+        live_gate.check_write_allowed(host="localhost", label="x", approved=False, env=ENV,
+                                      groups=("invoice-review",))
+    live_gate.check_write_allowed(host="localhost", label="x", approved=False,
+                                  env={**ENV, "ERP_GST_ACCOUNT": "Output Tax GST - CS"},
+                                  groups=("invoice-review",))
+
+
+def test_invoice_review_group_passes_on_the_fake_target() -> None:
+    got = by_id(live_gate.run(live_gate.fake_target(), write=True, run_id="i2",
+                              groups=("invoice-review",)))
+    assert [cid for cid in ("I1", "I2", "I3", "I4") if got[cid].status != PASS] == []
