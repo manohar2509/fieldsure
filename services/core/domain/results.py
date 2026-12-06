@@ -66,6 +66,11 @@ class ReservationView(Model):
     reserve: bool
     rate_paise: int
     billable: bool
+    # Procurement lines only (CR37): requested, ordered or received, and the spoken range in days.
+    fulfilment: str | None = None
+    eta_days_min: int | None = None
+    eta_days_max: int | None = None
+    received_via: str | None = None
 
 
 class JobContext(Model):
@@ -89,6 +94,7 @@ class JobContext(Model):
     source_operation_id: str | None = None
     reservation_lines: list[ReservationView] = Field(default_factory=list)
     estimate_paise: int = 0
+    waiting_for_part: bool = False  # CR37: a procurement part has not arrived
     # Job detail (CR36). Server-written, never the contact name or phone: the agent reads this.
     symptom: str | None = None
     site_name: str | None = None
@@ -96,6 +102,57 @@ class JobContext(Model):
     scheduled_from: str | None = None
     scheduled_to: str | None = None
     sla_due_at: str | None = None
+
+
+class InvoiceView(Model):
+    """Invoice state of a completed job, read only (CR41). `state` comes from the ERP through the
+    worker; nobody here writes it. Money is integer paise. Before the worker has created the
+    invoice, `state` is `not_invoiced` and the money fields are empty."""
+
+    state: str
+    mode: str | None = None
+    subtotal_paise: int | None = None
+    tax_rate_bp: int | None = None
+    tax_paise: int | None = None
+    total_paise: int | None = None
+    gstin: str | None = None
+    place_of_supply: str | None = None
+    checked_at: str | None = None
+
+
+class InvoiceReview(Model):
+    """One row of the Ops review list (CR41)."""
+
+    work_order_id: str
+    client_id: str
+    client_name: str
+    state: str
+    mode: str
+    subtotal_paise: int
+    tax_rate_bp: int
+    tax_paise: int
+    total_paise: int
+    gstin: str | None = None
+    place_of_supply: str | None = None
+    erp_name: str
+    reviewed_by: str | None = None
+    created_at: str
+
+
+class InvoiceSubmitted(Model):
+    """Ops finished the review. `replayed` is true when the submit was already queued."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    work_order_id: str
+    state: str
+
+
+class ClientTax(Model):
+    ok: Literal[True] = True
+    client_id: str
+    gstin: str | None = None
+    place_of_supply: str | None = None
 
 
 class PickupLine(Model):
@@ -113,6 +170,16 @@ class PickupResult(Model):
     work_order_version: int
 
 
+class ProcurementReceived(Model):
+    """Ops marked a procurement line received. `replayed` is true when it already was."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    work_order_version: int
+    part_id: str
+    line_no: int
+
+
 class PatchResult(Model):
     ok: Literal[True] = True
     draft_id: str
@@ -125,6 +192,9 @@ class PatchResult(Model):
     allowed_tools: list[str]
     cancellation: CancellationMetadata | None = None
     remaining_total_paise: int | None = None
+    # S1d: what the server decided about sources, in plain words, when a part was split or goes
+    # to procurement. Written by the server; the model repeats it, never rewrites it.
+    source_note: str | None = None
 
 
 class JobSummary(Model):
@@ -147,6 +217,8 @@ class JobSummary(Model):
     scheduled_from: str | None = None
     scheduled_to: str | None = None
     sla_due_at: str | None = None
+    waiting_for_part: bool = False  # CR37
+    invoice: InvoiceView | None = None  # CR41: only for a completed job
 
 
 class ApprovalView(Model):
@@ -300,6 +372,7 @@ class ApprovalItem(Model):
     lines: list[ApprovalLineView]
     total_paise: int
     caps: CapsView
+    procurement_cost_paise: int = 0  # CR37: cost to the company of parts to order, information
     symptom: str | None = None  # job detail (CR36): shown on the card, never priced
     site_name: str | None = None
 
@@ -339,6 +412,7 @@ class ReceiptView(Model):
     committed_at: str
     receipt: Receipt
     erp: ERPView
+    invoice: InvoiceView | None = None  # CR41: completion receipts only
 
 
 DraftView.model_rebuild()

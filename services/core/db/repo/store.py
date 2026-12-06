@@ -313,6 +313,7 @@ def load_reservations(
         r.reserve,
         r.rate_paise,
         r.billable,
+        r.fulfilment,
     ).where(r.work_order_id == work_order_id)
     if original_operation_id is not None:
         query = query.where(r.original_operation_id == original_operation_id)
@@ -332,6 +333,7 @@ def load_reservations(
             reserve=row.reserve,
             rate_paise=row.rate_paise,
             billable=row.billable,
+            fulfilment=row.fulfilment,
         )
         for row in rows
     ]
@@ -357,6 +359,10 @@ def reservation_summary(
             r.reserve,
             r.rate_paise,
             r.billable,
+            r.fulfilment,
+            r.eta_days_min,
+            r.eta_days_max,
+            r.received_via,
         )
         .select_from(reservation_lines.join(parts, parts.c.id == r.part_id))
         .where(r.work_order_id == work_order_id)
@@ -378,6 +384,10 @@ def reservation_summary(
             reserve=row.reserve,
             rate_paise=row.rate_paise,
             billable=row.billable,
+            fulfilment=row.fulfilment,
+            eta_days_min=row.eta_days_min,
+            eta_days_max=row.eta_days_max,
+            received_via=row.received_via,
         )
         for row in rows
     ]

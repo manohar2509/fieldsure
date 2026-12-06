@@ -114,7 +114,8 @@ manager_profiles = _table(
 )
 
 clients = _table("clients", _text("id", primary_key=True), _text("name", nullable=False),
-                 _bigint("preapproval_cap_paise", nullable=False))
+                 _bigint("preapproval_cap_paise", nullable=False), _text("gstin"),
+                 _text("place_of_supply"))
 
 contracts = _table("contracts", _text("id", primary_key=True), _text("client_id", nullable=False),
                    sa.Column("valid_from", sa.Date, nullable=False),
@@ -126,7 +127,10 @@ contract_coverage = _table(
 
 parts = _table("parts", _text("id", primary_key=True), _text("name", nullable=False),
                _text("unit", nullable=False), _bigint("unit_price_paise", nullable=False),
-               _bigint("min_qty", nullable=False), _bigint("max_qty", nullable=False))
+               _bigint("min_qty", nullable=False), _bigint("max_qty", nullable=False),
+               # Procurement (CR37): lead time range in days and cost to FieldSure per base unit.
+               _int("lead_time_days_min"), _int("lead_time_days_max"),
+               _bigint("purchase_cost_paise"))
 
 part_aliases = _table("part_aliases", _text("alias", primary_key=True),
                       _text("part_id", primary_key=True))
@@ -216,6 +220,16 @@ credit_notes = _table("credit_notes", _uuid("id", primary_key=True, server_defau
                       _bigint("amount_paise", nullable=False), _text("reason", nullable=False),
                       _ts("created_at", nullable=False, server_default=_NOW))
 
+invoices = _table(
+    "invoices", _text("work_order_id", primary_key=True), _text("operation_id", nullable=False),
+    _text("mode", nullable=False), _text("state", nullable=False),
+    _bigint("subtotal_paise", nullable=False), _int("tax_rate_bp", nullable=False),
+    _bigint("tax_paise", nullable=False), _bigint("total_paise", nullable=False),
+    _text("gstin"), _text("place_of_supply"), _text("erp_doctype", nullable=False),
+    _text("erp_name", nullable=False), _text("reviewed_by"), _ts("reviewed_at"),
+    _ts("erp_checked_at"), _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("updated_at", nullable=False, server_default=_NOW))
+
 outbox = _table("outbox", _bigint("id", primary_key=True, autoincrement=True),
                 _text("event_id", nullable=False, unique=True),
                 _text("work_order_id", nullable=False), _int("seq", nullable=False),
@@ -276,6 +290,10 @@ reservation_lines = _table(
     _bigint("rate_paise", nullable=False),
     _bool("billable", nullable=False),
     _ts("created_at", nullable=False, server_default=_NOW),
+    # Procurement lines only (CR37). The server owns these; never the model or the technician.
+    _text("fulfilment"), _int("eta_days_min"), _int("eta_days_max"),
+    _bigint("purchase_cost_paise"), _ts("received_at"), _text("received_by"),
+    _text("received_via"),
 )
 
 cancellation_allocations = _table(
@@ -311,4 +329,42 @@ work_order_turns = _table(
     _text("speaker", nullable=False),
     _text("text", nullable=False),
     _ts("created_at", nullable=False, server_default=_NOW),
+)
+
+# Service report (CR40). Plain data for the customer document; no rule or price reads it.
+service_reports = _table(
+    "service_reports",
+    _text("work_order_id", primary_key=True),
+    _text("notes", nullable=False, server_default=sa.text("''")),
+    _int("version", nullable=False, server_default=sa.text("1")),
+    _text("updated_by"),
+    _ts("updated_at", nullable=False, server_default=_NOW),
+    _text("signed_name"), _text("signature_kind"), _text("signature_data"),
+    _ts("signed_at"), _text("signed_recorded_by"),
+)
+
+report_photos = _table(
+    "report_photos",
+    _text("id", primary_key=True),
+    _text("work_order_id", nullable=False),
+    _text("kind", nullable=False),
+    _text("content_type", nullable=False),
+    _int("size_bytes", nullable=False),
+    _text("sha256", nullable=False),
+    _text("storage_key", nullable=False),
+    _text("uploaded_by", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("retain_until", nullable=False),
+    _ts("purged_at"),
+)
+
+report_links = _table(
+    "report_links",
+    _text("id", primary_key=True),
+    _text("work_order_id", nullable=False),
+    _text("token_hash", nullable=False),
+    _text("created_by", nullable=False),
+    _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("expires_at", nullable=False),
+    _ts("revoked_at"), _text("revoked_by"),
 )

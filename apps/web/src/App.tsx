@@ -3,7 +3,7 @@ import { asLang, copyFor, langAttr, type Copy } from "./core/copy";
 import { CopyProvider, scriptFor } from "./copy";
 import { usePrefs } from "./core/prefs";
 import { useSessionRefresh } from "./core/useSessionRefresh";
-import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { LoginView } from "./components/LoginView";
 import { AppShell } from "./components/ui/AppShell";
 import { BrandMark } from "./components/ui/BrandMark";
@@ -21,6 +21,8 @@ import { Manager } from "./screens/Manager";
 import { OPS_TABS } from "./components/ops/OpsTabBar";
 import { Ops } from "./screens/Ops";
 import { Tech } from "./screens/Tech";
+import { CustomerReport } from "./screens/CustomerReport";
+import { ReportPrint } from "./screens/ReportPrint";
 import { ServicesFromToken } from "./services";
 
 const ROLE_NAV: Record<UserAccount["role"], { to: string; label: string }> = {
@@ -29,7 +31,20 @@ const ROLE_NAV: Record<UserAccount["role"], { to: string; label: string }> = {
   ops: { to: "/ops", label: "Operations" },
 };
 
+// The customer link is public and read only: it needs no session, so it skips the sign-in boot.
 export function App() {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/r/")) {
+    return (
+      <Routes>
+        <Route path="/r/:token" element={<CustomerReport />} />
+      </Routes>
+    );
+  }
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const [searchParams] = useSearchParams();
   const [config, setConfig] = useState<AuthConfig>({
     google_client_id: null,
@@ -213,6 +228,14 @@ export function App() {
               ) : (
                 <Navigate to={home} replace />
               )
+            }
+          />
+          <Route
+            path="/report/:workOrderId"
+            element={
+              <CopyProvider language={user.language} role={user.role}>
+                <ReportPrint />
+              </CopyProvider>
             }
           />
           <Route

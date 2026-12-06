@@ -58,6 +58,7 @@ from services.core.understanding.numbers import Clarify, Quantity, parse_quantit
 from services.core.voice import spoken_notes
 from services.core.voice.guardrails import READ_TOOLS, rejected_input, untrusted_data
 from services.core.voice.model_reply import compact, lean_schema
+from services.core.workflows import procurement as procurement_wf
 from services.core.workflows import tools, views
 from services.core.workflows.completion import pending_pickup_names
 
@@ -218,8 +219,11 @@ class LineIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     part_id: str = Field(description="from resolve_part")
-    qty: int = Field(description="grams for gas, pieces for parts")
-    warehouse_id: str | None = Field(default=None, description="only if named")
+    qty: int = Field(description="whole quantity needed: grams for gas, pieces for parts")
+    warehouse_id: str | None = Field(
+        default=None,
+        description="only if the technician named one place; else leave empty, the server "
+                    "splits the quantity over van, depot and order")
 
 
 class SourceChoice(BaseModel):
@@ -312,6 +316,20 @@ def add_pickup_note(conn: Connection, work_order_id: str, language: str | None,
         reply["pickup_note_rule"] = (
             "Say pickup_note when parts or the job come up. When the technician says they "
             "collected the part, call confirm_pickup with work_order_version. Not before.")
+
+
+def add_waiting_note(conn: Connection, work_order_id: str, language: str | None,
+                     reply: dict[str, Any]) -> None:
+    """A part for the job has not arrived: give the model the true sentence, and no completion."""
+    if reply.get("ok") is False:
+        return
+    note = procurement_wf.waiting_note(conn, work_order_id, language)
+    if note:
+        reply["waiting_note"] = note
+        reply["waiting_note_rule"] = (
+            "Say waiting_note word for word when the part or the job comes up. Never promise a "
+            "date. Do not propose completion until the office has received the part. The "
+            "technician cannot confirm receipt.")
 
 
 def scope_job_context(conn: Connection, serial_no: str, reply: dict[str, Any]) -> None:
@@ -454,6 +472,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
                     add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
                     add_pickup_note(conn, rt.work_order_id, rt.profile_language, reply)
+                    add_waiting_note(conn, rt.work_order_id, rt.profile_language, reply)
                 return reply
 
         reply = await asyncio.to_thread(run)
@@ -492,11 +511,16 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         set_qty: dict[str, int] | None = None,
         notes: str | None = None,
     ) -> dict[str, Any]:
-        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0."""
+        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0.
+        Give the whole quantity; the server splits it. If the reply has source_note, say it
+        exactly."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
-                spoken = {ln.part_id: ln.qty for ln in add or []} | (set_qty or {})
+                spoken: dict[str, int] = {}
+                for ln in add or []:  # a part named with two sources is one spoken quantity
+                    spoken[ln.part_id] = spoken.get(ln.part_id, 0) + ln.qty
+                spoken |= set_qty or {}
                 refused = (_spoken_quantity_conflict(rt, conn, spoken)
                            or _magnitude_conflict(conn, spoken))
                 if refused is not None:

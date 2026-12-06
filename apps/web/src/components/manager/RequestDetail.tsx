@@ -6,10 +6,12 @@ import { formatRupeesShort } from "../../core/money";
 import { formatQty } from "../../core/units";
 import { useServices } from "../../services";
 import { ActionTimeline } from "../ActionTimeline";
+import { JobTimeline } from "../JobTimeline";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
 import { LimitMeter } from "../ui/LimitMeter";
-import { describeChange, overSentences, reasonGroups, sourceWords } from "./managerModel";
+import { groupByPart } from "../../core/portions";
+import { describeChange, overSentences, partSourceWords, reasonGroups } from "./managerModel";
 import { RejectDialog } from "./RejectDialog";
 
 export interface ManagerFacts {
@@ -226,9 +228,9 @@ export function RequestDetail({
         <div className="card mgr-what">
           <p className="mgr-label">{copy.mgrx.what}</p>
           <ul className="mgr-marks">
-            {item.lines.map((line) => {
+            {groupByPart(item.lines).map(({ line, portions }) => {
               const covered = line.coverage === "covered";
-              const source = sourceWords(copy, line);
+              const source = partSourceWords(copy, portions, (qty) => formatQty(qty, line.unit));
               return (
                 <li key={line.part_id}>
                   <span className="order-mark mark-ok" aria-hidden="true">
@@ -250,7 +252,22 @@ export function RequestDetail({
               );
             })}
           </ul>
+          {item.procurement_cost_paise > 0 && (
+            <p className="muted">
+              {copy.partOrderCost(formatRupeesShort(item.procurement_cost_paise))}
+            </p>
+          )}
         </div>
+
+        <p className="mgr-full">
+          <a
+            href={`/report/${encodeURIComponent(item.work_order_id)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {copy.report.reportButton}
+          </a>
+        </p>
 
         <details
           className="card mgr-full mgr-log"
@@ -258,12 +275,15 @@ export function RequestDetail({
         >
           <summary>{copy.mgrAgentDid}</summary>
           {logOpen && (
-            <ActionTimeline
-              workOrderId={item.work_order_id}
-              tick={tick}
-              compact
-              title={copy.mgrAgentDid}
-            />
+            <>
+              <JobTimeline workOrderId={item.work_order_id} tick={tick} compact />
+              <ActionTimeline
+                workOrderId={item.work_order_id}
+                tick={tick}
+                compact
+                title={copy.mgrAgentDid}
+              />
+            </>
           )}
         </details>
       </div>

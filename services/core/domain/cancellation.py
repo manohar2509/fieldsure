@@ -11,7 +11,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from services.core.domain import procurement
 from services.core.domain.contracts import ErrorCode, ToolError
+from services.core.domain.vocab import Fulfilment
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ class ReservationLine:
     reserve: bool
     rate_paise: int
     billable: bool
+    fulfilment: str | None = None  # procurement lines only (CR37)
 
 
 @dataclass(frozen=True)
@@ -176,6 +179,9 @@ def evaluate_cancellation(
             return ToolError(
                 code=ErrorCode.UNKNOWN_LINE, message="No matching original reservation line"
             )
+        if selected.fulfilment in (Fulfilment.ORDERED, Fulfilment.RECEIVED):
+            # A part on a purchase order or already here is never dropped by a voice cancel.
+            return ToolError(code=ErrorCode.ILLEGAL_STATE, message=procurement.ALREADY_ORDERED)
         if item.qty > selected.remaining_qty - selected.dispatched_qty:
             return ToolError(
                 code=ErrorCode.OVER_RELEASE,

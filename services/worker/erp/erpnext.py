@@ -25,6 +25,8 @@ from services.worker.erp.base import (
     ErpRef,
     ErpRejected,
     ErpUnavailable,
+    InvoiceStatus,
+    PartRequestStatus,
     StockLevel,
 )
 
@@ -46,11 +48,13 @@ class ErpAccounts:
     cost_center: str = ""
     income_account: str = ""
     debit_to: str = ""
+    gst_account: str = ""
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> ErpAccounts:
         return cls(env.get("ERP_COMPANY", ""), env.get("ERP_COST_CENTER", ""),
-                   env.get("ERP_INCOME_ACCOUNT", ""), env.get("ERP_DEBIT_TO", ""))
+                   env.get("ERP_INCOME_ACCOUNT", ""), env.get("ERP_DEBIT_TO", ""),
+                   env.get("ERP_GST_ACCOUNT", ""))
 
     def require_billing(self) -> None:
         missing = [name for name, value in (("ERP_COMPANY", self.company),
@@ -599,7 +603,59 @@ class ErpNextAdapter(ErpAdapter):
             raise ErpRejected(f"ERP van reservation binding invalid for {work_order_id}:{part}")
         return binding
 
-    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+    def request_part(self, event_id: str, work_order_id: str, part_id: str, qty: int, *,
+                     required_by: str, lead_time_days: int) -> ErpRef:
+        if type(qty) is not int or qty <= 0:
+            raise ErpRejected("a purchase request needs a positive integer quantity")
+        return self._create(event_id, "Material Request", {
+            "material_request_type": "Purchase", "docstatus": 1,
+            "transaction_date": required_by, "schedule_date": required_by,
+            "remarks": f"FieldSure work order {work_order_id}. Needed for a repair; "
+                       f"usual lead time {lead_time_days} days.",
+            "items": [{"item_code": part_id, "qty": qty, "schedule_date": required_by}],
+            **({"company": self._accounts.company} if self._accounts.company else {}),
+        })
+
+    def part_request_status(self, event_id: str) -> PartRequestStatus | None:
+        ref = self.find_by_event_id(event_id)
+        if ref is None:
+            return None
+        if ref.doctype != "Material Request":
+            raise ErpRejected("event id belongs to another ERP record type")
+        doc = self._get_doc(ref.doctype, ref.name)
+        if doc.get("docstatus") == 2 or doc.get("status") in ("Cancelled", "Stopped"):
+            return None
+        received = _percent(doc.get("per_received")) >= 100 or doc.get("status") == "Received"
+        ordered = (_percent(doc.get("per_ordered")) > 0 or _percent(doc.get("per_received")) > 0
+                   or doc.get("status") in ("Ordered", "Partially Ordered", "Partially Received"))
+        state = "received" if received else "ordered" if ordered else "requested"
+        lead = None
+        items = doc.get("items") or []
+        if items and isinstance(items[0], dict) and items[0].get("item_code"):
+            try:
+                days = self._get_doc("Item", items[0]["item_code"]).get("lead_time_days")
+            except ErpRejected:
+                days = None  # no readable item: the per-part default in FieldSure stands
+            lead = int(days) if isinstance(days, (int, float)) and days > 0 else None
+        return PartRequestStatus(state, lead)
+
+    def cancel_part_request(self, event_id: str) -> bool:
+        ref = self.find_by_event_id(event_id)
+        if ref is None:
+            return False
+        if ref.doctype != "Material Request":
+            raise ErpRejected("event id belongs to another ERP record type")
+        doc = self._get_doc(ref.doctype, ref.name)
+        if doc.get("docstatus") == 2:
+            return True
+        if _percent(doc.get("per_ordered")) > 0 or _percent(doc.get("per_received")) > 0:
+            raise ErpRejected("the part is already ordered or received")
+        self._put_doc(ref, {"docstatus": 2, "modified": doc.get("modified")},
+                      lambda updated: updated.get("docstatus") == 2)
+        return True
+
+    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict],
+                       terms: dict | None = None) -> ErpRef:
         if not lines:
             raise ErpRejected("invoice needs at least one billable line")
         self._accounts.require_billing()
@@ -614,12 +670,67 @@ class ErpNextAdapter(ErpAdapter):
             }
             for line in lines
         ]
+        extra: dict = {}
+        draft = False
+        if terms is not None:
+            draft = terms["mode"] == "finance_review"
+            tax = terms["tax_paise"]
+            if type(tax) is not int or tax < 0:
+                raise ErpRejected("invoice tax must be nonnegative integer paise")
+            if tax:
+                if not self._accounts.gst_account:
+                    raise ErpRejected("ERP billing with GST needs ERP_GST_ACCOUNT to be set")
+                # One tax row of a fixed amount, so the ERP total is the server's number to the
+                # paisa and never its own rounding of a rate.
+                extra["taxes"] = [{
+                    "charge_type": "Actual", "account_head": self._accounts.gst_account,
+                    "description": f"GST {terms['tax_rate_bp'] / 100:g} percent",
+                    "tax_amount": _currency(tax), "cost_center": self._accounts.cost_center}]
+            if terms.get("gstin"):
+                extra["billing_address_gstin"] = terms["gstin"]
+                extra["customer_gstin"] = terms["gstin"]
+            if terms.get("place_of_supply"):
+                extra["place_of_supply"] = terms["place_of_supply"]
         return self._create(
             event_id,
             "Sales Invoice",
-            {"customer": lines[0]["client_id"], "currency": "INR", "docstatus": 1, "items": items,
+            {"customer": lines[0]["client_id"], "currency": "INR",
+             "docstatus": 0 if draft else 1, "items": items, **extra,
              **self._accounts.header_fields()},
         )
+
+    def submit_invoice(self, event_id: str, invoice: ErpRef) -> ErpRef:
+        """Submit the draft after finance review. UNVERIFIED against real ERPNext: a PUT of
+        docstatus 1 on a draft is how Frappe submits; the live gate group `invoice_review`
+        proves it."""
+        if invoice.doctype != "Sales Invoice":
+            raise ErpRejected("only a Sales Invoice can be submitted here")
+        doc = self._get_doc(invoice.doctype, invoice.name)
+        if doc.get("fieldsure_event_id") and not str(doc["fieldsure_event_id"]).endswith(
+                ":invoice"):
+            raise ErpRejected("this Sales Invoice is not a FieldSure completion invoice")
+        if doc.get("docstatus") == 1:
+            return invoice
+        if doc.get("docstatus") != 0:
+            raise ErpRejected("only a draft Sales Invoice can be submitted")
+        self._put_doc(invoice, {"docstatus": 1},
+                      lambda current: current.get("docstatus") == 1)
+        return invoice
+
+    def invoice_status(self, invoice: ErpRef) -> InvoiceStatus | None:
+        if invoice.doctype != "Sales Invoice":
+            raise ErpRejected("only a Sales Invoice has an invoice status")
+        try:
+            doc = self._get_doc(invoice.doctype, invoice.name)
+        except ErpRejected as err:
+            if str(err).endswith("with 404"):
+                return None
+            raise
+        if doc.get("is_return"):
+            raise ErpRejected("a return invoice has no payment status here")
+        return InvoiceStatus(str(doc.get("status") or ""), int(doc.get("docstatus") or 0),
+                             _to_paise(doc.get("grand_total") or 0),
+                             _to_paise(doc.get("outstanding_amount") or 0))
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:
@@ -681,6 +792,7 @@ class ErpNextAdapter(ErpAdapter):
             "Maintenance Visit",
             "Stock Entry",
             "Sales Invoice",
+            "Material Request",
         ):
             rows = self._get(f"/api/resource/{quote(doctype, safe='')}", {
                 "fields": json.dumps(["name"]),
@@ -807,6 +919,10 @@ def _whole(qty: float | int) -> int:
     if qty != int(qty):
         raise ErpRejected(f"ERPNext quantity {qty} is not a whole base unit")
     return int(qty)
+
+
+def _percent(value: object) -> float:
+    return float(value) if isinstance(value, (int, float)) else 0.0
 
 
 def _currency(paise: int) -> str:

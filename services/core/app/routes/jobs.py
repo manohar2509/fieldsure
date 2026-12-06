@@ -1,7 +1,7 @@
 """GET /v1/jobs, /v1/jobs/available, POST /v1/jobs/{wo}/claim and GET /v1/jobs/{wo}."""
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import Field
 
 from services.core.app.deps import Conn, CurrentUser, not_found
@@ -18,9 +18,11 @@ from services.core.domain.contracts import (
     ToolError,
 )
 from services.core.domain.results import JobContext, JobSummary, PickupResult
+from services.core.domain.timeline import DEFAULT_LIMIT, MAX_LIMIT, Audience, JobTimeline
 from services.core.domain.vocab import Role
 from services.core.platform.stock import StockRefreshError
 from services.core.workflows import dispatch as dispatch_wf
+from services.core.workflows import timeline as timeline_wf
 from services.core.workflows import tools, views
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
@@ -98,6 +100,18 @@ def get_job_actions(work_order_id: str, user: CurrentUser, conn: Conn) -> list[d
             ToolError(code=ErrorCode.NOT_ASSIGNED, message="This job is not assigned to you")
         )  # type: ignore[return-value]
     return actions_repo.for_work_order(conn, work_order_id)
+
+
+@router.get("/{work_order_id}/timeline", response_model=JobTimeline)
+def get_job_timeline(
+    work_order_id: str, user: CurrentUser, conn: Conn,
+    audience: Audience = Audience.INTERNAL,
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+):
+    result = timeline_wf.job_timeline(conn, user.id, work_order_id, audience, limit)
+    if isinstance(result, ToolError):
+        return not_found(result)
+    return result
 
 
 @router.get("/{work_order_id}", response_model=JobContext)

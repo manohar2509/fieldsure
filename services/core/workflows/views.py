@@ -7,6 +7,8 @@ import uuid
 from sqlalchemy import Connection, func, select
 
 from services.core.db.repo import dispatch as dispatch_repo
+from services.core.db.repo import invoices as invoices_repo
+from services.core.db.repo import procurement as procurement_repo
 from services.core.db.repo import store
 from services.core.db.tables import approvals, clients, confirmations, work_orders
 from services.core.domain import job_detail
@@ -44,6 +46,7 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
     jobs = []
     rows = conn.execute(query).all()
     details = dispatch_repo.job_details(conn, [r.id for r in rows])
+    waiting = procurement_repo.waiting_work_orders(conn, [r.id for r in rows])
     for r in rows:
         draft = store.current_draft(conn, r.id)
         d = details.get(r.id, {})
@@ -67,6 +70,8 @@ def list_jobs(conn: Connection, user: store.User) -> list[JobSummary]:
                 scheduled_from=job_detail.iso(d.get("scheduled_from")),
                 scheduled_to=job_detail.iso(d.get("scheduled_to")),
                 sla_due_at=job_detail.iso(d.get("sla_due_at")),
+                waiting_for_part=r.id in waiting,
+                invoice=invoices_repo.view_for(conn, r.id, r.status),
             )
         )
     return jobs

@@ -45,6 +45,7 @@ export function JobCard({
         <span className="job-card-symptom">{job.symptom ?? copy.jobInfo.noSymptom}</span>
         <span className="meta">
           <Chip tone={TONE[key]}>{copy.jobStatus[key]}</Chip>
+          {job.waiting_for_part && <Chip tone="warn">{copy.partWaitTitle}</Chip>}
           {job.status === "open" && <SlaChip due={job.sla_due_at} copy={copy} now={nowMs} />}
         </span>
       </span>

@@ -241,8 +241,13 @@ def test_procurement_tap_commits_without_reserving(saved_engine):
     )
     assert result.ok, result
     with saved_engine.connect() as conn:
-        payload = conn.execute(select(outbox.c.payload)).scalar_one()
+        payload = conn.execute(
+            select(outbox.c.payload).where(outbox.c.kind == "authorise")).scalar_one()
         assert payload["lines"][0]["reserve"] is False
+        # CR37: the part is asked for through its own row, behind the authorisation.
+        request = conn.execute(
+            select(outbox.c.seq, outbox.c.payload).where(outbox.c.kind == "procurement")).one()
+        assert request.seq == 2 and request.payload["lines"][0]["part_id"] == "RF-410A"
 
 
 def test_last_stock_unit_two_jobs_only_one_commit(saved_engine):

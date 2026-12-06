@@ -80,3 +80,26 @@ export function partsToCollect(
     )
     .map((line) => line.name);
 }
+
+export interface WaitingPart {
+  name: string;
+  min: number | null;
+  max: number | null;
+}
+
+// Procurement parts that have not arrived. The server owns the state; the technician cannot
+// change it. Display only.
+export function partsWaiting(context: JobContext | null): WaitingPart[] {
+  if (context?.status !== "authorised") return [];
+  return (context.reservation_lines ?? [])
+    .filter((l) => l.fulfilment && l.fulfilment !== "received" && l.remaining_qty > 0)
+    .map((l) => ({ name: l.name, min: l.eta_days_min ?? null, max: l.eta_days_max ?? null }));
+}
+
+// "2 to 3": the widest range among the parts that wait. Empty when no range is known.
+export function waitingRange(parts: WaitingPart[]): { min: number; max: number } | null {
+  const mins = parts.map((p) => p.min).filter((v): v is number => v !== null);
+  const maxs = parts.map((p) => p.max).filter((v): v is number => v !== null);
+  if (!mins.length || !maxs.length) return null;
+  return { min: Math.max(...mins), max: Math.max(...maxs) };
+}

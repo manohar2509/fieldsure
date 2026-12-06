@@ -106,8 +106,10 @@ def collect_depot_parts(
     # Inventory, in key order: depot out, van in.
     moves: dict[tuple[str, str], tuple[int, int]] = {}
     for r in pending:
-        moves[(r.warehouse_id, r.part_id)] = (-r.remaining_qty, -r.remaining_qty)
-        moves[(van, r.part_id)] = (r.remaining_qty, r.remaining_qty)
+        out = moves.get((r.warehouse_id, r.part_id), (0, 0))
+        moves[(r.warehouse_id, r.part_id)] = (out[0] - r.remaining_qty, out[1] - r.remaining_qty)
+        into = moves.get((van, r.part_id), (0, 0))  # a part split over two depots lands once
+        moves[(van, r.part_id)] = (into[0] + r.remaining_qty, into[1] + r.remaining_qty)
     for (warehouse_id, part_id), (on_hand, reserved) in sorted(moves.items()):
         if on_hand < 0:
             moved = conn.execute(

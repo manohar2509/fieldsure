@@ -8,9 +8,12 @@ from sqlalchemy import Engine
 
 from services.worker.erp.base import ErpAdapter
 from services.worker.outbox.dispatcher import deliver, pending_events
+from services.worker.outbox.invoices import reconcile as reconcile_invoices
+from services.worker.outbox.procurement import reconcile
 from services.worker.platform.jobs import JobQueue
 
 log = logging.getLogger(__name__)
+RECONCILE_SECONDS = 60
 
 
 class Poller:
@@ -19,6 +22,7 @@ class Poller:
         self.stop_event = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="outbox")
         self.next_try: dict[str, float] = {}
+        self.next_reconcile = 0.0
 
     def start(self) -> None:
         self.future = self.executor.submit(self.run)
@@ -42,6 +46,16 @@ class Poller:
             except Exception:
                 log.exception("outbox event %s failed; continuing scan", event_id)
                 self.next_try[event_id] = time.monotonic() + 5
+        if time.monotonic() >= self.next_reconcile:
+            self.next_reconcile = time.monotonic() + RECONCILE_SECONDS
+            try:
+                reconcile(self.engine, self.erp)
+            except Exception:
+                log.exception("procurement reconcile failed; continuing")
+            try:
+                reconcile_invoices(self.engine, self.erp)
+            except Exception:
+                log.exception("invoice reconcile failed; continuing")
         active = set(events)
         self.next_try = {key: value for key, value in self.next_try.items() if key in active}
 

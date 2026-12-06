@@ -1,6 +1,7 @@
 """Server-written localized read-back; money and quantity formatting use integers."""
 
-from services.core.domain.contracts import DraftBody
+from services.core.domain import split
+from services.core.domain.contracts import DraftBody, DraftLine
 from services.core.domain.results import PartInfo
 
 
@@ -27,13 +28,74 @@ def money(paise: int, grouped: bool = True) -> str:
     return digits + (f".{fraction:02d}" if fraction else "")
 
 
+def _part_sentences(
+    lines: list[DraftLine],
+    parts: dict[str, PartInfo],
+    warehouses: dict[str, str],
+    aliases: list[tuple[str, str]],
+    language: str | None,
+    procured: dict[str, str] | None,
+    to_order: dict[str, str] | None,
+    prefix: str = "",
+) -> tuple[list[str], list[str]]:
+    """One sentence per part. A part that comes from more than one source says how many come
+    from each, in plain words (S1d). Returns the sentences and the words that must be heard."""
+    alias_parts: dict[str, set[str]] = {}
+    for alias, part_id in aliases:
+        alias_parts.setdefault(alias.lower(), set()).add(part_id)
+    groups: dict[str, list[DraftLine]] = {}
+    for line in lines:
+        groups.setdefault(line.part_id, []).append(line)
+    sentences: list[str] = []
+    critical: list[str] = []
+
+    def heard(part: PartInfo, n: int) -> str:
+        text = quantity(n, part.unit)
+        return f"{text}|{n} g" if part.unit == "g" and n >= 1000 else text
+
+    for part_id, group in groups.items():
+        part = parts[part_id]
+        charge = "covered" if not group[0].billable else "charged"
+        if len(group) == 1:
+            line = group[0]
+            sentences.append(
+                f"{prefix}{quantity(line.qty, part.unit)} {part.name}, {charge}, "
+                + (procured or {}).get(
+                    f"{line.part_id}@{line.warehouse_id}",
+                    f"from {warehouses[line.warehouse_id or '']}")
+            )
+        else:
+            phrases = [
+                split.portion_phrase(
+                    quantity(ln.qty, part.unit), warehouses[ln.warehouse_id or ""],
+                    (to_order or {}).get(f"{ln.part_id}@{ln.warehouse_id}"), language)
+                for ln in group
+            ]
+            total = quantity(sum(ln.qty for ln in group), part.unit)
+            sentences.append(prefix + split.split_sentence(total, part.name, charge, phrases))
+            critical.append(heard(part, sum(ln.qty for ln in group)))
+        names = [
+            part.name.lower(),
+            *sorted(alias for alias, ids in alias_parts.items() if ids == {part.part_id}),
+        ]
+        critical.append("|".join(dict.fromkeys(names)))
+        critical.extend(heard(part, ln.qty) for ln in group)
+    return sentences, critical
+
+
 def build(
     body: DraftBody,
     parts: dict[str, PartInfo],
     warehouses: dict[str, str],
     aliases: list[tuple[str, str]],
     language: str | None,
+    procured: dict[str, str] | None = None,
+    to_order: dict[str, str] | None = None,
 ) -> tuple[str, list[str]]:
+    """`procured` maps "part_id@warehouse_id" of a procurement line to its spoken source, for
+    example "ordered, about 2 to 3 days". Such a line says that instead of "from <warehouse>"
+    (CR37). `to_order` is the same for a portion of a split part: "to be ordered, about 2 to 3
+    days" (S1d)."""
     if body.kind == "cancel" and body.cancellation is not None:
         return _build_cancellation(body, parts, warehouses, aliases, language)
     if body.kind == "complete":
@@ -64,28 +126,9 @@ def build(
         ),
     }
     opening, operation, charge, free, ending = templates.get(language or "", templates["en"])
-    critical = [operation]
-    lines = []
-    alias_parts: dict[str, set[str]] = {}
-    for alias, part_id in aliases:
-        alias_parts.setdefault(alias.lower(), set()).add(part_id)
-    for line in body.lines:
-        part = parts[line.part_id]
-        qty = quantity(line.qty, part.unit)
-        lines.append(
-            f"{qty} {part.name}, {'covered' if not line.billable else 'charged'}, "
-            f"from {warehouses[line.warehouse_id or '']}"
-        )
-        names = [
-            part.name.lower(),
-            *sorted(alias for alias, ids in alias_parts.items() if ids == {part.part_id}),
-        ]
-        critical.extend(
-            [
-                "|".join(dict.fromkeys(names)),
-                f"{qty}|{line.qty} g" if part.unit == "g" and line.qty >= 1000 else qty,
-            ]
-        )
+    lines, spoken = _part_sentences(
+        body.lines, parts, warehouses, aliases, language, procured, to_order)
+    critical = [operation, *spoken]
     total = sum(line.amount_paise for line in body.lines)
     if total:
         critical.append(money(total, grouped=False))
@@ -200,28 +243,9 @@ def _build_completion(
         ),
     }
     opening, operation, charge, free, ending = templates.get(language or "", templates["en"])
-    critical = [operation]
-    lines = []
-    alias_parts: dict[str, set[str]] = {}
-    for alias, part_id in aliases:
-        alias_parts.setdefault(alias.lower(), set()).add(part_id)
-    for line in body.lines:
-        part = parts[line.part_id]
-        qty = quantity(line.qty, part.unit)
-        lines.append(
-            f"Used {qty} {part.name}, {'covered' if not line.billable else 'charged'}, "
-            f"from {warehouses[line.warehouse_id or '']}"
-        )
-        names = [
-            part.name.lower(),
-            *sorted(alias for alias, ids in alias_parts.items() if ids == {part.part_id}),
-        ]
-        critical.extend(
-            [
-                "|".join(dict.fromkeys(names)),
-                f"{qty}|{line.qty} g" if part.unit == "g" and line.qty >= 1000 else qty,
-            ]
-        )
+    lines, spoken = _part_sentences(
+        body.lines, parts, warehouses, aliases, language, None, None, prefix="Used ")
+    critical = [operation, *spoken]
     total = sum(line.amount_paise for line in body.lines)
     if total:
         critical.append(money(total, grouped=False))

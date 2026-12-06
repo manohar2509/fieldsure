@@ -3,6 +3,7 @@
 from sqlalchemy import func, select
 
 from services.core.db.repo import dispatch as dispatch_repo
+from services.core.db.repo import invoices as invoices_repo
 from services.core.db.repo import store
 from services.core.db.tables import (
     audit_log,
@@ -63,6 +64,8 @@ def receipt_view(conn, actor_id, operation_id):
         outcome=outcome,
         committed_at=row["committed_at"].isoformat(),
         receipt=receipt,
+        invoice=(invoices_repo.view_for(conn, wo.id, wo.status)
+                 if row["kind"] == DraftKind.COMPLETE else None),
         erp=ERPView(
             **{
                 "status": sync["status"],
@@ -149,6 +152,11 @@ def pending(conn, actor_id):
                     for line in view.lines
                 ],
                 total_paise=total_paise,
+                procurement_cost_paise=sum(
+                    ln.qty * snap.part_cost_paise.get(ln.part_id, 0)
+                    for ln in draft.body.lines
+                    if snap.sources.get(ln.warehouse_id or "") == "procurement"
+                ),
                 caps=CapsView(
                     **cap_values,
                     over_tech_paise=max(0, counted - cap_values["tech_cap_paise"]),

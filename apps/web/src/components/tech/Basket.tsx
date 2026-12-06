@@ -97,6 +97,15 @@ export function sourceLabel(
   return sourceText(copy, id === "PROCUREMENT" ? "procurement" : kinds[id]);
 }
 
+// Where a whole part comes from. A part split by the server says how many come from each place:
+// "2 from van · 1 from depot · 1 to be ordered".
+export function lineSource(copy: Copy, kinds: Record<string, SourceKind>, line: LineRow): string {
+  if (line.portions.length < 2) return sourceLabel(copy, kinds, line.warehouseId);
+  return line.portions
+    .map((p) => [p.qtyText, sourceLabel(copy, kinds, p.warehouseId)].filter(Boolean).join(" "))
+    .join(" · ");
+}
+
 // What is on the order, in plain words: a mark, the name, who pays, where from, the quantity. No
 // ids. A line that changed in the newest version says so with a mark, a word and a line style, and
 // keeps the old value struck through; a removed line stays, struck through, until the next change.
@@ -162,7 +171,7 @@ export function Basket({
           const status = statuses.get(line.partId) ?? { tone: "ok" as const, reason: null };
           const change = diff.marks.get(line.partId);
           const old = diff.before.get(line.partId);
-          const source = sourceLabel(copy, kinds, line.warehouseId);
+          const source = lineSource(copy, kinds, line);
           const oldSource = old && old.warehouseId !== line.warehouseId ? old.warehouseId : null;
           const detail =
             status.reason === "stock"

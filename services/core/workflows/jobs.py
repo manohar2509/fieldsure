@@ -9,6 +9,7 @@ from services.core.domain import job_detail
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import JobContext
 from services.core.domain.state.gate import allowed_tools
+from services.core.domain.vocab import Fulfilment, WorkOrderStatus
 
 
 def not_assigned() -> ToolError:
@@ -39,6 +40,10 @@ def get_job_context(conn: Connection, actor_id: str, work_order_id: str) -> JobC
         source_operation_id=source_op,
         reservation_lines=reservations,
         estimate_paise=estimate,
+        waiting_for_part=any(
+            v.fulfilment is not None and v.fulfilment != Fulfilment.RECEIVED
+            and v.remaining_qty > 0 for v in reservations
+        ) and wo.status == WorkOrderStatus.AUTHORISED,
         symptom=d.get("symptom"),
         site_name=d.get("site_name"),
         site_address=d.get("site_address"),

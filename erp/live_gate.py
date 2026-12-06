@@ -42,13 +42,20 @@ from services.worker.erp.fake import FakeErpAdapter
 DOCTYPES = ("Stock Reservation Entry", "Quotation", "Maintenance Visit")
 # Every doctype a run can create, in the order cleanup must remove them (dependants first):
 # credit note and invoice, stock entry, reservations, quotation, visit, then the Sales Order.
-CLEANUP_ORDER = ("Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quotation",
-                 "Maintenance Visit", "Sales Order")
+CLEANUP_ORDER = ("Material Request", "Sales Invoice", "Stock Entry", "Stock Reservation Entry",
+                 "Quotation", "Maintenance Visit", "Sales Order")
+# A site may not have fieldsure_event_id on these yet (change request 37). A lookup that the site
+# refuses is skipped, so the older groups still run and clean up; the procurement group fails by name.
+OPTIONAL_DOCTYPES = ("Material Request",)
 # ERPNext refuses to delete these once cancelled ("linked with GL Entry"), so cleanup only cancels them.
 CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
 # A Sales Order is deleted when it can be; once an invoice was billed on it, ERPNext refuses and
 # cleanup leaves it cancelled (the same rule as CANCEL_ONLY).
-GROUPS = ("base", "sales-order", "completion", "pickup")
+GROUPS = ("base", "sales-order", "completion", "pickup", "procurement")
+# Opt-in only: never part of a default run, because it adds a permanent cancelled Sales Invoice
+# (change request 41). Name it with --only invoice-review.
+OPT_IN_GROUPS = ("invoice-review",)
+IR_SUBTOTAL_PAISE, IR_TAX_PAISE = 96000, 17280  # 300 g at 320 paise, 18 percent
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 SO_QTY, CO_QTY, CREDIT_PAISE = 200, 300, 30000  # grams
@@ -407,6 +414,73 @@ def run_pickup_checks(t: Target, run_id: str) -> list[Check]:
     return out
 
 
+def run_procurement_checks(t: Target, run_id: str) -> list[Check]:
+    """M1 to M4: a purchase request is created once, found again, read and cancelled (change
+    request 37). The ERP adapter looks up by fieldsure_event_id before it creates."""
+    op = f"LIVEGATE-{run_id}"
+    event = f"{op}:mr:procurement:1"
+    a, p = t.adapter, t.probe
+    out: list[Check] = []
+    try:
+        ref = a.request_part(event, f"{op}-MR", SENSOR, 1, required_by="2099-01-01", lead_time_days=3)
+        out.append(Check("M1", "a purchase-type Material Request is created for the part",
+                         PASS if ref.doctype == "Material Request" else FAIL, f"{ref.doctype} {ref.name}",
+                         [f"{ref.doctype} {ref.name} <- {event}"]))
+        again = a.request_part(event, f"{op}-MR", SENSOR, 1, required_by="2099-01-01", lead_time_days=3)
+        count = p.count(event)
+        out.append(Check("M2", "a second request for the same event id makes no duplicate",
+                         PASS if again == ref and count == 1 else FAIL, f"same request {again == ref}, records {count}"))
+        status = a.part_request_status(event)
+        out.append(Check("M3", "a new request reads back as requested, not ordered or received",
+                         PASS if status is not None and status.state == "requested" else FAIL,
+                         f"state {status.state if status else None}, item lead time {status.lead_time_days if status else None}"))
+        cancelled = a.cancel_part_request(event)
+        gone = a.part_request_status(event)
+        out.append(Check("M4", "a request nobody has ordered can be cancelled",
+                         PASS if cancelled and gone is None else FAIL, f"cancelled {cancelled}, status after {gone}"))
+    except ErpError as err:
+        out.append(_fail(f"M{len(out) + 1}", "procurement checks", err))
+    return out
+
+
+def run_invoice_review_checks(t: Target, run_id: str) -> list[Check]:
+    """I1 to I4 (change request 41): a finance-review invoice is a draft with one tax row, reads
+    back as Draft, is submitted by the review step once, and then reads as submitted."""
+    op = f"LIVEGATE-{run_id}"
+    wo, event = f"{op}-IR", f"{op}:ir:invoice"
+    a, p = t.adapter, t.probe
+    out: list[Check] = []
+    lines = [{"part_id": GAS, "qty": CO_QTY, "rate_paise": GAS_RATE_PAISE, "amount_paise": IR_SUBTOTAL_PAISE,
+              "client_id": "CL-01", "warehouse_id": GAS_WAREHOUSE}]
+    terms = {"mode": "finance_review", "tax_rate_bp": 1800, "tax_paise": IR_TAX_PAISE,
+             "gstin": "29ABCDE1234F1Z5", "place_of_supply": "Karnataka"}
+    try:
+        _ensure_so(t, wo, _so_lines(CO_QTY, op, "ir"))
+        inv = a.create_invoice(event, wo, lines, terms)
+        status, total, _ = p.invoice(inv)
+        out.append(Check("I1", "a finance-review invoice is a draft whose total is the lines plus the tax row",
+                         PASS if status == 0 and total == IR_SUBTOTAL_PAISE + IR_TAX_PAISE else FAIL,
+                         f"docstatus {status}, grand total {total} paise, expected {IR_SUBTOTAL_PAISE + IR_TAX_PAISE}",
+                         [f"{inv.doctype} {inv.name} <- {event}"]))
+        read = a.invoice_status(inv)
+        out.append(Check("I2", "the status read says Draft and nothing is written",
+                         PASS if read is not None and read.status == "Draft" and read.docstatus == 0 else FAIL,
+                         f"status {read.status if read else None}"))
+        a.submit_invoice(f"{op}:ir:invoice_submit", inv)
+        after, _, _ = p.invoice(inv)
+        read = a.invoice_status(inv)
+        out.append(Check("I3", "the review step submits the draft and the status moves on",
+                         PASS if after == 1 and read is not None and read.status != "Draft" else FAIL,
+                         f"docstatus {after}, status {read.status if read else None}"))
+        a.submit_invoice(f"{op}:ir:invoice_submit", inv)
+        out.append(Check("I4", "a second submit changes nothing and makes no duplicate",
+                         PASS if p.invoice(inv)[0] == 1 and p.count(event) == 1 else FAIL,
+                         f"records {p.count(event)}"))
+    except ErpError as err:
+        out.append(_fail(f"I{len(out) + 1}", "invoice review checks", err))
+    return out
+
+
 def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
     """What a write run would create. Printed by the dry run and used for the cap."""
     op = f"LIVEGATE-{run_id}"
@@ -424,12 +498,18 @@ def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
         plan += [f"Sales Order <- WORKORDER:{op}-PU:sales_order", f"Stock Reservation Entry <- {op}:pu:reservation:1",
                  f"Stock Entry (transfer) <- {op}:pu:pickup:transfer", f"Stock Reservation Entry <- {op}:pu:pickup:reservation:1",
                  f"Stock Entry (issue) <- {op}:pu:issue"]
+    if "procurement" in groups:
+        plan += [f"Material Request <- {op}:mr:procurement:1"]
+    if "invoice-review" in groups:
+        plan += [f"Sales Order <- WORKORDER:{op}-IR:sales_order",
+                 f"Sales Invoice (draft, then submitted) <- {op}:ir:invoice"]
     return plan
 
 
 def run_write_checks(t: Target, run_id: str, groups: tuple[str, ...] = GROUPS) -> list[Check]:
     runners = {"base": run_base_checks, "sales-order": run_sales_order_checks, "completion": run_completion_checks,
-               "pickup": run_pickup_checks}
+               "pickup": run_pickup_checks, "procurement": run_procurement_checks,
+               "invoice-review": run_invoice_review_checks}
     prefix = f"LIVEGATE-{run_id}"
     out: list[Check] = []
     planned = len(planned_records(run_id, groups))
@@ -475,7 +555,11 @@ def run(t: Target, *, write: bool, run_id: str, groups: tuple[str, ...] = GROUPS
                                if "completion" in groups else "")
                             + ("; WARNING: a write run of the pickup group moves 1 unit of stock between two warehouses and "
                                "adds 2 Stock Entries per run (cancelled, never deletable); name it with --only pickup"
-                               if "pickup" in groups else ""),
+                               if "pickup" in groups else "")
+                            + ("; WARNING: a write run of the invoice-review group permanently adds 1 submitted "
+                               "Sales Invoice with a GST tax row per run (cancelled, never deletable); it needs "
+                               "ERP_GST_ACCOUNT and is never part of a default run"
+                               if "invoice-review" in groups else ""),
                             [f"would create {r}" for r in plan] + [f"would delete every record with prefix LIVEGATE-{run_id}"]))
         return checks
     try:
@@ -540,6 +624,9 @@ class FakeProbe:
 
     def invoice(self, ref: ErpRef) -> tuple[int, int, bool]:
         payload = next((p for e, p in self.f.payloads.items() if self.f.records.get(e) == ref), {})
+        state = self.f.invoice_states.get(ref.name)
+        if state is not None:
+            return state["docstatus"], state["grand_total"], False
         if "amount_paise" in payload:
             return 1, -int(payload["amount_paise"]), True
         return 1, sum(int(line["amount_paise"]) for line in payload.get("lines", [])), False
@@ -730,7 +817,15 @@ class ErpNextProbe:
         return out
 
     def count(self, event_id: str) -> int:
-        return sum(len(self._list(dt, ["fieldsure_event_id", "=", event_id])) for dt in CLEANUP_ORDER)
+        return sum(len(self._list_optional(dt, ["fieldsure_event_id", "=", event_id])) for dt in CLEANUP_ORDER)
+
+    def _list_optional(self, doctype: str, event_filter: list) -> list[dict]:
+        try:
+            return self._list(doctype, event_filter)
+        except httpx.HTTPStatusError:
+            if doctype in OPTIONAL_DOCTYPES:
+                return []
+            raise
 
     def reservation(self, ref: ErpRef) -> tuple[int, int]:
         d = self._doc(ref)
@@ -776,9 +871,15 @@ class ErpNextProbe:
             fields = ["name", "docstatus"] + (["is_return"] if dt == "Sales Invoice" else [])
             rows: dict[str, dict] = {}
             for pattern in (f"{prefix}%", f"WORKORDER:{prefix}%"):
-                for row in self._get(f"/api/resource/{quote(dt, safe='')}", fields=fields,
-                                     filters=[["fieldsure_event_id", "like", pattern]],
-                                     limit_page_length=0)["data"]:
+                try:
+                    listed = self._get(f"/api/resource/{quote(dt, safe='')}", fields=fields,
+                                       filters=[["fieldsure_event_id", "like", pattern]],
+                                       limit_page_length=0)["data"]
+                except httpx.HTTPStatusError:
+                    if dt in OPTIONAL_DOCTYPES:
+                        continue
+                    raise
+                for row in listed:
                     rows[row["name"]] = row
             ordered = sorted(rows.values(), key=lambda r: not r.get("is_return"))
             found += [(dt, row) for row in ordered]
@@ -923,7 +1024,9 @@ def check_write_allowed(*, host: str, label: str, approved: bool, env: Mapping[s
         site = host.split(".")[0]
         if site not in label and host not in label:
             raise SystemExit(f"--label must name the site: it has to contain '{site}' (got '{label}')")
-    if "completion" in groups:
+    if "invoice-review" in groups and not env.get("ERP_GST_ACCOUNT"):
+        raise SystemExit("the invoice-review checks need ERP_GST_ACCOUNT in the environment")
+    if "completion" in groups or "invoice-review" in groups:
         missing = [n for n in BILLING_ENV if not env.get(n)]
         if missing:
             raise SystemExit(f"the completion checks need {', '.join(missing)} in the environment")
@@ -938,7 +1041,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     ap.add_argument("--target", choices=("fake", "erpnext"), default="fake")
     ap.add_argument("--label", default="", help="names the site in the report, for example local-v15 or live-cloud")
     ap.add_argument("--write", action="store_true", help="create records on an ERPNext target (owner go-ahead needed)")
-    ap.add_argument("--only", choices=GROUPS, help="run one check group only (default: all groups)")
+    ap.add_argument("--only", choices=GROUPS + OPT_IN_GROUPS, help="run one check group only (default: all groups)")
     ap.add_argument("--i-have-owner-approval", action="store_true", dest="approved",
                     help="required with --write on any site that is not localhost")
     ap.add_argument("--json", dest="json_path", help="also write the result as JSON to this path")

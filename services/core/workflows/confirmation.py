@@ -6,13 +6,14 @@ from uuid import uuid4
 from sqlalchemy import func, insert, select, update
 
 from services.core.db.repo import actions, bus, store
-from services.core.db.tables import confirmations, live_sessions, users, warehouses
-from services.core.domain import flow_status, readback
+from services.core.db.tables import confirmations, live_sessions, parts, users, warehouses
+from services.core.domain import flow_status, procurement, readback
 from services.core.domain.contracts import ErrorCode, ToolContext, ToolError
 from services.core.domain.events import Event
 from services.core.domain.results import ConfirmationReply
 from services.core.domain.state.fences import check_fences
 from services.core.domain.state.gate import allowed_tools
+from services.core.domain.vocab import WarehouseKind
 from services.core.workflows import approvals, validation
 from services.core.workflows.jobs import not_assigned
 
@@ -75,6 +76,8 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
         dict(conn.execute(select(warehouses.c.id, warehouses.c.name)).all()),
         store.load_aliases(conn),
         language,
+        procured=_procured_sources(conn, body, language),
+        to_order=_procured_sources(conn, body, language, to_order=True),
     )
     epoch = conn.execute(
         select(live_sessions.c.epoch).where(live_sessions.c.id == request.ctx.session_id)
@@ -241,3 +244,18 @@ def close_open_windows(conn, actor_id, work_order_id, reason="session_replaced")
     for nonce in nonces:
         close_window(conn, actor_id, nonce, reason)
     return len(nonces)
+
+
+def _procured_sources(
+    conn, body, language: str | None, to_order: bool = False
+) -> dict[str, str]:
+    """How each procurement line is said in a read-back: "ordered, about 2 to 3 days"."""
+    kinds = dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all())
+    lead = {r.id: procurement.lead_range(r.lead_time_days_min, r.lead_time_days_max)
+            for r in conn.execute(
+                select(parts.c.id, parts.c.lead_time_days_min, parts.c.lead_time_days_max))}
+    phrase = procurement.to_order_phrase if to_order else procurement.source_phrase
+    return {
+        f"{ln.part_id}@{ln.warehouse_id}": phrase(*lead[ln.part_id], language)
+        for ln in body.lines if kinds.get(ln.warehouse_id or "") == WarehouseKind.PROCUREMENT.value
+    }

@@ -653,3 +653,131 @@ Status: approved by owner 6 Dec 2026 ("Yes, start S2"). Built on branch `claude/
 4. Role isolation: only Ops may create or edit; manager and technician get 403. A technician sees only their own jobs' fields; a manager sees symptom and site on the approval card.
 
 **Tests.** Unit: field validation and the SLA table (positive and negative). Real Postgres: create with fields, replay, stale edit, edit on a completed job refused, edit leaves `version`, drafts and approvals untouched, audit row has no values, 403 for manager and technician, report carries the fields. Web: Ops form, technician card, manager card, copy in en, hi-en, te-en.
+
+## 38. Job timeline read route (S6, gap F9)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start both"). Built on branch `claude/s6-job-timeline-6d4282`.
+
+**Why.** There is no single readable history per job. The pieces sit in `audit_log`, `approvals`, `confirmations`, `operations`, `outbox` and the work order (`docs/enterprise-job-flow-design.md`, F9 and section 14).
+
+**What.** One new read route in `docs/api.md`: `GET /v1/jobs/{work_order_id}/timeline?audience=internal|customer&limit=1..200`. No schema change, no new event, no write, no new tool. Entries are built from existing tables by pure functions in `services/core/domain/timeline.py`.
+
+**Safety.**
+1. Access is the same as `/actions`: Ops and managers read any job, a technician only their own; anyone else gets 404.
+2. Ops never receive a manager's name or decision note on an entry (CR26); a technician receives the note (CR29) but never the raw ERP error text; managers and Ops receive the cut ERP error.
+3. The customer audience is an allow-list: five business milestones with fixed wording, no names, notes, errors, money, phone, caps or receipt ids, and only the invoice name as a reference. Every role gets the same customer view.
+4. No entry holds money, contact phone or technician cap. The outbox payload is never read.
+
+**Tests.** `tests/unit/test_timeline.py` (order, role filters, one test per forbidden customer field), `tests/integrity/test_job_timeline.py` (real Postgres: chain, ERP states, roles, 404, limit, read writes nothing), web `JobTimeline.test.tsx` and the Ops, Manager and Tech screen tests.
+## 37. Procurement lines: purchase request, fulfilment state, completion gate (S1b, gaps G2, G3, G4, G8)
+
+Status: approved by owner 6 December 2026 ("Yes, start both"). Built on branch `claude/s1b-procurement-0b5974`. Design: `docs/enterprise-job-flow-design.md` sections 7 and 9 (decisions 1, 2, 4, 5).
+
+**Why.** A procurement line is saved with `reserve=false` and the worker skips it, so no ERP document exists, purchasing never learns a part is needed, nothing records whether the part arrived, completion can be committed and billed for a part that never came, and cancelling the line cancels nothing.
+
+**What.**
+1. `schema.sql` stays the v1 baseline. Alembic revision `0012_procurement.py` (the next free number on 6 Dec 2026; another session may add a revision at the same time, so renumber at merge and fix `down_revision`). `reservation_lines` gets nullable `fulfilment` (CHECK `requested`, `ordered`, `received`; set only on procurement lines), `eta_days_min`, `eta_days_max`, `purchase_cost_paise`, `received_at`, `received_by`, `received_via` (CHECK `erp`, `ops`). `parts` gets nullable `lead_time_days_min`, `lead_time_days_max`, `purchase_cost_paise` (cost to FieldSure, per base unit; when empty the customer unit price is used as a conservative estimate).
+2. `events.py`: new event `procurement.updated` (data: `state`, `via`). Screens refresh on it.
+3. `contracts.py`: `RuleId.R12` (procurement cost above the configured limit). No new tool and no new model-visible field.
+4. `base.py`: three adapter methods. `request_part(event_id, work_order_id, part_id, qty, *, required_by, lead_time_days) -> ErpRef` creates a purchase-type Material Request (lookup before create). `part_request_status(event_id) -> PartRequestStatus | None` returns `requested`, `ordered` or `received` (received means Purchase Receipt quantity covers the request) plus the item lead time in days when the ERP has one. `cancel_part_request(event_id) -> bool` cancels the request if the ERP shows it neither ordered nor received, and returns whether it did.
+5. `docs/api.md`: `POST /v1/admin/work-orders/{work_order_id}/procurement/{line_no}/received` (Ops only, body `{expected_work_order_version, original_operation_id}`); and the job, approval and ops list replies carry `waiting_for_part` and per-line fulfilment fields. Reply of the route: `{ok, replayed, work_order_version, line}`. Errors: 403 for technician and manager, 404, 409 `STALE_VERSION`, 409 `ILLEGAL_STATE` (not a procurement line, job not authorised).
+6. Outbox kind `procurement`, one row per authorisation that has procurement lines, event id `<operation id>:procurement`, written in the commit transaction behind the authorisation row (next `seq`). Worker creates one Material Request per line with event id `<operation id>:procurement:<line_no>`, linked to the work order by `fieldsure_event_id` and `fieldsure_work_order` (remarks). Only SYNCED proves the predecessor, as for every row.
+
+**Rules.**
+1. Fulfilment is owned by the server: `requested` at commit, `ordered` and `received` from the ERP reconcile step, `received` also by an Ops tap. Never from the technician or the model. A state never goes backwards.
+2. Completion gate: `propose_completion` and the completion commit refuse with `ILLEGAL_STATE` and a plain reason while any procurement line with quantity left is not `received`. A job may therefore be completed on a second visit; one work order, one completion.
+3. Waiting for part is derived, not a work order status: a job is "waiting for part" while it is authorised and has a procurement line that is not `received`. No change to `work_orders.status`.
+4. Cancelling a procurement line: allowed while `requested` (the worker cancels the Material Request; if the ERP shows it already ordered, the delivery fails visibly for Ops); refused with `ILLEGAL_STATE` once `ordered` or `received` ("already ordered, ask the office"). So a part that arrived or is on a purchase order is never dropped; the office handles it by hand. Cancelling never changes inventory (procurement holds none).
+5. Lead time: ERP item lead time when present (shown as `d` to `d+1` days), else the per-part default, else the server default `PROCUREMENT_DEFAULT_LEAD_DAYS_MIN`/`_MAX` (2 and 3). Always spoken as a range, never a promise.
+6. Cost: `R12` is a warning (adds a manager approval through the existing `needs_manager` path) when the procurement cost of the draft is above `PROCUREMENT_COST_LIMIT_PAISE`. The owner has not set the limit; default 500000 paise (Rs 5,000), documented as provisional. Below it the cost is information on the manager card only.
+7. Stock: a received part is not added to FieldSure inventory (procurement warehouses hold none), so completion does not issue it from FieldSure stock and the ERP issue entry still skips procurement lines. The invoice bills the line. Posting the Purchase Receipt issue in ERP is left for a later slice.
+
+**Safety.** Ops mark-received is one transaction: live session not needed (Ops is not a voice actor), work order locked, reservation lines locked, version check, update, version bump, audit row `procurement.received`, event. A second tap replays. The technician route does not exist, and the voice tools gain nothing. The worker writes `fulfilment` only forward and only for lines of SYNCED procurement rows. ERP writes go only through the outbox and carry `fieldsure_event_id`.
+
+**Tests.** Unit: rule R12 positive and negative, lead-time range, state order, waiting note. Real Postgres: commit stores `requested` and the outbox row, completion refused and allowed, Ops mark received (version fence, replay, technician and manager refused, audit), cancellation while requested and refusal once ordered or received, R12 adds a manager approval above the limit and not below. Worker: fake adapter creates one request, a retry makes no duplicate, order behind the authorisation, reconcile moves requested to ordered to received, never backwards, cancel. ERPNext adapter with `httpx.MockTransport`. Web: Ops card and button, technician waiting state, manager cost, copy in three languages.
+
+**Not verified.** ERPNext Material Request, Purchase Order and Purchase Receipt behaviour is proved only by the live gate (new group `procurement`, dry run by default). Not run: the owner approves live writes.
+
+
+## 39. One part from several sources: split the need per portion (S1d, gap G5)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start all three"). Built on branch `claude/s1d-split-sources-5f60d9`. Design: `docs/enterprise-job-flow-design.md` sections 7 and 16.
+
+**Why.** A draft line has one `warehouse_id` and a part could appear once, so a part needed in a larger quantity than the van holds could not be split across van, depot and procurement.
+
+**What.** No schema change, no migration, no new tool, no new field in a tool input.
+1. `contracts.py`: only the comment on `DUPLICATE_LINE` changes. It now means the same part and the same source twice. `DraftLine`, `canonical_hash` (already sorted by part, source, quantity) and the tool models are unchanged.
+2. One part may be on a draft as several lines, each with its own `warehouse_id`; each line is one reservation line, one operation line and one outbox line, so reservations, pick-up, procurement states and cancellation already work per portion.
+3. The model gives the whole quantity and no source. The server plans the split from stock (`services/core/domain/split.py`): the technician's own van, then depots by id, then procurement for what is left. Other technicians' vans are never used when the own van is known. A source the model names is kept as one line, as before. Without a procurement source and with short stock the line stays without a source and rule R07 blocks, as before.
+4. `PatchResult.source_note` (not frozen, `results.py`) carries the server's plain sentence when a part was split or goes to be ordered, for example "Pressure transducer: 2 from Van 17, 1 from Madhapur depot, 1 to be ordered". The audit row and the agent action record the same text.
+5. A patch: `remove_part_ids` removes every portion; `set_qty` on a split part is the new whole need and is split again; `set_qty` on a one-source part changes that line; an add with no source for a part already on the draft, or the same part and source twice, is `DUPLICATE_LINE`; quantity bounds apply to the total of the portions. `choose_option` puts a split part back together on one source if that source can supply the whole quantity.
+6. Rules per portion: stock (R07) for each portion against its own source; caps (R08, R09) over the sum of the amounts; procurement cost (R12) over the portions to order only; coverage, repeat repair and bounds (R03 to R06) are said once for the part, with bounds on the total.
+7. Read-back: one sentence per part. A split part says how many come from each source and what waits, in the technician's language ("6 Compressor, charged: 2 from Van 17, 3 from Madhapur depot, 1 to be ordered, about 2 to 3 days"). A part from one source reads as before. The completion read-back groups the same way.
+8. Cancellation: `propose_cancellation` with a part id selects every cancellable portion; with a quantity it is taken from what is only on order first, then the depot, then the van. A portion that is ordered or received refuses the whole cancel ("already ordered, ask the office"); a collected portion is skipped, and if nothing can be cancelled the answer is `OVER_RELEASE`.
+9. Completion: portions that sit in the same place after a pick-up are summed for discrepancy, the stock issue and the ledger; a part that came from more than one place must be reported per source (`UNKNOWN_WAREHOUSE` otherwise). Pick-up of two depot portions of one part adds up on the van.
+10. Behaviour that changed: a line with no source used to stay unplanned and block with R07; now the server plans it. Three existing tests that relied on the block now name a source that cannot supply the quantity (`tests/voice/test_tools_pg.py`, `tests/integrity/test_apply_patch.py`).
+11. Voice (`services/core/voice`): `LineIn` says "whole quantity, no source unless named"; the patch tool says to speak `source_note` exactly; the prompt has one line for it (still under 3000 characters). Web: one row per part with the split in words on the Tech basket and read-back card and the Manager card; Ops already lists each portion as its own row. The words reuse the existing source copy in `en`, `hi-en`, `te-en`.
+
+**Safety.** The model proposes the need only; the server decides every source and quantity, in integers. Approval binds to the hash of all portions, so any change of a portion bumps the version and supersedes approvals and open windows. The model never sees or sets a portion quantity it was not told by the server.
+
+**Tests.** Unit: `tests/unit/test_split.py`, `tests/unit/test_split_rules.py`. Real Postgres: `tests/integrity/test_s1d_split.py` (split, commit, hash, stale, limits, duplicates, choose, cancel, pick-up, completion, worker). Web: `portions.test.ts`, `draftModel.test.ts`, `Basket.test.tsx`, `managerModel.test.ts`.
+
+**Not verified.** The real ERPNext adapter: a collected depot portion is reserved on the van against the depot's Sales Order line, while the completion issue links to the van's order line, and `_release_for_issue` expects one active reservation per order line. The fake adapter passes. Needs a live gate run before staging.
+## 41. Invoice mode, GST line, client GSTIN, payment status read-back (S5, flaws F6, F7, F10)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start all three"). Built on branch `claude/s5-invoice-mode-c0469e`. Design: `docs/enterprise-job-flow-design.md` sections 4 (S5), 3 (step 5, 7) and 18.
+
+**Why.** Completion creates a submitted Sales Invoice straight from a technician's voice commit, with no tax and no finance step, and the job never shows whether the invoice was paid.
+
+**What.**
+1. `schema.sql` stays the v1 baseline. Alembic revision `0013_invoice_mode.py` (the next free number on 6 Dec 2026; S1d and S4 may add one at the same time, so renumber at merge and fix `down_revision`). `clients` gets nullable `gstin` (CHECK on the 15 character GST format) and `place_of_supply`. New table `invoices`, one row per work order, written by the worker when the Sales Invoice exists: `state` (`draft_pending_review`, `invoiced`, `paid`, `overdue`), `mode`, `subtotal_paise`, `tax_rate_bp`, `tax_paise`, `total_paise`, `gstin`, `place_of_supply`, the ERP name, who reviewed and when, when the ERP was last read. "Not invoiced" is the absence of a row.
+2. `base.py`: `create_invoice(..., terms=None)` gains an optional `terms` (mode, tax rate, tax paise, GSTIN, place of supply). `finance_review` creates the Sales Invoice as a draft (docstatus 0), `auto` submits it as today; without `terms` the call behaves exactly as before. New `submit_invoice(event_id, invoice)` (submits a draft, a submitted one is returned as is) and `invoice_status(invoice) -> InvoiceStatus | None` (read only: ERP status word, docstatus, grand total and outstanding in paise).
+3. `docs/api.md`: `GET /v1/admin/invoices`, `POST /v1/admin/work-orders/{work_order_id}/invoice/submit`, `POST /v1/admin/clients/{client_id}/tax` (all Ops only), and an additive read-only `invoice` object on the completion receipt and on a completed job in `GET /v1/jobs`.
+4. Outbox kind `invoice_submit`, event id `<completion operation>:invoice_submit`, written by the Ops submit route behind the completion row.
+5. Not touched: `contracts.py`, `events.py` (the existing `erp.sync` event refreshes screens), the voice tools. The model has no tool and no field for any of this.
+
+**Rules.**
+1. Mode comes from the environment, `INVOICE_MODE` = `auto` or `finance_review`; empty or unknown means `finance_review` (an unknown value never turns auto-submit on). The mode is fixed in the completion outbox row at commit time, so a later change never rewrites an invoice already queued.
+2. GST is computed by the server in integer paise as one tax line on the whole invoice: `tax = (subtotal * rate_bp + 5000) // 10000`, which is round half up to the paisa. The rate is `GST_RATE_BP`, default 1800 (18 percent, provisional owner default), at most 2800. The invoice total is subtotal plus tax. The tax is an ERP tax row of type Actual, so the ERP total is the server's number and never the ERP's own rounding. It needs `ERP_GST_ACCOUNT`; without it, an invoice with tax is refused (not guessed). A credit note carries no tax in this slice.
+3. Client GSTIN is optional. Only the 15 character format is checked (`^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`), nothing is looked up on the GST portal. Place of supply is a free text field. No e-invoicing, no IRN. GSTIN and place of supply are copied into the completion row at commit and sent to the ERP as `billing_address_gstin`, `customer_gstin` and `place_of_supply` (India compliance fields; a site without them ignores them: to be proved by the gate).
+4. Finance review uses the existing `ops` role. No new role. A separate finance role is an owner decision (see below). Segregation of duties stays: only `ops` reviews and submits an invoice, a manager never reviews invoices (403), a technician has no route, and `ops` still never approves a repair.
+5. In `finance_review`, a credit note for a job whose invoice is still a draft is refused (`ILLEGAL_STATE`, "credit it after it is submitted"): the ERP needs a submitted invoice to credit.
+6. Payment status is read by the worker reconcile (every 60 s) from the Sales Invoice status and never written by anything else. Mapping: Draft is `draft_pending_review`; Submitted, Unpaid, Partly Paid are `invoiced`; Paid is `paid`; Overdue is `overdue`. Cancelled and returns leave the state alone. A failed read changes nothing.
+7. Lookup before create, `fieldsure_event_id` and outbox ordering are unchanged. The invoice event id stays `<operation>:complete:invoice`.
+
+**Owner decisions still open.** (a) GST treatment: 18 percent as an exclusive line on top of the item amounts is provisional; item prices may already include GST, mixed rates or an exempt service may need item-level tax; credit notes need a tax line. (b) Who reviews invoices: `ops` is used for now; a separate finance role would be a new role in `vocab.py`, auth and routes.
+
+**Safety.** The submit route is one transaction: work order lock, invoice row lock, outbox insert, audit row; a second tap replays. ERP writes go only through the outbox worker. The worker writes the `invoices` row only in the delivery transaction and the reconcile. Audit rows hold no GSTIN value.
+
+**Tests.** Unit: rounding (half up, zero, large), rate limits, GSTIN format positive and negative, mode default and unknown value, ERP status mapping. Worker: fake adapter draft and auto, tax row, submit idempotent, reconcile moves states and ignores unknown or unreachable; ERPNext adapter with `httpx.MockTransport` (draft docstatus 0, tax row, refusal without account, submit and replay, status read). Real Postgres: commit carries terms, delivery writes the row, Ops submit (roles, replay, no invoice), credit note refused while draft, receipt and jobs show the state, client GSTIN route. Web: Ops review panel, status on the job, copy in three languages.
+
+**Not verified.** ERPNext behaviour of a draft invoice, the Actual tax row, the GST fields and submit by PUT is proved only by the live gate (group `invoice_review`, dry run by default, never run against the real ERP in this slice).
+## 40. Service report: notes, customer sign-off, photos, customer link (S4, gap F8)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start all three"). Built on branch `claude/s4-service-report-c09c9c`. Design: `docs/enterprise-job-flow-design.md` section 17.
+
+**Why.** The service report prints the parts and the net charge only. There is no work note, no customer sign-off, no photo and no way to give the customer the report (F3, F8, F9). Disputes cannot be settled and the customer has no document.
+
+**What.**
+1. `schema.sql` stays the v1 baseline. Alembic revision `0014_service_report.py` (the next free number on 6 Dec 2026; S1d and S5 run at the same time and may also add 0013, so the number is final only at merge: renumber and fix `down_revision`). Three new tables, no change to an existing one:
+   - `service_reports` (one row per job, created on first write): `notes` (at most 2000 characters), `version` (starts at 1, bumped by every notes save, photo and the sign-off), `signed_name`, `signature_kind` (`drawn` or `typed`), `signature_data` (a PNG data URL up to 60000 characters, or the typed name), `signed_at`, `signed_recorded_by`. The sign-off columns are all set or all empty.
+   - `report_photos`: `kind` (`before`, `after`), `content_type` (jpeg, png, webp), `size_bytes`, `sha256`, `storage_key` (unique), `uploaded_by`, `created_at`, `retain_until`, `purged_at`.
+   - `report_links`: `token_hash` (SHA-256, unique), `created_by`, `expires_at`, `revoked_at`, `revoked_by`. The token itself is never stored.
+2. `docs/api.md`: eight routes (see the table there): `POST /v1/reports/{wo}/notes`, `/photos`, `/signoff` (assigned technician), `POST` and `GET /v1/admin/reports/{wo}/links` and `POST .../links/{link_id}/revoke` (Ops), `GET /v1/public/reports/{token}` and `/pdf` (no login). `GET /v1/reports/{wo}` also returns notes, `report_version`, sign-off, photos with signed links and `photo_limits`.
+3. No change to `contracts.py`, `events.py`, the commit path or the worker. No new `ErrorCode` and no new event: screens read the report again after each write. Existing codes are used: `FORBIDDEN`, `NOT_ASSIGNED`, `STALE_VERSION`, `ILLEGAL_STATE`.
+4. Photo storage: interface `services/core/platform/photos.py` (with an in-memory fake), Google adapter `services/core/platform/gcp/photos.py`, configured by `REPORT_PHOTO_BUCKET` (unset means photos are off and the upload returns 409). Bucket definition as files in `infra/gcp/`; nothing was created.
+
+**Rules.**
+1. Only the technician assigned to the job writes notes and photos or records the sign-off. Manager and Ops get 403, another technician 404. Writes open once the job is authorised (status `authorised`, `completion_review` or `completed`).
+2. The customer sign-off is data: name, signature and time. It does not change `work_orders.status`, `work_orders.version`, any draft or any approval. After sign-off the report is closed to notes and photos; repeating the identical sign-off replays, a different one is refused.
+3. Notes and sign-off carry `expected_version` (the report version); a stale call returns `STALE_VERSION` and changes nothing.
+4. Photos: at most 3 before and 3 after per job, at most 5 MB, JPEG, PNG or WebP decided from the first bytes, never from the client header. The object goes to a private bucket; reads are only by signed links that last 10 minutes.
+5. Retention: `retain_until` is set at upload to `REPORT_PHOTO_RETENTION_MONTHS` (default 12, provisional owner decision) after the upload. Nothing deletes automatically. `workflows.service_report.purge_expired` deletes the objects past their date and marks the rows; the owner runs it by hand (runbook, "Service report").
+6. Customer link: Ops creates it with a duration (1 to 720 hours, default 72) and may revoke it at any time. The token is 256 random bits, returned once, stored only as a SHA-256 hash. Unknown token gives 404; expired or revoked gives 410. The view is read only, not cached and built by allow-list.
+7. Customer view contents: client name, asset, symptom, site, visit window, work notes, parts used (name, quantity, covered or charged, amount), net charge, sign-off, photos (signed links) and the customer-safe timeline of CR38. Never a phone or contact name, a staff name, an approval note, a cap, a credit note reason, a discrepancy, a warehouse or part id, or an ERP error.
+
+**Safety.** Audit rows (`service_report.notes`, `.photo`, `.signed`, `.link_created`, `.link_revoked`, `.photo_purged`) hold counts and ids, never the text. Role isolation is as in AGENTS.md: Ops never writes the report, the technician never manages links, the manager only reads.
+
+**Tests.** Unit: image sniffing, signature checks, token hashing, retention maths, customer view allow-list. Real Postgres: each rule above with a positive and a negative case, token expiry, revocation, the leak check on the JSON and the PDF, purge. Web: technician report screen, Ops and manager view, print view, copy in three languages.
+
+**Not verified.** The Google adapter (signed links through the service account) is untested without a bucket. The bucket, its IAM and the lifecycle are not created.

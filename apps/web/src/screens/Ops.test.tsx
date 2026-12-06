@@ -473,6 +473,34 @@ describe("Ops Jobs", () => {
     expect(screen.queryByRole("region", { name: "WO-4412 Aurora Mall" })).toBeNull();
   });
 
+  it("shows the job history in the job panel, and no manager actions", async () => {
+    const fake = fakes();
+    fake.api.getJobTimeline!.mockResolvedValue({
+      work_order_id: "WO-4412",
+      audience: "internal",
+      entries: [
+        {
+          id: "a",
+          at: "2026-12-06T09:00:00Z",
+          kind: "rejected",
+          summary: "Said no to the request",
+          actor_role: "manager",
+          actor_name: null,
+          note: null,
+          error: null,
+          refs: [],
+        },
+      ],
+      truncated: false,
+    });
+    show(fake, "/ops/jobs");
+    await userEvent.click(await screen.findByRole("button", { name: /WO-4412/ }));
+    const panel = await screen.findByRole("region", { name: "WO-4412 Aurora Mall" });
+    expect(await within(panel).findByText("Said no")).toBeInTheDocument();
+    expect(fake.api.getJobTimeline).toHaveBeenCalledWith("WO-4412", "internal");
+    expect(within(panel).queryByRole("button", { name: /approve|reject/i })).toBeNull();
+  });
+
   it("makes no request for a job until one is opened", async () => {
     const fake = fakes();
     show(fake, "/ops/jobs");

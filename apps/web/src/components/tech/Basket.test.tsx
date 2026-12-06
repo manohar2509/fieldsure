@@ -37,3 +37,31 @@ describe("Basket changes", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`Removed: ${gone.name}`);
   });
 });
+
+describe("Basket with a part split across sources", () => {
+  it("says how many come from each place, in every language", () => {
+    const view = draft({ version: 1 });
+    const part = view.lines[0]!;
+    view.lines = [
+      { ...part, qty: 2, warehouse_id: "V-17" },
+      { ...part, qty: 1, warehouse_id: "DEPOT-MADHAPUR" },
+      { ...part, qty: 1, warehouse_id: "PROCUREMENT" },
+    ];
+    const kinds = { "V-17": "van", "DEPOT-MADHAPUR": "depot" } as const;
+    for (const [lang, van, depot, order] of [
+      ["en", "from van", "from depot", "to be ordered"],
+      ["hi-en", "van se", "depot se", "mangwana hai"],
+      ["te-en", "van nundi", "depot nundi", "order cheyyali"],
+    ] as const) {
+      const { container, unmount } = render(
+        <Basket draft={toDraftModel(view)} kinds={kinds} copy={copyFor(lang)} />,
+      );
+      const text = container.textContent ?? "";
+      expect(text).toContain(`2 g ${van}`);
+      expect(text).toContain(`1 g ${depot}`);
+      expect(text).toContain(`1 g ${order}`);
+      expect(container.querySelectorAll(".order-line")).toHaveLength(1);
+      unmount();
+    }
+  });
+});

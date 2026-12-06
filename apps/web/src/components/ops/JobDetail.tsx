@@ -7,9 +7,15 @@ import { PRIORITY_WORD, statusWord } from "../../core/opsModel";
 import { useDraft, useJobContext } from "../../hooks";
 import { ActionTimeline } from "../ActionTimeline";
 import { DraftCard } from "../DraftCard";
+import { JobTimeline } from "../JobTimeline";
 import { ErpDeliveryPanel } from "./ErpDeliveryPanel";
+import { PartsToOrder } from "./PartsToOrder";
 import { JobPanel } from "../JobPanel";
+import { InvoiceStatus } from "../InvoiceStatus";
 import { ReceiptPanel } from "../ReceiptPanel";
+import { ReportBody } from "../report/ReportBody";
+import { ReportLinks } from "../report/ReportLinks";
+import { useCopy } from "../../copy";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
 import { Skeleton } from "../ui/Skeleton";
@@ -35,6 +41,7 @@ export function JobDetail({
   onEdit(job: DispatchWorkOrder): void;
   onClose(): void;
 }) {
+  const copy = useCopy();
   const context = useJobContext(job.work_order_id, tick);
   const draft = useDraft(summary?.draft_id, tick);
   const [report, setReport] = useState<ServiceReport | null>(null);
@@ -107,6 +114,8 @@ export function JobDetail({
       )}
       {!context.data && !context.error && <Skeleton lines={3} />}
       {context.data && <JobPanel job={context.data} />}
+      {context.data && <PartsToOrder context={context.data} api={api} onChanged={onChanged} />}
+      <InvoiceStatus invoice={summary?.invoice} />
       {draft.data && <DraftCard draft={toDraftModel(draft.data)} />}
       {draft.data?.phase === "COMMITTED" && (
         <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick} />
@@ -117,6 +126,7 @@ export function JobDetail({
         tick={tick}
         onChanged={onChanged}
       />
+      <JobTimeline workOrderId={job.work_order_id} tick={tick} />
       <ActionTimeline workOrderId={job.work_order_id} tick={tick} />
       {api.getReport && (
         <div className="row">
@@ -132,17 +142,31 @@ export function JobDetail({
           >
             Load service report
           </button>
-          {report && report.work_order_id === job.work_order_id && (
-            <p className="muted">
-              {report.summary} (Net: {formatRupees(report.net_paise)})
-            </p>
-          )}
+          <a
+            className="button"
+            href={`/report/${encodeURIComponent(job.work_order_id)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {copy.report.print}
+          </a>
           {reportError && (
             <p className="error" role="alert">
               {reportError}
             </p>
           )}
         </div>
+      )}
+      {report && report.work_order_id === job.work_order_id && (
+        <>
+          <p className="muted">
+            {report.summary} (Net: {formatRupees(report.net_paise)})
+          </p>
+          <ReportBody doc={report} copy={copy} />
+        </>
+      )}
+      {api.listReportLinks && (
+        <ReportLinks copy={copy} api={api} workOrderId={job.work_order_id} tick={tick} />
       )}
     </section>
   );

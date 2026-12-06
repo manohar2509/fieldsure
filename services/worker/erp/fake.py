@@ -10,7 +10,14 @@ from collections.abc import Iterable
 from typing import cast
 
 from services.core.db import seed
-from services.worker.erp.base import ErpAdapter, ErpRef, ErpRejected, StockLevel
+from services.worker.erp.base import (
+    ErpAdapter,
+    ErpRef,
+    ErpRejected,
+    InvoiceStatus,
+    PartRequestStatus,
+    StockLevel,
+)
 
 
 def demo_stock() -> list[StockLevel]:
@@ -28,7 +35,10 @@ class FakeErpAdapter(ErpAdapter):
         self.reservations: dict[str, dict] = {}
         self.quotations: dict[str, dict] = {}
         self.invoice_totals: dict[str, int] = {}
+        self.invoice_states: dict[str, dict] = {}
+        self.submits: list[str] = []
         self.credited: dict[str, int] = {}
+        self.part_requests: dict[str, dict] = {}
 
     def get_stock(self, part_ids: list[str]) -> list[StockLevel]:
         return [level for level in self.stock if level.part_id in part_ids]
@@ -219,11 +229,74 @@ class FakeErpAdapter(ErpAdapter):
         if not moved:
             self.stock.append(StockLevel(target, part_id, qty, 0))
 
-    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
-        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
-        ref = self._create(event_id, "Sales Invoice")
-        self.invoice_totals.setdefault(ref.name, sum(int(line["amount_paise"]) for line in lines))
+    def request_part(self, event_id: str, work_order_id: str, part_id: str, qty: int, *,
+                     required_by: str, lead_time_days: int) -> ErpRef:
+        if type(qty) is not int or qty <= 0:
+            raise ErpRejected("a purchase request needs a positive integer quantity")
+        ref = self._create(event_id, "Material Request")
+        self.part_requests.setdefault(event_id, {
+            "work_order_id": work_order_id, "part_id": part_id, "qty": qty,
+            "required_by": required_by, "state": "requested", "lead_time_days": None,
+            "cancelled": False})
         return ref
+
+    def set_part_request(
+        self, event_id: str, state: str, lead_time_days: int | None = None
+    ) -> None:
+        """Test helper: purchasing orders or receives the part."""
+        self.part_requests[event_id]["state"] = state
+        if lead_time_days is not None:
+            self.part_requests[event_id]["lead_time_days"] = lead_time_days
+
+    def part_request_status(self, event_id: str) -> PartRequestStatus | None:
+        request = self.part_requests.get(event_id)
+        if request is None or request["cancelled"]:
+            return None
+        return PartRequestStatus(request["state"], request["lead_time_days"])
+
+    def cancel_part_request(self, event_id: str) -> bool:
+        request = self.part_requests.get(event_id)
+        if request is None:
+            return False
+        if request["cancelled"]:
+            return True
+        if request["state"] != "requested":
+            raise ErpRejected("the part is already ordered or received")
+        request["cancelled"] = True
+        return True
+
+    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict],
+                       terms: dict | None = None) -> ErpRef:
+        self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines,
+                                            "terms": terms})
+        ref = self._create(event_id, "Sales Invoice")
+        subtotal = sum(int(line["amount_paise"]) for line in lines)
+        tax = int(terms["tax_paise"]) if terms else 0
+        self.invoice_totals.setdefault(ref.name, subtotal)
+        self.invoice_states.setdefault(
+            ref.name, {"docstatus": 0 if terms and terms["mode"] == "finance_review" else 1,
+                       "status": "Draft" if terms and terms["mode"] == "finance_review"
+                       else "Unpaid", "grand_total": subtotal + tax,
+                       "outstanding": subtotal + tax})
+        return ref
+
+    def submit_invoice(self, event_id: str, invoice: ErpRef) -> ErpRef:
+        state = self.invoice_states.get(invoice.name)
+        if invoice.doctype != "Sales Invoice" or state is None:
+            raise ErpRejected("no such Sales Invoice to submit")
+        if state["status"] == "Cancelled":
+            raise ErpRejected("a cancelled invoice cannot be submitted")
+        if state["docstatus"] == 0:
+            state.update(docstatus=1, status="Unpaid")
+            self.submits.append(event_id)
+        return invoice
+
+    def invoice_status(self, invoice: ErpRef) -> InvoiceStatus | None:
+        state = self.invoice_states.get(invoice.name)
+        if state is None:
+            return None
+        return InvoiceStatus(state["status"], state["docstatus"], state["grand_total"],
+                             state["outstanding"])
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:

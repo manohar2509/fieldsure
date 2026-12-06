@@ -174,3 +174,82 @@ Closes gap G1. Frozen files changed through CR35: `docs/api.md` (one route), `se
 ## 13. S2 built (6 Dec 2026, branch `claude/s2-job-detail-532ef4`, CR36)
 
 Gap F1 is closed for the fields the owner approved: symptom (required on create), site name and address, contact name and phone, a visit window, and an SLA due time computed from priority and creation time (urgent 4 h, high 8 h, normal 24 h, low 72 h). They are plain text for people: no rule, price or draft hash reads them, so editing them voids nothing. Ops posts and edits them; the technician card and job screen show them with a tap-to-call link; the manager approval card shows symptom and site; the agent reads symptom and site; the service report prints symptom, site and window (not the contact). Section 4 slice S2 is done except "priority" and "notes", which already existed. Remaining for later slices: a customer record that owns the site and contact (today they are typed per job), and a customer message when the technician is on the way.
+
+## 14. S6 built (6 Dec 2026, branch `claude/s6-job-timeline-6d4282`, CR38): job timeline
+
+Closes gap F9 with one read route and no schema change.
+
+**What already existed (reviewed first).** `GET /v1/jobs/{id}/actions` (agent steps: heard, tool calls, server decisions, human steps, commit, ERP), the receipt and ERP state (`status.py`), the Ops ERP delivery view (CR33), approvals with notes (CR29), and the Ops job detail. These are separate views, each from one source. The action rows are agent-centred wording, not a business history, and carry no ERP document names, no failure reason for Ops, and nothing customer-safe.
+
+**What was missing.** One ordered list across sources; job created and detail edits; the manager's decision with who and when; read-back and confirmation times; the receipt id; ERP document names; failed and retried deliveries; the invoice reference; depot pick-up; a customer-safe subset.
+
+**Built.** `services/core/domain/timeline.py` (entry kinds, ordering, role and customer filters, entry builder; no database), `services/core/db/repo/timeline.py` (read only), `services/core/workflows/timeline.py`, route in `routes/jobs.py`. Web: `JobTimeline` in the Ops job panel, the manager request detail (folded log) and the technician Details sheet, copy in en, hi-en, te-en and native scripts.
+
+**Known limits.**
+1. Assignment and claim time are not stored anywhere, so there is no "assigned" or "claimed" entry. A small audit row written by claim and assign would fix it (write path, left for the owner).
+2. A failed ERP delivery is shown at the time it was queued; the failure time is not stored. Retries show at their own time.
+3. Scheduled shows at the start of the visit window, which can be in the future.
+4. Draft edits (versions) are not listed one by one, and a draft has no stored author, so "prepared" is attributed to the assigned technician.
+5. The completion and credit-note ERP names are shown only as the worker stores them in `erp_ref`.
+6. The service report does not carry the milestones yet: left for S4 (it would reuse `customer_safe`).
+7. No public customer link: the customer view exists as `audience=customer` for signed-in roles only. A link needs its own access rule.
+
+**Owner decisions.** Add an audit row on claim and assign (to get assignment times)? Should a technician see the manager's name on the timeline (today yes, as in the draft view)? Customer link: token, expiry and what it shows.
+## 15. S1b built (6 Dec 2026, branch `claude/s1b-procurement-0b5974`, CR37): procurement parts
+
+Closes gaps G2, G3, G4 and G8. Frozen files changed through CR37: `events.py` (`procurement.updated`), `contracts.py` (`RuleId.R12`), `base.py` (`request_part`, `part_request_status`, `cancel_part_request`), `docs/api.md` (one route), and migration `0012_procurement.py` (another session may add a revision at the same time: renumber at merge).
+
+- **State.** A procurement reservation line carries `fulfilment` (`requested`, `ordered`, `received`, enum `Fulfilment`), the lead time range, the cost to the company and who received it and how (`erp` or `ops`). States only move forward. "Waiting for part" is derived (authorised job with a part not received), not a work order status.
+- **ERP.** Saving the order writes a `procurement` outbox row behind the authorisation. The worker raises one purchase-type Material Request per line, event id `<operation>:procurement:<line>`, lookup before create. Every 60 seconds the worker asks the ERP about each open request: a Purchase Order makes it `ordered`, a covering Purchase Receipt makes it `received`. The item's lead time in the ERP replaces the default and is spoken as `d to d+1` days.
+- **Receipt.** The ERP Purchase Receipt is the truth. Ops can tap Mark received on the job (route fenced on the job version, audit row, event). The technician has no route and the agent has no tool.
+- **Completion** is refused (`propose_completion` and the commit) while a part with quantity left is not received. This is the second visit of owner decision 1: authorise on visit one, complete on visit two.
+- **Cancel.** A `requested` part can be cancelled by voice and the worker cancels the Material Request. Once `ordered` or `received` the voice cancel is refused with "ask the office": a part on a purchase order or already here is never dropped. Procurement holds no FieldSure stock, so cancelling moves none.
+- **Cost.** `R12` sums quantity times the part's purchase cost (else its customer price, an over-estimate) over the procurement lines of a draft. At or below `PROCUREMENT_COST_LIMIT_PAISE` it is information on the manager card; above it adds a manager approval. **The limit is not set by the owner. The default is Rs 5,000 (500000 paise), provisional.**
+- **Wording.** The read-back says "ordered, about 2 to 3 days" for a procurement line; the saved screen, job cards, voice resume and `get_job_context` say the waiting sentence (server written, three languages). Ops sees the request, its state and Mark received; the manager sees the cost as information.
+- **Not built.** Posting the Purchase Receipt stock into FieldSure inventory or issuing it in the ERP at completion (the ERP issue still skips procurement lines; the invoice bills them). A notification to the technician and manager when the part arrives beyond the screen refresh. Partial cancellation of a procurement line (the request stays whole, so the delivery records it as unsupported). Live gate group `procurement` is written but has not been run: Material Request needs the `fieldsure_event_id` custom field on the site first.
+
+
+
+## 16. S1d built (6 Dec 2026, branch `claude/s1d-split-sources-5f60d9`, CR39): split sources
+
+Closes gap G5. Frozen files: only a comment in `contracts.py`; no schema change. Full list in `docs/change-requests.md` section 39.
+
+- **How it works.** The technician says how many; the model passes the whole quantity. The server fills the van first, then depots, then procurement, and saves each portion as its own line with its own source. Approval hash, caps, stock checks, reservations, depot pick-up and procurement states then work per portion unchanged.
+- **Never silent.** The patch reply carries `source_note`, the read-back says per source how many come from where and what waits, and the audit row records the choice.
+- **Decisions made in the build.** Other vans are never used when the technician's van is known. A voice cancel of a split part takes the order first, then the depot, then the van; an ordered portion refuses the whole cancel. A part used from several places must be reported per source at completion.
+- **Open.** Live ERP behaviour of a collected depot portion next to a van portion of the same part (see CR39). S3 labour lines follow after merge.
+## 18. S5 built (6 Dec 2026, branch `claude/s5-invoice-mode-c0469e`, CR41): invoice mode, GST, payment status
+
+Closes flaws F6, F7 and F10 as far as the owner's provisional defaults go (finance-reviewed invoices, 18 percent GST as its own line, optional client GSTIN). Frozen files changed through CR41: `base.py` (`create_invoice` terms, `submit_invoice`, `invoice_status`), `docs/api.md` (three Ops routes and an `invoice` object on the receipt and on a completed job), and migration `0013_invoice_mode.py` (another session may add a revision at the same time: renumber at merge). `contracts.py`, `events.py` and the voice tools are untouched.
+
+- **Mode.** `INVOICE_MODE` is `finance_review` (default) or `auto`. The completion commit writes the invoice terms into the outbox row, so a later setting change never rewrites a queued invoice. In `finance_review` the worker creates the Sales Invoice with docstatus 0 and records an `invoices` row in the same transaction; in `auto` it is submitted and the row says `invoiced`. Lookup before create and `fieldsure_event_id` are unchanged.
+- **Review.** Ops sees "Invoices to review" on the Jobs tab and submits. The submit is an outbox row `<completion operation>:invoice_submit` behind the completion row; the worker submits the draft, a retry is safe. No new role: `ops` reviews, a manager gets 403, a technician has no route, and `ops` still never approves a repair. A credit note is refused while the invoice is still a draft.
+- **GST.** One tax line, integer paise, round half up: `(subtotal * rate_bp + 5000) // 10000`, 1800 bp by default, at most 2800. It is an ERP tax row of type Actual so the ERP total is the server's number. The client may have a GSTIN (format only, no lookup) and a place of supply (free text). No e-invoicing, no IRN. Credit notes carry no tax yet.
+- **Payment status.** The worker reads the Sales Invoice status every 60 seconds (draft, unpaid and partly paid mean invoiced, paid, overdue). The receipt and the jobs list show `not_invoiced`, `draft_pending_review`, `invoiced`, `paid` or `overdue` as a read-only object. Cancelled invoices and returns leave the state alone.
+- **Screens.** Ops: review panel with submit and client tax details, state on the job. Technician: state in the job details sheet. Copy in English, Hinglish and Telugu-English (native script for the state words).
+- **Not built.** The service report (`reports.py` belongs to S4, so the invoice state is on the receipt and the jobs list but not yet on the report); tax on credit notes; item-level or mixed GST rates; GST inclusive prices; a customer-facing tax invoice document; a notification when an invoice is paid; editing the GSTIN of an invoice already made.
+- **Owner decisions.** (1) GST treatment: 18 percent exclusive on all billable lines is provisional. (2) Finance reviewer: `ops` for now; a separate finance role means a new `Role`, auth, routes and screens. (3) Whether `auto` is ever allowed in production.
+- **Not verified.** Everything against a real ERPNext: the draft invoice, the Actual tax row, the India Compliance fields, submit by PUT and the status words. The live gate group `invoice-review` is written (opt-in, dry run by default) and was not run.
+
+## 17. S4 built (6 Dec 2026, branch `claude/s4-service-report-c09c9c`, CR40): service report
+
+Closes gap F8 and the customer-document part of F3. Owner approved the slice on 6 Dec 2026 ("Yes, start all three"). Storage and retention are provisional owner defaults, listed under the decisions below.
+
+**What exists.** A per-job report with work notes, up to 3 before and 3 after photos, and the customer's sign-off (name, a drawn or typed signature kept as data, and the time). Staff read it on the existing `GET /v1/reports/{wo}` (JSON and PDF, both now carry notes and sign-off). There is a print view in the web app (`/report/{wo}`, uses the browser's print or save as PDF) and a customer link (`/r/{token}`, no login, read only).
+
+**Who does what.** Only the assigned technician writes notes and photos and records the sign-off, from the Details sheet of the job. Ops reads the report, makes and withdraws customer links. The manager reads the report (a link on the approval card). The sign-off is stored as data and changes nothing else: not the work order status or version, not a draft, not an approval. After the customer has signed, notes and photos are refused, so the signed report cannot change under the customer.
+
+**Customer link.** Ops makes it with a duration (1 to 720 hours, default 72). The token has 256 random bits and is shown once; the database keeps only its SHA-256. An unknown token answers 404, an expired or withdrawn one 410, and the answer is never cached. What the customer sees is built field by field by `domain/service_report.customer_view`: client, asset, symptom, site, visit window, work notes, parts used with covered or charged and the net charge, sign-off, photos, and the customer-safe milestones of S6 (created, scheduled, authorised, completed, invoice, with fixed wording). Never a phone or contact, a staff name, an approval note, a cap, a credit note reason, a part or warehouse id, or an ERP error. A new field on the internal report stays hidden until it is added to that function on purpose (tested).
+
+**Photos.** Stored in a private bucket behind `platform/photos.py` (the Google adapter is in `platform/gcp/photos.py`, an in-memory fake is used in tests). The type is decided from the first bytes (JPEG, PNG, WebP), at most 5 MB, at most 3 per kind. Reads are only by signed links of 10 minutes, made each time the report is read. The bucket is defined in `infra/gcp/setup-photos.sh` and has not been created. If `REPORT_PHOTO_BUCKET` is not set, photo upload answers that storage is not set up and everything else still works.
+
+**Retention.** `REPORT_PHOTO_RETENTION_MONTHS` (default 12). Each photo row has `retain_until`; nothing deletes automatically. The purge path is `workflows.service_report.purge_expired` (deletes the object, then marks the row, writes an audit row); see the runbook section "Service report".
+
+**Not built.** Labour lines and the rate card (S3), customer name and phone of record (S2 left the contact per job), sending the link by email or WhatsApp, a customer-facing language setting on the job (the link reads `?lang=hi-en` or `te-en`), a scheduled purge, deleting a single photo, a time on site (start and end), PDF photos (the PDF lists the photo count only), a drawn-signature image in the PDF. Native-script copy exists for the technician editor only (draft, native review needed); the customer page and Ops words are Roman.
+
+**Owner decisions still open.**
+1. Bucket: private, project region, signed links, 12 months, no automatic deletion are provisional defaults. Confirm, or set another retention.
+2. Do the work notes go to the customer as written (today yes, with a hint on the screen), or does the technician write a separate customer note?
+3. May the technician make the customer link at the visit (today Ops only)?
+4. Should the customer see the net charge on the report (today yes), or only the invoice?
+5. A hard backstop lifecycle in the bucket (an optional variable in the script, off by default).

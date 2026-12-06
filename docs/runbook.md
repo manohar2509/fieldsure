@@ -1208,3 +1208,74 @@ A work order now carries a symptom, a site, a contact, a visit window and an SLA
 - The agent reads the symptom and site in the job context. It has no new tool and no way to change them.
 
 Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web` (`JobInfo`, `HomeView`, `Ops`, `Manager` tests). Not run against live Gemini or a real ERP.
+
+## Job timeline (S6, CR38)
+
+- `GET /v1/jobs/{wo}/timeline?audience=internal|customer&limit=` is read only and built from existing tables; it cannot change anything.
+- If a delivery looks wrong in the timeline, the Ops ERP delivery view (CR33) is still the place to retry.
+- Tests: `tests/unit/test_timeline.py`, `tests/integrity/test_job_timeline.py` (real Postgres), web `JobTimeline.test.tsx`. Not run against a deployed staging.
+## Procurement parts (S1b, CR37, 6 Dec 2026)
+
+Apply migration `0012_procurement` (`make migrate`). Settings, all optional environment variables on Core:
+
+- `PROCUREMENT_COST_LIMIT_PAISE` (default 500000, Rs 5,000, **provisional**): a draft whose parts to order cost the company more than this needs a manager (rule R12). Below it the cost is information only.
+- `PROCUREMENT_DEFAULT_LEAD_DAYS_MIN` and `_MAX` (default 2 and 3): the range spoken when a part has no lead time of its own and the ERP gives none. A per-part range is `parts.lead_time_days_min` and `_max`; the cost to the company is `parts.purchase_cost_paise` (when empty the customer price is used).
+
+ERP side: Material Request needs the custom field `fieldsure_event_id` (unique, like the other doctypes) before the worker can raise requests; the item must be a purchase item. The worker reconcile runs every 60 seconds and reads `per_ordered`, `per_received` and `status` of each open request and the Item `lead_time_days`.
+
+Live gate: `python erp/live_gate.py ... --only procurement` is a dry run unless `--write` is passed (the owner approves live writes). It creates one Material Request, looks it up twice, reads it and cancels it; cleanup deletes it. A site without the field fails check M1 by name and does not break the other groups.
+
+If a part arrived but the ERP shows nothing: Ops opens the job and taps Mark received. A failed `procurement` delivery shows in the ERP deliveries panel with Retry like any other.
+
+Tests: `tests/unit/test_procurement.py`, `tests/integrity/test_s1b_procurement.py` (real Postgres), `tests/erp/test_s1b_procurement.py`, `tests/voice/test_waiting_note.py`, `apps/web` (`PartsToOrder`, `SavedWaiting`, `techStage`). Not run against a real ERP or live Gemini.
+
+
+
+## One part from several sources (S1d, CR39, 6 Dec 2026)
+
+No new setting, migration or command. The server splits a needed quantity van first, then depot, then procurement. To see it: `make db-up`, `make reset-demo`, set van stock of `PT-01` to 2 (`V-17` has 0 by default), and as `T-17` ask for 4 pressure transducers. The draft has three lines (van 2, Madhapur depot 1, procurement 1) and the read-back says it.
+
+```bash
+FIELDSURE_TEST_PG_ADMIN_URL=postgresql+psycopg://fieldsure:fieldsure@localhost:5432/postgres PYTHONPATH=. .venv/bin/python -m pytest tests/integrity/test_s1d_split.py tests/unit/test_split.py tests/unit/test_split_rules.py
+```
+Measured 6 Dec 2026: 15 integrity and 33 unit tests pass; the real ERPNext path is not run.
+## Invoice mode, GST and payment status (S5, CR41, 6 Dec 2026)
+
+Settings (environment, per deployment):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `INVOICE_MODE` | `finance_review` | `finance_review` creates the Sales Invoice as a draft and Ops submits it; `auto` submits at completion. An unknown value means `finance_review`. Read by Core when the completion is committed and fixed in the outbox row |
+| `GST_RATE_BP` | `1800` | GST in basis points (18 percent), 0 to 2800. One tax line on the whole invoice, `(subtotal * rate + 5000) // 10000` |
+| `ERP_GST_ACCOUNT` | none | The ERP tax account the tax row posts to (worker). Without it an invoice with tax is refused, not guessed |
+
+Run it:
+- Apply the migration (`make migrate`), set `ERP_GST_ACCOUNT` on the worker, keep `INVOICE_MODE` unset for finance review.
+- Ops opens the Jobs tab: "Invoices to review" lists the drafts with the GST line and GSTIN. Submit queues an `invoice_submit` outbox row; the worker submits the draft in the ERP. "Client tax details" sets a client's GSTIN (15 characters, format only) and place of supply for invoices made after the save.
+- The worker reads each unpaid invoice every 60 seconds and keeps the state (draft, invoiced, paid, overdue). Nothing else writes it.
+- Live gate dry run, which writes nothing: `python -m erp.live_gate --target erpnext --label <site> --only invoice-review`. A write run (owner only, adds one permanent cancelled Sales Invoice) needs `--write`, `ERP_GST_ACCOUNT` and the owner's approval. It has not been run.
+
+Checked in tests only (fake adapter and a mocked ERPNext): the draft, the Actual tax row, submit and replay, the status read. Not checked against a real ERPNext: the India Compliance fields (`billing_address_gstin`, `customer_gstin`, `place_of_supply`) and submit by PUT of docstatus 1.
+
+## Service report (S4, CR40, 6 Dec 2026)
+
+Apply migration `0014_service_report` (`make migrate`; the number is final only at merge, S1d and S5 may also add a revision). Settings on Core, both optional:
+
+- `REPORT_PHOTO_BUCKET`: name of the private bucket. Unset means photo upload is off (409 "Photo storage is not set up"); notes, sign-off and links work without it. The bucket is **not created**: `infra/gcp/setup-photos.sh <staging|prod>` is for the owner to run (it makes the bucket, grants Core object access and the right to sign links as itself, and prints the variable). Then deploy Core with the variable.
+- `REPORT_PHOTO_RETENTION_MONTHS` (default 12, provisional): sets `retain_until` on each new photo. Existing photos keep the date they got.
+
+Customer link: Ops opens the job, chooses the hours and presses Make a link. The page shows the address once. A lost link cannot be read back (only its hash is stored): withdraw it and make a new one. The customer address is `<web address>/r/<token>`; add `?lang=hi-en` or `?lang=te-en` for the other words. Withdrawing a link works at once.
+
+Purge by hand (nothing runs it): in a Python shell with `DATABASE_URL` and the bucket variable set,
+
+```
+from services.core.db.engine import make_engine
+from services.core.platform.gcp.photos import make_photo_store
+from services.core.workflows.service_report import purge_expired
+with make_engine(DATABASE_URL).begin() as conn:
+    print(purge_expired(conn, make_photo_store()))
+```
+
+It deletes the object of each photo past `retain_until`, marks the row `purged_at` (the row stays as the record) and writes an audit row `service_report.photo_purged`. Run it only after the owner confirms the retention.
+
+Tests: `tests/unit/test_service_report.py`, `tests/integrity/test_service_report.py` (real Postgres, in-memory photo store), web `ReportEditor.test.tsx`, `ReportViews.test.tsx`, `ReportPrint.test.tsx`. Not verified: the Google adapter (signed links through the service account) and the bucket script, because nothing was created or run in the cloud.

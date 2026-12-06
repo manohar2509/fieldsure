@@ -215,6 +215,20 @@ def _detail_lines(report: dict) -> list[str]:
     return out
 
 
+def _signoff_lines(signoff: dict | None) -> list[str]:
+    if not signoff:
+        return ["Customer sign-off: not yet signed"]
+    how = "typed" if signoff["kind"] == "typed" else "drawn"
+    return [f"Customer sign-off: {signoff['name']} ({how} signature), {signoff['at']}"]
+
+
+def _note_lines(notes: str) -> list[str]:
+    out: list[str] = []
+    for para in notes.splitlines():
+        out.extend(textwrap.wrap(para, 95) or [""])
+    return ["Work notes:", *out] if notes.strip() else []
+
+
 def render_pdf(report: dict) -> bytes:
     """Minimal pure-Python PDF 1.4 document containing the service report summary and lines."""
     lines = [
@@ -232,7 +246,36 @@ def render_pdf(report: dict) -> bytes:
             f"[{'charged' if ln['billable'] else 'covered'}] {_money_str(ln['amount_paise'])}"
         )
     lines.append(f"Net Total: {_money_str(report['net_paise'])}")
+    lines.extend(_note_lines(report.get("notes", "")))
+    lines.append(f"Photos: {len(report.get('photos', []))}")
+    lines.extend(_signoff_lines(report.get("signoff")))
+    return _pdf(lines)
 
+
+def render_customer_pdf(view: dict) -> bytes:
+    """The PDF behind the customer link. Built only from the customer view."""
+    lines = [
+        f"Service Report: {view['work_order_id']}",
+        f"Client: {view['client_name']}",
+        f"Asset: {view['serial_no']} - {view['equipment_model']}",
+        *_detail_lines(view),
+        "Parts:",
+    ]
+    for ln in view["lines"]:
+        lines.append(
+            f" - {ln['name']}: {ln['qty']} {ln['unit']} "
+            f"[{'charged' if ln['billable'] else 'covered'}] {_money_str(ln['amount_paise'])}"
+        )
+    lines.append(f"Net Total: {_money_str(view['net_paise'])}")
+    lines.extend(_note_lines(view.get("notes", "")))
+    lines.append(f"Photos: {len(view['photos'])}")
+    lines.extend(_signoff_lines(view.get("signoff")))
+    lines.append("Progress:")
+    lines.extend(f" - {e['at'][:16].replace('T', ' ')}  {e['summary']}" for e in view["timeline"])
+    return _pdf(lines)
+
+
+def _pdf(lines: list[str]) -> bytes:
     def esc(text: str) -> str:
         return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
