@@ -370,3 +370,23 @@ async def test_automatic_and_pending_turns_cannot_patch_but_fresh_speech_can(con
     functions = {fn.__name__: fn for fn in make_tools(rt)}
     result = await functions["apply_draft_patch"](0, add=[LineIn(part_id="PT-01", qty=1)])
     assert result["changed"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("replacement", [False, True], ids=["stale-turn", "stale-session"])
+async def test_interaction_denial_preserves_stale_error(conn, rt, replacement):
+    from services.core.voice.guardrails import READ_TOOLS
+
+    callback = make_before_tool_callback(rt)
+    functions = {fn.__name__: fn for fn in make_tools(rt)}
+    rt.permitted_tools = READ_TOOLS
+    if replacement:
+        sessions.open_session(conn, rt.actor_id, "replacement")
+        expected = "STALE_SESSION"
+    else:
+        sessions.advance_turn(conn, "s1")
+        expected = "STALE_TURN"
+    assert (await callback(tool("apply_draft_patch"), {}, None))["code"] == expected
+    assert (await functions["apply_draft_patch"](0, add=[
+        LineIn(part_id="PT-01", qty=1)]))["code"] == expected
+    assert store.current_draft(conn, rt.work_order_id) is None

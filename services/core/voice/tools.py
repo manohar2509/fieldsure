@@ -316,14 +316,14 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                     else draft_kind
                 )
                 refused: ToolError | None = check_gate(tool.name, phase, version, gate_kind)
+                if refused is None:
+                    ctx = ToolContext(session_id=identity[0], turn_id=identity[1])
+                    refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
                 if refused is None and permitted is not None and tool.name not in permitted:
                     refused = ToolError(
                         code=ErrorCode.CLARIFY,
                         message=("This interaction does not permit that action. "
                                  "Ask for fresh job instructions."))
-                if refused is None:
-                    ctx = ToolContext(session_id=identity[0], turn_id=identity[1])
-                    refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
                 if (refused is None and opening_wait and tool.name not in (
                         "get_job_context", "get_operation_status", "resolve_part")):
                     refused = ToolError(
@@ -725,10 +725,19 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 if bound_session == rt.session_id:
                     await rt.begin_call(fn.__name__, kwargs)
                 if rt.permitted_tools is not None and fn.__name__ not in rt.permitted_tools:
-                    reply = ToolError(
-                        code=ErrorCode.CLARIFY,
-                        message="This interaction permits reads only. Repeat the job request.",
-                    ).model_dump(mode="json", exclude_none=True)
+                    def refusal() -> dict[str, Any]:
+                        scope = _call_scope.get() or (
+                            bound_session, rt.response_turn, rt.last_utterance)
+                        with rt.begin() as conn:
+                            phase, _, _, kind = _phase_and_version(rt, conn)
+                            stale = check_fences(rt.make_fences(conn), rt.actor_id,
+                                                 ToolContext(session_id=scope[0], turn_id=scope[1]))
+                            return _json(stale or ToolError(
+                                code=ErrorCode.CLARIFY,
+                                message=("This interaction permits reads only. "
+                                         "Repeat the job request."),
+                            ), phase, kind)
+                    reply = await asyncio.to_thread(refusal)
                 else:
                     reply = await fn(*args, **kwargs)
                 if bound_session == rt.session_id:

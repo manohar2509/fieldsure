@@ -44,3 +44,9 @@ No live Gemini sessions, paid service, cloud deployment, migration or frozen-int
 7. No merge, push or deployment is asserted for this checkpoint. Rollout must carry the remaining limitations and preserve the existing session fingerprint/version/approval safeguards.
 
 See [the full implementation proposal](conversation-guardrails-plan.md) for the delivery sequence and adversarial matrix.
+
+## Readiness review follow-up
+
+A subsequent review found that the new interaction restriction could mask a stale session/turn with CLARIFY. The callback now checks existing fences before the interaction restriction, and the restricted wrapper also checks its captured fences before returning a refusal. Two regression cases cover both stale sessions and stale turns across callback and direct-wrapper paths and assert no draft write. Post-fix checks: 30 real-Postgres tool tests and 854 non-integrity voice tests pass, along with Ruff and mypy. Earlier full-suite results above remain the baseline; the full integrity suite was not rerun after this focused correction.
+
+This checkpoint is suitable for branch review with its limitations attached. It is not evidence that the complete guardrail design or live end-to-end acceptance is finished.
