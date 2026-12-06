@@ -171,7 +171,7 @@ def test_t25_exact_completion_issues_stock_and_invoices_without_approval(saved_e
             )
         ).scalar_one()
         refs = json.loads(ob)
-        assert "stock_entry" in refs and "invoice" in refs
+        assert "stock_entry" in refs and "invoice" in refs and "visit" in refs
 
 
 def test_t26_t27_t28_discrepancy_credit_note_and_service_report(saved_engine, db_url, monkeypatch):

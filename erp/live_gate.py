@@ -46,6 +46,8 @@ CLEANUP_ORDER = ("Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quo
                  "Maintenance Visit", "Sales Order")
 # ERPNext refuses to delete these once cancelled ("linked with GL Entry"), so cleanup only cancels them.
 CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
+# A Sales Order is deleted when it can be; once an invoice was billed on it, ERPNext refuses and
+# cleanup leaves it cancelled (the same rule as CANCEL_ONLY).
 GROUPS = ("base", "sales-order", "completion")
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
@@ -74,6 +76,7 @@ class Probe(Protocol):
     def reservation(self, ref: ErpRef) -> tuple[int, int]: ...  # (docstatus, reserved_qty)
     def bin_reserved(self, part_id: str, warehouse_id: str) -> int: ...  # Bin.reserved_stock
     def invoice(self, ref: ErpRef) -> tuple[int, int, bool]: ...  # (docstatus, grand_total paise, is_return)
+    def invoice_order(self, ref: ErpRef) -> str | None: ...  # Sales Order the first line is billed on
     def quotation(self, ref: ErpRef) -> dict[str, int]: ...  # part_id to qty
     def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None: ...
     def edit_quotation_directly(self, ref: ErpRef, part_id: str, qty: int) -> None: ...
@@ -311,7 +314,7 @@ def run_completion_checks(t: Target, run_id: str) -> list[Check]:
     out: list[Check] = []
     amount = CO_QTY * GAS_RATE_PAISE
     inv_lines = [{"part_id": GAS, "qty": CO_QTY, "rate_paise": GAS_RATE_PAISE, "amount_paise": amount,
-                  "client_id": "CL-01"}]
+                  "client_id": "CL-01", "warehouse_id": GAS_WAREHOUSE}]
     try:
         so = _ensure_so(t, wo, _so_lines(CO_QTY, op, "co"))
         before = p.bin_reserved(GAS, GAS_WAREHOUSE)
@@ -331,6 +334,10 @@ def run_completion_checks(t: Target, run_id: str) -> list[Check]:
                          PASS if status == 1 and not is_return and total >= amount else FAIL,
                          f"docstatus {status}, grand total {total} paise (lines {amount}; more means tax was added)",
                          [f"{inv.doctype} {inv.name} <- {ev['invoice']}"]))
+        billed_on = p.invoice_order(inv)
+        out.append(Check("C3b", "the invoice line is billed on the work order's Sales Order",
+                         PASS if billed_on else FAIL, f"Sales Order on the invoice line: {billed_on}",
+                         [f"{inv.doctype} {inv.name}"]))
         credit = a.create_credit_note(ev["credit"], inv, CREDIT_PAISE, "live gate partial credit")
         c_status, c_total, c_return = p.invoice(credit)
         again = a.create_credit_note(ev["credit"], inv, CREDIT_PAISE, "live gate partial credit")
@@ -485,6 +492,9 @@ class FakeProbe:
         if "amount_paise" in payload:
             return 1, -int(payload["amount_paise"]), True
         return 1, sum(int(line["amount_paise"]) for line in payload.get("lines", [])), False
+
+    def invoice_order(self, ref: ErpRef) -> str | None:
+        return "FAKE-SALES-ORDER"
 
     def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None:
         self.f.reservations[ref.name]["qty"] = qty
@@ -688,6 +698,10 @@ class ErpNextProbe:
         d = self._doc(ref)
         return int(d["docstatus"]), round(Decimal(str(d["grand_total"])) * 100), bool(d.get("is_return"))
 
+    def invoice_order(self, ref: ErpRef) -> str | None:
+        items = self._doc(ref).get("items") or []
+        return items[0].get("sales_order") if items else None
+
     def _put(self, ref: ErpRef, patch: dict) -> None:
         d = self._doc(ref)
         r = self.c.put(f"/api/resource/{quote(ref.doctype, safe='')}/{quote(ref.name, safe='')}",
@@ -719,29 +733,42 @@ class ErpNextProbe:
             found += [(dt, row) for row in ordered]
         return found
 
+    @staticmethod
+    def _kept(dt: str, row: dict, billed: bool) -> bool:
+        """A cancelled record cleanup leaves behind: ERPNext refuses to delete it."""
+        return row["docstatus"] == 2 and (dt in CANCEL_ONLY or (dt == "Sales Order" and billed))
+
     def cleanup(self, prefix: str) -> int:
         n = 0
-        for dt, row in self._owned(prefix):
+        owned = self._owned(prefix)
+        billed = any(dt == "Sales Invoice" for dt, _ in owned)
+        for dt, row in owned:
             path = f"/api/resource/{quote(dt, safe='')}/{quote(row['name'], safe='')}"
             if row["docstatus"] == 1:
                 self.c.post("/api/method/frappe.client.cancel",
                             json={"doctype": dt, "name": row["name"]}).raise_for_status()
-            elif row["docstatus"] == 2 and dt in CANCEL_ONLY:
+            elif self._kept(dt, row, billed):
                 continue
             if dt in CANCEL_ONLY:
                 n += 1
                 continue
-            self.c.delete(path).raise_for_status()
+            response = self.c.delete(path)
+            if dt == "Sales Order" and billed and response.status_code == 417:
+                n += 1
+                continue
+            response.raise_for_status()
             n += 1
         return n
 
     def leftovers(self, prefix: str) -> int:
-        return sum(1 for dt, row in self._owned(prefix)
-                   if not (dt in CANCEL_ONLY and row["docstatus"] == 2))
+        owned = self._owned(prefix)
+        billed = any(dt == "Sales Invoice" for dt, _ in owned)
+        return sum(1 for dt, row in owned if not self._kept(dt, row, billed))
 
     def kept_cancelled(self, prefix: str) -> list[str]:
-        return [f"{dt} {row['name']}" for dt, row in self._owned(prefix)
-                if dt in CANCEL_ONLY and row["docstatus"] == 2]
+        owned = self._owned(prefix)
+        billed = any(dt == "Sales Invoice" for dt, _ in owned)
+        return [f"{dt} {row['name']}" for dt, row in owned if self._kept(dt, row, billed)]
 
 
 def erpnext_target(label: str, env: Mapping[str, str],

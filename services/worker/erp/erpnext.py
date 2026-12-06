@@ -412,17 +412,21 @@ class ErpNextAdapter(ErpAdapter):
 
     def upsert_visit(self, event_id: str, work_order_id: str, data: dict) -> ErpRef:
         work_order = data["work_order"]
-        summary = f"{data.get('outcome', 'Authorised')} ({data['operation_id']})"
+        completed = data.get("kind") == "complete"
+        summary = f"{data.get('outcome', 'Completed' if completed else 'Authorised')} " \
+                  f"({data['operation_id']})"
         service_person = work_order.get("service_person") or "Sales Team"
         return self._create(event_id, "Maintenance Visit", {
             "customer": work_order["client_id"],
             "mntc_date": data["committed_at"][:10],
-            "maintenance_type": "Unscheduled", "completion_status": "Partially Completed",
+            "maintenance_type": "Unscheduled",
+            "completion_status": "Fully Completed" if completed else "Partially Completed",
             "purposes": [{"item_code": line["part_id"],
                           "serial_no": work_order["serial_no"],
                           "service_person": service_person,
                           "work_done": summary,
-                          "description": f"Authorised by {data['operation_id']}"}
+                          "description": f"{'Completed' if completed else 'Authorised'} by "
+                                         f"{data['operation_id']}"}
                          for line in data["lines"]],
         })
 
@@ -488,6 +492,32 @@ class ErpNextAdapter(ErpAdapter):
             part_id=line["part_id"], warehouse_id=line["warehouse_id"],
             original_event_id=entry["fieldsure_event_id"])
 
+    def _order_link(self, work_order_id: str, line: dict) -> dict[str, str]:
+        """Link an invoice line to the Sales Order line it was authorised on.
+
+        Only when the order line exists and covers the whole quantity: ERPNext refuses to bill
+        more than the order, and a refused invoice would block the work order. A line the order
+        does not cover is billed unlinked, as before.
+        """
+        warehouse_id = line.get("warehouse_id")
+        if not warehouse_id:
+            return {}
+        static = self._static_binding(work_order_id, line["part_id"], warehouse_id)
+        if isinstance(static, dict):
+            order, row, held = (static.get("voucher_no"), static.get("voucher_detail_no"),
+                                static.get("voucher_qty"))
+        else:
+            ref = self.find_by_event_id(sales_order_event_id(work_order_id))
+            if ref is None or ref.doctype != "Sales Order":
+                return {}
+            item = _so_item(self._get_doc(ref.doctype, ref.name), line["part_id"],
+                            self._erp_warehouse(warehouse_id))
+            order, row, held = (ref.name, item["name"], _whole(item.get("qty", 0))) if item \
+                else (None, None, 0)
+        if not (isinstance(order, str) and isinstance(row, str) and isinstance(held, int)):
+            return {}
+        return {"sales_order": order, "so_detail": row} if line["qty"] <= held else {}
+
     def _issue_link(self, work_order_id: str, part_id: str,
                     warehouse_id: str) -> tuple[str, str] | None:
         static = self._static_binding(work_order_id, part_id, warehouse_id)
@@ -512,6 +542,7 @@ class ErpNextAdapter(ErpAdapter):
                 "rate": _currency(line["rate_paise"]),
                 "amount": _currency(line["amount_paise"]),
                 **self._accounts.item_fields(),
+                **self._order_link(work_order_id, line),
             }
             for line in lines
         ]

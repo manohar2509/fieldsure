@@ -295,6 +295,41 @@ def test_invoice_without_company_or_cost_center_is_refused_without_a_request():
     assert f.writes == []
 
 
+GAS_INVOICE = {"part_id": "RF-410A", "warehouse_id": "V-17", "qty": 300, "rate_paise": 320,
+               "amount_paise": 96000, "client_id": "CL-01"}
+
+
+def test_invoice_line_is_linked_to_its_sales_order_line():
+    f, adapter = issue_setup()
+    adapter.create_invoice("E1:invoice", "WO-1", [GAS_INVOICE])
+    item = f.writes[-1][2]["items"][0]
+    assert item["sales_order"] == "Sal-1" and item["so_detail"]
+
+
+def test_invoice_line_above_the_order_quantity_is_billed_unlinked():
+    f, adapter = issue_setup()
+    adapter.create_invoice("E1:invoice", "WO-1", [{**GAS_INVOICE, "qty": 1001}])
+    item = f.writes[-1][2]["items"][0]
+    assert "sales_order" not in item and "so_detail" not in item
+
+
+def test_invoice_without_a_known_order_or_warehouse_is_unlinked():
+    f = Frappe()
+    adapter = make(f)
+    adapter.create_invoice("E1:invoice", "WO-1", [GAS_INVOICE])
+    adapter.create_invoice("E2:invoice", "WO-1", [LINE])
+    assert all("sales_order" not in w[2]["items"][0] for w in f.writes)
+
+
+def test_invoice_uses_a_static_binding_when_one_exists():
+    f = Frappe()
+    adapter = make(f, bindings={"WO-2:RF-410A:V-17": {
+        "voucher_no": "SO-9", "voucher_detail_no": "row9", "voucher_qty": 1000}})
+    adapter.create_invoice("E1:invoice", "WO-2", [GAS_INVOICE])
+    item = f.writes[-1][2]["items"][0]
+    assert (item["sales_order"], item["so_detail"]) == ("SO-9", "row9")
+
+
 def invoice_in(f, total="1200.0"):
     f.docs.setdefault("Sales Invoice", {})["SIN-1"] = {
         "name": "SIN-1", "docstatus": 1, "is_return": 0, "customer": "CL-01",

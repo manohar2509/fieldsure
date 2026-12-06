@@ -249,6 +249,10 @@ def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:
         refs["invoice"] = vars(
             erp.create_invoice(f"{snapshot.event_id}:invoice", snapshot.work_order.id, billable)
         )
+    refs["visit"] = vars(
+        erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id,
+                         snapshot.model_dump(by_alias=True))
+    )
     return refs
 
 
