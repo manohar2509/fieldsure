@@ -121,3 +121,12 @@ Changes this needs before step 5 (staging switch):
 - Change the gate: for Sales Invoice and Stock Entry, cleanup means cancel, and CLEAN passes when none is left submitted.
 - Decide the key for the gate's cleanup: an admin key for the run only, or Manager roles on the integration user. The runtime worker does not need cancel rights for authorise, cancel and amend.
 
+## 9. Step 3 completion re-run (6 Dec 2026, run LIVEGATE-333158bf)
+After the C2 and C5 fixes (main `348cae4`), `--only completion --write` ran once on the live site with the owner's admin key (the integration user cannot cancel, so it could not clean up). Result: **10 pass, 0 fail.** C2: reserved_stock before 0, after the release and the issue 0. C5: 661.00 asked with 660.00 left was refused and nothing was created. C3: invoice 960.00 with the site defaults, no tax added. C4: partial credit note -300.00 as a return invoice, once. C6 and C7: lookup by event id. CLEAN: five records handled, none left submitted.
+
+The ERP now keeps, all cancelled and undeletable: Sales Invoices `SINV-26-00001` to `00005` (00003 is the first run's accepted over-credit) and Stock Entries `MAT-STE-00002` and `MAT-STE-00003`. Stock is back to gas 5,000 g and sensor 1 piece, nothing reserved.
+
+Step 3 is done. Together with the first run (section 8) the gate has now passed every check on real ERPNext 16: base, sales-order and completion groups. Do not run the completion group again without a reason; each run adds three cancelled invoices and one stock entry for good.
+
+Next (step 5, owner decisions first): switch staging to `ERP_MODE=erpnext` with the integration key and the four billing values, direct delivery, sweep resumed, reseed, align ERP stock. Step 4 (a view and retry for failed deliveries) is still open and should land before the switch.
+
