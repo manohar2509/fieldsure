@@ -53,3 +53,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Database connection rollout](database-connection-rollout-2026-12-06.md): pool budget, Core/Worker scopes, stock publication ordering and deployment checks.
 
 - [Database, events and ERP flow](database-events-erp-flow.md): current Postgres notification/outbox paths, resource ownership, real ERP read probe, staging fake-mode distinction and messaging recommendation.
+
+- [Conversation guardrails plan](conversation-guardrails-plan.md): verified injection and bystander gaps, pinned ADK live callbacks, proposed interaction authority, confirmation policy, recovery, delivery order and adversarial acceptance.
