@@ -40,8 +40,15 @@ class EventHub:
                 await self._task
 
     async def _run(self) -> None:
-        async for payload in bus.listen(self._url, on_ready=self._ready.set):
+        async for payload in bus.listen(self._url, on_ready=self._listener_ready):
             self._fan_out(payload)
+
+    def _listener_ready(self) -> None:
+        if self._ready.is_set():
+            # NOTIFY has no replay; reconnecting screens must fetch current authorized facts.
+            self._fan_out({"event": "resync"})
+        else:
+            self._ready.set()
 
     def _fan_out(self, payload: dict) -> None:
         for q in list(self._subs):

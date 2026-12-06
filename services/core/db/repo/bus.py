@@ -20,6 +20,8 @@ from services.core.domain.events import Event
 log = logging.getLogger("fieldsure.events")
 CHANNEL = "fieldsure_events"
 MAX_PAYLOAD_BYTES = 7500  # Postgres limit is 8000
+LISTEN_HEARTBEAT_SECONDS = 20.0
+LISTEN_IDLE_TIMEOUT_MS = 60_000
 
 
 def publish(
@@ -58,14 +60,20 @@ async def listen(
             connection = await psycopg.AsyncConnection.connect(
                 dsn, autocommit=True, connect_timeout=5,
                 application_name=(os.environ.get("K_SERVICE", "fieldsure") + "-events")[:63],
-                options="-c idle_session_timeout=0 -c tcp_keepalives_idle=60 "
+                options=f"-c idle_session_timeout={LISTEN_IDLE_TIMEOUT_MS} "
+                        "-c tcp_keepalives_idle=60 "
                         "-c tcp_keepalives_interval=15 -c tcp_keepalives_count=4")
             async with connection as conn:
                 await conn.execute(f"LISTEN {CHANNEL}")
                 if on_ready:
                     on_ready()
-                async for note in conn.notifies():
-                    yield json.loads(note.payload)
+                while True:
+                    async for note in conn.notifies(timeout=LISTEN_HEARTBEAT_SECONDS):
+                        yield json.loads(note.payload)
+                    # A healthy listener refreshes its server-side idle deadline. Abandoned
+                    # backends expire even when Cloud SQL's internal transport has no TCP probes.
+                    async with conn.cursor() as cursor:
+                        await cursor.execute(str(select(1)))
         except asyncio.CancelledError:
             raise
         except Exception:
