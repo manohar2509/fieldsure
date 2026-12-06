@@ -1,3 +1,5 @@
+import { errorDetail } from "./api";
+
 export type UserRole = "technician" | "manager" | "ops";
 export type UserStatus = "invited" | "active" | "disabled";
 
@@ -104,10 +106,13 @@ async function authPost<T>(
     });
     if (!response.ok) {
       const err = (await response.json().catch(() => ({}))) as {
-        detail?: string;
+        detail?: unknown;
         message?: string;
       };
-      throw new AuthRequestError(err.detail ?? err.message ?? response.statusText, response.status);
+      throw new AuthRequestError(
+        errorDetail(err.detail).message ?? err.message ?? response.statusText,
+        response.status,
+      );
     }
     return (await response.json()) as T;
   } finally {

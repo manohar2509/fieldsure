@@ -54,6 +54,31 @@ describe("createApi", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 401, code: null, message: "Invalid or expired token" });
   });
+
+  it("reads the code and message from an object detail, never '[object Object]'", async () => {
+    const detail = { ok: false, code: "STOCK_UNAVAILABLE", message: "The stock system is down" };
+    const fetchFn = vi.fn().mockResolvedValue(json({ detail }, 503));
+    const error = await createApi("t", fetchFn)
+      .getJob("WO-1")
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      status: 503,
+      code: "STOCK_UNAVAILABLE",
+      message: "The stock system is down",
+    });
+  });
+
+  it("joins the messages of a list detail and falls back to the status text", async () => {
+    const list = vi.fn().mockResolvedValue(json({ detail: [{ msg: "Field required" }] }, 422));
+    await expect(createApi("t", list).getJob("WO-1")).rejects.toMatchObject({
+      message: "Field required",
+    });
+    const odd = vi.fn().mockResolvedValue(json({ detail: { nope: 1 } }, 500));
+    const error = (await createApi("t", odd)
+      .getJob("WO-1")
+      .catch((e: unknown) => e)) as Error;
+    expect(error.message).not.toContain("[object");
+  });
 });
 
 it("resends an invite for the existing user with an authenticated POST", async () => {

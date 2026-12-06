@@ -33,6 +33,26 @@ export class ApiError extends Error {
   }
 }
 
+// FastAPI's `detail` is a string for most errors, an object for a route that sends its own body
+// (the stock refresh answers `{code, message}`), and a list for a request it could not parse.
+export function errorDetail(detail: unknown): { code?: string; message?: string } {
+  if (typeof detail === "string") return { message: detail };
+  if (Array.isArray(detail)) {
+    const text = detail
+      .map((item) => (item && typeof item === "object" ? (item as { msg?: unknown }).msg : item))
+      .filter((item): item is string => typeof item === "string");
+    return text.length > 0 ? { message: text.join(". ") } : {};
+  }
+  if (detail && typeof detail === "object") {
+    const { code, message } = detail as { code?: unknown; message?: unknown };
+    return {
+      ...(typeof code === "string" ? { code } : {}),
+      ...(typeof message === "string" ? { message } : {}),
+    };
+  }
+  return {};
+}
+
 export interface ServiceReport {
   ok: true;
   work_order_id: string;
@@ -178,12 +198,13 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
       const body = (await response.json().catch(() => ({}))) as {
         code?: string;
         message?: string;
-        detail?: string;
+        detail?: unknown;
       };
+      const detail = errorDetail(body.detail);
       throw new ApiError(
         response.status,
-        body.code ?? null,
-        body.message ?? body.detail ?? response.statusText,
+        body.code ?? detail.code ?? null,
+        body.message ?? detail.message ?? response.statusText,
       );
     }
     return (await response.json()) as T;
