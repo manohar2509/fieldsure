@@ -1,7 +1,119 @@
+# Enterprise job flow: retrospective and target design (6 Dec 2026)
 
-## 8. S1 built (6 Dec 2026, branch `claude/erp-s1-links`)
+Status: proposal for owner decision. Nothing here is built. Frozen files named below need change requests first.
 
-- The Sales Invoice line now carries `sales_order` and `so_detail` for the work order's Sales Order line, when that line exists and covers the whole quantity. A line above the order quantity is billed unlinked, because ERPNext refuses to bill more than the order and a refused invoice would block the work order.
-- Completion now also creates a Maintenance Visit marked "Fully Completed" (event id `<event>:visit`), next to the visit made at authorise.
-- Live gate: new check C3b ("the invoice line is billed on the work order's Sales Order"). **Run live on 6 Dec 2026** (run LIVEGATE-2953319d, completion group, owner approved): C1 to C7 and C3b pass on ERPNext 16.61 / 16.60, so the invoice link fields work. CLEAN failed once because ERPNext refuses to delete a Sales Order that a cancelled invoice was billed on; the gate now keeps such an order cancelled, like the invoice and stock entry. All records of that run are cancelled (docstatus 2); no reservation, quotation or visit is left active.
-- Not done: closing the Sales Order after completion (needs the live gate to prove the right call) and linking the Quotation to the Sales Order.
+## 1. Retrospective: what is right, what is wrong
+
+Right and worth keeping: server decides, versioned drafts, hash-bound approvals, server read-back and confirm, one commit transaction, outbox with lookup-before-create, role separation. These are the product's moat. Do not weaken them.
+
+Flaws found by reading the code (each checked in the file named):
+
+| # | Flaw | Evidence | Effect |
+|---|---|---|---|
+| F1 | A work order is a bare row: client, asset, technician, status, cap. No complaint, site, contact, schedule, priority, notes | `schema.sql:57` | Technician and manager lack the context a real job needs; nothing to print |
+| F2 | Only catalog parts can be lines. No labour, visit, consumable or free-text line | `contracts.py:77` DraftLine has `part_id` only | The invoice cannot match what the customer is really charged |
+| F3 | The receipt is an internal status panel. No customer, asset, date, tax, signature, PDF or share link | `contracts.py:254`, `ReceiptPanel.tsx` | Nothing to hand a customer; weak for audit |
+| F4 | The ERP invoice is not linked to the Sales Order or Quotation | `erpnext.py:504`, `create_invoice` items carry no `sales_order` | The Sales Order stays open in ERP after completion; ERP reports show open demand and unbilled orders |
+| F5 | The Maintenance Visit is created once at authorise as "Partially Completed" and never updated on completion | `dispatcher.py:129` vs `complete()` | ERP says the visit is still partial after the job is done |
+| F6 | The invoice is submitted (`docstatus 1`) straight from a technician's voice commit | `erpnext.py:520` | No finance review step, no draft stage, no way to hold a disputed invoice. Fine for a demo; not for an enterprise |
+| F7 | No tax or GSTIN on the invoice; site defaults only | `ERP_*` env | Not valid for a registered customer |
+| F8 | No customer sign-off or proof of work | schema | Disputes cannot be settled |
+| F9 | No per-job timeline for Ops or the customer | `ActionTimeline` is per technician view | Hard to answer "what happened on this job" |
+| F10 | Payment is outside the system | no Payment Entry | Receipt is not "paid"; "receipt" is ambiguous (see 3) |
+
+My earlier answer said the receipt "is an internal panel". True. It also called the catalog "five parts"; that is the seed only. A real catalog comes from ERP Items, which is an open design question (section 5).
+
+## 2. Principles for the target flow
+
+1. Every number a customer sees is computed by the server and bound to a version and hash, as today. New line kinds must obey the same rule.
+2. The model never prices labour. A rate card (per contract and per client) prices it. The technician states hours or visits; the server prices them.
+3. One job, one ledger of documents: Work Order, Authorisation, Completion, Invoice, Credit Note, each linked to the previous one, in FieldSure and in ERP.
+4. Customer-facing documents are generated from the committed snapshot only, never from live data, so they can be reproduced byte for byte.
+5. Finance review sits between technician commit and a submitted invoice when the owner turns it on.
+
+## 3. Target flow (customer and enterprise)
+
+1. **Intake (Ops or API):** work order with client, site, contact, asset, symptom, priority, scheduled window, SLA due time, contract. Customer contact gets an optional "technician on the way" message.
+2. **Technician:** sees the full job card. Speaks parts and labour. Server prices each line from the catalog and rate card, applies contract coverage, shows the customer charge.
+3. **Authorise (as today):** rules, manager when needed, read-back, confirm, commit. Output: Authorisation Receipt (internal) plus an optional customer estimate (PDF/link).
+4. **Work done:** technician records start and end time, work notes, photos, and the customer's sign-off (name plus tap or drawn signature). Completion draft carries these. Discrepancy rule R10 stays.
+5. **Completion commit:** stock issue, then a Sales Invoice linked to the Sales Order, then the visit updated to Completed. Invoice mode is a setting: `auto-submit` (today) or `draft for finance`.
+6. **Customer documents:** Service Report (what was done, parts, labour, times, sign-off) and Invoice or Tax Invoice (from ERP). Delivered by link; email or WhatsApp if the owner wants it.
+7. **After sale:** credit note and cancellation as today, linked back to the invoice. Payment status read from ERP and shown read-only on the job.
+8. **Ops view:** one timeline per job: created, assigned, authorised, approved, completed, invoiced, paid, with who and when, and every ERP document name.
+
+## 4. Build slices (each independent, each with tests, in this order)
+
+| Slice | Content | Frozen files | Decision needed |
+|---|---|---|---|
+| S1 | ERP correctness: link invoice to Sales Order and Quotation, update Maintenance Visit on completion, close the Sales Order. Adapter only | none (`erpnext.py`, `dispatcher.py`) | none; this is a bug fix |
+| S2 | Job detail fields (symptom, site, contact, schedule, priority, notes) and screens | `schema.sql`, `docs/api.md` (CR) | which fields are mandatory |
+| S3 | Labour and service lines with a rate card, priced by the server, read back and confirmed like parts | `contracts.py`, `schema.sql`, `events.py` (CR) | rate card owner and rounding |
+| S4 | Service Report: sign-off, notes, photos stored in a bucket, printable report and link | `schema.sql`, `api.md` (CR) | storage and retention of photos |
+| S5 | Invoice mode (auto or finance-reviewed), tax and GSTIN fields, payment status read-back | adapter, `api.md` (CR) | GST treatment, who reviews invoices |
+| S6 | Per-job timeline for Ops and the customer link | `api.md` (CR) | what the customer may see |
+
+S1 should go first: it fixes real ERP inconsistencies and needs no approval from you beyond "go".
+
+## 5. Open questions for the owner
+
+1. Is the "receipt" the customer receives a service report, a tax invoice, or a payment receipt? I recommend a Service Report plus the ERP invoice; payment receipt only when payment is tracked.
+2. Where does the part and rate catalog live: FieldSure seed, or read from ERP Items? Recommend ERP as the source and a nightly mirror.
+3. Is invoice review by finance required for the demo and for production?
+4. Photos and signatures: allowed to store customer data (retention and deletion policy)? Synthetic data only applies today.
+5. Customer notifications: email only, or WhatsApp too?
+
+## 6. Risks to design out
+
+- Labour added by voice is a new way for the model to misstate money. Mitigation: model supplies only hours; server prices; read-back says the amount; hash covers it.
+- Photos and signatures are personal data. Keep them out of the outbox payload; store references only.
+- A linked invoice makes completion depend on the Sales Order existing. If the order is missing, completion must fail loudly with a retry, never create an unlinked invoice.
+- Changing `docstatus` policy changes ledger behaviour: test on the live gate before staging.
+
+## 7. Parts sourcing after approval: van, depot, procurement (checked 6 Dec 2026)
+
+### What the code does today
+| Source | At commit (FieldSure) | At commit (ERP, outbox) | At completion |
+|---|---|---|---|
+| Van | `inventory.reserved` raised on the van (`commit.py:188`); reservation line `reserve=true` | Stock Reservation Entry on the van warehouse, under the work order's Sales Order | Stock issued from the van (Material Issue), invoice raised |
+| Depot | Reserved on the depot, not the van | Reservation on the depot warehouse | Stock issued **from the depot**, though the technician must have physically brought it to the job |
+| Procurement | Nothing reserved; line saved with `reserve=false` | **Nothing.** The worker records `unsupported_procurement` and skips the line (`dispatcher.py:116,153,235`) | No stock issue; the invoice still bills the line; completion checks skip procurement (`validation.py:328`) |
+
+### Gaps (each verified in code)
+- **G1 Depot has no movement.** There is no Material Transfer depot to van. `dispatched_qty` exists in the schema and is read by cancellation, but nothing ever sets it. The ERP stock of the van and depot is therefore wrong after a job: the depot is debited, the van never gets the part.
+- **G2 Procurement is invisible to ERP.** No Material Request, Purchase Order or Purchase Receipt. Nobody in purchasing learns a part is needed. The "2 days" is only the warehouse name.
+- **G3 No fulfilment state.** A work order is `open, authorised, completion_review, completed, cancelled`. There is no "waiting for part", "part collected" or "part received". Completion can be committed for a procurement line that never arrived, and the invoice then bills a part nobody supplied.
+- **G4 No second visit.** A part that arrives in two days means a second visit, but the model has one authorise and one complete per work order.
+- **G5 No split across sources.** A part can appear once on a draft (`DUPLICATE_LINE`), so 2 units cannot be taken as 1 from the van and 1 from the depot.
+- **G6 Source change after approval.** The approval hash covers `warehouse_id`, so changing source after approval voids it and asks the manager again. That is correct and safe, but nothing tells the technician why.
+- **G7 ERP can refuse after FieldSure committed.** FieldSure reserves first and the ERP reservation runs later. If ERP stock is short, the delivery FAILs and blocks later rows of that work order. Ops can see and retry it (CR33), but the technician was already told it is saved.
+- **G8 Cancellation and procurement.** Cancelling a procurement line releases nothing (`reserve=false`), so a purchase request that does not exist cannot be cancelled either. Once G2 is fixed, cancellation must also cancel or return the purchase.
+
+### Target behaviour
+Per line, a fulfilment state that the server owns:
+
+- Van: `reserved` then `issued` at completion. No change.
+- Depot: `reserved` (depot) then `collected` (Material Transfer depot to van, posted when the technician confirms pick-up by voice or tap) then `issued` from the van. `dispatched_qty` advances at pick-up. The reservation moves with the part.
+- Procurement: `requested` (Material Request in ERP, linked to the work order, with the supplier lead time as ETA) then `ordered` then `received` (Purchase Receipt into the depot or van, posted by Ops or by the ERP) then `collected`, then `issued`. The work order shows "waiting for part". The technician and manager are notified when it is received. Completion for that line is refused until `received`.
+- Split lines: allow one part from more than one source, each with its own state.
+- A job with a pending procurement line can be completed in two visits: visit 1 authorises and records work done, visit 2 completes after the part arrives. Needs a decision (open question below).
+- The read-back says the source in plain words ("from your van", "from Madhapur depot, you collect it", "ordered, about 2 days").
+- When ERP refuses a reservation after commit, the technician and Ops see "stock changed, choose another source" and the line returns to drafting through a normal new version, never a silent fix.
+
+### Build slices added by this review
+| Slice | Content | Frozen files |
+|---|---|---|
+| S1b | Procurement: Material Request in ERP, status read-back, block completion until received | `schema.sql` (fulfilment state), `events.py`, `base.py` (new adapter methods), `api.md` (CR) |
+| S1c | Depot: Material Transfer on pick-up, advance `dispatched_qty`, correct van and depot stock | `base.py`, `api.md` (CR) |
+| S1d | Split sources and the plain-language read-back for each source | `contracts.py` (CR) |
+| S1e | ERP-refused reservation: technician-visible recovery | none |
+
+S1 (invoice and visit linking) stays first and independent. S1b to S1e come before S2 to S6 because they decide whether stock and invoices are right at all.
+
+### Open questions for the owner
+1. Does a procurement line allow a second visit, or must the work order wait before it can be completed?
+2. Who confirms receipt of a procured part: Ops, the depot keeper, or the ERP Purchase Receipt alone?
+3. Does the technician confirm depot pick-up by voice, by tap, or both?
+4. Is the supplier lead time a fixed number per part, or read from ERP?
+5. Should procurement cost enter the manager's approval (cost to FieldSure, not the customer)?
+
