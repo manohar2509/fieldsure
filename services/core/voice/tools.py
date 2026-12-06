@@ -219,7 +219,7 @@ class LineIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     part_id: str = Field(description="from resolve_part")
-    qty: int = Field(description="the whole quantity the job needs: grams for gas, pieces for parts")
+    qty: int = Field(description="whole quantity needed: grams for gas, pieces for parts")
     warehouse_id: str | None = Field(
         default=None,
         description="only if the technician named one place; else leave empty, the server "

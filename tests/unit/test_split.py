@@ -1,5 +1,4 @@
 """S1d: the server splits one need across sources; every rule has a positive and a negative test."""
-import pytest
 
 from services.core.domain import split
 from services.core.domain.contracts import ApplyDraftPatch, DraftLine, ErrorCode, ToolContext

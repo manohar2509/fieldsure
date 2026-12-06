@@ -13,7 +13,6 @@ from services.core.db.tables import (
     reservation_lines,
 )
 from services.core.domain.contracts import (
-    ApplyDraftPatch,
     ChooseOption,
     DraftLine,
     ErrorCode,
@@ -24,9 +23,11 @@ from services.core.domain.contracts import (
     ValidateDraft,
 )
 from services.core.domain.results import ConfirmRequest
-from services.core.domain.vocab import Fulfilment
+from services.core.domain.vocab import Fulfilment, OutboxStatus
 from services.core.workflows import commit, confirmation, tools
 from services.core.workflows import procurement as procurement_wf
+from services.worker.erp.fake import FakeErpAdapter
+from services.worker.outbox import dispatcher
 from tests.integrity.helpers import collect, ctx, patch
 from tests.integrity.test_m4_lifecycle import _authorise
 
@@ -288,6 +289,12 @@ def test_completion_of_a_split_part_issues_every_portion_once(job):
         rows = conn.execute(select(reservation_lines).where(
             reservation_lines.c.part_id == "PT-01")).mappings().all()
     assert sum(r["issued_qty"] for r in rows) == 4 and all(r["remaining_qty"] == 0 for r in rows)
+    erp = FakeErpAdapter()
+    for event in (f"{op}:authorise", f"{op}:procurement", f"{op}:pickup",
+                  f"{reply.receipt.operation_id}:complete"):
+        assert dispatcher.deliver(engine, erp, event).state == OutboxStatus.SYNCED, event
+    levels = {(lv.warehouse_id, lv.part_id): lv.actual_qty for lv in erp.stock}
+    assert levels[("DEPOT-MADHAPUR", "PT-01")] == 0  # the depot portion moved to the van once
 
 
 def _order_line_no(conn):

@@ -208,3 +208,13 @@ Closes gaps G2, G3, G4 and G8. Frozen files changed through CR37: `events.py` (`
 - **Wording.** The read-back says "ordered, about 2 to 3 days" for a procurement line; the saved screen, job cards, voice resume and `get_job_context` say the waiting sentence (server written, three languages). Ops sees the request, its state and Mark received; the manager sees the cost as information.
 - **Not built.** Posting the Purchase Receipt stock into FieldSure inventory or issuing it in the ERP at completion (the ERP issue still skips procurement lines; the invoice bills them). A notification to the technician and manager when the part arrives beyond the screen refresh. Partial cancellation of a procurement line (the request stays whole, so the delivery records it as unsupported). Live gate group `procurement` is written but has not been run: Material Request needs the `fieldsure_event_id` custom field on the site first.
 
+
+
+## 16. S1d built (6 Dec 2026, branch `claude/s1d-split-sources-5f60d9`, CR39): split sources
+
+Closes gap G5. Frozen files: only a comment in `contracts.py`; no schema change. Full list in `docs/change-requests.md` section 39.
+
+- **How it works.** The technician says how many; the model passes the whole quantity. The server fills the van first, then depots, then procurement, and saves each portion as its own line with its own source. Approval hash, caps, stock checks, reservations, depot pick-up and procurement states then work per portion unchanged.
+- **Never silent.** The patch reply carries `source_note`, the read-back says per source how many come from where and what waits, and the audit row records the choice.
+- **Decisions made in the build.** Other vans are never used when the technician's van is known. A voice cancel of a split part takes the order first, then the depot, then the van; an ordered portion refuses the whole cancel. A part used from several places must be reported per source at completion.
+- **Open.** Live ERP behaviour of a collected depot portion next to a van portion of the same part (see CR39). S3 labour lines follow after merge.

@@ -1229,3 +1229,13 @@ If a part arrived but the ERP shows nothing: Ops opens the job and taps Mark rec
 
 Tests: `tests/unit/test_procurement.py`, `tests/integrity/test_s1b_procurement.py` (real Postgres), `tests/erp/test_s1b_procurement.py`, `tests/voice/test_waiting_note.py`, `apps/web` (`PartsToOrder`, `SavedWaiting`, `techStage`). Not run against a real ERP or live Gemini.
 
+
+
+## One part from several sources (S1d, CR39, 6 Dec 2026)
+
+No new setting, migration or command. The server splits a needed quantity van first, then depot, then procurement. To see it: `make db-up`, `make reset-demo`, set van stock of `PT-01` to 2 (`V-17` has 0 by default), and as `T-17` ask for 4 pressure transducers. The draft has three lines (van 2, Madhapur depot 1, procurement 1) and the read-back says it.
+
+```bash
+FIELDSURE_TEST_PG_ADMIN_URL=postgresql+psycopg://fieldsure:fieldsure@localhost:5432/postgres PYTHONPATH=. .venv/bin/python -m pytest tests/integrity/test_s1d_split.py tests/unit/test_split.py tests/unit/test_split_rules.py
+```
+Measured 6 Dec 2026: 15 integrity and 33 unit tests pass; the real ERPNext path is not run.

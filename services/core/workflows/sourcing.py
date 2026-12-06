@@ -5,18 +5,17 @@ planner that `apply_patch` calls: van first, then depots, then procurement.
 """
 from __future__ import annotations
 
-from dataclasses import replace
-
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 
 from sqlalchemy import Connection, select
 
 from services.core.db.repo import store
 from services.core.db.tables import technician_profiles, warehouses
-from services.core.domain.contracts import DraftLine
-from services.core.domain.vocab import WarehouseKind
 from services.core.domain import readback, split
+from services.core.domain.contracts import DraftLine
 from services.core.domain.rules.patching import Catalog
+from services.core.domain.vocab import WarehouseKind
 from services.core.workflows import validation
 
 

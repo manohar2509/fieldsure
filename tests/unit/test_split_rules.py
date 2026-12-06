@@ -13,10 +13,10 @@ def line(wh, qty, **kw):
 
 
 def snap(stock=None, **kw):
-    base = dict(limits={"PT-01": (1, 8)}, fitted={"PT-01"},
-                stock=stock if stock is not None else {("V-17", "PT-01"): 2,
+    base = {"limits": {"PT-01": (1, 8)}, "fitted": {"PT-01"},
+                "stock": stock if stock is not None else {("V-17", "PT-01"): 2,
                                                        ("DEPOT-A", "PT-01"): 3},
-                sources=SOURCES, tech_cap_paise=10**9, client_cap_paise=10**9)
+                "sources": SOURCES, "tech_cap_paise": 10**9, "client_cap_paise": 10**9}
     base.update(kw)
     return Snapshot(**base)
 

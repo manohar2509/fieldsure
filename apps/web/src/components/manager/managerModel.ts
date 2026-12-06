@@ -4,6 +4,7 @@
 import type { ApprovalItem } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import { formatRupeesShort } from "../../core/money";
+import { groupByPart, splitWords } from "../../core/portions";
 import { managerReason } from "../../core/reasons";
 import { formatQty } from "../../core/units";
 import type { Tone } from "../ui/Chip";
@@ -66,10 +67,10 @@ export function overSentences(copy: Copy, item: ApprovalItem, tech: string): str
 
 // What the technician changed between the version the manager opened and the one that replaced it.
 export function describeChange(copy: Copy, before: ApprovalItem, after: ApprovalItem): string[] {
-  const was = new Map(before.lines.map((line) => [line.part_id, line]));
-  const now = new Map(after.lines.map((line) => [line.part_id, line]));
+  const was = new Map(groupByPart(before.lines).map(({ line }) => [line.part_id, line]));
+  const now = new Map(groupByPart(after.lines).map(({ line }) => [line.part_id, line]));
   const said: string[] = [];
-  for (const line of after.lines) {
+  for (const line of now.values()) {
     const old = was.get(line.part_id);
     if (!old) said.push(copy.mgrx.changedAdded(line.name));
     else if (old.qty !== line.qty) {
@@ -82,7 +83,7 @@ export function describeChange(copy: Copy, before: ApprovalItem, after: Approval
       );
     }
   }
-  for (const line of before.lines) {
+  for (const line of was.values()) {
     if (!now.has(line.part_id)) said.push(copy.mgrx.changedRemoved(line.name));
   }
   return said;
@@ -94,6 +95,17 @@ export function sourceWords(copy: Copy, line: RequestLine): string {
   if (line.warehouse_kind === "depot") return copy.fromDepot;
   if (line.warehouse_kind === "procurement") return copy.fromProcurement;
   return "";
+}
+
+// Where a part comes from, in words. A part split over sources says how many from each.
+export function partSourceWords(
+  copy: Copy,
+  portions: RequestLine[],
+  qtyText: (qty: number) => string,
+): string {
+  const [only] = portions;
+  if (portions.length === 1 && only) return sourceWords(copy, only);
+  return splitWords(portions, qtyText, (portion) => sourceWords(copy, portion));
 }
 
 // The note sent with a rejection: the chosen reason and the manager's own words, within the cap.
