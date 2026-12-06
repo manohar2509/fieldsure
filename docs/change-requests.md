@@ -759,7 +759,7 @@ Status: approved by owner 6 Dec 2026 ("Yes, start all three"). Built on branch `
 **Why.** The service report prints the parts and the net charge only. There is no work note, no customer sign-off, no photo and no way to give the customer the report (F3, F8, F9). Disputes cannot be settled and the customer has no document.
 
 **What.**
-1. `schema.sql` stays the v1 baseline. Alembic revision `0013_service_report.py` (the next free number on 6 Dec 2026; S1d and S5 run at the same time and may also add 0013, so the number is final only at merge: renumber and fix `down_revision`). Three new tables, no change to an existing one:
+1. `schema.sql` stays the v1 baseline. Alembic revision `0014_service_report.py` (the next free number on 6 Dec 2026; S1d and S5 run at the same time and may also add 0013, so the number is final only at merge: renumber and fix `down_revision`). Three new tables, no change to an existing one:
    - `service_reports` (one row per job, created on first write): `notes` (at most 2000 characters), `version` (starts at 1, bumped by every notes save, photo and the sign-off), `signed_name`, `signature_kind` (`drawn` or `typed`), `signature_data` (a PNG data URL up to 60000 characters, or the typed name), `signed_at`, `signed_recorded_by`. The sign-off columns are all set or all empty.
    - `report_photos`: `kind` (`before`, `after`), `content_type` (jpeg, png, webp), `size_bytes`, `sha256`, `storage_key` (unique), `uploaded_by`, `created_at`, `retain_until`, `purged_at`.
    - `report_links`: `token_hash` (SHA-256, unique), `created_by`, `expires_at`, `revoked_at`, `revoked_by`. The token itself is never stored.

@@ -1259,7 +1259,7 @@ Checked in tests only (fake adapter and a mocked ERPNext): the draft, the Actual
 
 ## Service report (S4, CR40, 6 Dec 2026)
 
-Apply migration `0013_service_report` (`make migrate`; the number is final only at merge, S1d and S5 may also add a revision). Settings on Core, both optional:
+Apply migration `0014_service_report` (`make migrate`; the number is final only at merge, S1d and S5 may also add a revision). Settings on Core, both optional:
 
 - `REPORT_PHOTO_BUCKET`: name of the private bucket. Unset means photo upload is off (409 "Photo storage is not set up"); notes, sign-off and links work without it. The bucket is **not created**: `infra/gcp/setup-photos.sh <staging|prod>` is for the owner to run (it makes the bucket, grants Core object access and the right to sign links as itself, and prints the variable). Then deploy Core with the variable.
 - `REPORT_PHOTO_RETENTION_MONTHS` (default 12, provisional): sets `retain_until` on each new photo. Existing photos keep the date they got.
