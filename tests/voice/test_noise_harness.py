@@ -69,6 +69,7 @@ def test_the_plan_covers_the_three_false_positives_and_every_noise_source():
 
 
 def test_the_budget_stops_at_the_cap_and_counts_in_a_file(tmp_path):
+    (tmp_path / "b.json").write_text('{"runs":0,"audio_s":0}')
     budget = Budget(str(tmp_path / "b.json"), cap=3)
     for _ in range(3):
         budget.spend_run()
@@ -87,6 +88,7 @@ def test_the_live_command_never_opens_more_clips_than_the_budget_allows(tmp_path
         seen.extend(picks)
         return [{**p, "transcript": "", "error": None} for p in picks]
     monkeypatch.setattr("eval.voice_accuracy.live._run", fake_run)
+    (tmp_path / "b.json").write_text('{"runs":0,"audio_s":0}')
     args = cli.argparse.Namespace(clips=str(tmp_path), out=str(tmp_path / "o.json"),
                                   budget_file=str(tmp_path / "b.json"), cap=4, concurrency=1)
     assert cli.cmd_live(args) == 0

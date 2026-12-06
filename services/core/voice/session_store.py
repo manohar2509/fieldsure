@@ -9,16 +9,18 @@ managed store is wrapped three times, outside in:
         DeferredCreateSessionService   `create_session` answers at once, the remote session is
                                  created in the background (about 1.6 s on Agent Engine)
 
-One environment variable picks the store: unset means in memory (tests, local runs), a value
-means that Agent Engine instance id.
+FIELDSURE_AGENT_ENGINE_ID selects managed storage. FIELDSURE_ADK_DATABASE_URL selects
+a dedicated local Postgres database. They are mutually exclusive; neither means memory.
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import os
 import time
 import uuid
+import weakref
 from typing import Any, override
 
 from google.adk.errors import SessionPersistenceError
@@ -31,12 +33,31 @@ from google.adk.sessions.base_session_service import (
 )
 from google.adk.sessions.session import Session
 from google.genai import types
+from sqlalchemy.engine import make_url
 
 log = logging.getLogger(__name__)
 
 ENV_AGENT_ENGINE_ID = "FIELDSURE_AGENT_ENGINE_ID"
+ENV_SESSION_DATABASE_URL = "FIELDSURE_ADK_DATABASE_URL"
 DEFAULT_PROJECT = "vaani-field-copilot-2026"
 DEFAULT_LOCATION = "asia-south1"
+_memory_stores: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def session_namespace(env: dict[str, str] | None = None) -> str:
+    """Opaque backend scope for job mapping; never store credentials in business rows."""
+    env = dict(os.environ) if env is None else env
+    database_url = env.get(ENV_SESSION_DATABASE_URL, "").strip()
+    if database_url:
+        url = make_url(database_url)
+        backend = repr((url.drivername, url.host, url.port, url.database))
+    else:
+        backend = ":".join((env.get("GOOGLE_CLOUD_PROJECT")
+                            or env.get("GCP_PROJECT", DEFAULT_PROJECT),
+                            env.get("GOOGLE_CLOUD_LOCATION")
+                            or env.get("GCP_REGION", DEFAULT_LOCATION),
+                            env.get(ENV_AGENT_ENGINE_ID, "").strip() or "memory"))
+    return hashlib.sha256(backend.encode()).hexdigest()
 
 
 def _key(app_name: str, user_id: str, session_id: str) -> tuple[str, str, str]:
@@ -74,7 +95,9 @@ class DeferredCreateSessionService(BaseSessionService):
     async def _created(self, key: tuple[str, str, str]) -> None:
         task = self._creating.get(key)
         if task is not None:
-            await task  # raises the create error, if any
+            remote = await task  # raises the create error, if any
+            if remote.id != key[2]:
+                raise ValueError("Managed ADK backend did not preserve the requested session ID")
 
     @override
     async def get_session(
@@ -107,12 +130,17 @@ class DeferredCreateSessionService(BaseSessionService):
         await self._created(_key(session.app_name, session.user_id, session.id))
         return await self._delegate.append_event(session, event)
 
+    async def flush_session(self, *, app_name: str, user_id: str, session_id: str) -> None:
+        await self._created(_key(app_name, user_id, session_id))
+        await self._delegate.flush_session(
+            app_name=app_name, user_id=user_id, session_id=session_id)
+
 
 class FailOpenSessionService(BaseSessionService):
     """A failed log write is logged, never raised. The session goes on in memory.
 
-    After the first failed write for a session, that session stops writing to the store, so the
-    log has a clean end instead of gaps. `flush_session` is called when a session ends.
+    After the first failed write for a session, that session stops writing to the store.
+    This is degraded history, not a guarantee that every earlier event was saved.
     """
 
     def __init__(self, inner: BaseSessionService) -> None:
@@ -180,6 +208,11 @@ class FailOpenSessionService(BaseSessionService):
             log.warning("session log flush failed: %s", session_id, exc_info=True)
             self._degraded.add(key)
 
+    async def close(self) -> None:
+        close = getattr(self._inner, "close", None)
+        if close is not None:
+            await close()
+
 
 async def record_server_text(svc: BaseSessionService, session: Session, text: str) -> None:
     """Log a server text turn (for example "[system] approval granted for draft v7").
@@ -192,11 +225,47 @@ async def record_server_text(svc: BaseSessionService, session: Session, text: st
 
 
 def create_session_store(env: dict[str, str] | None = None) -> BaseSessionService:
-    """The store chosen by `FIELDSURE_AGENT_ENGINE_ID`. Unset means in memory."""
+    """Choose exactly one persistent backend, or disposable in-memory storage.
+
+    ADK owns its database schema. Require a dedicated Postgres database rather than
+    allowing its automatic schema management into the business database.
+    """
     env = dict(os.environ) if env is None else env
     engine_id = env.get(ENV_AGENT_ENGINE_ID, "").strip()
+    database_url = env.get(ENV_SESSION_DATABASE_URL, "").strip()
+    if database_url:
+        if engine_id:
+            raise ValueError("Choose either managed ADK sessions or an ADK database")
+        try:
+            url = make_url(database_url)
+        except Exception:
+            raise ValueError("Invalid ADK database configuration") from None
+        if url.drivername != "postgresql+psycopg" or not url.database:
+            raise ValueError("ADK storage requires postgresql+psycopg and a dedicated database")
+        business_url = env.get("DATABASE_URL", "").strip()
+        if not business_url:
+            raise ValueError("DATABASE_URL is required to check ADK database isolation")
+        if business_url:
+            try:
+                business = make_url(business_url)
+            except Exception:
+                raise ValueError("Invalid business database configuration") from None
+            # Conservative even for different hosts: aliases must not bypass isolation.
+            if url.database == business.database:
+                raise ValueError("ADK and business storage require different database names")
+        from google.adk.sessions import DatabaseSessionService
+
+        return DatabaseSessionService(db_url=database_url)
     if not engine_id:
-        return InMemorySessionService()
+        # Share disposable memory across browser reconnects in this event loop only.
+        # No cross-process durability is claimed for this backend.
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return InMemorySessionService()
+        if loop not in _memory_stores:
+            _memory_stores[loop] = InMemorySessionService()
+        return _memory_stores[loop]
     from services.core.voice.platform.gcp.agent_engine import make_agent_engine_sessions
 
     remote = make_agent_engine_sessions(

@@ -1,13 +1,17 @@
 """A counter of live Gemini voice sessions, kept in a file outside the repository.
 
-Every socket the rehearsal opens on the voice route is one live run. The hard cap is 30 until the
-owner says more. Audio seconds sent are added up too, as a rough guide to cost. Tokens are never
-logged or printed.
+Legacy rehearsals charge voice-route openings. Session-continuity acceptance charges every
+provider connection attempt, including SDK reconnects and fallbacks. The default cap is 30
+until the owner approves a run-specific total. The existing ledger is never initialized here.
+Audio seconds are tracked separately from provider output and token usage.
 """
 from __future__ import annotations
 
+import fcntl
 import json
+import math
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 DEFAULT_CAP = 30
@@ -22,35 +26,52 @@ class Budget:
     path: str
     cap: int = DEFAULT_CAP
 
-    def _read(self) -> dict[str, float]:
-        try:
-            with open(self.path) as fh:
+    @contextmanager
+    def _locked(self):
+        # The owner supplies an existing ledger. Missing/corrupt data fails closed.
+        with open(self.path, "r+") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            try:
                 data = json.load(fh)
-            return {"runs": int(data.get("runs", 0)), "audio_s": float(data.get("audio_s", 0))}
-        except (OSError, ValueError):
-            return {"runs": 0, "audio_s": 0.0}
+                runs, audio = data["runs"], data["audio_s"]
+                if (type(runs) is not int or runs < 0 or isinstance(audio, bool)
+                        or not isinstance(audio, (int, float))
+                        or not math.isfinite(audio) or audio < 0):
+                    raise ValueError("Invalid live budget ledger")
+                yield fh, data
+            finally:
+                fcntl.flock(fh, fcntl.LOCK_UN)
+
+    def _read(self) -> dict[str, float]:
+        with self._locked() as (_, state):
+            return {"runs": state["runs"], "audio_s": state["audio_s"]}
 
     def used(self) -> int:
         return int(self._read()["runs"])
 
     def spend_run(self) -> int:
-        """Count one live session before it opens. Raises when the cap is reached."""
-        state = self._read()
-        if state["runs"] >= self.cap:
-            raise BudgetExceeded(f"{int(state['runs'])} live runs used, cap is {self.cap}")
-        state["runs"] += 1
-        self._write(state)
-        return int(state["runs"])
+        """Reserve one attempt before opening, including SDK reconnects/fallbacks."""
+        with self._locked() as (fh, state):
+            if state["runs"] >= self.cap:
+                raise BudgetExceeded(f"{state['runs']} live runs used, cap is {self.cap}")
+            state["runs"] += 1
+            self._write(fh, state)
+            return int(state["runs"])
 
     def add_audio(self, seconds: float) -> None:
-        state = self._read()
-        state["audio_s"] += seconds
-        self._write(state)
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("Invalid audio duration")
+        with self._locked() as (fh, state):
+            state["audio_s"] += seconds
+            self._write(fh, state)
 
     def summary(self) -> dict[str, float]:
         return self._read()
 
-    def _write(self, state: dict[str, float]) -> None:
-        os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
-        with open(self.path, "w") as fh:
-            json.dump(state, fh)
+    @staticmethod
+    def _write(fh, state: dict[str, float]) -> None:
+        fh.seek(0)
+        json.dump(state, fh)
+        fh.truncate()
+        fh.flush()
+        os.fsync(fh.fileno())

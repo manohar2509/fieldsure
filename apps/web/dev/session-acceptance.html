@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FieldSure local session acceptance</title>
+  </head>
+  <body>
+    <h1>Local session acceptance</h1>
+    <p>
+      Real browser and websocket. Synthetic audio engine and fake provider. No microphone or Gemini
+      calls.
+    </p>
+    <button id="start" disabled>Start job WO-4412</button>
+    <button id="speech" disabled>Send synthetic speech marker and frame</button>
+    <button id="stop">Stop</button>
+    <button id="drop">Drop connection</button>
+    <p id="status">Signing into the disposable local fixture…</p>
+    <pre id="evidence"></pre>
+    <script type="module" src="/dev/session-acceptance.ts"></script>
+  </body>
+</html>

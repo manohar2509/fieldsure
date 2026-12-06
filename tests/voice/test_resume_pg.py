@@ -60,6 +60,23 @@ async def test_drafting_reentry_names_the_parts(rt, engine):
     assert ctx["draft_id"] and ctx["phase"] == "DRAFTING"
 
 
+async def test_renewal_keeps_conversation_identity_but_releases_old_safety_binding(rt):
+    from sqlalchemy import select
+
+    from services.core.db.tables import voice_connections, voice_conversations
+
+    ports = SocketPorts(Browser(), rt)
+    rt.session_id, _ = await ports.new_live_session("renew", Mode.LISTENING)
+    old_session, conversation = rt.session_id, rt.conversation_id
+    rt.session_id, _ = await ports.new_live_session("renew", Mode.LISTENING)
+    assert rt.session_id != old_session and rt.conversation_id == conversation
+    with rt.begin() as conn:
+        assert conn.execute(select(voice_connections.c.released_at).where(
+            voice_connections.c.session_id == old_session)).scalar_one() is not None
+        assert conn.execute(select(voice_conversations.c.owner_session_id).where(
+            voice_conversations.c.id == conversation)).scalar_one() == rt.session_id
+
+
 async def test_validated_reentry_names_the_parts(rt, engine):
     tools, patched = await make_draft(rt)
     await tools["validate_draft"](patched["version"])

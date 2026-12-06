@@ -15,6 +15,7 @@ from services.core.voice.session_store import (
     FailOpenSessionService,
     create_session_store,
     record_server_text,
+    session_namespace,
 )
 
 APP, USER = "fieldsure", "T-17"
@@ -75,6 +76,20 @@ def test_unset_variable_means_memory():
     assert isinstance(create_session_store({"FIELDSURE_AGENT_ENGINE_ID": "  "}), InMemorySessionService)
 
 
+def test_backend_namespace_is_stable_without_credentials_and_isolates_backends():
+    a = session_namespace({"FIELDSURE_ADK_DATABASE_URL":
+                           "postgresql+psycopg://alice:secret@localhost/adk"})
+    b = session_namespace({"FIELDSURE_ADK_DATABASE_URL":
+                           "postgresql+psycopg://bob:changed@localhost/adk"})
+    other = session_namespace({"FIELDSURE_ADK_DATABASE_URL":
+                               "postgresql+psycopg://alice:secret@localhost/other"})
+    assert a == b and a != other and len(a) == 64
+    assert session_namespace({"GCP_PROJECT": "one", "FIELDSURE_AGENT_ENGINE_ID": "1"}) != (
+        session_namespace({"GCP_PROJECT": "two", "FIELDSURE_AGENT_ENGINE_ID": "1"}))
+    assert session_namespace({"GCP_PROJECT": "one", "GOOGLE_CLOUD_PROJECT": "two"}) == (
+        session_namespace({"GCP_PROJECT": "two"}))
+
+
 def test_an_engine_id_means_the_wrapped_managed_store(monkeypatch):
     made = {}
 
@@ -100,6 +115,25 @@ def test_project_and_location_come_from_the_environment(monkeypatch):
     create_session_store({"FIELDSURE_AGENT_ENGINE_ID": "1", "GOOGLE_CLOUD_PROJECT": "other",
                           "GOOGLE_CLOUD_LOCATION": "us-central1"})
     assert made == {"p": "other", "loc": "us-central1"}
+
+
+@pytest.mark.parametrize("settings", [
+    {"FIELDSURE_AGENT_ENGINE_ID": "1"},
+    {"DATABASE_URL": "postgresql+psycopg://localhost/adk"},
+    {"DATABASE_URL": "postgresql+psycopg://alias/adk"},
+    {"FIELDSURE_ADK_DATABASE_URL": "postgresql://localhost/adk"},
+    {"FIELDSURE_ADK_DATABASE_URL": "sqlite:///adk.db"},
+    {"FIELDSURE_ADK_DATABASE_URL": "invalid-secret-url"},
+    {"DATABASE_URL": "invalid-business-secret-url"},
+    {"DATABASE_URL": ""},
+])
+def test_database_configuration_fails_closed_without_exposing_urls(settings):
+    env = {"FIELDSURE_ADK_DATABASE_URL": "postgresql+psycopg://localhost/adk",
+           "DATABASE_URL": "postgresql+psycopg://localhost/business", **settings}
+    with pytest.raises(ValueError) as caught:
+        create_session_store(env)
+    assert "secret" not in str(caught.value)
+    assert "://" not in str(caught.value)
 
 
 # ---- writes go through, in the background ------------------------------------------------

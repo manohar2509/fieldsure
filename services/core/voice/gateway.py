@@ -124,6 +124,29 @@ class Gateway:
             if event is None:
                 break
             try:
+                if (isinstance(event, m.InputTranscript) and self.runtime.require_capture
+                        and not self.runtime.capture_seen):
+                    continue  # A restored provider transcript is not fresh technician speech.
+                if isinstance(event, m.DomainSignal) and event.kind in (
+                        "draft.patched", "approval.requested", "approval.decided",
+                        "approval.superseded", "commit.done", "confirmation.window"):
+                    refresh = getattr(self.adapter, "refresh", None)
+                    if refresh is not None:
+                        current = await refresh()
+                        if current:
+                            draft = current.get("draft") or {}
+                            if event.draft_id and event.draft_id != draft.get("draft_id"):
+                                continue
+                            if event.version is not None and event.version != draft.get("version"):
+                                continue
+                            # Delayed notifications must not regress the reducer or claim an
+                            # approval that was superseded before this connection observed it.
+                            if event.kind == "draft.patched" and current["phase"] != "DRAFTING":
+                                continue
+                            if (event.kind == "approval.decided"
+                                    and event.data.get("decision") == "approved"
+                                    and current["phase"] != "APPROVED"):
+                                continue
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
                     if isinstance(event, m.InputTranscript) and event.finished:
                         self.runtime.last_utterance = event.text
@@ -154,6 +177,12 @@ class Gateway:
             finally:
                 self._inbox.task_done()
         await self.stop()
+
+    async def wait_ready(self) -> None:
+        """Production ADK confirms provider activity; disposable fakes may open immediately."""
+        wait = getattr(self._conn, "wait_ready", None)
+        if wait is not None:
+            await wait()
 
     async def stop(self) -> None:
         self._done.set()
@@ -208,6 +237,8 @@ class Gateway:
             case m.InjectText(text) if conn:
                 await conn.send_text(text)
             case m.BeginPlayback(id, tap_only):
+                if self.runtime.require_capture:
+                    self.runtime.capture_seen = False
                 await self.ports.begin_playback(id, tap_only)
             case m.ArmWindow():
                 await self.ports.arm_window(action)
