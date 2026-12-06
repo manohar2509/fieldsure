@@ -63,3 +63,20 @@ export function warehouseKinds(context: JobContext | null): Record<string, Sourc
   for (const line of context?.stock ?? []) kinds[line.warehouse_id] = line.warehouse_kind;
   return kinds;
 }
+
+// Depot parts the technician still has to collect: reserved at a depot, not yet in the van.
+// The server decides; this only reads the job context to show the Collected button.
+export function partsToCollect(
+  context: JobContext | null,
+  kinds: Record<string, SourceKind>,
+): string[] {
+  return (context?.reservation_lines ?? [])
+    .filter(
+      (line) =>
+        line.reserve &&
+        kinds[line.warehouse_id] === "depot" &&
+        line.remaining_qty > 0 &&
+        line.dispatched_qty === 0,
+    )
+    .map((line) => line.name);
+}

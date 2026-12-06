@@ -20,6 +20,7 @@ export type ConfirmationRequest = NonNullable<
 >["content"]["application/json"];
 export type CommitReply =
   paths["/v1/drafts/{draft_id}/confirm"]["post"]["responses"][200]["content"]["application/json"];
+export type PickupResult = components["schemas"]["PickupResult"];
 export type ReceiptView =
   paths["/v1/receipts/{operation_id}"]["get"]["responses"][200]["content"]["application/json"];
 
@@ -159,6 +160,7 @@ export interface Api {
   decideApproval(draftId: string, decision: ApprovalDecision): Promise<ApprovalReply>;
   confirm(draftId: string, request: ConfirmationRequest): Promise<CommitReply>;
   getReceipt(operationId: string): Promise<ReceiptView>;
+  collectParts?(workOrderId: string, expectedWorkOrderVersion: number): Promise<PickupResult>;
   getReport?(workOrderId: string): Promise<ServiceReport>;
   resetDemo?(): Promise<{ ok: true; reset: boolean }>;
   runStress?(name: string): Promise<StressResult>;
@@ -221,6 +223,8 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     decideApproval: (id, body) => request(`/drafts/${encodeURIComponent(id)}/approve`, body),
     confirm: (id, body) => request(`/drafts/${encodeURIComponent(id)}/confirm`, body),
     getReceipt: (id) => request(`/receipts/${encodeURIComponent(id)}`),
+    collectParts: (id, version) =>
+      request(`/jobs/${encodeURIComponent(id)}/pickup`, { expected_work_order_version: version }),
     getReport: (wo) => request(`/reports/${encodeURIComponent(wo)}`),
     resetDemo: () => request("/admin/reset", {}),
     runStress: (name) => request(`/admin/stress/${encodeURIComponent(name)}`, {}),

@@ -48,7 +48,7 @@ CLEANUP_ORDER = ("Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quo
 CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
 # A Sales Order is deleted when it can be; once an invoice was billed on it, ERPNext refuses and
 # cleanup leaves it cancelled (the same rule as CANCEL_ONLY).
-GROUPS = ("base", "sales-order", "completion")
+GROUPS = ("base", "sales-order", "completion", "pickup")
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 SO_QTY, CO_QTY, CREDIT_PAISE = 200, 300, 30000  # grams
@@ -364,6 +364,49 @@ def run_completion_checks(t: Target, run_id: str) -> list[Check]:
     return out
 
 
+def run_pickup_checks(t: Target, run_id: str) -> list[Check]:
+    """T1 to T4: collecting a depot part moves its reservation to the van (change request 35)."""
+    op = f"LIVEGATE-{run_id}"
+    wo = f"{op}-PU"
+    res_event, pick = f"{op}:pu:reservation:1", f"{op}:pu:pickup"
+    a, p = t.adapter, t.probe
+    out: list[Check] = []
+    line = {"part_id": SENSOR, "warehouse_id": SENSOR_WAREHOUSE, "qty": 1,
+            "rate_paise": SENSOR_RATE_PAISE, "event_id": res_event}
+    try:
+        so = _ensure_so(t, wo, [line])
+        depot_res = a.reserve(res_event, wo, SENSOR, SENSOR_WAREHOUSE, 1)
+        depot_before = p.bin_reserved(SENSOR, SENSOR_WAREHOUSE)
+        van_before = p.bin_reserved(SENSOR, GAS_WAREHOUSE)
+        out.append(Check("T1", "pick-up setup: the depot reservation exists on the work order's Sales Order",
+                         PASS if so is not None and depot_before >= 1 else FAIL,
+                         f"depot reserved_stock {depot_before}, van {van_before}",
+                         [f"Sales Order {so.name if so else '?'}", f"{depot_res.doctype} {depot_res.name} <- {res_event}"]))
+        move = [{"line_no": 1, "part_id": SENSOR, "qty": 1, "from_warehouse_id": SENSOR_WAREHOUSE,
+                 "to_warehouse_id": GAS_WAREHOUSE, "reservation": vars(depot_res),
+                 "reservation_event_id": res_event}]
+        entry = a.transfer_to_van(pick, wo, move)
+        depot_after, van_after = p.bin_reserved(SENSOR, SENSOR_WAREHOUSE), p.bin_reserved(SENSOR, GAS_WAREHOUSE)
+        out.append(Check("T2", "Material Transfer posted and the reservation moved: depot reserved_stock falls, van rises",
+                         PASS if entry.doctype == "Stock Entry" and depot_after == depot_before - 1
+                         and van_after == van_before + 1 else FAIL,
+                         f"depot {depot_before} to {depot_after}, van {van_before} to {van_after}",
+                         [f"{entry.doctype} {entry.name} <- {pick}:transfer"]))
+        again = a.transfer_to_van(pick, wo, move)
+        counts = (p.count(f"{pick}:transfer"), p.count(f"{pick}:reservation:1"))
+        out.append(Check("T3", "a second pick-up makes no duplicate transfer or reservation",
+                         PASS if again == entry and counts == (1, 1) else FAIL,
+                         f"same entry {again == entry}, records with the event ids {counts}"))
+        issue = a.issue_stock(f"{op}:pu:issue", wo, [{"part_id": SENSOR, "warehouse_id": GAS_WAREHOUSE, "qty": 1}])
+        van_end = p.bin_reserved(SENSOR, GAS_WAREHOUSE)
+        out.append(Check("T4", "completion issues the collected part from the van and consumes the van reservation",
+                         PASS if van_end == van_before else FAIL, f"van reserved_stock after issue {van_end}, started {van_before}",
+                         [f"{issue.doctype} {issue.name} <- {op}:pu:issue"]))
+    except ErpError as err:
+        out.append(_fail(f"T{len(out) + 1}", "pick-up checks", err))
+    return out
+
+
 def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
     """What a write run would create. Printed by the dry run and used for the cap."""
     op = f"LIVEGATE-{run_id}"
@@ -377,11 +420,16 @@ def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
     if "completion" in groups:
         plan += [f"Sales Order <- WORKORDER:{op}-CO:sales_order", f"Stock Reservation Entry <- {op}:co:reservation:1",
                  f"Stock Entry <- {op}:co:issue", f"Sales Invoice <- {op}:co:invoice", f"Sales Invoice (credit note) <- {op}:co:credit:1"]
+    if "pickup" in groups:
+        plan += [f"Sales Order <- WORKORDER:{op}-PU:sales_order", f"Stock Reservation Entry <- {op}:pu:reservation:1",
+                 f"Stock Entry (transfer) <- {op}:pu:pickup:transfer", f"Stock Reservation Entry <- {op}:pu:pickup:reservation:1",
+                 f"Stock Entry (issue) <- {op}:pu:issue"]
     return plan
 
 
 def run_write_checks(t: Target, run_id: str, groups: tuple[str, ...] = GROUPS) -> list[Check]:
-    runners = {"base": run_base_checks, "sales-order": run_sales_order_checks, "completion": run_completion_checks}
+    runners = {"base": run_base_checks, "sales-order": run_sales_order_checks, "completion": run_completion_checks,
+               "pickup": run_pickup_checks}
     prefix = f"LIVEGATE-{run_id}"
     out: list[Check] = []
     planned = len(planned_records(run_id, groups))
@@ -424,7 +472,10 @@ def run(t: Target, *, write: bool, run_id: str, groups: tuple[str, ...] = GROUPS
                             f"LIVEGATE-{run_id} in the order {' > '.join(CLEANUP_ORDER)}; pass --write to run"
                             + ("; WARNING: a write run of the completion group permanently adds 3 Sales Invoices "
                                "and 1 Stock Entry per run (cancelled, never deletable); name it with --only completion"
-                               if "completion" in groups else ""),
+                               if "completion" in groups else "")
+                            + ("; WARNING: a write run of the pickup group moves 1 unit of stock between two warehouses and "
+                               "adds 2 Stock Entries per run (cancelled, never deletable); name it with --only pickup"
+                               if "pickup" in groups else ""),
                             [f"would create {r}" for r in plan] + [f"would delete every record with prefix LIVEGATE-{run_id}"]))
         return checks
     try:

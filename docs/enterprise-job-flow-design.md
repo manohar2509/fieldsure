@@ -160,3 +160,13 @@ Closes the known limit of S1e without a frozen file.
 - Still blocked: a partial cancellation, an authorisation the ERP partly recorded (Ops fixes the cause and retries, or the cancel waits), and any case where the ERP cannot be reached to check.
 - A Sales Order the work order already has in the ERP is left as it is (it holds no reservation).
 
+## 12. S1c built (6 Dec 2026, branch `claude/s1c-depot-pickup-eb14fb`, CR35): depot pick-up
+
+Closes gap G1. Frozen files changed through CR35: `docs/api.md` (one route), `services/worker/erp/base.py` (`transfer_to_van`), `services/core/domain/contracts.py` (`ConfirmPickup`, tool name `confirm_pickup`). No schema change.
+
+- **How it works.** The technician taps Collected (or says it). The server collects every depot line of the job that is reserved and not collected, in one transaction: stock and the reservation line move to the technician's van, `dispatched_qty` advances, the job version goes up, and a `pickup` outbox row asks the ERP for the transfer. No read-back, no approval, no quantity from the model or the tap.
+- **ERP.** Release the depot reservation, post a Material Transfer depot to van, reserve on the van against the same Sales Order line; each step has its own event id and looks up before it creates. Completion then issues from the van.
+- **Decisions made in the build.** Completion of a depot part that was never collected is refused (plain reason) rather than issued from the depot. A collected part cannot be cancelled. Whole line only, no partial pick-up. Return to depot is not built.
+- **Screens.** Collected is the one primary action on the saved screen while a depot part waits; the server-written sentence (`services/core/domain/pickup_note.py`) is shown there and said by the agent on resume and in `get_job_context`.
+- **Open.** Live gate group `pickup` has not been run against a real ERP. A technician without a van profile cannot collect. Owner decision still open: should the office be able to collect on the technician's behalf (a Ops route)? Not built.
+

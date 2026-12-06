@@ -2,14 +2,22 @@
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import Field
 
 from services.core.app.deps import Conn, CurrentUser, not_found
+from services.core.app.routes.pending import respond
 from services.core.db.repo import actions as actions_repo
 from services.core.db.repo import dispatch as dispatch_repo
 from services.core.db.repo import store
 from services.core.db.repo import turns as turns_repo
-from services.core.domain.contracts import ErrorCode, ToolError
-from services.core.domain.results import JobContext, JobSummary
+from services.core.domain.contracts import (
+    ConfirmPickup,
+    ErrorCode,
+    Model,
+    ToolContext,
+    ToolError,
+)
+from services.core.domain.results import JobContext, JobSummary, PickupResult
 from services.core.domain.vocab import Role
 from services.core.platform.stock import StockRefreshError
 from services.core.workflows import dispatch as dispatch_wf
@@ -47,6 +55,27 @@ def claim_job(work_order_id: str, request: Request, user: CurrentUser) -> dict[s
             )
     except dispatch_wf.DispatchError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from None
+
+
+class PickupBody(Model):
+    expected_work_order_version: int = Field(gt=0, strict=True)
+
+
+@router.post("/{work_order_id}/pickup", response_model=PickupResult)
+def pickup(work_order_id: str, body: PickupBody, request: Request, user: CurrentUser):
+    """Tap: the technician has collected the reserved depot parts. No draft is changed."""
+    if user.role != Role.TECHNICIAN:
+        raise HTTPException(status_code=403, detail="Only technicians can collect parts")
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    ask = ConfirmPickup(
+        ctx=ToolContext(session_id="tap", turn_id=0),
+        expected_work_order_version=body.expected_work_order_version,
+    )
+    with engine.begin() as write_conn:
+        result = tools.confirm_pickup(write_conn, user.id, work_order_id, ask, None)
+    return respond(result)
 
 
 @router.get("/{work_order_id}/turns")

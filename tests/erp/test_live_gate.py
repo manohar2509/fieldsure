@@ -121,11 +121,15 @@ class FakeFrappe(httpx.BaseTransport):
     def _bin(self, filters: list) -> list[dict]:
         item = next(f[2] for f in filters if f[0] == "item_code")
         item = item[0] if isinstance(item, list) else item
-        wh = next((f[2] for f in filters if f[0] == "warehouse"), "V-17 - CS")
-        held = sum(r["reserved_qty"] for r in self.docs["Stock Reservation Entry"].values()
-                   if r.get("item_code") == item and r.get("warehouse") == wh
-                   and r["docstatus"] == 1 and not r.get("consumed"))
-        return [{"item_code": item, "warehouse": wh, "actual_qty": 5000, "reserved_qty": 0, "reserved_stock": held}]
+        named = next((f[2] for f in filters if f[0] == "warehouse"), None)
+        rows = []
+        for wh in ([named] if named else ["V-17 - CS", "DEPOT-MADHAPUR - CS"]):
+            held = sum(r["reserved_qty"] for r in self.docs["Stock Reservation Entry"].values()
+                       if r.get("item_code") == item and r.get("warehouse") == wh
+                       and r["docstatus"] == 1 and not r.get("consumed"))
+            rows.append({"item_code": item, "warehouse": wh, "actual_qty": 5000, "reserved_qty": 0,
+                         "reserved_stock": held})
+        return rows
 
     def _list(self, doctype: str, filters: list) -> list[dict]:
         if doctype == "Custom Field":
@@ -281,7 +285,7 @@ def test_ids_command_is_read_only_and_exits_non_zero_when_missing(capsys):
 # ----------------------------------------------------------------------------------------------
 # Step 3: Sales Order, completion, credit notes, guards
 
-NEW_IDS = ("S1", "S2", "S3", "S4", "C1", "C2", "C3", "C4", "C5", "C6", "C7")
+NEW_IDS = ("S1", "S2", "S3", "S4", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "T1", "T2", "T3", "T4")
 
 
 def _erp_run(server: FakeFrappe | None = None, **kwargs):
@@ -302,8 +306,8 @@ def test_erpnext_run_passes_new_checks_and_removes_everything_in_dependency_orde
     for cid in NEW_IDS + ("CLEAN",):
         assert got[cid].status == PASS, got[cid]
     assert _only_cancelled_invoices_and_stock_entries_left(server)
-    assert "3 cancelled Sales Invoices and Stock Entries stay" in got["CLEAN"].detail
-    assert len(got["CLEAN"].records) == 3  # invoice, credit note and stock entry stay, named
+    assert "5 cancelled Sales Invoices and Stock Entries stay" in got["CLEAN"].detail
+    assert len(got["CLEAN"].records) == 5  # invoice, credit note and three stock entries stay, named
     order = list(server.deleted)
     first = {dt: order.index(dt) for dt in set(order)}
     chain = ["Stock Reservation Entry", "Quotation", "Maintenance Visit", "Sales Order"]
@@ -537,3 +541,13 @@ def test_dry_run_warns_that_the_completion_group_adds_permanent_records() -> Non
     assert "3 Sales Invoices and 1 Stock Entry per run" in got["WRITE"].detail
     got = by_id(live_gate.run(target, write=False, run_id="w2", groups=("base",)))
     assert "Stock Entry per run" not in got["WRITE"].detail
+
+
+def test_pickup_group_alone_checks_the_transfer_and_names_its_permanent_records() -> None:
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    dry = by_id(live_gate.run(target, write=False, run_id="u1", groups=("pickup",)))
+    assert "moves 1 unit of stock" in dry["WRITE"].detail
+    got = by_id(live_gate.run(target, write=True, run_id="u2", groups=("pickup",)))
+    assert [cid for cid in ("T1", "T2", "T3", "T4", "CLEAN") if got[cid].status != PASS] == []
+    assert not {"A1", "S1", "C1"} & set(got)

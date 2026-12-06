@@ -55,7 +55,7 @@ async def test_wrapped_tools_call_the_hooks_in_order_and_keep_their_names():
         order.append("reply:" + name)
     rt.on_call, rt.on_tool = on_call, on_tool
     tools = {fn.__name__: fn for fn in make_tools(rt)}
-    assert len(tools) == 11
+    assert len(tools) == 12
     # An unknown job: the tool answers without a database, which is enough to see the order.
     with pytest.raises(Exception):  # noqa: B017, PT011  (rt.begin is None)
         await tools["get_job_context"]()

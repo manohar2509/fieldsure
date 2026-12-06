@@ -28,7 +28,13 @@ import { toDraftModel, type DraftModel } from "../core/draftModel";
 import { refusalView } from "../core/refusals";
 import { buildTimeline, clockOf, latestEvent } from "../core/techTimeline";
 import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
-import { ATTENTION_PHASES, stageOf, warehouseKinds, type Stage } from "../core/techStage";
+import {
+  ATTENTION_PHASES,
+  partsToCollect,
+  stageOf,
+  warehouseKinds,
+  type Stage,
+} from "../core/techStage";
 import {
   useCueOnChange,
   useCuePlayer,
@@ -367,6 +373,18 @@ function JobScreen({
     return () => clearTimeout(timer);
   }, [windowEnds, reload]);
   const kinds = warehouseKinds(context.data);
+  const toCollect = partsToCollect(context.data, kinds);
+  const [collecting, setCollecting] = useState<"idle" | "busy" | "error">("idle");
+  const onCollect = () => {
+    const version = context.data?.work_order_version;
+    if (!api?.collectParts || version === undefined) return;
+    setCollecting("busy");
+    api
+      .collectParts(job.work_order_id, version)
+      .then(() => setCollecting("idle"))
+      .catch(() => setCollecting("error"))
+      .finally(reload);
+  };
   const operationId = draft.data ? `OP-${draft.data.draft_id}` : null;
   const receipt = useResource(
     services && stage === "saved" && operationId ? operationId : null,
@@ -529,6 +547,12 @@ function JobScreen({
           kinds={kinds}
           copy={copy}
           voiceActive={voice.active}
+          collect={{
+            parts: toCollect,
+            busy: collecting === "busy",
+            error: collecting === "error",
+            onCollect,
+          }}
           onNext={onBack}
           onStart={() => voice.start(job.work_order_id)}
           onDetails={() => setDetails(true)}

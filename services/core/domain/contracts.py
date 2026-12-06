@@ -240,6 +240,13 @@ class ProposeCancellation(Model):
     reason: Literal["CUSTOMER_DECLINED"] = "CUSTOMER_DECLINED"
 
 
+class ConfirmPickup(Model):
+    """The technician says the depot parts are in the van. No quantity: the server owns it."""
+
+    ctx: ToolContext
+    expected_work_order_version: int = Field(gt=0, strict=True)
+
+
 class ProposeCompletion(Model):
     ctx: ToolContext
     actual_lines: list[DraftLine]
@@ -275,4 +282,5 @@ TOOL_NAMES = (
     "propose_cancellation",
     "propose_completion",
     "propose_credit_note",
+    "confirm_pickup",
 )

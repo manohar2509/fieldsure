@@ -82,6 +82,17 @@ class ErpAdapter(ABC):
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef: ...
 
     @abstractmethod
+    def transfer_to_van(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
+        """Move reserved depot parts to the van and move their reservation with them.
+
+        Each line holds part_id, qty, from_warehouse_id, to_warehouse_id, line_no, reservation
+        (doctype and name of the depot reservation) and reservation_event_id (the event id it was
+        made with). Steps, each with its own event id derived from `event_id`: release the depot
+        reservation, post one Material Transfer, reserve the same quantity on the van against the
+        same order line. Returns the Material Transfer. Safe to call again after a partial run.
+        """
+
+    @abstractmethod
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef: ...
 
     @abstractmethod

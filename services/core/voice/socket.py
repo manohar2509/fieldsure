@@ -36,6 +36,7 @@ from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
 from services.core.domain.flow_status import where_am_i
 from services.core.domain.office_hold import refused_line
+from services.core.domain.pickup_note import collect_line
 from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import Role, UserStatus
 from services.core.understanding.transcript import is_non_speech
@@ -52,6 +53,7 @@ from services.core.voice.tools import (
     scope_job_context,
 )
 from services.core.workflows import confirmation, tools
+from services.core.workflows.completion import pending_pickup_names
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -149,6 +151,8 @@ def _state_opening(
             prefix + ("Repair is ALREADY AUTHORISED. " if hold
                       else "Repair is ALREADY AUTHORISED and parts are reserved. ")
             + ("" if hold else f'Say this status line word for word: "{authorised}" ')
+            + (f'Then say, word for word: "{ctx["pickup_note"]}" When the technician says they '
+               "collected the part, call confirm_pickup. " if ctx.get("pickup_note") else "")
             + version_line
             + "Do NOT ask to confirm the old authorisation again. Do not ask a question. " + wait
         )
@@ -499,6 +503,9 @@ class SocketPorts:
                 ctx["draft"] = draft
                 if erp_deliveries.refused_authorisation(conn, self.rt.work_order_id):
                     ctx["office_hold"] = refused_line(account["language"])
+                waiting = pending_pickup_names(conn, self.rt.work_order_id)
+                if waiting:
+                    ctx["pickup_note"] = collect_line(waiting, account["language"])
                 items = (draft or {}).get("lines", [])
                 draft_summary = ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in items)
                 summary = resume_summary(

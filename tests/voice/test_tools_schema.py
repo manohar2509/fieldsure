@@ -30,7 +30,7 @@ def declarations() -> dict:
     return out
 
 
-def test_all_eleven_tools_exist_and_all_are_gated():
+def test_all_twelve_tools_exist_and_all_are_gated():
     names = {fn.__name__ for fn in make_tools(runtime())}
     assert names == set(TOOL_NAMES)
     assert names <= set(GATE)

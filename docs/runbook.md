@@ -1184,3 +1184,15 @@ If the ERP permanently refuses an authorisation the row is `FAILED` and later ro
 
 Result of the first run (6 Dec 2026, before S1e): authorise SYNCED in about 40 seconds, complete SYNCED, invoice line billed on the work order's Sales Order, completion visit "Fully Completed". Clean up afterwards with an admin ERP key: cancel the Sales Invoice and the Stock Entry (the stock returns), delete the two visits and the quotation, then `make seed-staging`. Cancelled invoices and stock entries stay in the ERP.
 
+## Depot pick-up (S1c, CR35, 6 Dec 2026)
+
+A part reserved at a depot reaches the van only when the technician confirms it: tap Collected on the job screen, or say it (voice tool `confirm_pickup`). One confirmation, no read-back. `POST /v1/jobs/{id}/pickup` is the tap route.
+
+- **What the server does, in one transaction.** Depot `on_hand` and `reserved` go down, the van's go up, the reservation line moves to the van (`warehouse_id`) and `dispatched_qty` becomes the whole quantity, the job version goes up, one `pickup` outbox row (`<operation>:pickup`) is queued, with an audit row `pickup.confirmed` and an agent action.
+- **What the worker does** (after the authorisation is SYNCED): reduce the depot Stock Reservation Entry to nothing, post one Material Transfer depot to van (`<event>:transfer`), then reserve the same quantity on the van against the same Sales Order line (`<event>:reservation:<n>`). Each step looks up its event id first, so a retry after a partial run finishes the rest and creates nothing twice.
+- **Completion.** An uncollected depot part is refused with "Collect the part from the depot first". After pick-up the completion line is on the van, so the issue comes from the van and consumes the van reservation. The discrepancy rule still compares against what was reserved. Completion sets `dispatched_qty` back to 0 with `remaining_qty`.
+- **Limits.** The whole line is collected, never part of it. A collected part cannot be cancelled (existing `dispatched_qty` rule). Returning a part to the depot is not built. A technician with no van gets a plain refusal; the office must set one up.
+- **Live gate.** `python -m erp.live_gate --target erpnext --label <site> --only pickup` (dry run by default) checks T1 to T4: reservation exists, transfer moves the reservation (depot reserved stock falls, van rises), a second run duplicates nothing, the issue from the van consumes it. A write run adds 2 Stock Entries per run that are cancelled but never deletable. **Not run** against a real ERP: the owner approves live writes.
+- **Not proved until the live gate runs.** That ERPNext accepts a reservation on a warehouse other than the one named on the Sales Order line, and that it lets the Material Transfer through once the depot reservation is reduced.
+- Tests: `tests/integrity/test_s1c_pickup.py` (real Postgres), `tests/erp/test_s1c_transfer.py`, `tests/erp/test_live_gate.py`, `tests/voice/test_pickup_note.py`, `apps/web/src/components/tech/SavedView.test.tsx`.
+
