@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import { formatRupeesShort } from "../../core/money";
@@ -53,12 +54,12 @@ export function DetailsSheet({
           <h3>Service rate card</h3>
           <dl className="facts">
             {context.rate_cards.map((rc) => (
-              <div key={rc.service_id} className="facts-row">
+              <Fragment key={rc.service_id}>
                 <dt>{rc.name}</dt>
                 <dd>
                   {formatRupeesShort(rc.rate_paise)} / {rc.unit}
                 </dd>
-              </div>
+              </Fragment>
             ))}
           </dl>
         </section>

@@ -1613,3 +1613,9 @@ button.job-card:hover:not(:disabled) {
   gap: var(--s-2);
   margin-top: var(--s-2);
 }
+
+.tech .sheet-body {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+}
