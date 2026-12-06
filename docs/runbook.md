@@ -1178,3 +1178,9 @@ Tests: `tests/integrity/test_erp_refusal.py` (real Postgres), `tests/voice/test_
 
 If the ERP permanently refuses an authorisation the row is `FAILED` and later rows wait. Ops fixes the cause in the ERP and uses Retry (CR33). If the part cannot be supplied, the technician cancels all lines by voice and the manager approves. That cancellation is then delivered with the note `nothing_in_erp` when the ERP holds no record of the authorisation. If the ERP holds part of it, or only some lines are cancelled, the cancellation keeps waiting: finish the retry or ask for a full cancellation. Rule: `services/worker/outbox/dispatcher.py`, tests: `tests/erp/test_refused_cancellation.py`.
 
+## Staging end-to-end smoke (6 Dec 2026)
+
+`python -m eval.staging_smoke --i-have-owner-approval` authorises and completes 800 g of R410A on WO-4412 as T-17 through the deployed staging core (tap confirm), then waits for both outbox rows to reach SYNCED on the real ERP. It needs no Gemini. It writes to the staging database and the ERP (a reservation, quotation, visits, a stock entry and a submitted invoice), so run it only with the owner's go-ahead. It reads the staging database URL from Secret Manager and needs this computer's address on the Cloud SQL authorised networks.
+
+Result of the first run (6 Dec 2026, before S1e): authorise SYNCED in about 40 seconds, complete SYNCED, invoice line billed on the work order's Sales Order, completion visit "Fully Completed". Clean up afterwards with an admin ERP key: cancel the Sales Invoice and the Stock Entry (the stock returns), delete the two visits and the quotation, then `make seed-staging`. Cancelled invoices and stock entries stay in the ERP.
+
