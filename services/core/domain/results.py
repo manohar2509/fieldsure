@@ -104,6 +104,57 @@ class JobContext(Model):
     sla_due_at: str | None = None
 
 
+class InvoiceView(Model):
+    """Invoice state of a completed job, read only (CR41). `state` comes from the ERP through the
+    worker; nobody here writes it. Money is integer paise. Before the worker has created the
+    invoice, `state` is `not_invoiced` and the money fields are empty."""
+
+    state: str
+    mode: str | None = None
+    subtotal_paise: int | None = None
+    tax_rate_bp: int | None = None
+    tax_paise: int | None = None
+    total_paise: int | None = None
+    gstin: str | None = None
+    place_of_supply: str | None = None
+    checked_at: str | None = None
+
+
+class InvoiceReview(Model):
+    """One row of the Ops review list (CR41)."""
+
+    work_order_id: str
+    client_id: str
+    client_name: str
+    state: str
+    mode: str
+    subtotal_paise: int
+    tax_rate_bp: int
+    tax_paise: int
+    total_paise: int
+    gstin: str | None = None
+    place_of_supply: str | None = None
+    erp_name: str
+    reviewed_by: str | None = None
+    created_at: str
+
+
+class InvoiceSubmitted(Model):
+    """Ops finished the review. `replayed` is true when the submit was already queued."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    work_order_id: str
+    state: str
+
+
+class ClientTax(Model):
+    ok: Literal[True] = True
+    client_id: str
+    gstin: str | None = None
+    place_of_supply: str | None = None
+
+
 class PickupLine(Model):
     part_id: str
     name: str
@@ -164,6 +215,7 @@ class JobSummary(Model):
     scheduled_to: str | None = None
     sla_due_at: str | None = None
     waiting_for_part: bool = False  # CR37
+    invoice: InvoiceView | None = None  # CR41: only for a completed job
 
 
 class ApprovalView(Model):
@@ -357,6 +409,7 @@ class ReceiptView(Model):
     committed_at: str
     receipt: Receipt
     erp: ERPView
+    invoice: InvoiceView | None = None  # CR41: completion receipts only
 
 
 DraftView.model_rebuild()
