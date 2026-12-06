@@ -89,6 +89,15 @@ def source_phrase(low: int | None, high: int | None, language: str | None = None
     return base + _days(low, high, lang)
 
 
+def to_order_phrase(low: int | None, high: int | None, language: str | None = None) -> str:
+    """How a split read-back says a portion is still to be ordered (S1d): "to be ordered, about
+    2 to 3 days"."""
+    lang = language or "en"
+    base = {"en": "to be ordered", "hi-en": "mangwana hai",
+            "te-en": "order cheyali"}.get(lang, "to be ordered")
+    return base + _days(low, high, lang)
+
+
 def waiting_note(lines: list[PartLine], language: str | None = None) -> str:
     """The sentence the screen and the voice agent say while a part has not arrived. Empty when
     nothing waits."""

@@ -10,9 +10,11 @@ def choose_option(conn, actor_id, work_order_id, request, fences):
     if isinstance(loaded, ToolError):
         return loaded
     wo, draft, _ = loaded
-    line = next((line for line in draft.body.lines if line.part_id == request.part_id), None)
-    if line is None:
+    portions = [line for line in draft.body.lines if line.part_id == request.part_id]
+    if not portions:
         return ToolError(code=ErrorCode.UNKNOWN_LINE, message="That part is not on this draft")
+    # One source for the whole need: a split part is put back together on the chosen source.
+    line = portions[0].model_copy(update={"qty": sum(p.qty for p in portions)})
     snap = validation.snapshot(conn, wo)
     if request.warehouse_id not in snap.sources:
         return ToolError(code=ErrorCode.UNKNOWN_WAREHOUSE, message="Unknown stock source")

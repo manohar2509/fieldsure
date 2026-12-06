@@ -32,30 +32,40 @@ def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
 
     if not body.lines:
         add(RuleId.R03, "block", ErrorCode.QTY_OUT_OF_RANGE, "Add at least one part")
+    totals: dict[str, int] = {}
+    for line in body.lines:
+        totals[line.part_id] = totals.get(line.part_id, 0) + line.qty
+    said: set[str] = set()  # rules about the part itself are said once, even when it is split
     for line in body.lines:
         part = line.part_id
         if part not in snapshot.fitted or part not in snapshot.limits:
-            add(RuleId.R02, "block", ErrorCode.UNKNOWN_PART, f"{part} is not fitted to this asset")
+            if part not in said:
+                add(RuleId.R02, "block", ErrorCode.UNKNOWN_PART,
+                    f"{part} is not fitted to this asset")
+                said.add(part)
             continue
-        minimum, maximum = snapshot.limits[part]
-        if not minimum <= line.qty <= maximum:
-            add(
-                RuleId.R03,
-                "block",
-                ErrorCode.QTY_OUT_OF_RANGE,
-                f"{part}: quantity must be {minimum} to {maximum}",
-            )
-        if line.coverage == "unknown":
-            add(RuleId.R05, "warn", ErrorCode.NOT_COVERED, f"{part}: coverage needs manager review")
-        else:
-            add(RuleId.R04, "info", None, f"{part}: {line.coverage}")
-        for work_order, days in snapshot.history.get(part, []):
-            add(
-                RuleId.R06,
-                "warn",
-                ErrorCode.REPEAT_REPAIR,
-                f"{part} was replaced on {work_order}, {days} days ago",
-            )
+        if part not in said:
+            said.add(part)
+            minimum, maximum = snapshot.limits[part]
+            if not minimum <= totals[part] <= maximum:
+                add(
+                    RuleId.R03,
+                    "block",
+                    ErrorCode.QTY_OUT_OF_RANGE,
+                    f"{part}: quantity must be {minimum} to {maximum}",
+                )
+            if line.coverage == "unknown":
+                add(RuleId.R05, "warn", ErrorCode.NOT_COVERED,
+                    f"{part}: coverage needs manager review")
+            else:
+                add(RuleId.R04, "info", None, f"{part}: {line.coverage}")
+            for work_order, days in snapshot.history.get(part, []):
+                add(
+                    RuleId.R06,
+                    "warn",
+                    ErrorCode.REPEAT_REPAIR,
+                    f"{part} was replaced on {work_order}, {days} days ago",
+                )
         options = [
             f"{part}@{warehouse}"
             for warehouse, kind in sorted(snapshot.sources.items())
@@ -69,7 +79,7 @@ def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
                 f"Choose an available source for {part}",
                 options,
             )
-        elif len(options) > 1:
+        elif len(options) > 1 and sum(1 for ln in body.lines if ln.part_id == part) == 1:
             add(RuleId.R07, "info", None, f"Other sources for {part}", options)
     procured = sum(
         line.qty * snapshot.part_cost_paise.get(line.part_id, 0)

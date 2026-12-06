@@ -329,7 +329,10 @@ def _evaluated_completion(conn, wo, draft, snap):
         ), snap
 
     reservations = store.load_reservations(conn, wo.id)
-    expected_by_key = {(r.part_id, r.warehouse_id): r.remaining_qty for r in reservations}
+    expected_by_key: dict[tuple[str, str], int] = {}
+    for r in reservations:
+        key = (r.part_id, r.warehouse_id)
+        expected_by_key[key] = expected_by_key.get(key, 0) + r.remaining_qty
     findings: list[Finding] = []
     for ln in draft.body.lines:
         wh = ln.warehouse_id or ""

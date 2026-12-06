@@ -141,6 +141,9 @@ class PatchResult(Model):
     allowed_tools: list[str]
     cancellation: CancellationMetadata | None = None
     remaining_total_paise: int | None = None
+    # S1d: what the server decided about sources, in plain words, when a part was split or goes
+    # to procurement. Written by the server; the model repeats it, never rewrites it.
+    source_note: str | None = None
 
 
 class JobSummary(Model):

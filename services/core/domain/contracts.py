@@ -37,7 +37,7 @@ class ErrorCode(str, Enum):
     DUPLICATE_OPERATION = "DUPLICATE_OPERATION"
     # Added 3 Dec 2026 (change request 3). Each comes from the spec or the gate.
     ILLEGAL_STATE = "ILLEGAL_STATE"  # tool not allowed in the current phase
-    DUPLICATE_LINE = "DUPLICATE_LINE"  # add for a part already on the draft
+    DUPLICATE_LINE = "DUPLICATE_LINE"  # add for a part and source already on the draft (CR39)
     UNKNOWN_LINE = "UNKNOWN_LINE"  # remove or change a part not on the draft
     UNKNOWN_WAREHOUSE = "UNKNOWN_WAREHOUSE"  # stock source does not exist
     CLARIFY = "CLARIFY"  # raw phrase and quantity disagree (spec 7)

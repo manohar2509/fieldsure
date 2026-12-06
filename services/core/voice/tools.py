@@ -219,8 +219,11 @@ class LineIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     part_id: str = Field(description="from resolve_part")
-    qty: int = Field(description="grams for gas, pieces for parts")
-    warehouse_id: str | None = Field(default=None, description="only if named")
+    qty: int = Field(description="whole quantity needed: grams for gas, pieces for parts")
+    warehouse_id: str | None = Field(
+        default=None,
+        description="only if the technician named one place; else leave empty, the server "
+                    "splits the quantity over van, depot and order")
 
 
 class SourceChoice(BaseModel):
@@ -508,11 +511,16 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         set_qty: dict[str, int] | None = None,
         notes: str | None = None,
     ) -> dict[str, Any]:
-        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0."""
+        """Change the draft, then check it (findings, needs_manager, say_aloud). First: 0.
+        Give the whole quantity; the server splits it. If the reply has source_note, say it
+        exactly."""
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
-                spoken = {ln.part_id: ln.qty for ln in add or []} | (set_qty or {})
+                spoken: dict[str, int] = {}
+                for ln in add or []:  # a part named with two sources is one spoken quantity
+                    spoken[ln.part_id] = spoken.get(ln.part_id, 0) + ln.qty
+                spoken |= set_qty or {}
                 refused = (_spoken_quantity_conflict(rt, conn, spoken)
                            or _magnitude_conflict(conn, spoken))
                 if refused is not None:

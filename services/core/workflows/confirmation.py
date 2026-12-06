@@ -77,6 +77,7 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
         store.load_aliases(conn),
         language,
         procured=_procured_sources(conn, body, language),
+        to_order=_procured_sources(conn, body, language, to_order=True),
     )
     epoch = conn.execute(
         select(live_sessions.c.epoch).where(live_sessions.c.id == request.ctx.session_id)
@@ -245,13 +246,16 @@ def close_open_windows(conn, actor_id, work_order_id, reason="session_replaced")
     return len(nonces)
 
 
-def _procured_sources(conn, body, language: str | None) -> dict[str, str]:
+def _procured_sources(
+    conn, body, language: str | None, to_order: bool = False
+) -> dict[str, str]:
     """How each procurement line is said in a read-back: "ordered, about 2 to 3 days"."""
     kinds = dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all())
     lead = {r.id: procurement.lead_range(r.lead_time_days_min, r.lead_time_days_max)
             for r in conn.execute(
                 select(parts.c.id, parts.c.lead_time_days_min, parts.c.lead_time_days_max))}
+    phrase = procurement.to_order_phrase if to_order else procurement.source_phrase
     return {
-        f"{ln.part_id}@{ln.warehouse_id}": procurement.source_phrase(*lead[ln.part_id], language)
+        f"{ln.part_id}@{ln.warehouse_id}": phrase(*lead[ln.part_id], language)
         for ln in body.lines if kinds.get(ln.warehouse_id or "") == WarehouseKind.PROCUREMENT.value
     }

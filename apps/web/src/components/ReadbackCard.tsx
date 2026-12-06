@@ -9,7 +9,7 @@ import { useCopy, useLang } from "../copy";
 import { useServices } from "../services";
 import { ConfirmRing } from "./ConfirmRing";
 import { ActionBar } from "./tech/ActionBar";
-import { Basket, moneyText, sourceText } from "./tech/Basket";
+import { Basket, lineSource, moneyText } from "./tech/Basket";
 import { ReadbackCardShell } from "./ui/ReadbackShell";
 
 // A refusal after which the window can never be used again.
@@ -124,9 +124,7 @@ export function ReadbackCard({
           <div className={`phrase readback-frame ${armed ? "lit" : ""}`}>
             <ReadbackCardShell
               lines={model.lines.map((line) => {
-                const source = line.warehouseId
-                  ? sourceText(copy, warehouseKinds(context)[line.warehouseId])
-                  : "";
+                const source = lineSource(copy, warehouseKinds(context), line);
                 return {
                   quantity: line.qtyText,
                   name: line.name,

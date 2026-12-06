@@ -793,16 +793,18 @@ def _commit_completion(
     missing = completion.uncollected_depot_parts(conn, reservations)
     if any(line.part_id in missing and line.qty > 0 for line in body.lines):
         refuse(ErrorCode.ILLEGAL_STATE, completion.NOT_COLLECTED)
-    reserved_by_key = {(r.warehouse_id, r.part_id): r for r in reservations}
+    reserved_by_key: dict[tuple[str, str], list] = {}
+    for r in reservations:
+        # Two portions of one part can sit in the same place after a pick-up (S1d).
+        reserved_by_key.setdefault((r.warehouse_id, r.part_id), []).append(r)
     actual_by_key = {(ln.warehouse_id or "", ln.part_id): ln for ln in body.lines}
     for key in sorted(set(reserved_by_key) | set(actual_by_key)):
         wh_id, part_id = key
-        res_line = reserved_by_key.get(key)
+        res_lines = reserved_by_key.get(key, [])
         act_line = actual_by_key.get(key)
-        rem_qty = res_line.remaining_qty if res_line else 0
         act_qty = act_line.qty if act_line else 0
         if snap.sources.get(wh_id) != "procurement":
-            release_reserved = rem_qty if (res_line and res_line.reserve) else 0
+            release_reserved = sum(r.remaining_qty for r in res_lines if r.reserve)
             extra = max(0, act_qty - release_reserved)
             updated = conn.execute(
                 update(inventory)
@@ -821,14 +823,18 @@ def _commit_completion(
             ).first()
             if updated is None:
                 refuse(ErrorCode.STOCK_CONFLICT, "Stock changed before completion issue")
-        if res_line is not None:
+        left = act_qty
+        for index, res_line in enumerate(res_lines):
+            # The issue is shared over the portions in order; the last one takes what is left.
+            take = left if index == len(res_lines) - 1 else min(left, res_line.remaining_qty)
+            left -= take
             conn.execute(
                 update(reservation_lines)
                 .where(reservation_lines.c.reservation_id == res_line.reservation_id)
                 .values(
                     remaining_qty=0,
                     dispatched_qty=0,
-                    issued_qty=min(res_line.original_qty, res_line.issued_qty + act_qty),
+                    issued_qty=min(res_line.original_qty, res_line.issued_qty + take),
                 )
             )
 
