@@ -345,6 +345,7 @@ function JobScreen({
     tick,
   );
   const [details, setDetails] = useState(false);
+  const [moreNoticesOpen, setMoreNoticesOpen] = useState(false);
   // The time the conversation was opened, which decides whether its first day reads "Today".
   const [chat, setChat] = useState<number | null>(null);
   const timeline = useMemo(
@@ -519,9 +520,26 @@ function JobScreen({
           onChat={() => setChat(Date.now())}
         />
       </div>
-      {notice?.node}
-      {queued.length > 0 && (
-        <p className="muted more-notices">{copy.job.moreNotices(queued.length)}</p>
+      {notice && (
+        <div className="fault-card" data-testid="fault-tray">
+          {notice.node}
+          {queued.length > 0 && (
+            <details
+              className="fault-more"
+              open={moreNoticesOpen}
+              onToggle={(e) => setMoreNoticesOpen(e.currentTarget.open)}
+            >
+              <summary>{copy.job.moreNotices(queued.length)}</summary>
+              {moreNoticesOpen && (
+                <div className="fault-more-list">
+                  {queued.map((item) => (
+                    <div key={item.key}>{item.node}</div>
+                  ))}
+                </div>
+              )}
+            </details>
+          )}
+        </div>
       )}
 
       {draftLoading && (

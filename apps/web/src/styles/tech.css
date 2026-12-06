@@ -1582,3 +1582,34 @@ button.job-card:hover:not(:disabled) {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+.fault-card {
+  margin: var(--s-2) var(--s-4) 0;
+  display: grid;
+  gap: var(--s-1);
+}
+
+.fault-card .banner,
+.fault-card .error {
+  margin: 0;
+}
+
+.fault-more {
+  background: var(--card);
+  border: var(--border) solid var(--line-soft);
+  border-radius: var(--radius-md);
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--fs-sm);
+}
+
+.fault-more > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: var(--fw-medium);
+}
+
+.fault-more-list {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
