@@ -33,15 +33,30 @@ export function SlaChip({
 
 // What the technician needs to know before starting: the complaint, where, who to call, when.
 // Read only. The one thing to do here is the call link.
-export function JobInfo({ job, copy, now }: { job: JobSummary; copy: Copy; now: number }) {
+export function JobInfo({
+  job,
+  copy,
+  now,
+  open = true,
+}: {
+  job: JobSummary;
+  copy: Copy;
+  now: number;
+  // Open before the job is started; after that it folds to one line so the order has the room.
+  open?: boolean;
+}) {
   const site = [job.site_name, job.site_address].filter(Boolean).join(", ");
   const window = formatWindow(job.scheduled_from ?? null, job.scheduled_to ?? null);
   return (
-    <section className="job-info" aria-label={copy.jobInfo.symptomTitle}>
-      <h2>{copy.jobInfo.symptomTitle}</h2>
-      <p className={job.symptom ? "job-info-symptom" : "muted"}>
-        {job.symptom ?? copy.jobInfo.noSymptom}
-      </p>
+    <details className="job-info" open={open}>
+      <summary>
+        <span className="job-info-text">
+          <span className="job-info-title">{copy.jobInfo.symptomTitle}</span>
+          <span className={`job-info-line${job.symptom ? " job-info-symptom" : " muted"}`}>
+            {job.symptom ?? copy.jobInfo.noSymptom}
+          </span>
+        </span>
+      </summary>
       <dl className="facts">
         {site && (
           <>
@@ -70,6 +85,6 @@ export function JobInfo({ job, copy, now }: { job: JobSummary; copy: Copy; now: 
           {job.contact_name ? copy.jobInfo.call(job.contact_name) : copy.jobInfo.callContact}
         </a>
       )}
-    </section>
+    </details>
   );
 }

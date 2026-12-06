@@ -165,10 +165,62 @@ button.job-card:hover:not(:disabled) {
   background: var(--surface-2);
 }
 
-.job-info h2 {
-  margin: 0;
+.tech > .job-info {
+  flex: none;
+  margin: var(--s-3) var(--s-4) 0;
+  border-radius: var(--radius-lg);
+  border-color: var(--line-soft);
+}
+
+.job-info > summary {
+  align-items: flex-start;
+  color: var(--text);
+}
+
+/* The shared chevron moves to the right edge, where it never competes with the complaint. */
+.job-info > summary::before {
+  display: none;
+}
+
+.job-info > summary::after {
+  content: "";
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+
+.job-info[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.job-info-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.job-info-title {
   font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   color: var(--muted);
+}
+
+/* One line while folded, the whole complaint while open. */
+.job-info:not([open]) .job-info-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+}
+
+.job-info[open] > summary {
+  margin-bottom: var(--s-2);
 }
 
 .job-info-symptom {

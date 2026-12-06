@@ -501,7 +501,7 @@ function JobScreen({
 
   return (
     <>
-      <JobInfo job={job} copy={copy} now={infoNow} />
+      <JobInfo job={job} copy={copy} now={infoNow} open={stage === "ready"} />
       <div className="job-head">
         <StageSteps
           stage={stage}

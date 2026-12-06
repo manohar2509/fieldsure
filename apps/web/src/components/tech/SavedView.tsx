@@ -160,7 +160,7 @@ export function SavedView({
         </button>
       </div>
       <ActionBar>
-        {!voiceActive && (
+        {!voiceActive && !(collect && collect.parts.length > 0) && (
           <button type="button" className="continue-repair" onClick={onStart}>
             {copy.continueRepair}
           </button>
