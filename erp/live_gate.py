@@ -532,6 +532,13 @@ class LostReplyTransport(httpx.BaseTransport):
         return response
 
 
+META_DOCTYPES = ("Stock Reservation Entry", "Quotation", "Maintenance Visit", "Stock Entry", "Sales Invoice", "Sales Order")
+
+
+class _MetaRefused(Exception):
+    pass
+
+
 class ErpNextProbe:
     def __init__(self, base_url: str, key: str, secret: str,
                  transport: httpx.BaseTransport | None = None,
@@ -552,6 +559,54 @@ class ErpNextProbe:
         return self._get(f"/api/resource/{quote(doctype, safe='')}", fields=["name", "docstatus"],
                          filters=[event_filter], limit_page_length=0)["data"]
 
+    def _field_flags(self) -> tuple[dict[tuple[str, str], dict], bool | None, str]:
+        """Flags of the fieldsure custom fields, and whether reserved_qty is editable after submit.
+
+        Uses the Custom Field and Property Setter lists when this key may read them (admin keys);
+        otherwise the doctype metadata (`getdoctype`), which any role with read access can use and
+        which already includes custom fields and property setters.
+        """
+        try:
+            rows = self._get("/api/resource/Custom Field", fields=["dt", "fieldname", "unique", "allow_on_submit"],
+                             filters=[["fieldname", "like", "fieldsure%"]], limit_page_length=0)["data"]
+        except httpx.HTTPStatusError as err:
+            if err.response.status_code != 403:
+                raise
+            return self._flags_from_metadata()
+        have = {(f["dt"], f["fieldname"]): f for f in rows}
+        try:
+            ps = self._get("/api/resource/Property Setter", fields=["value"], filters=[
+                ["doc_type", "=", "Stock Reservation Entry"], ["field_name", "=", "reserved_qty"],
+                ["property", "=", "allow_on_submit"]], limit_page_length=0)["data"]
+        except httpx.HTTPStatusError as err:
+            if err.response.status_code != 403:
+                raise
+            return have, self._flags_from_metadata()[1], "Custom Field list, reserved_qty from getdoctype"
+        return have, bool(ps and str(ps[0]["value"]) == "1"), "Custom Field and Property Setter lists"
+
+    def _flags_from_metadata(self) -> tuple[dict[tuple[str, str], dict], bool | None, str]:
+        have: dict[tuple[str, str], dict] = {}
+        reserved: bool | None = None
+        for dt in META_DOCTYPES:
+            try:
+                body = self._get("/api/method/frappe.desk.form.load.getdoctype", doctype=dt, with_parent=1)
+            except httpx.HTTPStatusError as err:
+                raise _MetaRefused(
+                    f"cannot read the field list of {dt} (HTTP {err.response.status_code} from frappe.desk.form.load.getdoctype). "
+                    "The preflight key needs read access on Stock Reservation Entry, Quotation, Maintenance Visit, Stock Entry, "
+                    "Sales Invoice and Sales Order (roles Stock User, Sales User, Maintenance User, Accounts User), "
+                    "or an admin key for the Custom Field list.") from err
+            docs = body.get("docs") or body.get("message") or []
+            main = next((d for d in docs if d.get("name") == dt), None)
+            if main is None:
+                raise _MetaRefused(f"getdoctype for {dt} returned no field list")
+            for f in main.get("fields", []):
+                if str(f.get("fieldname", "")).startswith("fieldsure"):
+                    have[(dt, f["fieldname"])] = {"unique": f.get("unique", 0), "allow_on_submit": f.get("allow_on_submit", 0)}
+                if dt == "Stock Reservation Entry" and f.get("fieldname") == "reserved_qty":
+                    reserved = bool(f.get("allow_on_submit"))
+        return have, reserved, "doctype metadata (getdoctype)"
+
     def preflight(self, bindings: Mapping[str, dict]) -> list[Check]:
         out: list[Check] = []
         try:
@@ -561,10 +616,11 @@ class ErpNextProbe:
             out.append(Check("P1", "ERPNext version", INFO,
                              f"{ver}. The adapter was written and unit-tested against v15 source."
                              + ("" if major == "15" else " This site is not v15: results below are for that version.")))
-            fields = self._get("/api/resource/Custom Field",
-                               fields=["dt", "fieldname", "unique", "allow_on_submit"],
-                               filters=[["fieldname", "like", "fieldsure%"]], limit_page_length=0)["data"]
-            have = {(f["dt"], f["fieldname"]): f for f in fields}
+            try:
+                have, reserved_editable, source = self._field_flags()
+            except _MetaRefused as err:
+                out.append(Check("P0", "preflight read", FAIL, str(err)))
+                return out
             missing = [f"{dt}.{fn}" for dt in DOCTYPES[:2] for fn in ("fieldsure_event_id", "fieldsure_last_event_id")
                        if (dt, fn) not in have]
             missing += [f"{dt}.fieldsure_event_id" for dt in ("Maintenance Visit", "Sales Order", "Stock Entry", "Sales Invoice")
@@ -576,14 +632,16 @@ class ErpNextProbe:
             unique_last = [f"{dt}.fieldsure_last_event_id is not unique (by design: the marker is only read from a document fetched by name)"
                            for (dt, fn), f in have.items() if fn == "fieldsure_last_event_id" and not f["unique"]]
             out.append(Check("P2", "custom fields exist with the right flags", FAIL if missing or notes else PASS,
-                             f"missing {missing or 'none'}; problems {notes or 'none'}"))
+                             f"missing {missing or 'none'}; problems {notes or 'none'}; read through {source}"))
             if unique_last:
                 out.append(Check("P2b", "fieldsure_last_event_id uniqueness", INFO, "; ".join(unique_last)))
-            ps = self._get("/api/resource/Property Setter", fields=["value"], filters=[
-                ["doc_type", "=", "Stock Reservation Entry"], ["field_name", "=", "reserved_qty"],
-                ["property", "=", "allow_on_submit"]], limit_page_length=0)["data"]
-            out.append(Check("P3", "Stock Reservation Entry.reserved_qty is editable after submit",
-                             PASS if ps and str(ps[0]["value"]) == "1" else FAIL, "property setter allow_on_submit"))
+            if reserved_editable is None:
+                out.append(Check("P3", "Stock Reservation Entry.reserved_qty is editable after submit", SKIP,
+                                 "not checked: this key cannot read Property Setter and the doctype has no reserved_qty field "
+                                 "in the metadata. This is a permission gap, not a result; an admin can read the property setter."))
+            else:
+                out.append(Check("P3", "Stock Reservation Entry.reserved_qty is editable after submit",
+                                 PASS if reserved_editable else FAIL, f"allow_on_submit, read through {source}"))
             for key, b in bindings.items():
                 wh, item = b.get("warehouse", ""), key.split(":")[1]
                 bins = self._get("/api/resource/Bin", fields=["actual_qty", "reserved_qty"],
