@@ -194,3 +194,12 @@ def test_dashboard_counts_match_the_list(client, engine):
     ops = client.get("/v1/dashboard", headers=OPS).json()["ops"]
     assert ops["erp_failed"] == len(listing(client, "?status=failed")) == 2
     assert ops["erp_stuck"] == len(listing(client, "?status=stuck")) == 2
+
+
+def test_the_retry_shows_in_the_activity_list_with_its_work_order(client, engine):
+    add(engine, "E1", 1, "FAILED", error="no item")
+    assert client.post("/v1/admin/erp-deliveries/E1/retry", headers=OPS).status_code == 200
+    rows = client.get("/v1/admin/events?limit=5", headers=OPS).json()
+    retry = [r for r in rows if r["event"] == "erp.delivery_retry"]
+    assert len(retry) == 1 and retry[0]["work_order_id"] == "WO-4412"
+    assert "no item" not in str(rows)
