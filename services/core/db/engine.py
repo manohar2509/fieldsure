@@ -39,7 +39,9 @@ def make_engine(url: str | None = None) -> Engine:
         max_overflow=overflow,
         pool_timeout=timeout,
         connect_args={"connect_timeout": 5, "application_name":
-                      os.environ.get("K_SERVICE", "fieldsure")[:63]},
+                      os.environ.get("K_SERVICE", "fieldsure")[:63],
+                      "options": "-c idle_session_timeout=60000 -c tcp_keepalives_idle=60 "
+                      "-c tcp_keepalives_interval=15 -c tcp_keepalives_count=4"},
         pool_recycle=_int_env("DB_POOL_RECYCLE", 300),
     )
 

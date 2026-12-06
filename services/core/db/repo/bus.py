@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
 
@@ -54,7 +55,11 @@ async def listen(
     dsn = database_url.replace("+psycopg", "")
     while True:
         try:
-            connection = await psycopg.AsyncConnection.connect(dsn, autocommit=True)
+            connection = await psycopg.AsyncConnection.connect(
+                dsn, autocommit=True, connect_timeout=5,
+                application_name=(os.environ.get("K_SERVICE", "fieldsure") + "-events")[:63],
+                options="-c idle_session_timeout=0 -c tcp_keepalives_idle=60 "
+                        "-c tcp_keepalives_interval=15 -c tcp_keepalives_count=4")
             async with connection as conn:
                 await conn.execute(f"LISTEN {CHANNEL}")
                 if on_ready:

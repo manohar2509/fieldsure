@@ -219,3 +219,37 @@ def test_pool_saturation_returns_retryable_error_and_recovers(client, db_url):
     finally:
         client.app.state.engine = original
         small.dispose()
+
+
+def test_business_pool_connections_have_server_side_idle_expiry(db_url):
+    from sqlalchemy import func, select
+
+    from services.core.db.engine import make_engine
+
+    engine = make_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(select(func.current_setting("idle_session_timeout"))).scalar() == "1min"
+            assert conn.execute(select(func.current_setting("tcp_keepalives_idle"))).scalar() == "60"
+    finally:
+        engine.dispose()
+
+
+def test_pool_recovers_after_server_expires_an_idle_connection(db_url):
+    import time
+
+    from sqlalchemy import func, select
+
+    from services.core.db.engine import make_engine
+
+    engine = make_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+            pid = conn.execute(select(func.pg_backend_pid())).scalar()
+            conn.execute(select(func.set_config("idle_session_timeout", "100ms", False)))
+        time.sleep(0.3)
+        with engine.connect() as conn:
+            assert conn.execute(select(func.pg_backend_pid())).scalar() != pid
+    finally:
+        engine.dispose()

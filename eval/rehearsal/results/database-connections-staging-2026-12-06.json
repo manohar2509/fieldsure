@@ -1,0 +1,179 @@
+{
+  "at": "2026-12-06T05:52:16.307950+00:00",
+  "url": "https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app",
+  "before": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 10
+      }
+    ],
+    "long_transactions": 0
+  },
+  "warmup": 200,
+  "open_sse_streams": 3,
+  "with_sse": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 10
+      },
+      {
+        "application_name": "fieldsure-core-staging",
+        "state": "idle",
+        "connections": 1
+      },
+      {
+        "application_name": "fieldsure-worker-staging",
+        "state": "idle",
+        "connections": 1
+      }
+    ],
+    "long_transactions": 0
+  },
+  "samples": [
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 10
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 1
+        }
+      ],
+      "long_transactions": 0
+    },
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 10
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle in transaction",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 2
+        }
+      ],
+      "long_transactions": 0
+    },
+    {
+      "sessions": [
+        {
+          "application_name": "",
+          "state": "idle",
+          "connections": 10
+        },
+        {
+          "application_name": "fieldsure-core-staging",
+          "state": "idle",
+          "connections": 2
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle",
+          "connections": 1
+        },
+        {
+          "application_name": "fieldsure-worker-staging",
+          "state": "idle in transaction",
+          "connections": 1
+        }
+      ],
+      "long_transactions": 0
+    }
+  ],
+  "job_reads": [
+    {
+      "status": 200,
+      "seconds": 0.601
+    },
+    {
+      "status": 200,
+      "seconds": 0.515
+    },
+    {
+      "status": 200,
+      "seconds": 0.451
+    },
+    {
+      "status": 200,
+      "seconds": 0.568
+    },
+    {
+      "status": 200,
+      "seconds": 0.356
+    },
+    {
+      "status": 200,
+      "seconds": 0.366
+    },
+    {
+      "status": 200,
+      "seconds": 0.363
+    },
+    {
+      "status": 200,
+      "seconds": 0.387
+    },
+    {
+      "status": 200,
+      "seconds": 0.392
+    },
+    {
+      "status": 200,
+      "seconds": 0.39
+    },
+    {
+      "status": 200,
+      "seconds": 0.366
+    },
+    {
+      "status": 200,
+      "seconds": 0.527
+    }
+  ],
+  "after": {
+    "sessions": [
+      {
+        "application_name": "",
+        "state": "idle",
+        "connections": 10
+      },
+      {
+        "application_name": "fieldsure-core-staging",
+        "state": "idle",
+        "connections": 2
+      },
+      {
+        "application_name": "fieldsure-worker-staging",
+        "state": "idle",
+        "connections": 2
+      }
+    ],
+    "long_transactions": 0
+  },
+  "logout": 200
+}

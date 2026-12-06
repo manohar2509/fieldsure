@@ -1,0 +1,91 @@
+{
+  "core": {
+    "ready_revision": "fieldsure-core-staging-00033-hvt",
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100,
+        "revisionName": "fieldsure-core-staging-00033-hvt"
+      }
+    ],
+    "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/core:f3e50765-3c84-45d5-af5e-d532dc11b0b9",
+    "concurrency": 40,
+    "service_annotations": {
+      "run.googleapis.com/client-name": "gcloud",
+      "run.googleapis.com/client-version": "567.0.0",
+      "run.googleapis.com/ingress": "all",
+      "run.googleapis.com/ingress-status": "all",
+      "run.googleapis.com/maxScale": "2",
+      "run.googleapis.com/operation-id": "b4c7bcff-049c-4079-86ea-5b650d2c38cc",
+      "run.googleapis.com/urls": "[\"https://fieldsure-core-staging-323103140527.asia-south1.run.app\",\"https://fieldsure-core-staging-xp27dk4rhq-el.a.run.app\"]",
+      "serving.knative.dev/creator": "fieldsure-build@vaani-field-copilot-2026.iam.gserviceaccount.com",
+      "serving.knative.dev/lastModifier": "fieldsure-build@vaani-field-copilot-2026.iam.gserviceaccount.com"
+    },
+    "revision_max": "2",
+    "env": {
+      "FIELDSURE_AGENT_ENGINE_ID": "6461513177090752512",
+      "DB_POOL_SIZE": "2",
+      "DB_MAX_OVERFLOW": "0",
+      "DB_POOL_TIMEOUT": "5"
+    },
+    "revision_count": 1
+  },
+  "worker": {
+    "ready_revision": "fieldsure-worker-staging-00032-kvb",
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100,
+        "revisionName": "fieldsure-worker-staging-00032-kvb"
+      }
+    ],
+    "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/worker:f3e50765-3c84-45d5-af5e-d532dc11b0b9",
+    "concurrency": 2,
+    "service_annotations": {
+      "run.googleapis.com/client-name": "gcloud",
+      "run.googleapis.com/client-version": "567.0.0",
+      "run.googleapis.com/ingress": "all",
+      "run.googleapis.com/ingress-status": "all",
+      "run.googleapis.com/maxScale": "1",
+      "run.googleapis.com/operation-id": "ca73c758-fdbe-48e0-8926-38a72e0a0cf5",
+      "run.googleapis.com/urls": "[\"https://fieldsure-worker-staging-323103140527.asia-south1.run.app\",\"https://fieldsure-worker-staging-xp27dk4rhq-el.a.run.app\"]",
+      "serving.knative.dev/creator": "fieldsure-build@vaani-field-copilot-2026.iam.gserviceaccount.com",
+      "serving.knative.dev/lastModifier": "fieldsure-build@vaani-field-copilot-2026.iam.gserviceaccount.com"
+    },
+    "revision_max": "1",
+    "env": {
+      "DB_POOL_SIZE": "2",
+      "DB_MAX_OVERFLOW": "0",
+      "DB_POOL_TIMEOUT": "5",
+      "ERP_MODE": "fake",
+      "OUTBOX_POLLER_ENABLED": "false"
+    },
+    "revision_count": 1
+  },
+  "web": {
+    "ready_revision": "fieldsure-web-staging-00027-plh",
+    "traffic": [
+      {
+        "latestRevision": true,
+        "percent": 100,
+        "revisionName": "fieldsure-web-staging-00027-plh"
+      }
+    ],
+    "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/web:f3e50765-3c84-45d5-af5e-d532dc11b0b9",
+    "concurrency": 80,
+    "service_annotations": {
+      "run.googleapis.com/client-name": "gcloud",
+      "run.googleapis.com/client-version": "567.0.0",
+      "run.googleapis.com/ingress": "all",
+      "run.googleapis.com/ingress-status": "all",
+      "run.googleapis.com/maxScale": "20",
+      "run.googleapis.com/operation-id": "faa609b7-521d-4343-a09d-09c25d6d4bf7",
+      "run.googleapis.com/urls": "[\"https://fieldsure-web-staging-323103140527.asia-south1.run.app\",\"https://fieldsure-web-staging-xp27dk4rhq-el.a.run.app\"]",
+      "serving.knative.dev/creator": "fieldsure-build@vaani-field-copilot-2026.iam.gserviceaccount.com",
+      "serving.knative.dev/lastModifier": "fieldsure-build@vaani-field-copilot-2026.iam.gserviceaccount.com"
+    },
+    "revision_max": "3",
+    "env": {},
+    "revision_count": 1
+  }
+}

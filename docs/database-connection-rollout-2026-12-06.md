@@ -22,3 +22,13 @@ Local full suites before final small refinements: 1,552 Python non-integrity tes
 Tests cover: twelve simultaneous job loads through one pooled connection; no checked-out connection during ERP/identity verification; assignment change during stock refresh; fresh/expired/incomplete fallback; older reply arriving after newer publication; duplicate locked outbox retry and recovery. A pre-existing test leaked two connections and blocked the next test's TRUNCATE; it now closes its read connections explicitly.
 
 Pending: final focused checks, main push, Cloud Build and deployed smoke/concurrent job reads with post-rollout SQL measurements. Full production-scale load, real ERP outage and live browser/Gemini acceptance are separate from this bounded database rollout.
+
+## First staging rollout and idle cleanup follow-up
+
+Full Cloud Build `f3e50765-3c84-45d5-af5e-d532dc11b0b9` succeeded from source `f16208d`. Clean archive cloud checks passed 1,264 unit tests and 393 real-Postgres tests. The local unit count is larger because repository file-discovery tests see local worktrees.
+
+All twelve staging job reads returned 200 with four concurrent readers and three open SSE streams; maximum observed latency was 0.601 seconds. Auth configuration fingerprint was preserved. Each service had exactly one Ready revision, all image tags matched the build, and the pool/scaling settings were verified. Worker stayed fake ERP with poller off.
+
+Direct inspection then found lingering idle unlabeled sessions predating deployment; none had a transaction. Most drained while investigated. A guarded one-time cleanup terminated the remaining three with `datname=fieldsure_staging`, current database user, empty application_name, backend start before 05:49 UTC, state idle and null transaction start. The active new pools and listener were excluded. [Cleanup evidence](../eval/rehearsal/results/database-connections-cleanup-2026-12-06.json).
+
+Final code follow-up gives business query connections server-side 60-second idle expiry plus TCP keepalives. Pre-ping transparently replaces expired connections; an integration test forces expiry and verifies a different backend is successfully acquired. LISTEN is labelled separately and exempt from idle expiry so healthy event streams are retained. Full local rerun: 1,552 unit tests and 394 Postgres tests passed; 24 focused checks include the final recovery test added after full-suite collection. Ruff and mypy pass. Web remains unchanged since its 749-test/lint/build pass. This follow-up uses the cached build pipeline after these local checks; final deployment measurements follow below.
