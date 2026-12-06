@@ -130,3 +130,11 @@ Step 3 is done. Together with the first run (section 8) the gate has now passed 
 
 Next (step 5, owner decisions first): switch staging to `ERP_MODE=erpnext` with the integration key and the four billing values, direct delivery, sweep resumed, reseed, align ERP stock. Step 4 (a view and retry for failed deliveries) is still open and should land before the switch.
 
+
+## 10. Step 5 done: staging runs on the real ERP (6 Dec 2026)
+
+- Staging deployed with `ERP_MODE=erpnext`, `ERP_BASE_URL`, the integration key and secret from Secret Manager, the four billing values (`CoolServ`, `Main - CS`, `Service - CS`, `Debtors - CS`), the warehouse map and the WO-4412 reservation bindings.
+- Delivery mode is `scheduler`: Cloud Scheduler calls `/tasks/reconcile` each minute (worker at zero minimum instances, no idle cost). The sweep job is enabled and returns 200. `direct` was not used because it keeps an instance warm all day.
+- The deploy scripts now forward these settings (`submit.sh`, the three Cloud Build files, `deploy.sh`). Prod ignores them and keeps `promote.yaml`.
+- Staging data was reseeded. ERP stock is aligned (gas 5,000 g, sensor 1 piece).
+- Still open: one complete voice run to see a PENDING row become SYNCED on staging (needs Gemini cap), regenerate the integration key, disable the personal key and old secret version, delete the downloaded key CSV.
