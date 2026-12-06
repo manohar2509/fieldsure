@@ -112,6 +112,10 @@ Failed, and what each means:
 
 New fact about cleanup: ERPNext refuses to delete a cancelled Sales Invoice or Stock Entry ("linked with GL Entry" and the stock ledger). They can only be cancelled. Left in the ERP, all cancelled: Sales Invoices `SINV-26-00001` (960.00), `SINV-26-00002` (credit -300.00), `SINV-26-00003` (credit -661.00, the accepted over-credit), and Stock Entry `MAT-STE-00002` (Material Issue). Every other record from the run was deleted. Stock is back to gas 5,000 g and sensor 1 piece, nothing reserved. Each further run of the completion group adds three invoices and one stock entry that cannot be removed, and uses up document numbers. So: run the completion group only when needed, and have the gate treat cancelled invoices and stock entries as clean.
 
+- Defect C2: fixed offline (reservation reduced with `release_quantity`, then the issue, idempotent), not yet re-run live. See the runbook.
+- Defect C5: fixed offline (earlier submitted returns are summed), not yet re-run live.
+- Gate cleanup: fixed offline (cancel only for invoices and stock entries), not yet re-run live.
+
 Changes this needs before step 5 (staging switch):
 - Fix C2 (the consumption flow) and C5 (sum earlier returns), then re-run `--only completion` once.
 - Change the gate: for Sales Invoice and Stock Entry, cleanup means cancel, and CLEAN passes when none is left submitted.
