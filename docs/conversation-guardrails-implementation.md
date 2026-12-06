@@ -50,3 +50,11 @@ See [the full implementation proposal](conversation-guardrails-plan.md) for the 
 A subsequent review found that the new interaction restriction could mask a stale session/turn with CLARIFY. The callback now checks existing fences before the interaction restriction, and the restricted wrapper also checks its captured fences before returning a refusal. Two regression cases cover both stale sessions and stale turns across callback and direct-wrapper paths and assert no draft write. Post-fix checks: 30 real-Postgres tool tests and 854 non-integrity voice tests pass, along with Ruff and mypy. Earlier full-suite results above remain the baseline; the full integrity suite was not rerun after this focused correction.
 
 This checkpoint is suitable for branch review with its limitations attached. It is not evidence that the complete guardrail design or live end-to-end acceptance is finished.
+
+## Combined branch verification
+
+The readiness review fetched and merged `origin/main` at `af1969d` (including S1e ERP refusal handling) into this task branch. The merge was clean. The incoming ERP delivery panel needed a Prettier-only correction, committed separately.
+
+Final combined checks: Ruff passes, mypy passes over 153 source files, 1,670 unit tests pass, 423 real-Postgres integrity tests pass, and 771 web tests pass. Web lint, formatting, TypeScript and production build pass. Existing SDK/test warnings and the web bundle-size warning remain. The working tree is clean after recording this evidence.
+
+Ready to push the branch for review as a first-layer change. The complete guardrail plan and live end-to-end acceptance remain unfinished as listed above; this is not a deployment-ready claim. No remote push or deployment was performed during this readiness review.
