@@ -19,6 +19,7 @@ from typing import Any, Literal
 import jwt
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select
 
 from services.core.app.auth import decode_token
 from services.core.db.repo import (
@@ -32,6 +33,7 @@ from services.core.db.repo import (
     store,
     turns,
 )
+from services.core.db.tables import confirmations
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
 from services.core.domain.flow_status import where_am_i
@@ -311,6 +313,7 @@ class SocketPorts:
         self._send_lock = asyncio.Lock()
         self._playback_ready: asyncio.Future[None] | None = None
         runtime.playback_barrier = self.playback_barrier
+        runtime.playback_setup_failed = self.playback_setup_failed
         runtime.on_call = self.tool_started
         runtime.on_tool = self.tool_observed
 
@@ -321,6 +324,31 @@ class SocketPorts:
     def playback_barrier(self) -> asyncio.Future[None]:
         self._playback_ready = asyncio.get_running_loop().create_future()
         return self._playback_ready
+
+    async def playback_setup_failed(self) -> None:
+        """Turn a missing playback marker into the same bounded retry as an audio failure."""
+        if self.gateway is None:
+            return
+
+        def current_nonce() -> str | None:
+            with self.rt.begin() as conn:
+                draft = store.current_draft(conn, self.rt.work_order_id)
+                if draft is None:
+                    return None
+                return conn.execute(
+                    select(confirmations.c.nonce)
+                    .where(
+                        confirmations.c.draft_id == draft.id,
+                        confirmations.c.session_id == self.rt.session_id,
+                        confirmations.c.closed.is_(False),
+                    )
+                    .order_by(confirmations.c.expires_at.desc())
+                    .limit(1)
+                ).scalar_one_or_none()
+
+        nonce = await asyncio.to_thread(current_nonce)
+        if nonce is not None:
+            self.gateway.feed(m.PlaybackFailed(nonce, "setup_timeout"))
 
     async def begin_playback(self, id: str, tap_only: bool = False) -> None:
         await self.send({"type": "playback", "id": id})

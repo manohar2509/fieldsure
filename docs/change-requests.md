@@ -813,3 +813,11 @@ Status: approved by owner 6 Dec 2026 (provisional rate card in an editable table
 **Safety.** Approval hash, version bump, technician cap, client pre-approval cap, and server read-back apply identically to labour lines. Ops rate-card edits use `Role.OPS` only; managers and technicians cannot edit rate cards (403).
 
 **Tests.** Unit: rate resolution (client override > contract tier > default), half-up paise rounding, coverage zero-charge + cost retention, patching/validation/evaluate without warehouse, canonical hash sensitivity. Real Postgres: migration `0015`, patch + validate + approve + readback + confirm + commit with mixed part and labour lines, Ops rate-card update, and completion invoice outbox payload. Worker: fake and `httpx.MockTransport` ERPNext invoice creation with service items, plus dry-run `erp/live_gate.py` group. Web: Tech labour picker, Manager approval card, Ops job detail & copy in three languages.
+
+## 43. Playback setup timeout follows the bounded read-back failure path
+
+**Observed.** A read-back marker that was not delivered within the voice tool's 10-second setup timeout returned an error to the model, but did not notify the reducer. The reducer therefore did not count the failed read-back, retry it once, or move to the documented tap-only fallback. The technician could hear a spoken-confirmation prompt while the server window was still unarmed. At the same time, the tap commit route accepted any open window, so a tap could commit before playback or the documented fallback.
+
+**What.** The timeout now reports a nonce-bound playback failure to the voice reducer. The reducer closes that read-back, applies the existing one-retry limit, then creates the existing tap-only recovery window after the second failure. The existing explicit tap confirmation route remains available from the read-back card. No schema or API contract changes.
+
+**Tests.** Focused tool, socket and reducer confirmation tests pass. A real staging voice run is still needed to verify the browser marker path and tap-only recovery together.

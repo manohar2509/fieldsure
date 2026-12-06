@@ -63,6 +63,7 @@ from services.core.workflows import tools, views
 from services.core.workflows.completion import pending_pickup_names
 
 _call_scope: ContextVar[tuple[str, int, str] | None] = ContextVar("voice_call_scope", default=None)
+PLAYBACK_SETUP_TIMEOUT_S = 10
 
 
 def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
@@ -128,6 +129,7 @@ class SessionRuntime:
     begin: Callable[[], AbstractContextManager[Connection]]  # engine.begin in production
     make_fences: Callable[[Connection], Fences]  # PgFences in production, InMemoryFences in tests
     playback_barrier: Callable[[], asyncio.Future[None]] | None = None
+    playback_setup_failed: Callable[[], Awaitable[None]] | None = None
     prepare_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     tap_only_next: bool = False
     turn: int = 0  # the fence's turn generation as this process last saw it
@@ -653,8 +655,14 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                                              expected_version)
             if barrier is not None and result.get("ok"):
                 try:
-                    await asyncio.wait_for(barrier, 10)
+                    await asyncio.wait_for(barrier, PLAYBACK_SETUP_TIMEOUT_S)
                 except TimeoutError:
+                    if rt.playback_setup_failed is not None:
+                        try:
+                            await rt.playback_setup_failed()
+                        except Exception:
+                            logging.getLogger(__name__).exception(
+                                "Could not report playback setup failure to the voice reducer")
                     return ToolError(
                         code=ErrorCode.CONFIRMATION_REQUIRED,
                         message="Playback setup failed. Review the read-back card.",

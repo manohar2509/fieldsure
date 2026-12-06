@@ -94,6 +94,34 @@ async def test_browser_speech_boundaries_reach_confirmation_reducer():
     assert all(isinstance(event, m.VoiceActivity) for event in events)
 
 
+@pytest.mark.asyncio
+async def test_playback_setup_failure_is_bound_to_the_open_confirmation_nonce(monkeypatch):
+    from services.core.voice.socket import SocketPorts
+
+    class Conn:
+        def execute(self, _query):
+            return SimpleNamespace(scalar_one_or_none=lambda: "current-nonce")
+
+    @contextmanager
+    def begin():
+        yield Conn()
+
+    monkeypatch.setattr(
+        "services.core.voice.socket.store.current_draft",
+        lambda _conn, _work_order: SimpleNamespace(id="draft-1"),
+    )
+    runtime = SimpleNamespace(
+        session_id="session-1", work_order_id="WO-4412", begin=begin,
+    )
+    events = []
+    ports = SocketPorts(SimpleNamespace(), runtime)
+    ports.gateway = SimpleNamespace(feed=events.append)
+
+    await ports.playback_setup_failed()
+
+    assert events == [m.PlaybackFailed("current-nonce", "setup_timeout")]
+
+
 def test_hello_authenticates_before_audio_and_streams_pcm_and_transcripts(app):
     with TestClient(app) as client, client.websocket_connect("/v1/voice") as ws:
         ws.send_json(hello())

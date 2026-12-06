@@ -1,5 +1,7 @@
 """What the model is shown: three tools, no commit tool, no way to send context or money."""
+import asyncio
 import inspect
+from contextlib import nullcontext
 
 import pytest
 from google.adk.tools import FunctionTool
@@ -81,3 +83,43 @@ async def test_opening_cannot_prepare_confirmation_without_fresh_input():
     reply = await prepare(expected_version=1)
     assert reply["code"] == "ILLEGAL_STATE"
     assert "Wait for fresh technician speech" in reply["message"]
+
+
+@pytest.mark.asyncio
+async def test_playback_setup_timeout_is_reported_to_the_voice_reducer(monkeypatch):
+    from services.core.domain.results import ConfirmationReply
+    from services.core.domain.state.phase import Phase
+    from services.core.voice import tools as voice_tools
+
+    rt = runtime()
+    rt.begin = lambda: nullcontext(None)  # type: ignore[assignment]
+    monkeypatch.setattr(voice_tools, "PLAYBACK_SETUP_TIMEOUT_S", 0.001)
+    monkeypatch.setattr(
+        voice_tools,
+        "_phase_and_version",
+        lambda *_: (Phase.APPROVED, 3, "draft-1", "authorise"),
+    )
+    monkeypatch.setattr(
+        voice_tools.tools,
+        "prepare_confirmation",
+        lambda *_: ConfirmationReply(
+            version=3,
+            canonical_hash="a" * 64,
+            readback_text="Final order",
+            phase=Phase.READING_BACK.value,
+            allowed_tools=[],
+        ),
+    )
+    failures: list[str] = []
+
+    async def failed():
+        failures.append("setup timeout")
+
+    rt.playback_barrier = lambda: asyncio.get_running_loop().create_future()
+    rt.playback_setup_failed = failed
+    prepare = next(fn for fn in make_tools(rt) if fn.__name__ == "prepare_confirmation")
+
+    reply = await prepare(expected_version=3)
+
+    assert reply["code"] == "CONFIRMATION_REQUIRED"
+    assert failures == ["setup timeout"]
