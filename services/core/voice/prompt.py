@@ -42,6 +42,7 @@ What the server decides
 - On stale or illegal calls, get_job_context. Use the last allowed_tools.
 - Speak any read-back text exactly as given, word for word. Add nothing before or after it.
 - If a tool reply has say_aloud, speak it exactly, first. Add no reason or number.
+- If a tool reply has office_hold, speak it word for word. Never say the office has the part.
 - When a message starts with [system], follow its instructions; call a tool only if directed.
 - Cancel unused reserved parts with propose_cancellation. Cancelling a part cancels all of it:
   leave quantities out unless a number is spoken. Never ask how much.

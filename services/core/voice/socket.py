@@ -21,10 +21,21 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from services.core.app.auth import decode_token
-from services.core.db.repo import actions, audit, auth, bus, conversations, sessions, store, turns
+from services.core.db.repo import (
+    actions,
+    audit,
+    auth,
+    bus,
+    conversations,
+    erp_deliveries,
+    sessions,
+    store,
+    turns,
+)
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.events import Event
 from services.core.domain.flow_status import where_am_i
+from services.core.domain.office_hold import refused_line
 from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import Role, UserStatus
 from services.core.understanding.transcript import is_non_speech
@@ -103,6 +114,11 @@ def _state_opening(
         "not ask to confirm, until the technician asks to go on. "
     )
     prefix = "[system] Reconnected. " if reason != "connect" else "[system] "
+    hold = ctx.get("office_hold")
+    if isinstance(hold, str) and hold and wo_status not in ("completed", "cancelled"):
+        prefix += (f'The office could not reserve the part. Say this first, word for word: '
+                   f'"{hold}" Never say the office has the part or that it is synced. '
+                   "Do not complete the job. ")
     if phase == "DRAFTING" and draft.get("say_aloud"):
         return (prefix + f'Say this first, word for word: "{draft["say_aloud"]}" '
                 + "This draft is blocked, not waiting for a manager. Ignore older claims that "
@@ -130,8 +146,10 @@ def _state_opening(
         version_line = (status if phase == "COMMITTED" and ctx.get("draft_version") is not None
                         else "")
         return (
-            prefix + "Repair is ALREADY AUTHORISED and parts are reserved. "
-            + f'Say this status line word for word: "{authorised}" ' + version_line
+            prefix + ("Repair is ALREADY AUTHORISED. " if hold
+                      else "Repair is ALREADY AUTHORISED and parts are reserved. ")
+            + ("" if hold else f'Say this status line word for word: "{authorised}" ')
+            + version_line
             + "Do NOT ask to confirm the old authorisation again. Do not ask a question. " + wait
         )
     if reason != "connect":
@@ -479,6 +497,8 @@ class SocketPorts:
                 )
                 draft = draft_for_model(conn, self.rt.actor_id, ctx.get("draft_id"))
                 ctx["draft"] = draft
+                if erp_deliveries.refused_authorisation(conn, self.rt.work_order_id):
+                    ctx["office_hold"] = refused_line(account["language"])
                 items = (draft or {}).get("lines", [])
                 draft_summary = ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in items)
                 summary = resume_summary(

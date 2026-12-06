@@ -27,7 +27,7 @@ from google.adk.tools import FunctionTool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection
 
-from services.core.db.repo import auth, store
+from services.core.db.repo import auth, erp_deliveries, store
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     ChooseOption,
@@ -44,6 +44,7 @@ from services.core.domain.contracts import (
     ToolError,
     ValidateDraft,
 )
+from services.core.domain.office_hold import refused_line
 from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
@@ -263,6 +264,17 @@ def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> di
     return result
 
 
+def add_office_hold(conn: Connection, work_order_id: str, language: str | None,
+                    reply: dict[str, Any]) -> None:
+    """When the ERP refused the reservation, give the model the true sentence to say."""
+    if reply.get("ok") is not False and (
+            erp_deliveries.refused_authorisation(conn, work_order_id) is not None):
+        reply["office_hold"] = refused_line(language)
+        reply["office_hold_rule"] = (
+            "Say office_hold word for word. Never say the office has the part or that it is "
+            "synced. Do not complete the job; the technician may cancel the part.")
+
+
 def scope_job_context(conn: Connection, serial_no: str, reply: dict[str, Any]) -> None:
     """Give Live one authoritative fitted catalogue; contract coverage and stock are not fitment."""
     fitted = store.fitted_parts(conn, serial_no)
@@ -395,6 +407,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 if not isinstance(result, ToolError):
                     scope_job_context(conn, rt.serial_no, reply)
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
+                    add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
                 return reply
 
         reply = await asyncio.to_thread(run)
@@ -643,7 +656,9 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                                                  operation_id_for(draft_id) if draft_id else "")))
                 result = tools.get_operation_status(
                     conn, rt.actor_id, rt.work_order_id, request, rt.make_fences(conn))
-                return _json(result, phase, draft_kind)
+                reply = _json(result, phase, draft_kind)
+                add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
+                return reply
         return await asyncio.to_thread(run)
 
     async def propose_completion(
