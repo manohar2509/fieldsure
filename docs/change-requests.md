@@ -26,7 +26,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 21 | Work order dispatch pool, self-claim, manager-to-technician mapping and approval limits (`schema.sql`, `docs/api.md`, `events.py`) | Approved by owner 4 Dec 2026; applied in migration `0006` |
 | 22 | Work-order conversation continuity (`work_order_turns` and `GET /v1/jobs/{work_order_id}/turns`) | Approved by owner 4 Dec 2026; implementation in progress (`0007`) |
 | 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Approved by owner 6 Dec 2026, in build |
-| 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Proposed 6 Dec 2026, owner to choose option A or B |
+| 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Option B chosen by owner 6 Dec 2026, built (no frozen file); option A not built |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -583,9 +583,9 @@ Status: approved by the owner on 6 December 2026 with the stuck thresholds as wr
 
 **Approved by owner:** yes, 6 December 2026 ("approve and build").
 
-## 34. Way out of a permanently refused authorisation - proposed
+## 34. Way out of a permanently refused authorisation - option B built
 
-Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design.md` section 10). Nothing is built. The owner chooses between option A and B below, or rejects both.
+Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design.md` section 10). The owner chose option B the same day ("Build option B") and it is built on branch `claude/cr34-option-b`; option A is not built and stays the fallback. Rule in `services/worker/outbox/dispatcher.py` (`_cancels_refused_authorisation`); tests in `tests/erp/test_refused_cancellation.py`.
 
 **Why.** When the ERP permanently refuses an authorisation (stock gone in the ERP, a missing master record that cannot be added), the outbox row is `FAILED` and every later row of the work order waits behind it, because only `SYNCED` proves the ERP accepted the predecessor (`services/worker/outbox/dispatcher.py`). S1e stops completion and tells the technician, and Ops can fix the cause and retry (CR33). If the cause cannot be fixed, the technician can cancel the authorisation by voice and the manager approves, but that cancellation row sits behind the failed row and never reaches the ERP. The work order stays blocked. CR33 rules out "skip" and "mark as synced", and this CR keeps that rule: nothing may claim the ERP accepted something it did not.
 
@@ -607,4 +607,4 @@ Status: proposed on 6 December 2026, after S1e (`docs/enterprise-job-flow-design
 
 **Tests (either option).** Real Postgres: a failed authorise with no ERP record plus a full cancellation reaches `SYNCED` and unblocks later rows; a failed authorise with one record keeps blocking; a partial cancellation does not unblock; completion stays refused (S1e); no duplicate ERP record on retry. Option A adds: only `FAILED` authorise rows with no records can be abandoned, a reason is required, 403 for manager and technician, audit row written, `ABANDONED` is never reported as synced.
 
-**Owner decision needed:** A, B, or neither.
+**Owner decision:** B (6 December 2026). A stays available if Ops must close a job whose technician cannot be reached.
