@@ -54,6 +54,7 @@ from services.core.voice.tools import (
     scope_job_context,
 )
 from services.core.workflows import confirmation, tools
+from services.core.workflows import procurement as procurement_wf
 from services.core.workflows.completion import pending_pickup_names
 
 log = logging.getLogger(__name__)
@@ -161,6 +162,8 @@ def _state_opening(
             + ("" if hold else f'Say this status line word for word: "{authorised}" ')
             + (f'Then say, word for word: "{ctx["pickup_note"]}" When the technician says they '
                "collected the part, call confirm_pickup. " if ctx.get("pickup_note") else "")
+            + (f'Then say, word for word: "{ctx["waiting_note"]}" Do not complete the job. '
+               if ctx.get("waiting_note") else "")
             + version_line
             + "Do NOT ask to confirm the old authorisation again. Do not ask a question. " + wait
         )
@@ -521,6 +524,10 @@ class SocketPorts:
                 waiting = pending_pickup_names(conn, self.rt.work_order_id)
                 if waiting:
                     ctx["pickup_note"] = collect_line(waiting, account["language"])
+                waiting_note = procurement_wf.waiting_note(
+                    conn, self.rt.work_order_id, account["language"])
+                if waiting_note:
+                    ctx["waiting_note"] = waiting_note
                 items = (draft or {}).get("lines", [])
                 draft_summary = ", ".join(f"{ln['qty']} {ln['unit']} {ln['name']}" for ln in items)
                 summary = resume_summary(

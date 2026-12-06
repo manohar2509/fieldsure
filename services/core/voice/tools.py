@@ -58,6 +58,7 @@ from services.core.understanding.numbers import Clarify, Quantity, parse_quantit
 from services.core.voice import spoken_notes
 from services.core.voice.guardrails import READ_TOOLS, rejected_input, untrusted_data
 from services.core.voice.model_reply import compact, lean_schema
+from services.core.workflows import procurement as procurement_wf
 from services.core.workflows import tools, views
 from services.core.workflows.completion import pending_pickup_names
 
@@ -314,6 +315,20 @@ def add_pickup_note(conn: Connection, work_order_id: str, language: str | None,
             "collected the part, call confirm_pickup with work_order_version. Not before.")
 
 
+def add_waiting_note(conn: Connection, work_order_id: str, language: str | None,
+                     reply: dict[str, Any]) -> None:
+    """A part for the job has not arrived: give the model the true sentence, and no completion."""
+    if reply.get("ok") is False:
+        return
+    note = procurement_wf.waiting_note(conn, work_order_id, language)
+    if note:
+        reply["waiting_note"] = note
+        reply["waiting_note_rule"] = (
+            "Say waiting_note word for word when the part or the job comes up. Never promise a "
+            "date. Do not propose completion until the office has received the part. The "
+            "technician cannot confirm receipt.")
+
+
 def scope_job_context(conn: Connection, serial_no: str, reply: dict[str, Any]) -> None:
     """Give Live one authoritative fitted catalogue; contract coverage and stock are not fitment."""
     fitted = store.fitted_parts(conn, serial_no)
@@ -454,6 +469,7 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                     reply["draft"] = draft_for_model(conn, rt.actor_id, draft_id)
                     add_office_hold(conn, rt.work_order_id, rt.profile_language, reply)
                     add_pickup_note(conn, rt.work_order_id, rt.profile_language, reply)
+                    add_waiting_note(conn, rt.work_order_id, rt.profile_language, reply)
                 return reply
 
         reply = await asyncio.to_thread(run)

@@ -10,6 +10,7 @@ from sqlalchemy import Connection, select
 from services.core.db.repo import actions, store
 from services.core.db.repo import procurement as procurement_repo
 from services.core.db.tables import reservation_lines
+from services.core.domain import procurement as procurement_domain
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import ProcurementReceived
 from services.core.domain.vocab import Fulfilment, ReceivedVia, Role, WorkOrderStatus
@@ -54,3 +55,13 @@ def mark_received(
         summary="The office marked the part as received")
     return ProcurementReceived(replayed=False, work_order_version=wo.version + 1,
                                part_id=line.part_id, line_no=line_no)
+
+
+def waiting_note(conn: Connection, work_order_id: str, language: str | None) -> str:
+    """The server-written sentence for a job that waits for a part. Empty when nothing waits."""
+    _, views, _ = store.reservation_summary(conn, work_order_id)
+    lines = [
+        procurement_domain.PartLine(v.name, v.fulfilment, v.eta_days_min, v.eta_days_max)
+        for v in views if v.fulfilment is not None and v.remaining_qty > 0
+    ]
+    return procurement_domain.waiting_note(lines, language)

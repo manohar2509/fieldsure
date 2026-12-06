@@ -33,7 +33,11 @@ def build(
     warehouses: dict[str, str],
     aliases: list[tuple[str, str]],
     language: str | None,
+    procured: dict[str, str] | None = None,
 ) -> tuple[str, list[str]]:
+    """`procured` maps "part_id@warehouse_id" of a procurement line to its spoken source, for
+    example "ordered, about 2 to 3 days". Such a line says that instead of "from <warehouse>"
+    (CR37)."""
     if body.kind == "cancel" and body.cancellation is not None:
         return _build_cancellation(body, parts, warehouses, aliases, language)
     if body.kind == "complete":
@@ -74,7 +78,9 @@ def build(
         qty = quantity(line.qty, part.unit)
         lines.append(
             f"{qty} {part.name}, {'covered' if not line.billable else 'charged'}, "
-            f"from {warehouses[line.warehouse_id or '']}"
+            + (procured or {}).get(
+                f"{line.part_id}@{line.warehouse_id}",
+                f"from {warehouses[line.warehouse_id or '']}")
         )
         names = [
             part.name.lower(),
