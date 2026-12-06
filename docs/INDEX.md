@@ -50,3 +50,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Session continuity staging deployment](session-continuity-deployment-2026-12-06.md): main/build source, migrations, serving revisions, smoke checks and concurrent rollout reconciliation.
 
 - [Database connection rollout](database-connection-rollout-2026-12-06.md): pool budget, Core/Worker scopes, stock publication ordering and deployment checks.
+
+- [Database, events and ERP flow](database-events-erp-flow.md): current Postgres notification/outbox paths, resource ownership, real ERP read probe, staging fake-mode distinction and messaging recommendation.
