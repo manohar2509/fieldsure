@@ -96,8 +96,31 @@ COVERAGE = [  # contract C7: parts covered, refrigerant excluded
 EQUIPMENT = [{"serial_no": s, "client_id": "CL-01", "contract_id": "C7",
               "model": "VRF outdoor unit"} for s in ("VRF-02", "VRF-05")]
 
+# Synthetic job detail (CR35): fake names and 555-style numbers only.
+_JOB_DETAIL = {
+    "WO-4412": {
+        "symptom": "Outdoor unit trips on high pressure after about ten minutes of running",
+        "site_name": "Sunrise Hospital, East Block",
+        "site_address": "Plot 12, Road 4, Madhapur, Hyderabad 500081",
+        "contact_name": "Anil Rao (facilities)", "contact_phone": "+91 555 010 4412",
+    },
+    "WO-4301": {
+        "symptom": "Compressor contactor replaced after repeated tripping",
+        "site_name": "Sunrise Hospital, East Block",
+        "site_address": "Plot 12, Road 4, Madhapur, Hyderabad 500081",
+        "contact_name": "Anil Rao (facilities)", "contact_phone": "+91 555 010 4412",
+    },
+    "WO-4420": {
+        "symptom": "Fan motor noise and weak airflow on the second floor ward",
+        "site_name": "Sunrise Hospital, West Wing",
+        "site_address": "Plot 14, Road 4, Madhapur, Hyderabad 500081",
+        "contact_name": "Meena Iyer (ward in charge)", "contact_phone": "+91 555 010 4420",
+    },
+}
+
 WORK_ORDERS = [
-    {"id": w, "client_id": "CL-01", "serial_no": s, "assigned_to": "T-17", "status": status}
+    {"id": w, "client_id": "CL-01", "serial_no": s, "assigned_to": "T-17", "status": status,
+     **_JOB_DETAIL[w]}
     for w, s, status in [("WO-4412", "VRF-02", "open"), ("WO-4301", "VRF-02", "completed"),
                          ("WO-4420", "VRF-05", "open")]
 ]
