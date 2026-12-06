@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   ApiError,
   type Api,
@@ -76,7 +77,8 @@ export function JobsTab({
   const [client, setClient] = useState("");
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [chosen, setChosen] = useState<string | null>(params.get("job"));
 
   const [clientId, setClientId] = useState("");
   const [serialNo, setSerialNo] = useState("");
@@ -270,6 +272,7 @@ export function JobsTab({
         api={api}
         tick={tick}
         narrow
+        onChanged={onChanged}
         onClose={() => setChosen(null)}
       />
     );
@@ -420,6 +423,7 @@ export function JobsTab({
                 api={api}
                 tick={tick}
                 narrow={false}
+                onChanged={onChanged}
                 onClose={() => setChosen(null)}
               />
             )}

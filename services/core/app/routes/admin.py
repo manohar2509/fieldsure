@@ -1,9 +1,10 @@
 """Admin routes: POST /v1/admin/reset and POST /v1/admin/stress/{name}."""
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -21,12 +22,17 @@ from services.core.domain.contracts import (
     ToolContext,
     ToolError,
 )
-from services.core.domain.results import ApprovalDecisionRequest
+from services.core.domain.results import (
+    ApprovalDecisionRequest,
+    ErpDelivery,
+    ErpDeliveryRetried,
+)
 from services.core.domain.vocab import InviteEmailStatus, Role
 from services.core.platform.email import send_invitation
 from services.core.workflows import approvals, tools
 from services.core.workflows import auth as auth_wf
 from services.core.workflows import dispatch as dispatch_wf
+from services.core.workflows import erp_deliveries as erp_wf
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +52,32 @@ def _require_ops(user: CurrentUser) -> None:
 def recent_events(user: CurrentUser, conn: Conn, limit: int = 50) -> list[dict[str, Any]]:
     _require_ops(user)
     return audit.recent(conn, max(1, min(limit, 200)))
+
+
+@router.get("/erp-deliveries", response_model=list[ErpDelivery])
+def erp_deliveries(
+    user: CurrentUser, conn: Conn,
+    status: Literal["failed", "stuck", "all"] = "failed",
+    limit: int = Query(50, ge=1, le=200),
+) -> list[ErpDelivery]:
+    _require_ops(user)
+    return erp_wf.listing(conn, status, limit)
+
+
+@router.post("/erp-deliveries/{event_id}/retry", response_model=ErpDeliveryRetried)
+def retry_erp_delivery(event_id: str, request: Request, user: CurrentUser):
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        with engine.begin() as write_conn:
+            result = erp_wf.retry(write_conn, user.id, event_id)
+    except erp_wf.UnknownDelivery:
+        raise HTTPException(status_code=404, detail="Unknown delivery") from None
+    if isinstance(result, ToolError):
+        return JSONResponse(status_code=409, content=result.model_dump(mode="json"))
+    return result
 
 
 @router.post("/reset")

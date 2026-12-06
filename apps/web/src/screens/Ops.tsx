@@ -6,6 +6,7 @@ import { JobsTab } from "../components/ops/JobsTab";
 import { OPS_TABS, OpsTabBar } from "../components/ops/OpsTabBar";
 import { OverviewTab } from "../components/ops/OverviewTab";
 import { PeopleTab } from "../components/ops/PeopleTab";
+import type { ErpDelivery } from "../core/api";
 import { addSample, sampleMs } from "../core/latency";
 import { addRow, fromRecent, toTraceRow, type TraceRow } from "../core/trace";
 import { useDashboard } from "../core/useDashboard";
@@ -40,6 +41,19 @@ export function Ops() {
   const dashboard = useDashboard(tick);
   const ops = dashboard.data?.ops ?? null;
   const jobs = useJobs(tick);
+  const [deliveries, setDeliveries] = useState<ErpDelivery[]>([]);
+  const erpOpen = (ops?.erp_failed ?? 0) + (ops?.erp_stuck ?? 0);
+  useEffect(() => {
+    if (!api?.listErpDeliveries || erpOpen === 0) return;
+    let active = true;
+    api
+      .listErpDeliveries("all", 50)
+      .then((rows) => active && setDeliveries(Array.isArray(rows) ? rows : []))
+      .catch(() => active && setDeliveries([]));
+    return () => {
+      active = false;
+    };
+  }, [api, erpOpen, tick]);
 
   // The decisions from before this page was opened, newest first. Live events are added above.
   useEffect(() => {
@@ -91,6 +105,7 @@ export function Ops() {
               ops={ops}
               loading={!dashboard.data && !dashboard.error}
               failed={!ops}
+              deliveries={erpOpen > 0 ? deliveries : []}
               onRetry={bump}
             />
           }
@@ -98,7 +113,17 @@ export function Ops() {
         <Route
           path="jobs"
           element={
-            api ? <JobsTab api={api} jobs={jobs.data ?? []} tick={tick} onChanged={bump} /> : null
+            api ? (
+              <JobsTab
+                api={api}
+                jobs={jobs.data ?? []}
+                tick={tick}
+                onChanged={() => {
+                  bump();
+                  setReloadHistory((n) => n + 1);
+                }}
+              />
+            ) : null
           }
         />
         <Route

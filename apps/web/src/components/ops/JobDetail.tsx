@@ -6,6 +6,7 @@ import { PRIORITY_WORD, statusWord } from "../../core/opsModel";
 import { useDraft, useJobContext } from "../../hooks";
 import { ActionTimeline } from "../ActionTimeline";
 import { DraftCard } from "../DraftCard";
+import { ErpDeliveryPanel } from "./ErpDeliveryPanel";
 import { JobPanel } from "../JobPanel";
 import { ReceiptPanel } from "../ReceiptPanel";
 import { Chip } from "../ui/Chip";
@@ -20,6 +21,7 @@ export function JobDetail({
   api,
   tick,
   narrow,
+  onChanged,
   onClose,
 }: {
   job: DispatchWorkOrder;
@@ -27,6 +29,7 @@ export function JobDetail({
   api: Api;
   tick: number;
   narrow: boolean;
+  onChanged(): void;
   onClose(): void;
 }) {
   const context = useJobContext(job.work_order_id, tick);
@@ -78,6 +81,12 @@ export function JobDetail({
       {draft.data?.phase === "COMMITTED" && (
         <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick} />
       )}
+      <ErpDeliveryPanel
+        api={api}
+        workOrderId={job.work_order_id}
+        tick={tick}
+        onChanged={onChanged}
+      />
       <ActionTimeline workOrderId={job.work_order_id} tick={tick} />
       {api.getReport && (
         <div className="row">

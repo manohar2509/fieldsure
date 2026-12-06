@@ -178,6 +178,8 @@ class OpsDashboard(Model):
     jobs_by_state: JobsByState
     waiting_on_manager: Waiting
     erp: ErpSync
+    erp_failed: int
+    erp_stuck: int
     voice: VoiceHealth
     pool: OpenPool
     technicians: list[TeamMember]

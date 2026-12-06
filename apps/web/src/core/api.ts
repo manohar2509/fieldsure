@@ -9,6 +9,7 @@ export type PendingApprovals =
   paths["/v1/approvals"]["get"]["responses"][200]["content"]["application/json"];
 export type ApprovalItem = PendingApprovals["items"][number];
 export type Dashboard = components["schemas"]["Dashboard"];
+export type ErpDelivery = components["schemas"]["ErpDelivery"];
 export type ApprovalDecision = NonNullable<
   paths["/v1/drafts/{draft_id}/approve"]["post"]["requestBody"]
 >["content"]["application/json"];
@@ -182,6 +183,8 @@ export interface Api {
   getJobActions?(workOrderId: string): Promise<AgentAction[]>;
   getDashboard?(): Promise<Dashboard>;
   listRecentEvents?(limit?: number): Promise<RecentEvent[]>;
+  listErpDeliveries?(status?: "failed" | "stuck" | "all", limit?: number): Promise<ErpDelivery[]>;
+  retryErpDelivery?(eventId: string): Promise<{ ok: true; event_id: string; status: string }>;
   getMe?(): Promise<UserAccount>;
 }
 
@@ -248,6 +251,10 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
     getDashboard: () => request("/dashboard"),
     listRecentEvents: (limit = 50) => request(`/admin/events?limit=${limit}`),
+    listErpDeliveries: (status = "failed", limit = 50) =>
+      request(`/admin/erp-deliveries?status=${status}&limit=${limit}`),
+    retryErpDelivery: (eventId) =>
+      request(`/admin/erp-deliveries/${encodeURIComponent(eventId)}/retry`, {}),
     getMe: () => request("/auth/me"),
   };
 }

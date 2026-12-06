@@ -56,6 +56,8 @@ const quiet = () =>
       last_synced_at: null,
       failures: [],
     },
+    erp_failed: 0,
+    erp_stuck: 0,
     voice: {
       open_sessions: 0,
       sessions_24h: 0,
@@ -114,14 +116,56 @@ describe("Overview tab", () => {
     const list = screen.getByRole("region", { name: "Needs attention" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(4);
-    expect(items[0]).toHaveTextContent("1 office system update failed");
-    expect(items[0]).toHaveTextContent("WO-4526, 5 tries. Simulated 503");
+    expect(items[0]).toHaveTextContent("1 ERP delivery failed");
+    expect(items[0]).toHaveTextContent("Open the Jobs tab to see them.");
     expect(items[1]).toHaveTextContent("4 requests are waiting for a manager, the oldest 33 min");
     expect(items[1]).toHaveTextContent("Ops cannot approve");
     expect(within(items[1]!).queryByRole("button")).toBeNull();
     expect(items[2]).toHaveTextContent("1 part is out of stock");
     expect(items[2]).toHaveTextContent("Pressure transducer at Van 17");
     expect(items[3]).toHaveTextContent("3 jobs nobody has claimed");
+  });
+
+  it("links an ERP delivery item to the job and shows a stuck item", async () => {
+    const onRow = {
+      event_id: "E1",
+      work_order_id: "WO-4526",
+      seq: 1,
+      kind: "authorise",
+      status: "FAILED",
+      attempts: 2,
+      last_error: "Item missing",
+      created_at: "2026-12-05T09:00:00Z",
+      age_seconds: 5,
+      blocked_after: 0,
+    };
+    const onRetry = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/ops"]}>
+        <Routes>
+          <Route
+            path="/ops"
+            element={
+              <OverviewTab
+                ops={figures({ erp_stuck: 2 })}
+                failed={false}
+                loading={false}
+                deliveries={[onRow]}
+                onRetry={onRetry}
+              />
+            }
+          />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const items = within(screen.getByRole("region", { name: "Needs attention" })).getAllByRole(
+      "listitem",
+    );
+    expect(items[0]).toHaveTextContent("1 ERP delivery failed");
+    expect(items[1]).toHaveTextContent("2 ERP deliveries are stuck");
+    await userEvent.click(within(items[0]!).getByRole("button", { name: "Open the job" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/ops/jobs");
   });
 
   it("does not list a manager wait that is under 15 minutes", () => {

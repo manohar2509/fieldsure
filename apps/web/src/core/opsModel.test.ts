@@ -28,6 +28,8 @@ describe("attentionItems", () => {
     const quiet = {
       ...ops(),
       erp: { ...ops().erp, failed: 0, failures: [] },
+      erp_failed: 0,
+      erp_stuck: 0,
       waiting_on_manager: { ...ops().waiting_on_manager, count: 0, oldest_seconds: null },
       stock_risk: [],
       pool: { count: 0, oldest_seconds: null },
@@ -108,5 +110,44 @@ describe("paginate", () => {
     expect(paginate(rows, 99).page).toBe(3);
     expect(paginate(rows, 0).page).toBe(1);
     expect(paginate([], 4)).toMatchObject({ page: 1, pages: 1, from: 0, to: 0, total: 0 });
+  });
+});
+
+describe("attentionItems for ERP deliveries (change request 33)", () => {
+  const base = () => ({ ...opsDashboard().ops!, erp_failed: 0, erp_stuck: 0 });
+  const row = (over = {}) => ({
+    event_id: "E1",
+    work_order_id: "WO-4526",
+    seq: 1,
+    kind: "authorise",
+    status: "FAILED",
+    attempts: 3,
+    last_error: "Item not found",
+    created_at: "2026-12-05T09:00:00Z",
+    age_seconds: 600,
+    blocked_after: 1,
+    ...over,
+  });
+
+  it("adds a failed item that opens the job, and a stuck one", () => {
+    const items = attentionItems({ ...base(), erp_failed: 2, erp_stuck: 1 }, [
+      row(),
+      row({ event_id: "E2", work_order_id: "WO-1", status: "PENDING" }),
+    ]);
+    const erp = items.filter((i) => i.key === "erp" || i.key === "erp-stuck");
+    expect(erp.map((i) => i.title)).toEqual(["2 ERP deliveries failed", "1 ERP delivery is stuck"]);
+    expect(erp[0]!.detail).toBe("WO-4526. Item not found");
+    expect(erp[0]!.action).toEqual({ label: "Open the job", to: { job: "WO-4526" } });
+    expect(erp[1]!.action?.to).toEqual({ job: "WO-1" });
+  });
+
+  it("shows nothing for ERP when both counts are zero", () => {
+    expect(attentionItems(base(), [row()]).map((i) => i.key)).not.toContain("erp");
+  });
+
+  it("still shows the item, without a link, before the list has loaded", () => {
+    const [item] = attentionItems({ ...base(), erp_failed: 1 });
+    expect(item!.action).toBeNull();
+    expect(item!.detail).toContain("Jobs tab");
   });
 });
