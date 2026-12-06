@@ -4,6 +4,14 @@ State on 6 Dec 2026. Main includes the prior flow/UI fixes, job-scoped ADK/Gemin
 
 The hackathon problem statement and our scorecard against it are in [problem-statement.md](problem-statement.md). Check it before choosing what to build next.
 
+## Current handover checkpoint, 6 December 2026
+
+- Completed session continuity and database resilience code is on main. Final staging runtime source is `e6b87a6`, build `84317e8f`; subsequent commits document the rollout and ERP review. Exact revisions, checks and remaining limits: [database rollout](database-connection-rollout-2026-12-06.md).
+- Read [database, events and ERP flow](database-events-erp-flow.md) before changing integration or messaging. Staging uses fake ERP, automatic outbox delivery is off and its scheduled sweep is paused. A separate read-only live ERPNext stock query succeeded; this is not enabled staging ERP integration or master-data synchronization.
+- Start new agent work from freshly fetched `origin/main`, on a new task branch/worktree. Do not reuse historical task worktrees as a baseline.
+- A read-only scan of 57 worktrees found uncommitted changes in three historical M3 worktrees: `../fieldsure-codex-core-m3` (`codex/m3-core`), `../fieldsure-codex-voice-m3` (`codex/m3-voice`), and `../fieldsure-codex-worker-m3` (`codex/m3-worker`). These were preserved, not staged, reset or merged. Treat them as historical WIP requiring a separate comparison against current main, not approved pending changes to import. The earlier remote voice WIP warning below still applies.
+- Physical browser/Gemini, full live voice/business-flow and production-scale acceptance gates remain open. The shared Gemini test cap remains exhausted at 54; no later database or ERP read-only check used Gemini connections.
+
 ## How to start a task
 
 1. Run `git fetch origin` and start from `origin/main`, on your own branch or worktree:
