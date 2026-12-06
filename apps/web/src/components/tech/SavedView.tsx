@@ -108,14 +108,14 @@ export function SavedView({
           </span>
           <div>
             <h2>{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
-            <p>
-              {receipt
-                ? `${copy.savedAt} ${new Date(receipt.committed_at).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}`
-                : copy.savedLead}
-            </p>
+            {receipt && (
+              <p>
+                {`${copy.savedAt} ${new Date(receipt.committed_at).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}`}
+              </p>
+            )}
           </div>
         </section>
         <Basket draft={draft} kinds={kinds} copy={copy} />
@@ -126,10 +126,10 @@ export function SavedView({
             ))}
           </>
         ) : (
-          <>
-            <p className="saved-lead">{copy.savedLead}</p>
-            <p className="muted">{copy.repairNotDone}</p>
-          </>
+          <section className="saved-next" aria-label={copy.repairNotDone}>
+            <strong>{copy.repairNotDone}</strong>
+            <span>{copy.savedLead}</span>
+          </section>
         )}
         <div className="saved-process">
           {collect && collect.parts.length > 0 && (
@@ -160,11 +160,6 @@ export function SavedView({
         </button>
       </div>
       <ActionBar>
-        {!voiceActive && !(collect && collect.parts.length > 0) && (
-          <button type="button" className="continue-repair" onClick={onStart}>
-            {copy.continueRepair}
-          </button>
-        )}
         {collect && collect.parts.length > 0 && (
           <button
             type="button"
@@ -182,6 +177,11 @@ export function SavedView({
         >
           {copy.nextJob}
         </button>
+        {!voiceActive && !(collect && collect.parts.length > 0) && (
+          <button type="button" className="continue-repair outlined-quiet" onClick={onStart}>
+            {copy.continueRepair}
+          </button>
+        )}
       </ActionBar>
     </>
   );

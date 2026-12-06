@@ -88,138 +88,154 @@ export function ReportEditor({
   const canSign = name.trim().length >= 2 && !!signature && !busy;
 
   return (
-    <section className="card report-editor" aria-labelledby="report-editor-title">
-      <h3 id="report-editor-title">{r.title}</h3>
+    <section className="report-editor stack" aria-labelledby="report-editor-title">
+      <h3 id="report-editor-title" className="rep-title">
+        {r.title}
+      </h3>
 
-      <label htmlFor="report-notes">{r.notesTitle}</label>
-      <p className="muted">{r.notesHint}</p>
-      <textarea
-        id="report-notes"
-        rows={4}
-        maxLength={2000}
-        value={notes}
-        disabled={signed}
-        placeholder={r.notesPlaceholder}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      {!signed && (
-        <button
-          type="button"
-          disabled={busy || notes === report.notes}
-          onClick={() =>
-            void run(
-              () => api.saveReportNotes!(workOrderId, report.report_version, notes),
-              r.notesSaved,
-              true,
-            )
-          }
-        >
-          {r.notesSave}
-        </button>
-      )}
-
-      <h4>{r.photosTitle}</h4>
-      {report.photos.length === 0 && <p className="muted">{r.noPhotos}</p>}
-      {(["before", "after"] as const).map((kind) => (
-        <div key={kind} className="report-photo-row">
-          <strong>
-            {kind === "before" ? r.before : r.after} ({r.photoCount(count(kind), perKind)})
-          </strong>
-          <ul className="report-photos">
-            {report.photos
-              .filter((p) => p.kind === kind)
-              .map((p) => (
-                <li key={p.id}>
-                  {p.url && (
-                    <img src={p.url} alt={r.photoAlt(kind === "before" ? r.before : r.after)} />
-                  )}
-                </li>
-              ))}
-          </ul>
-          {!signed && count(kind) < perKind && api.addReportPhoto && (
-            <label className="button sm">
-              {kind === "before" ? r.addBefore : r.addAfter}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                hidden
-                disabled={busy}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (!file) return;
-                  if (file.size > report.photo_limits.max_bytes) {
-                    setStatus({ tone: "error", text: r.saveError });
-                    return;
-                  }
-                  void run(() => api.addReportPhoto!(workOrderId, kind, file));
-                }}
-              />
-            </label>
-          )}
-        </div>
-      ))}
-
-      <h4>{r.signTitle}</h4>
-      {signed ? (
-        <>
-          <p>{r.signedBy(report.signoff!.name, new Date(report.signoff!.at).toLocaleString())}</p>
-          <p className="muted">{r.closedNote}</p>
-        </>
-      ) : (
-        <>
-          <p className="muted">{r.signHint}</p>
-          <label htmlFor="report-signer">{r.signName}</label>
-          <input
-            id="report-signer"
-            value={name}
-            maxLength={120}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <div className="row" role="group" aria-label={r.signTitle}>
-            <button
-              type="button"
-              className="sm"
-              aria-pressed={mode === "typed"}
-              onClick={() => setMode("typed")}
-            >
-              {r.signTyped}
-            </button>
-            <button
-              type="button"
-              className="sm"
-              aria-pressed={mode === "drawn"}
-              onClick={() => setMode("drawn")}
-            >
-              {r.signDrawn}
-            </button>
-          </div>
-          {mode === "drawn" && (
-            <SignaturePad label={r.signDrawn} clearLabel={r.signClear} onChange={setDrawn} />
-          )}
+      <div className="rep-section">
+        <label htmlFor="report-notes" className="rep-heading">
+          {r.notesTitle}
+        </label>
+        <p className="muted rep-hint">{r.notesHint}</p>
+        <textarea
+          id="report-notes"
+          rows={4}
+          maxLength={2000}
+          value={notes}
+          disabled={signed}
+          placeholder={r.notesPlaceholder}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        {!signed && (
           <button
             type="button"
-            disabled={!canSign}
+            className="rep-action"
+            disabled={busy || notes === report.notes}
             onClick={() =>
               void run(
-                () =>
-                  api.signOffReport!(workOrderId, report.report_version, {
-                    name: name.trim(),
-                    signature_kind: mode,
-                    signature_data: signature!,
-                  }),
-                r.signSave,
+                () => api.saveReportNotes!(workOrderId, report.report_version, notes),
+                r.notesSaved,
+                true,
               )
             }
           >
-            {r.signSave}
+            {r.notesSave}
           </button>
-        </>
-      )}
+        )}
+      </div>
+
+      <div className="rep-section">
+        <h4 className="rep-heading">{r.photosTitle}</h4>
+        <div className="rep-photo-grid">
+          {(["before", "after"] as const).map((kind) => {
+            const label = kind === "before" ? r.before : r.after;
+            return (
+              <div key={kind} className="rep-photo-col">
+                <strong className="rep-photo-label">
+                  {label} <span className="muted">({r.photoCount(count(kind), perKind)})</span>
+                </strong>
+                <ul className="rep-photos">
+                  {report.photos
+                    .filter((p) => p.kind === kind)
+                    .map((p) => (
+                      <li key={p.id}>{p.url && <img src={p.url} alt={r.photoAlt(label)} />}</li>
+                    ))}
+                  {!signed && count(kind) < perKind && api.addReportPhoto && (
+                    <li>
+                      <label className="rep-add-photo">
+                        <span aria-hidden="true" className="rep-add-plus">
+                          +
+                        </span>
+                        {kind === "before" ? r.addBefore : r.addAfter}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          capture="environment"
+                          hidden
+                          disabled={busy}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = "";
+                            if (!file) return;
+                            if (file.size > report.photo_limits.max_bytes) {
+                              setStatus({ tone: "error", text: r.saveError });
+                              return;
+                            }
+                            void run(() => api.addReportPhoto!(workOrderId, kind, file));
+                          }}
+                        />
+                      </label>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+        {report.photos.length === 0 && signed && <p className="muted">{r.noPhotos}</p>}
+      </div>
+
+      <div className="rep-section">
+        <h4 className="rep-heading">{r.signTitle}</h4>
+        {signed ? (
+          <>
+            <p>{r.signedBy(report.signoff!.name, new Date(report.signoff!.at).toLocaleString())}</p>
+            <p className="muted">{r.closedNote}</p>
+          </>
+        ) : (
+          <>
+            <p className="muted rep-hint">{r.signHint}</p>
+            <label htmlFor="report-signer">{r.signName}</label>
+            <input
+              id="report-signer"
+              value={name}
+              maxLength={120}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <div className="rep-segment" role="group" aria-label={r.signTitle}>
+              <button
+                type="button"
+                aria-pressed={mode === "typed"}
+                onClick={() => setMode("typed")}
+              >
+                {r.signTyped}
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "drawn"}
+                onClick={() => setMode("drawn")}
+              >
+                {r.signDrawn}
+              </button>
+            </div>
+            {mode === "drawn" && (
+              <SignaturePad label={r.signDrawn} clearLabel={r.signClear} onChange={setDrawn} />
+            )}
+            <button
+              type="button"
+              className="rep-action"
+              disabled={!canSign}
+              onClick={() =>
+                void run(
+                  () =>
+                    api.signOffReport!(workOrderId, report.report_version, {
+                      name: name.trim(),
+                      signature_kind: mode,
+                      signature_data: signature!,
+                    }),
+                  r.signSave,
+                )
+              }
+            >
+              {r.signSave}
+            </button>
+          </>
+        )}
+      </div>
       {status && (
         <p
-          className={status.tone === "error" ? "error" : "muted"}
+          className={status.tone === "error" ? "error" : "rep-status"}
           role={status.tone === "error" ? "alert" : "status"}
         >
           {status.text}

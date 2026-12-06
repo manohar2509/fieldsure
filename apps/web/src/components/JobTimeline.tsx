@@ -53,7 +53,7 @@ export function JobTimeline({
       )}
       {loaded.data && shown.length === 0 && <p className="muted">{copy.empty}</p>}
       {shown.length > 0 && (
-        <ol className="action-list">
+        <ol className={compact ? "action-list tl-compact" : "action-list"}>
           {shown.map((entry) => (
             <li key={entry.id} className="action">
               <span className="trace-time">{formatStamp(entry.at) ?? ""}</span>
