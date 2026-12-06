@@ -57,6 +57,12 @@ def test_open_pool_post_idempotency_and_atomic_claim(client):
     assert retry.status_code == 200
     assert retry.json()["work_order_id"] == wo_id
 
+    # Ops lists every job with the part-waiting flag
+    listing = client.get("/v1/admin/work-orders", headers=ops_hdr)
+    assert listing.status_code == 200, listing.text
+    rows = {r["work_order_id"]: r for r in listing.json()["work_orders"]}
+    assert wo_id in rows and rows[wo_id]["waiting_for_part"] is False
+
     # Both technicians see it in /v1/jobs/available, but cannot open its context before claiming
     avail = client.get("/v1/jobs/available", headers=t17_hdr)
     assert avail.status_code == 200

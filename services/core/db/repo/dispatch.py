@@ -113,10 +113,10 @@ def list_admin_work_orders(conn: Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         _work_order_select().order_by(t.work_orders.c.created_at.desc(), t.work_orders.c.id)
     ).mappings().all()
-    waiting = procurement_repo.waiting_work_orders(conn, [r["id"] for r in rows])
+    waiting = procurement_repo.waiting_work_orders(conn, [r["work_order_id"] for r in rows])
     out = [_with_sla(r) for r in rows]
     for row in out:
-        row["waiting_for_part"] = row["id"] in waiting
+        row["waiting_for_part"] = row["work_order_id"] in waiting
     return out
 
 
