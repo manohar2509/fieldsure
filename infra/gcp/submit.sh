@@ -15,7 +15,7 @@ target="${1:?$usage}"
 
 env_value() {
   [ -f .env ] || return 0
-  grep -E "^$1=" .env | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
+  grep -E "^$1=" .env | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//" || true
 }
 client_id="${GOOGLE_OAUTH_CLIENT_ID:-$(env_value GOOGLE_OAUTH_CLIENT_ID)}"
 emails="${BOOTSTRAP_OPS_EMAILS:-$(env_value BOOTSTRAP_OPS_EMAILS)}"
