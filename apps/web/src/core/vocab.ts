@@ -49,6 +49,7 @@ export const TOOL_NAMES = [
   "propose_cancellation",
   "propose_completion",
   "propose_credit_note",
+  "confirm_pickup",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
