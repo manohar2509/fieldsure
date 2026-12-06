@@ -14,7 +14,12 @@ function syncStep(
 ): { text: string; tone: StepTone } | null {
   if (!receipt) return null;
   if (receipt.erp.status === "SYNCED") return { text: copy.syncOk, tone: "done" };
-  if (receipt.erp.status === "FAILED") return { text: copy.syncLate, tone: "late" };
+  if (receipt.erp.status === "FAILED") {
+    // A refused authorisation means the part is not held, which is more than a late update.
+    return receipt.outcome === "REPAIR_AUTHORISED"
+      ? { text: copy.syncRefused, tone: "late" }
+      : { text: copy.syncLate, tone: "late" };
+  }
   return { text: copy.syncPending, tone: "run" };
 }
 

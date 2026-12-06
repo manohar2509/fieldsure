@@ -1162,3 +1162,15 @@ Ops sees failed and stuck ERP deliveries and can retry a failed one. A failed ou
 - Dashboard: `ops.erp_failed` and `ops.erp_stuck` feed the Overview "Needs attention" items, which open the job. The Ops job side panel shows the error and a Retry button with a confirm step.
 - No skip and no "mark synced", by design. If the cause is permanent, fix it in the ERP and retry; otherwise cancel through the normal workflow.
 - Tests: `tests/integrity/test_erp_deliveries.py` (real Postgres), `apps/web/src/components/ops/ErpDeliveryPanel.test.tsx`, `OverviewTab.test.tsx`, `opsModel.test.ts`. Not run against a real ERP.
+
+## ERP refused the reservation after commit (S1e)
+
+Symptom: the technician sees "The office could not reserve the part", the agent says the same, and completion is refused. Ops sees a failed `authorise` delivery with the ERP error (Jobs tab, job side panel).
+
+1. Read the error. Insufficient stock: add stock in ERPNext. Missing Sales Order line or item: fix it there.
+2. Press Retry on the delivery. Same event id, so nothing is made twice.
+3. Once it is delivered the job works as normal; the technician needs no action.
+4. If the part cannot be supplied, the technician cancels it by voice and a manager approves. The cancellation reaches the ERP only after the failed authorisation is delivered (a failed row blocks later rows). There is no skip.
+
+Tests: `tests/integrity/test_erp_refusal.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web/src/components/tech/SavedView.test.tsx`. Not run against a real ERP or live Gemini.
+

@@ -199,3 +199,21 @@ def test_authorised_without_draft_version_does_not_invent_a_saved_draft(phase):
     assert "Saved, version" not in text
     assert "This draft is closed" not in text
     assert "No draft yet" not in text
+
+
+def test_resume_says_the_office_could_not_reserve_and_never_that_parts_are_reserved():
+    from services.core.domain.office_hold import refused_line
+
+    for language in ("en", "hi-en", "te-en"):
+        ctx = {"status": "authorised", "phase": "COMMITTED", "draft_version": 3,
+               "office_hold": refused_line(language)}
+        text = resume_summary(json.dumps(ctx), "reconnect", language)
+        assert refused_line(language) in text
+        assert "parts are reserved" not in text.lower()
+        assert "Parts are reserved" not in text
+        assert "Do not complete the job" in text
+
+
+def test_resume_without_a_refusal_is_unchanged():
+    ctx = {"status": "authorised", "phase": "COMMITTED", "draft_version": 3}
+    assert "parts are reserved" in resume_summary(json.dumps(ctx), "reconnect", "en")

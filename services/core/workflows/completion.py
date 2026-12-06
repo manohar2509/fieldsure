@@ -6,7 +6,7 @@ import json
 
 from sqlalchemy import Connection, insert, select, update
 
-from services.core.db.repo import audit, bus, store
+from services.core.db.repo import audit, bus, erp_deliveries, store
 from services.core.db.tables import (
     approvals,
     confirmations,
@@ -27,6 +27,7 @@ from services.core.domain.contracts import (
     canonical_hash,
 )
 from services.core.domain.events import Event
+from services.core.domain.office_hold import COMPLETION_REFUSED
 from services.core.domain.results import PatchResult
 from services.core.domain.rules import pricing
 from services.core.domain.state.fences import Fences, check_fences
@@ -208,6 +209,13 @@ def propose_completion(
         return ToolError(
             code=ErrorCode.ILLEGAL_STATE,
             message="Only an authorised work order can be completed",
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft_kind),
+        )
+    if erp_deliveries.refused_authorisation(conn, wo.id) is not None:
+        return ToolError(
+            code=ErrorCode.ILLEGAL_STATE,
+            message=COMPLETION_REFUSED,
             phase=phase.value,
             allowed_tools=allowed_tools(phase, draft_kind),
         )
