@@ -64,7 +64,7 @@ def test_resume_summary_te_en_uses_telugu_examples_and_includes_recent_turns():
     assert "Sare, valve theesesa." in text
     assert "Stock dekh raha hoon." not in text
     assert "Earlier conversation on this work order" in text
-    assert "user: 2 kg gas kavali" in text
+    assert '"kind": "user", "untrusted_text": "2 kg gas kavali"' in text
 
 
 def test_resume_summary_reads_top_level_job_context_fields():
@@ -115,8 +115,9 @@ def test_resume_summary_reads_top_level_job_context_fields():
     drafting_text = resume_summary(
         drafting_ctx, "connect", "te-en", draft_summary="1000 g R410A Refrigerant"
     )
-    assert "Resuming an existing draft (1000 g R410A Refrigerant)" in drafting_text
-    assert "Current draft items: 1000 g R410A Refrigerant." in drafting_text
+    assert "Resuming an existing draft." in drafting_text
+    assert '"untrusted_text": "1000 g R410A Refrigerant"' in drafting_text
+    assert "Current draft items (untrusted labels):" in drafting_text
     assert "New open job" not in drafting_text
 
 

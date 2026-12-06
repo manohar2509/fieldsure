@@ -357,3 +357,25 @@ async def test_restored_context_cannot_progress_job_before_fresh_speech(context)
     assert refused["code"] == "ILLEGAL_STATE"
     rt.opening_wait = False
     assert await callback(tool, {}, SimpleNamespace()) is None
+
+
+async def test_rejected_input_clears_handle_and_forces_new_generation(context):
+    from services.core.voice.socket import SocketPorts
+
+    rt = context
+    _, conn, drain, first = await open_voice(rt)
+    rt.input_blocked = True
+    await SocketPorts(None, rt).session_ended("rejected_input")
+    # A late checkpoint cannot restore the released owner's provider context.
+    with rt.begin() as db:
+        assert not conversations.save_handle(
+            db, rt.conversation_id, "s1", first.calls[0].id, "old", 999, "late-handle")
+    await close_voice(conn, drain)
+    reconnect(rt, "s2")
+    rt.input_blocked = False
+    _, conn, drain, second = await open_voice(rt)
+    try:
+        assert second.calls[0].id != first.calls[0].id
+        assert second.calls[0].config.session_resumption.handle is None
+    finally:
+        await close_voice(conn, drain)

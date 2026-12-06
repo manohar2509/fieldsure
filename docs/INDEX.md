@@ -55,3 +55,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Database, events and ERP flow](database-events-erp-flow.md): current Postgres notification/outbox paths, resource ownership, real ERP read probe, staging fake-mode distinction and messaging recommendation.
 
 - [Conversation guardrails plan](conversation-guardrails-plan.md): verified injection and bystander gaps, pinned ADK live callbacks, proposed interaction authority, confirmation policy, recovery, delivery order and adversarial acceptance.
+
+- [Conversation guardrails implementation](conversation-guardrails-implementation.md): first server protection layer, offline/database evidence and explicit remaining intent, output, speaker and live acceptance gaps.

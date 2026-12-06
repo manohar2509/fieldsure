@@ -17,6 +17,7 @@ from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.vocab import Role, UserStatus
 from services.core.voice.adk_adapter import AdkLiveAdapter, build_agent
 from services.core.voice.conversation_store import ConversationSessionService
+from services.core.voice.guardrails import make_input_callback
 from services.core.voice.language import language_instruction
 from services.core.voice.messages import Mode
 from services.core.voice.session_store import create_session_store
@@ -151,7 +152,8 @@ class PersistentAdkAdapter:
         agent = build_agent(
             model=self.model, instruction=self.instruction, tools=tools,
             before_tool_callback=guarded,
-            after_tool_callback=make_after_tool_callback(self.rt))
+            after_tool_callback=make_after_tool_callback(self.rt),
+            before_model_callback=make_input_callback(self.rt))
         runner = Runner(agent=agent, app_name=APP, session_service=service)
 
         async def closed(healthy: bool) -> None:
@@ -165,7 +167,7 @@ class PersistentAdkAdapter:
                     healthy = False
                     for task in pending:
                         task.cancel()  # Release old playback waits; SQL threads remain fenced.
-            await run.drained(healthy and not self.rt.pending_calls)
+            await run.drained(healthy and not self.rt.pending_calls and not self.rt.input_blocked)
 
         adapter = AdkLiveAdapter(
             runner, session_service=service, app_name=APP, reuse_session=True,
@@ -173,6 +175,8 @@ class PersistentAdkAdapter:
             turn_source=lambda: self.rt.response_turn,
             on_model_event=lambda: (
                 self.rt.model_event() if self.rt.session_id == session_id else None))
+        if first_turn:
+            self.rt.server_inputs.append(first_turn)
         return await adapter.open(user_id=user_id, session_id=run.adk_id,
                                   mode=mode, first_turn=first_turn)
 

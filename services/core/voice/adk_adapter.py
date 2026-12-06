@@ -363,10 +363,11 @@ class AdkLiveAdapter:
 
 def build_agent(
     *, model: str | BaseLlm, instruction: str, tools: list, before_tool_callback: Any,
-    after_tool_callback: Any = None,
+    after_tool_callback: Any = None, before_model_callback: Any = None,
 ) -> LlmAgent:
     """The one agent: no sub-agents, no transfer, no graph (architecture section 1)."""
     return LlmAgent(
         name="fieldsure_voice", model=model, instruction=instruction, tools=tools,
         before_tool_callback=before_tool_callback, after_tool_callback=after_tool_callback,
+        before_model_callback=before_model_callback,
     )

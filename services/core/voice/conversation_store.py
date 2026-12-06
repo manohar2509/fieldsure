@@ -14,6 +14,7 @@ from google.adk.sessions.base_session_service import GetSessionConfig
 from google.adk.sessions.session import Session
 from google.genai import types
 
+from services.core.voice.guardrails import rejected_input, untrusted_data
 from services.core.voice.session_store import FailOpenSessionService
 
 
@@ -27,12 +28,12 @@ def history_view(session: Session) -> Session:
             text, role = event.input_transcription.text, "technician"
         elif event.output_transcription and event.output_transcription.finished:
             text, role = event.output_transcription.text, "Vira"
-        if not text or "confirm" in text.casefold():
+        if not text or "confirm" in text.casefold() or rejected_input(text):
             continue
         text = text[:200]
         if size + len(text) > 1200 or len(lines) == 6:
             break
-        lines.append(f"{role}: {text}")
+        lines.append(untrusted_data(role or "history", text))
         size += len(text)
     events = []
     if lines:

@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from contextvars import ContextVar
@@ -52,6 +53,7 @@ from services.core.platform.stock import StockRefresher, StockRefreshError
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
+from services.core.voice.guardrails import READ_TOOLS, rejected_input
 from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
 
@@ -145,6 +147,10 @@ class SessionRuntime:
     pending_calls: set[asyncio.Task] = field(default_factory=set)
     require_capture: bool = False
     capture_seen: bool = False
+    enforce_input_guard: bool = False
+    permitted_tools: frozenset[str] | None = None
+    input_blocked: bool = False
+    server_inputs: deque[str] = field(default_factory=lambda: deque(maxlen=8))
 
     def opening_event(self, kind: str, draft_id: str | None, version: int | None,
                       decision: str | None = None) -> None:
@@ -181,8 +187,18 @@ class SessionRuntime:
         """The fence moved. The model's next output starts a new response."""
         if turn != self.turn:
             self.last_utterance = ""
+            self.input_blocked = False
+            if self.enforce_input_guard:
+                self.permitted_tools = READ_TOOLS
         self.turn = turn
         self.response_open = False
+
+    def accept_input(self, text: str) -> bool:
+        """A final transcript permits progression, but does not authenticate the speaker."""
+        self.last_utterance = text
+        self.input_blocked = rejected_input(text)
+        self.permitted_tools = READ_TOOLS if self.input_blocked else None
+        return not self.input_blocked
 
     def model_event(self) -> None:
         """Called for every model output, before any tool call it carries runs. The first one
@@ -286,6 +302,7 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     ) -> dict | None:
         identity = (bound_session, rt.response_turn, rt.last_utterance)
         opening_wait = rt.opening_wait
+        permitted = rt.permitted_tools
         # Context belongs to this call, not to the mutable runtime of a later turn.
         if tool_context is not None:
             tool_context._fieldsure_scope = identity
@@ -299,6 +316,11 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                     else draft_kind
                 )
                 refused: ToolError | None = check_gate(tool.name, phase, version, gate_kind)
+                if refused is None and permitted is not None and tool.name not in permitted:
+                    refused = ToolError(
+                        code=ErrorCode.CLARIFY,
+                        message=("This interaction does not permit that action. "
+                                 "Ask for fresh job instructions."))
                 if refused is None:
                     ctx = ToolContext(session_id=identity[0], turn_id=identity[1])
                     refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
@@ -702,7 +724,13 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             async def execute_call() -> Any:
                 if bound_session == rt.session_id:
                     await rt.begin_call(fn.__name__, kwargs)
-                reply = await fn(*args, **kwargs)
+                if rt.permitted_tools is not None and fn.__name__ not in rt.permitted_tools:
+                    reply = ToolError(
+                        code=ErrorCode.CLARIFY,
+                        message="This interaction permits reads only. Repeat the job request.",
+                    ).model_dump(mode="json", exclude_none=True)
+                else:
+                    reply = await fn(*args, **kwargs)
                 if bound_session == rt.session_id:
                     await rt.observe(fn.__name__, kwargs, reply)
                 return reply

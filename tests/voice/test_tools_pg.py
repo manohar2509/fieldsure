@@ -349,3 +349,24 @@ async def test_choose_option_applies_each_choice_in_order_and_stops_at_the_first
                                            also=[SourceChoice(part_id="PT-01",
                                                               warehouse_id="PROCUREMENT")])
     assert refused["ok"] is False
+
+
+@pytest.mark.asyncio
+async def test_automatic_and_pending_turns_cannot_patch_but_fresh_speech_can(conn, rt):
+    from services.core.voice.guardrails import READ_TOOLS
+
+    callback = make_before_tool_callback(rt)
+    rt.permitted_tools = READ_TOOLS
+    refused = await callback(tool("apply_draft_patch"), {}, None)
+    assert refused["code"] == "CLARIFY"
+    assert store.current_draft(conn, rt.work_order_id) is None
+    functions = {fn.__name__: fn for fn in make_tools(rt)}
+    direct = await functions["apply_draft_patch"](0, add=[LineIn(part_id="PT-01", qty=1)])
+    assert direct["code"] == "CLARIFY"
+    assert store.current_draft(conn, rt.work_order_id) is None
+    assert await callback(tool("get_job_context"), {}, None) is None
+    rt.accept_input("one pressure sensor")
+    assert await callback(tool("apply_draft_patch"), {}, None) is None
+    functions = {fn.__name__: fn for fn in make_tools(rt)}
+    result = await functions["apply_draft_patch"](0, add=[LineIn(part_id="PT-01", qty=1)])
+    assert result["changed"]
