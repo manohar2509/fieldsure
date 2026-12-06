@@ -1142,3 +1142,13 @@ How to read a failure:
 - `[FAIL] C5 ... was accepted`: ERPNext allowed a credit above the invoice. The adapter only checks the original total, so this means a second return can over-credit; report it.
 - `[FAIL] CLEAN ... still in the ERP`: remove the listed prefix by hand (cancel, then delete, dependants first) before any other run.
 - `[FAIL] CAP`: the run would have created more than 20 records; nothing was created.
+
+## ERP completion fixes C2 and C5 (offline, 6 Dec 2026)
+
+Both come from the first live write run (plan section 8). Fixed in the adapter and tested offline only; **not yet re-run live**.
+
+**C2, choice and reasoning.** A Material Issue linked to the Sales Order line left `Bin.reserved_stock` unchanged, so stock would be counted down twice. Option (1) was chosen over a Delivery Note: `issue_stock` first reduces the line's one active reservation by the issued quantity with the existing `release_quantity` (proven live by A3), then creates the Stock Entry. It lives inside the adapter, so the frozen interface, the dispatcher and the gate share one flow. Retry safety: the Stock Entry is looked up by its event id first (found means the release already happened); each release has the fixed event id `<issue event>:release:<line>` and is stamped on the reservation as `fieldsure_last_event_id`, so a retry after a lost reply, or after a refused issue, sees the stamp and releases nothing more. Anything unclear (no active reservation, more than one, or less held than issued) is refused with `ErpRejected`, never guessed. The Sales Order link on the Stock Entry lines stays; whether it does harm after the reservation is gone is unverified. A Delivery Note remains the fallback if the live re-run shows otherwise.
+
+**C5.** `create_credit_note` now looks up its event id first (a retry returns the same record), then sums the submitted (docstatus 1) return invoices against the invoice, as exact paise from strings, and refuses an amount above original total minus those returns. Cancelled returns do not count.
+
+**Gate changes.** ERPNext will not delete a cancelled Sales Invoice or Stock Entry. Cleanup now cancels them and stops; CLEAN passes when none is still submitted and every other doctype is gone, and it lists the cancelled ones left behind. The dry run warns that a write run of the completion group permanently adds 3 Sales Invoices and 1 Stock Entry per run; name it with `--only completion`. The C2 check now reads "reservation reduced, then stock issued".

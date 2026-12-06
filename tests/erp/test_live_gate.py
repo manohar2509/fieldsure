@@ -37,7 +37,7 @@ class FakeFrappe(httpx.BaseTransport):
         self.deleted: list[str] = []
         self.undeletable: set[tuple[str, str]] = set()
         self.refuse_invoices = False  # imitates a site that refuses invoices (no GST or account set up)
-        self.leave_stock_reserved = False  # imitates an ERP that does not consume the reservation
+        self.leave_stock_reserved = False  # imitates an ERP that ignores the reservation release
         self.seq = itertools.count(1)
         self.requests: list[tuple[str, str]] = []
         self.custom_fields = custom_fields if custom_fields is not None else [
@@ -86,11 +86,6 @@ class FakeFrappe(httpx.BaseTransport):
                 item.setdefault("stock_uom", "Gram")
             if doctype == "Sales Invoice":
                 doc["grand_total"] = sum(float(i["qty"]) * float(i["rate"]) for i in doc["items"])
-            if doctype == "Stock Entry" and not self.leave_stock_reserved:
-                for item in doc["items"]:
-                    for r in self.docs["Stock Reservation Entry"].values():
-                        if r.get("voucher_detail_no") == item.get("sales_order_item"):
-                            r["consumed"] = True
             self.docs[doctype][new] = doc
             return _ok({"data": doc})
         doc = self.docs[doctype].get(name or "")
@@ -105,7 +100,8 @@ class FakeFrappe(httpx.BaseTransport):
         patch = json.loads(request.content)
         if patch.pop("modified", None) != doc["modified"]:
             return httpx.Response(417, json={})
-        doc.update(patch)
+        if not (self.leave_stock_reserved and ":co:" in str(doc.get("fieldsure_event_id"))):
+            doc.update(patch)
         doc["modified"] = str(next(self.seq) + 1000)
         return _ok({"data": doc})
 
@@ -151,6 +147,16 @@ class FakeFrappe(httpx.BaseTransport):
 
 def _ok(body: dict) -> httpx.Response:
     return httpx.Response(200, json=body)
+
+
+def _only_cancelled_invoices_and_stock_entries_left(server: "FakeFrappe") -> bool:
+    for dt, docs in server.docs.items():
+        if dt in ("Sales Invoice", "Stock Entry"):
+            if any(d["docstatus"] != 2 for d in docs.values()):
+                return False
+        elif docs:
+            return False
+    return True
 
 
 def by_id(checks: list[live_gate.Check]) -> dict[str, live_gate.Check]:
@@ -208,7 +214,7 @@ def test_erpnext_write_run_passes_through_the_real_adapter_and_cleans_up() -> No
     assert [c.id for c in checks if c.status == FAIL] == []
     for cid in ("A1", "A2", "E03", "E06a", "A3", "A4", "E05", "CLEAN"):
         assert got[cid].status == PASS, got[cid]
-    assert not any(server.docs[dt] for dt in server.docs)  # nothing left behind
+    assert _only_cancelled_invoices_and_stock_entries_left(server)
 
 
 def test_cleanup_touches_only_records_with_its_own_prefix() -> None:
@@ -295,14 +301,15 @@ def test_erpnext_run_passes_new_checks_and_removes_everything_in_dependency_orde
     server, got = _erp_run()
     for cid in NEW_IDS + ("CLEAN",):
         assert got[cid].status == PASS, got[cid]
-    assert not any(server.docs[dt] for dt in server.docs)
+    assert _only_cancelled_invoices_and_stock_entries_left(server)
+    assert "3 cancelled Sales Invoices and Stock Entries stay" in got["CLEAN"].detail
+    assert len(got["CLEAN"].records) == 3  # invoice, credit note and stock entry stay, named
     order = list(server.deleted)
     first = {dt: order.index(dt) for dt in set(order)}
-    chain = ["Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quotation", "Maintenance Visit", "Sales Order"]
+    chain = ["Stock Reservation Entry", "Quotation", "Maintenance Visit", "Sales Order"]
     assert [first[d] for d in chain] == sorted(first[d] for d in chain)
     assert "Sales Order" in order
-    # the credit note (a return) goes before the invoice it returns
-    assert order.count("Sales Invoice") == 2
+    assert "Sales Invoice" not in order and "Stock Entry" not in order  # cancelled, never deleted
 
 
 def test_only_runs_one_group() -> None:
@@ -316,7 +323,7 @@ def test_stock_not_consumed_by_the_issue_is_reported() -> None:
     server = FakeFrappe()
     server.leave_stock_reserved = True
     _, got = _erp_run(server)
-    assert got["C2"].status == FAIL and "after issue" in got["C2"].detail
+    assert got["C2"].status == FAIL and "after release and issue" in got["C2"].detail
     assert got["CLEAN"].status == PASS
 
 
@@ -507,3 +514,11 @@ def test_other_http_errors_on_custom_field_are_not_hidden_by_the_fallback() -> N
 
     server.handle_request = broken  # type: ignore[method-assign]
     assert _pre(server)["P0"].status == FAIL
+
+
+def test_dry_run_warns_that_the_completion_group_adds_permanent_records() -> None:
+    target = live_gate.erpnext_target("test-site", ENV, FakeFrappe())
+    got = by_id(live_gate.run(target, write=False, run_id="w1", groups=("completion",)))
+    assert "3 Sales Invoices and 1 Stock Entry per run" in got["WRITE"].detail
+    got = by_id(live_gate.run(target, write=False, run_id="w2", groups=("base",)))
+    assert "Stock Entry per run" not in got["WRITE"].detail

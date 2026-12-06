@@ -429,8 +429,14 @@ class ErpNextAdapter(ErpAdapter):
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         if not lines:
             raise ErpRejected("stock issue needs at least one line")
+        # Retry safety: a Stock Entry that exists means the reservations were already reduced.
+        existing = self.find_by_event_id(event_id)
+        if existing is not None:
+            if existing.doctype != "Stock Entry":
+                raise ErpRejected("event id belongs to another ERP record type")
+            return existing
         items = []
-        for line in lines:
+        for index, line in enumerate(lines, 1):
             item = {
                 "item_code": line["part_id"],
                 "s_warehouse": self._erp_warehouse(line["warehouse_id"]),
@@ -441,11 +447,46 @@ class ErpNextAdapter(ErpAdapter):
             link = self._issue_link(work_order_id, line["part_id"], line["warehouse_id"])
             if link:
                 item["sales_order"], item["sales_order_item"] = link
+                # A Material Issue does not consume the reservation (live gate, C2), so the
+                # reservation is reduced first, once, with a fixed event id per line.
+                self._release_for_issue(f"{event_id}:release:{index}", link, line)
             items.append(item)
         data: dict = {"stock_entry_type": "Material Issue", "docstatus": 1, "items": items}
         if self._accounts.company:
             data["company"] = self._accounts.company
         return self._create(event_id, "Stock Entry", data)
+
+    def _release_for_issue(self, release_event: str, link: tuple[str, str], line: dict) -> None:
+        """Reduce the line's one active reservation by the quantity about to be issued.
+
+        Safe to retry: the entry carries `fieldsure_last_event_id` = the release event id once
+        reduced, and then nothing more is released. Anything unclear is refused, never guessed.
+        """
+        qty = line["qty"]
+        if type(qty) is not int or qty <= 0:
+            raise ErpRejected("issue quantity must be positive integer base units")
+        rows = self._get("/api/resource/Stock%20Reservation%20Entry", {
+            "fields": json.dumps(["name", "docstatus", "reserved_qty", "fieldsure_event_id",
+                                  "fieldsure_last_event_id"]),
+            "filters": json.dumps([["voucher_type", "=", "Sales Order"],
+                                   ["voucher_no", "=", link[0]],
+                                   ["voucher_detail_no", "=", link[1]]]),
+            "limit_page_length": "0",
+        })
+        if any(r.get("fieldsure_last_event_id") == release_event for r in rows):
+            return
+        active = [r for r in rows if r.get("docstatus") == 1]
+        if len(active) != 1:
+            raise ErpRejected(f"expected one active reservation for {line['part_id']}, "
+                              f"found {len(active)}")
+        entry = active[0]
+        held = _whole(entry.get("reserved_qty", -1))
+        if held < qty or not entry.get("fieldsure_event_id"):
+            raise ErpRejected(f"reservation for {line['part_id']} does not cover the issue")
+        self.release_quantity(
+            release_event, ErpRef("Stock Reservation Entry", entry["name"]), held, held - qty,
+            part_id=line["part_id"], warehouse_id=line["warehouse_id"],
+            original_event_id=entry["fieldsure_event_id"])
 
     def _issue_link(self, work_order_id: str, part_id: str,
                     warehouse_id: str) -> tuple[str, str] | None:
@@ -493,11 +534,26 @@ class ErpNextAdapter(ErpAdapter):
         if type(amount_paise) is not int or amount_paise <= 0:
             raise ErpRejected("credit note amount must be positive integer paise")
         self._accounts.require_billing()
+        existing = self.find_by_event_id(event_id)  # a retry returns its record, not a refusal
+        if existing is not None:
+            if existing.doctype != "Sales Invoice":
+                raise ErpRejected("event id belongs to another ERP record type")
+            return existing
         original = self._get_doc(invoice.doctype, invoice.name)
         if original.get("docstatus") != 1 or original.get("is_return"):
             raise ErpRejected("credit note needs a submitted, non-return Sales Invoice")
-        if amount_paise > _to_paise(original.get("grand_total")):
-            raise ErpRejected("credit note is above the original invoice total")
+        returns = self._get("/api/resource/Sales%20Invoice", {
+            "fields": json.dumps(["name", "grand_total"]),
+            "filters": json.dumps([["return_against", "=", invoice.name], ["is_return", "=", 1],
+                                   ["docstatus", "=", 1]]),
+            "limit_page_length": "0",
+        })
+        try:
+            credited = sum(abs(_to_paise(r["grand_total"])) for r in returns)
+        except (KeyError, TypeError) as err:
+            raise ErpRejected("ERPNext return invoice has no total") from err
+        if amount_paise > _to_paise(original.get("grand_total")) - credited:
+            raise ErpRejected("credit note is above what is left of the invoice total")
         first = (original.get("items") or [{}])[0]
         if not isinstance(first, dict) or not first.get("item_code"):
             raise ErpRejected("original invoice has no item to credit")

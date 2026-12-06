@@ -53,6 +53,9 @@ class Frappe(httpx.BaseTransport):
                 self.lose_reply = False
                 raise httpx.ReadTimeout("lost", request=request)
             return _ok(doc)
+        if request.method == "PUT":
+            doctype, name = path.removeprefix("/api/resource/").split("/", 1)
+            self.docs[doctype][name].update({k: v for k, v in body.items() if k != "modified"})
         return _ok({})
 
 
@@ -170,19 +173,91 @@ def test_reserve_refuses_without_an_order_and_when_stock_is_short():
         adapter.reserve("E1", "WO-1", "RF-410A", "V-17", 4600)  # only 4500 available
 
 
-def test_issue_stock_links_the_order_line_from_a_created_order_and_a_static_binding():
+def reserved(f, name="SRE-1", qty=1000, event="E1:reservation:1", line="Sal-1-row1", so="Sal-1"):
+    f.docs.setdefault("Stock Reservation Entry", {})[name] = {
+        "name": name, "voucher_type": "Sales Order", "voucher_no": so, "voucher_detail_no": line,
+        "docstatus": 1, "reserved_qty": qty, "fieldsure_event_id": event, "item_code": "RF-410A",
+        "warehouse": "V-17 - CS", "reservation_based_on": "Qty"}
+
+
+def issue_setup():
     f = Frappe()
     adapter = make(f)
     adapter.ensure_sales_order("WO-1", "CL-01", [GAS], "2026-12-06")
-    adapter.issue_stock("E1:issue", "WO-1", [GAS])
-    item = f.writes[-1][2]["items"][0]
+    reserved(f)
+    f.writes.clear()
+    return f, adapter
+
+
+def test_issue_stock_reduces_the_reservation_first_then_issues_with_the_order_link():
+    f, adapter = issue_setup()
+    adapter.issue_stock("E1:issue", "WO-1", [{**GAS, "qty": 300}])
+    (m1, p1, put), (m2, p2, entry) = f.writes
+    assert m1 == "PUT" and p1.endswith("SRE-1")
+    assert put["reserved_qty"] == 700 and put["fieldsure_last_event_id"] == "E1:issue:release:1"
+    assert p2 == "/api/resource/Stock Entry"
+    item = entry["items"][0]
     assert (item["sales_order"], item["sales_order_item"]) == ("Sal-1", "Sal-1-row1")
+
+
+def test_issue_of_the_whole_reservation_cancels_it():
+    f, adapter = issue_setup()
+    adapter.issue_stock("E1:issue", "WO-1", [GAS])
+    assert f.docs["Stock Reservation Entry"]["SRE-1"]["docstatus"] == 2
+
+
+def test_a_retry_after_a_refused_issue_does_not_release_twice():
+    f, adapter = issue_setup()
+    real = f.handle_request
+
+    def refuse_entry(request):
+        if request.method == "POST" and "Stock Entry" in unquote(request.url.path):
+            return httpx.Response(417, json={})
+        return real(request)
+
+    f.handle_request = refuse_entry
+    with pytest.raises(ErpRejected):
+        adapter.issue_stock("E1:issue", "WO-1", [{**GAS, "qty": 300}])
+    f.handle_request = real
+    f.writes.clear()
+    adapter.issue_stock("E1:issue", "WO-1", [{**GAS, "qty": 300}])
+    assert [m for m, _, _ in f.writes] == ["POST"]  # no second release
+    assert f.docs["Stock Reservation Entry"]["SRE-1"]["reserved_qty"] == 700
+
+
+def test_a_retry_after_the_issue_was_saved_changes_nothing():
+    f, adapter = issue_setup()
+    first = adapter.issue_stock("E1:issue", "WO-1", [{**GAS, "qty": 300}])
+    f.writes.clear()
+    assert adapter.issue_stock("E1:issue", "WO-1", [{**GAS, "qty": 300}]) == first
+    assert f.writes == []
+
+
+def test_issue_is_refused_when_the_reservation_is_missing_short_or_ambiguous():
+    f, adapter = issue_setup()
+    with pytest.raises(ErpRejected, match="does not cover"):
+        adapter.issue_stock("E1:issue", "WO-1", [{**GAS, "qty": 1001}])
+    reserved(f, "SRE-2", 50, "E9")
+    with pytest.raises(ErpRejected, match="expected one active"):
+        adapter.issue_stock("E2:issue", "WO-1", [GAS])
+    f.docs["Stock Reservation Entry"].clear()
+    with pytest.raises(ErpRejected, match="expected one active"):
+        adapter.issue_stock("E3:issue", "WO-1", [GAS])
+    assert "Stock Entry" not in f.docs
+
+
+def test_issue_with_a_static_binding_link_reduces_that_lines_reservation():
     g = Frappe()
+    reserved(g, line="row9", so="SO-9")
     static = make(g, bindings={"WO-2:PT-01:DEPOT-MADHAPUR": {
         "voucher_no": "SO-9", "voucher_detail_no": "row9"}})
+    g.docs["Stock Reservation Entry"]["SRE-1"]["item_code"] = "PT-01"
+    g.docs["Stock Reservation Entry"]["SRE-1"]["warehouse"] = "DEPOT-MADHAPUR - CS"
+    g.docs["Stock Reservation Entry"]["SRE-1"]["reserved_qty"] = 1
     static.issue_stock("E2:issue", "WO-2", [SENSOR])
     item = g.writes[-1][2]["items"][0]
     assert (item["sales_order"], item["sales_order_item"]) == ("SO-9", "row9")
+    assert g.docs["Stock Reservation Entry"]["SRE-1"]["docstatus"] == 2
 
 
 def test_issue_stock_without_any_known_order_sends_no_link():
@@ -242,11 +317,49 @@ def test_credit_note_above_the_invoice_total_or_on_a_return_is_refused():
     invoice_in(f)
     adapter = make(f)
     ref = ErpRef("Sales Invoice", "SIN-1")
-    with pytest.raises(ErpRejected, match="above the original"):
+    with pytest.raises(ErpRejected, match="above what is left"):
         adapter.create_credit_note("E1:cn", ref, 120001, "x")
     f.docs["Sales Invoice"]["SIN-1"]["is_return"] = 1
     with pytest.raises(ErpRejected, match="non-return"):
         adapter.create_credit_note("E2:cn", ref, 100, "x")
+    assert f.writes == []
+
+
+def earlier_return(f, total, docstatus=1, name="SIN-R1"):
+    f.docs["Sales Invoice"][name] = {"name": name, "docstatus": docstatus, "is_return": 1,
+                                     "return_against": "SIN-1", "grand_total": total}
+
+
+def test_second_credit_note_within_the_remainder_is_accepted_and_above_it_refused():
+    f = Frappe()
+    invoice_in(f, "1200.0")
+    earlier_return(f, "-540.00")  # 660.00 left
+    adapter = make(f)
+    ref = ErpRef("Sales Invoice", "SIN-1")
+    with pytest.raises(ErpRejected, match="above what is left"):
+        adapter.create_credit_note("E1:cn", ref, 66100, "x")
+    assert f.writes == []
+    assert adapter.create_credit_note("E2:cn", ref, 66000, "x").doctype == "Sales Invoice"
+
+
+def test_a_cancelled_earlier_return_does_not_count():
+    f = Frappe()
+    invoice_in(f, "1200.0")
+    earlier_return(f, "-540.00", docstatus=2)
+    make(f).create_credit_note("E1:cn", ErpRef("Sales Invoice", "SIN-1"), 120000, "x")
+    assert f.writes[-1][2]["items"][0]["rate"] == "1200.00"
+
+
+def test_a_retry_of_a_credit_note_returns_the_same_record_even_when_nothing_is_left():
+    f = Frappe()
+    invoice_in(f, "1200.0")
+    adapter = make(f)
+    ref = ErpRef("Sales Invoice", "SIN-1")
+    first = adapter.create_credit_note("E1:cn", ref, 120000, "x")
+    f.docs["Sales Invoice"][first.name]["docstatus"] = 1
+    f.docs["Sales Invoice"][first.name]["grand_total"] = "-1200.00"
+    f.writes.clear()
+    assert adapter.create_credit_note("E1:cn", ref, 120000, "x") == first
     assert f.writes == []
 
 
