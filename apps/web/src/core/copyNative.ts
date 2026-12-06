@@ -268,8 +268,7 @@ export const hiNative: NativePatch = {
   partWaitTitle: "पार्ट का इंतज़ार",
   partWaitLine: (parts, days) =>
     `${parts} का इंतज़ार${days}। आने पर ऑफिस बताएगा; तब वापस आकर काम पूरा कीजिए।`,
-  partWaitDays: (min, max) =>
-    min === max ? `, लगभग ${min} दिन` : `, लगभग ${min} से ${max} दिन`,
+  partWaitDays: (min, max) => (min === max ? `, लगभग ${min} दिन` : `, लगभग ${min} से ${max} दिन`),
   partOrderCost: (amount) => `ऑर्डर के पार्ट्स की कंपनी को लागत ${amount}। सिर्फ़ जानकारी के लिए।`,
   stockLeft: "इस काम में बचा",
   unusedQty: "बिना इस्तेमाल",

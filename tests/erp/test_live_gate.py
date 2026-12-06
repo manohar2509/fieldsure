@@ -551,3 +551,29 @@ def test_pickup_group_alone_checks_the_transfer_and_names_its_permanent_records(
     got = by_id(live_gate.run(target, write=True, run_id="u2", groups=("pickup",)))
     assert [cid for cid in ("T1", "T2", "T3", "T4", "CLEAN") if got[cid].status != PASS] == []
     assert not {"A1", "S1", "C1"} & set(got)
+
+
+def test_procurement_group_creates_finds_reads_and_cancels_a_request_then_cleans_up() -> None:
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    dry = by_id(live_gate.run(target, write=False, run_id="m1", groups=("procurement",)))
+    assert "would create Material Request <- LIVEGATE-m1:mr:procurement:1" in str(dry["WRITE"].records)
+    assert not server.docs["Material Request"]
+    got = by_id(live_gate.run(target, write=True, run_id="m2", groups=("procurement",)))
+    assert [cid for cid in ("M1", "M2", "M3", "M4", "CLEAN") if got[cid].status != PASS] == []
+    assert not server.docs["Material Request"]
+
+
+def test_a_site_without_the_marker_on_material_request_still_cleans_up_the_other_groups() -> None:
+    server = FakeFrappe()
+    inner = server.handle_request
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and unquote(request.url.path) == "/api/resource/Material Request":
+            return httpx.Response(417, json={})
+        return inner(request)
+
+    server.handle_request = handle  # type: ignore[method-assign]
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    got = by_id(live_gate.run(target, write=True, run_id="m3", groups=("pickup",)))
+    assert got["CLEAN"].status == PASS

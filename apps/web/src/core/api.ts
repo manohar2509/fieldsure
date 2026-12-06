@@ -257,10 +257,7 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
     collectParts: (id, version) =>
       request(`/jobs/${encodeURIComponent(id)}/pickup`, { expected_work_order_version: version }),
     markPartReceived: (id, lineNo, body) =>
-      request(
-        `/admin/work-orders/${encodeURIComponent(id)}/procurement/${lineNo}/received`,
-        body,
-      ),
+      request(`/admin/work-orders/${encodeURIComponent(id)}/procurement/${lineNo}/received`, body),
     getReport: (wo) => request(`/reports/${encodeURIComponent(wo)}`),
     resetDemo: () => request("/admin/reset", {}),
     runStress: (name) => request(`/admin/stress/${encodeURIComponent(name)}`, {}),

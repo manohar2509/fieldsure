@@ -629,8 +629,10 @@ class ErpNextAdapter(ErpAdapter):
         lead = None
         items = doc.get("items") or []
         if items and isinstance(items[0], dict) and items[0].get("item_code"):
-            item = self._get_doc("Item", items[0]["item_code"])
-            days = item.get("lead_time_days")
+            try:
+                days = self._get_doc("Item", items[0]["item_code"]).get("lead_time_days")
+            except ErpRejected:
+                days = None  # no readable item: the per-part default in FieldSure stands
             lead = int(days) if isinstance(days, (int, float)) and days > 0 else None
         return PartRequestStatus(state, lead)
 

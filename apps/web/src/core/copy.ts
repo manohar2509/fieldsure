@@ -416,8 +416,7 @@ const en = {
     `Waiting for ${parts}${days}. The office tells you when it arrives. Come back then to finish the job.`,
   partWaitDays: (min: number, max: number) =>
     min === max ? `, about ${min} days` : `, about ${min} to ${max} days`,
-  partOrderCost: (amount: string) =>
-    `Parts to order cost the company ${amount}. For information.`,
+  partOrderCost: (amount: string) => `Parts to order cost the company ${amount}. For information.`,
   stockLeft: "Left on this job",
   unusedQty: "unused",
   // Problems
@@ -1537,7 +1536,8 @@ const teEn: Copy = {
     `${parts} kosam eduruchustunnam${days}. Vachchaka office cheptundi; appudu vachchi job purti cheyandi.`,
   partWaitDays: (min, max) =>
     min === max ? `, dadapu ${min} rojulu` : `, dadapu ${min} nundi ${max} rojulu`,
-  partOrderCost: (amount) => `Order cheyalsina parts company ki cost ${amount}. Telusukovadaniki matrame.`,
+  partOrderCost: (amount) =>
+    `Order cheyalsina parts company ki cost ${amount}. Telusukovadaniki matrame.`,
   stockLeft: "Ee pani lo migilindi",
   unusedQty: "migilindi",
   noNetwork: "Net ledu. Mee pani safe.",

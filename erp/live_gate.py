@@ -42,13 +42,16 @@ from services.worker.erp.fake import FakeErpAdapter
 DOCTYPES = ("Stock Reservation Entry", "Quotation", "Maintenance Visit")
 # Every doctype a run can create, in the order cleanup must remove them (dependants first):
 # credit note and invoice, stock entry, reservations, quotation, visit, then the Sales Order.
-CLEANUP_ORDER = ("Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quotation",
-                 "Maintenance Visit", "Sales Order")
+CLEANUP_ORDER = ("Material Request", "Sales Invoice", "Stock Entry", "Stock Reservation Entry",
+                 "Quotation", "Maintenance Visit", "Sales Order")
+# A site may not have fieldsure_event_id on these yet (change request 37). A lookup that the site
+# refuses is skipped, so the older groups still run and clean up; the procurement group fails by name.
+OPTIONAL_DOCTYPES = ("Material Request",)
 # ERPNext refuses to delete these once cancelled ("linked with GL Entry"), so cleanup only cancels them.
 CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
 # A Sales Order is deleted when it can be; once an invoice was billed on it, ERPNext refuses and
 # cleanup leaves it cancelled (the same rule as CANCEL_ONLY).
-GROUPS = ("base", "sales-order", "completion", "pickup")
+GROUPS = ("base", "sales-order", "completion", "pickup", "procurement")
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 SO_QTY, CO_QTY, CREDIT_PAISE = 200, 300, 30000  # grams
@@ -407,6 +410,35 @@ def run_pickup_checks(t: Target, run_id: str) -> list[Check]:
     return out
 
 
+def run_procurement_checks(t: Target, run_id: str) -> list[Check]:
+    """M1 to M4: a purchase request is created once, found again, read and cancelled (change
+    request 37). The ERP adapter looks up by fieldsure_event_id before it creates."""
+    op = f"LIVEGATE-{run_id}"
+    event = f"{op}:mr:procurement:1"
+    a, p = t.adapter, t.probe
+    out: list[Check] = []
+    try:
+        ref = a.request_part(event, f"{op}-MR", SENSOR, 1, required_by="2099-01-01", lead_time_days=3)
+        out.append(Check("M1", "a purchase-type Material Request is created for the part",
+                         PASS if ref.doctype == "Material Request" else FAIL, f"{ref.doctype} {ref.name}",
+                         [f"{ref.doctype} {ref.name} <- {event}"]))
+        again = a.request_part(event, f"{op}-MR", SENSOR, 1, required_by="2099-01-01", lead_time_days=3)
+        count = p.count(event)
+        out.append(Check("M2", "a second request for the same event id makes no duplicate",
+                         PASS if again == ref and count == 1 else FAIL, f"same request {again == ref}, records {count}"))
+        status = a.part_request_status(event)
+        out.append(Check("M3", "a new request reads back as requested, not ordered or received",
+                         PASS if status is not None and status.state == "requested" else FAIL,
+                         f"state {status.state if status else None}, item lead time {status.lead_time_days if status else None}"))
+        cancelled = a.cancel_part_request(event)
+        gone = a.part_request_status(event)
+        out.append(Check("M4", "a request nobody has ordered can be cancelled",
+                         PASS if cancelled and gone is None else FAIL, f"cancelled {cancelled}, status after {gone}"))
+    except ErpError as err:
+        out.append(_fail(f"M{len(out) + 1}", "procurement checks", err))
+    return out
+
+
 def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
     """What a write run would create. Printed by the dry run and used for the cap."""
     op = f"LIVEGATE-{run_id}"
@@ -424,12 +456,14 @@ def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
         plan += [f"Sales Order <- WORKORDER:{op}-PU:sales_order", f"Stock Reservation Entry <- {op}:pu:reservation:1",
                  f"Stock Entry (transfer) <- {op}:pu:pickup:transfer", f"Stock Reservation Entry <- {op}:pu:pickup:reservation:1",
                  f"Stock Entry (issue) <- {op}:pu:issue"]
+    if "procurement" in groups:
+        plan += [f"Material Request <- {op}:mr:procurement:1"]
     return plan
 
 
 def run_write_checks(t: Target, run_id: str, groups: tuple[str, ...] = GROUPS) -> list[Check]:
     runners = {"base": run_base_checks, "sales-order": run_sales_order_checks, "completion": run_completion_checks,
-               "pickup": run_pickup_checks}
+               "pickup": run_pickup_checks, "procurement": run_procurement_checks}
     prefix = f"LIVEGATE-{run_id}"
     out: list[Check] = []
     planned = len(planned_records(run_id, groups))
@@ -730,7 +764,15 @@ class ErpNextProbe:
         return out
 
     def count(self, event_id: str) -> int:
-        return sum(len(self._list(dt, ["fieldsure_event_id", "=", event_id])) for dt in CLEANUP_ORDER)
+        return sum(len(self._list_optional(dt, ["fieldsure_event_id", "=", event_id])) for dt in CLEANUP_ORDER)
+
+    def _list_optional(self, doctype: str, event_filter: list) -> list[dict]:
+        try:
+            return self._list(doctype, event_filter)
+        except httpx.HTTPStatusError:
+            if doctype in OPTIONAL_DOCTYPES:
+                return []
+            raise
 
     def reservation(self, ref: ErpRef) -> tuple[int, int]:
         d = self._doc(ref)
@@ -776,9 +818,15 @@ class ErpNextProbe:
             fields = ["name", "docstatus"] + (["is_return"] if dt == "Sales Invoice" else [])
             rows: dict[str, dict] = {}
             for pattern in (f"{prefix}%", f"WORKORDER:{prefix}%"):
-                for row in self._get(f"/api/resource/{quote(dt, safe='')}", fields=fields,
-                                     filters=[["fieldsure_event_id", "like", pattern]],
-                                     limit_page_length=0)["data"]:
+                try:
+                    listed = self._get(f"/api/resource/{quote(dt, safe='')}", fields=fields,
+                                       filters=[["fieldsure_event_id", "like", pattern]],
+                                       limit_page_length=0)["data"]
+                except httpx.HTTPStatusError:
+                    if dt in OPTIONAL_DOCTYPES:
+                        continue
+                    raise
+                for row in listed:
                     rows[row["name"]] = row
             ordered = sorted(rows.values(), key=lambda r: not r.get("is_return"))
             found += [(dt, row) for row in ordered]
