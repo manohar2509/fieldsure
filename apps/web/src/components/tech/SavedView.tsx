@@ -90,10 +90,22 @@ export function SavedView({
   return (
     <>
       <div className="tech-scroll saved">
-        <p className="tick" aria-hidden="true">
-          <Icon name="check" size={28} />
-        </p>
-        <h2>{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
+        <section className="saved-status" aria-live="polite">
+          <span className="saved-status-icon" aria-hidden="true">
+            <Icon name="check" size={22} />
+          </span>
+          <div>
+            <h2>{cancel ? copy.cancelSavedTitle : copy.saved}</h2>
+            <p>
+              {receipt
+                ? `${copy.savedAt} ${new Date(receipt.committed_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`
+                : copy.savedLead}
+            </p>
+          </div>
+        </section>
         <Basket draft={draft} kinds={kinds} copy={copy} />
         {cancel ? (
           <>
@@ -103,19 +115,21 @@ export function SavedView({
           </>
         ) : (
           <>
+            <p className="saved-lead">{copy.savedLead}</p>
             <p className="muted">{copy.repairNotDone}</p>
-            <p className="muted">{copy.sayCancel}</p>
           </>
         )}
-        <ReceiptSteps copy={copy} receipt={receipt} cancel={cancel} />
-        <button type="button" onClick={onDetails}>
+        <div className="saved-process">
+          <ReceiptSteps copy={copy} receipt={receipt} cancel={cancel} />
+        </div>
+        <button type="button" className="details-link" onClick={onDetails}>
           {copy.details}
         </button>
       </div>
       <ActionBar>
         {!voiceActive && (
-          <button type="button" onClick={onStart}>
-            {copy.start}
+          <button type="button" className="continue-repair" onClick={onStart}>
+            {copy.continueRepair}
           </button>
         )}
         <button type="button" className="primary go" onClick={onNext}>

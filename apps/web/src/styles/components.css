@@ -634,6 +634,7 @@ th.num {
   align-items: flex-end;
   justify-content: center;
   background: var(--scrim);
+  backdrop-filter: blur(2px);
   animation: sheet-scrim-in var(--dur-scrim) ease-out both;
 }
 

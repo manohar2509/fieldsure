@@ -370,13 +370,16 @@ describe("Tech job states", () => {
     fake.api.listJobs.mockResolvedValue([job({ status: "authorised", phase: "COMMITTED" })]);
     fake.api.getDraft.mockResolvedValue(draft({ phase: "COMMITTED", status: "committed" }));
     fake.emit({ event: "commit.done", work_order_id: "WO-4412" });
-    expect(await screen.findByText("Done!")).toBeInTheDocument();
+    expect(await screen.findByText("Order saved")).toBeInTheDocument();
     expect(await screen.findByText("Office update is on its way")).toBeInTheDocument();
     expect(screen.getByText(/The repair is not finished yet/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Aurora Mall" })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/OP-D-1|Version|hash/);
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
-    const dialog = await screen.findByRole("dialog", { name: "Details" });
+    const dialog = await screen.findByRole("dialog", { name: "Saved details" });
+    const reference = within(dialog).getByText("Technical reference").closest("details")!;
+    expect(reference).not.toHaveAttribute("open");
+    await userEvent.click(within(dialog).getByText("Technical reference"));
     expect(within(dialog).getByText("OP-D-1")).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
