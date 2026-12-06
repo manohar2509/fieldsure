@@ -455,8 +455,8 @@ def run_labour_invoice_checks(t: Target, run_id: str) -> list[Check]:
         inv = a.create_invoice(event, wo, lines)
         status, total, _ = p.invoice(inv)
         out.append(Check("L1", "Sales Invoice bills a labour service Item without warehouse",
-                         PASS if status == "Unpaid" and total == 120000 else FAIL,
-                         f"{inv.name}: status={status} total_paise={total}"))
+                         PASS if status == 1 and total == 120000 else FAIL,
+                         f"{inv.name}: docstatus={status} total_paise={total}"))
     except Exception as exc:
         out.append(Check("L1", "labour invoice line", FAIL, str(exc)))
     return out
