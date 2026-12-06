@@ -31,6 +31,15 @@ class PartRequestStatus:
     lead_time_days: int | None = None
 
 
+@dataclass(frozen=True)
+class InvoiceStatus:
+    """A Sales Invoice as the ERP shows it (CR41): its own status word and money, read only."""
+    status: str
+    docstatus: int
+    grand_total_paise: int
+    outstanding_paise: int
+
+
 class ErpError(Exception):
     """Base class. Subclasses say whether a retry can help."""
     retryable = True
@@ -117,7 +126,21 @@ class ErpAdapter(ABC):
         False when the ERP has no such request. Raises ErpRejected when it is already ordered."""
 
     @abstractmethod
-    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef: ...
+    def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict],
+                       terms: dict | None = None) -> ErpRef:
+        """Create the Sales Invoice. `terms` (CR41) holds `mode`, `tax_rate_bp`, `tax_paise`,
+        `gstin` and `place_of_supply`. `finance_review` creates it as a draft (docstatus 0); `auto`
+        submits it. A non-zero `tax_paise` becomes its own tax row. Without `terms` the invoice is
+        submitted with no tax row, as before."""
+
+    @abstractmethod
+    def submit_invoice(self, event_id: str, invoice: ErpRef) -> ErpRef:
+        """Submit a draft Sales Invoice after finance review. A submitted one is returned as is,
+        so a retry is safe. Raises ErpRejected for a missing, cancelled or non-invoice record."""
+
+    @abstractmethod
+    def invoice_status(self, invoice: ErpRef) -> InvoiceStatus | None:
+        """Read the invoice's status. None when the ERP has no such invoice. Never writes."""
 
     @abstractmethod
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int, reason: str) -> ErpRef: ...

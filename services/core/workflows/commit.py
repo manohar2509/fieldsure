@@ -7,6 +7,7 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import DBAPIError
 
 from services.core.db.repo import actions, audit, bus, store
+from services.core.db.repo import invoices as invoices_repo
 from services.core.db.repo.sessions import PgFences
 from services.core.db.tables import (
     approvals as approvals_table,
@@ -28,6 +29,7 @@ from services.core.db.tables import (
     warehouses,
     work_orders,
 )
+from services.core.domain import invoice as invoice_domain
 from services.core.domain import procurement
 from services.core.domain.cancellation import (
     CancellationSelection as PolicySelection,
@@ -876,6 +878,8 @@ def _commit_completion(
     ).scalar_one()
     event_id = f"{operation_id}:{draft.kind}"
     units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    gstin, place_of_supply = invoices_repo.client_tax(conn, wo.client_id)
+    invoice_terms = invoice_domain.terms_for(result.total_paise, gstin, place_of_supply)
     payload = {
         "schema": 1,
         "event_id": event_id,
@@ -906,6 +910,7 @@ def _commit_completion(
         ],
         "discrepancy": discrepancy,
         "total_paise": result.total_paise,
+        "invoice": invoice_terms.as_payload(),
         "confirmation": {"channel": request.channel, "accepted_at": now.isoformat()},
         "notes": body.notes,
     }

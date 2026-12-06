@@ -17,15 +17,17 @@ from pydantic import ValidationError
 from sqlalchemy import Connection, Engine, exists, func, select, update
 
 from services.core.db.repo import actions, bus
+from services.core.db.repo import invoices as invoices_repo
 from services.core.db.tables import outbox
 from services.core.domain.events import Event
-from services.core.domain.vocab import OutboxStatus
+from services.core.domain.vocab import InvoiceMode, InvoiceState, OutboxStatus
 from services.worker.erp.base import ErpAdapter, ErpError, ErpRef, ErpRejected
 from services.worker.erp.sales_order import SalesOrderProvider
 from services.worker.outbox.payload import (
     CancelSnapshot,
     CompleteSnapshot,
     CreditNoteSnapshot,
+    InvoiceSubmitSnapshot,
     PickupSnapshot,
     ProcurementSnapshot,
     Snapshot,
@@ -86,10 +88,13 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
                         if refused else cancel(conn, erp, snapshot))
             elif isinstance(snapshot, CompleteSnapshot):
                 refs = complete(erp, snapshot)
+                _record_invoice(conn, snapshot, refs)
             elif isinstance(snapshot, CreditNoteSnapshot):
                 refs = credit_note(conn, erp, snapshot)
             elif isinstance(snapshot, PickupSnapshot):
                 refs = pickup(conn, erp, snapshot)
+            elif isinstance(snapshot, InvoiceSubmitSnapshot):
+                refs = submit_invoice(conn, erp, snapshot)
             elif isinstance(snapshot, ProcurementSnapshot):
                 refs = procurement(erp, snapshot)
             else:
@@ -319,6 +324,40 @@ def pickup(conn: Connection, erp: ErpAdapter, snapshot: PickupSnapshot) -> dict:
                                  for ln in lines]}
 
 
+def _terms(snapshot: CompleteSnapshot) -> dict:
+    """The invoice terms of a completion. A row from before CR41 has none: it is submitted at
+    once with no tax row, exactly as it was."""
+    if snapshot.invoice is None:
+        return {"mode": InvoiceMode.AUTO.value, "subtotal_paise": snapshot.total_paise,
+                "tax_rate_bp": 0, "tax_paise": 0, "total_paise": snapshot.total_paise,
+                "gstin": None, "place_of_supply": None}
+    return snapshot.invoice.model_dump()
+
+
+def _record_invoice(conn: Connection, snapshot: CompleteSnapshot, refs: dict) -> None:
+    ref = refs.get("invoice")
+    if ref:
+        invoices_repo.record_created(
+            conn, work_order_id=snapshot.work_order.id, operation_id=snapshot.operation_id,
+            terms=_terms(snapshot), erp_doctype=ref["doctype"], erp_name=ref["name"])
+
+
+def submit_invoice(conn: Connection, erp: ErpAdapter, snapshot: InvoiceSubmitSnapshot) -> dict:
+    """Finance review is done. The draft is the invoice of the completion row, which is SYNCED
+    because every earlier row of the work order is."""
+    row = conn.execute(select(outbox).where(
+        outbox.c.event_id == snapshot.completion_event_id,
+        outbox.c.work_order_id == snapshot.work_order.id)).mappings().first()
+    if row is None or row["status"] != OutboxStatus.SYNCED or not row["erp_ref"]:
+        raise ErpRejected("completion outbox row is not synced")
+    invoice = json.loads(row["erp_ref"]).get("invoice")
+    if not invoice:
+        raise ErpRejected("completion has no ERP invoice to submit")
+    ref = erp.submit_invoice(snapshot.event_id, ErpRef(**invoice))
+    invoices_repo.set_state(conn, snapshot.work_order.id, InvoiceState.INVOICED)
+    return {"invoice": vars(ref)}
+
+
 def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:
     refs: dict = {"unsupported_procurement": []}
     physical = [
@@ -340,7 +379,8 @@ def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:
     ]
     if billable:
         refs["invoice"] = vars(
-            erp.create_invoice(f"{snapshot.event_id}:invoice", snapshot.work_order.id, billable)
+            erp.create_invoice(f"{snapshot.event_id}:invoice", snapshot.work_order.id, billable,
+                               _terms(snapshot))
         )
     refs["visit"] = vars(
         erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id,

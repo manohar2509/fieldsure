@@ -158,6 +158,28 @@ class CancelSnapshot(BaseModel):
         return self
 
 
+class InvoiceTermsSnapshot(BaseModel):
+    """Mode, tax and client tax details fixed at commit time (CR41). Absent on older rows, which
+    behave as before: auto-submit, no tax line."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    mode: Literal["auto", "finance_review"]
+    subtotal_paise: StrictInt = Field(ge=0)
+    tax_rate_bp: StrictInt = Field(ge=0, le=2800)
+    tax_paise: StrictInt = Field(ge=0)
+    total_paise: StrictInt = Field(ge=0)
+    gstin: str | None = None
+    place_of_supply: str | None = None
+
+    @model_validator(mode="after")
+    def check_money(self):
+        if self.tax_paise != (self.subtotal_paise * self.tax_rate_bp + 5000) // 10000:
+            raise ValueError("tax differs from the rounding rule")
+        if self.total_paise != self.subtotal_paise + self.tax_paise:
+            raise ValueError("invoice total differs from subtotal plus tax")
+        return self
+
+
 class CompleteSnapshot(BaseModel):
     model_config = ConfigDict(extra="allow", strict=True)
     schema_version: Literal[1] = Field(alias="schema")
@@ -171,12 +193,15 @@ class CompleteSnapshot(BaseModel):
     work_order: WorkOrder
     lines: list[SnapshotLine] = Field(min_length=1)
     total_paise: StrictInt = Field(ge=0)
+    invoice: InvoiceTermsSnapshot | None = None
 
     @model_validator(mode="after")
     def check_total(self):
         datetime.fromisoformat(self.committed_at)
         if sum(line.amount_paise for line in self.lines) != self.total_paise:
             raise ValueError("completion snapshot total differs from line amounts")
+        if self.invoice is not None and self.invoice.subtotal_paise != self.total_paise:
+            raise ValueError("invoice subtotal differs from the completion total")
         if len({line.line_no for line in self.lines}) != len(self.lines):
             raise ValueError("duplicate line number")
         return self
@@ -283,10 +308,33 @@ class ProcurementSnapshot(BaseModel):
         return self
 
 
+class InvoiceSubmitSnapshot(BaseModel):
+    """Finance review is done: submit the draft Sales Invoice of the completion (CR41)."""
+
+    model_config = ConfigDict(extra="allow", strict=True)
+    schema_version: Literal[1] = Field(alias="schema")
+    event_id: str
+    operation_id: str
+    receipt_id: str
+    completion_event_id: str
+    kind: Literal["invoice_submit"]
+    seq: StrictInt = Field(gt=1)
+    committed_at: str
+    work_order: WorkOrder
+    reviewed_by: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_time(self):
+        datetime.fromisoformat(self.committed_at)
+        return self
+
+
 def parse_snapshot(
     payload: dict,
 ) -> (Snapshot | CancelSnapshot | CompleteSnapshot | CreditNoteSnapshot | PickupSnapshot
-      | ProcurementSnapshot):
+      | ProcurementSnapshot | InvoiceSubmitSnapshot):
+    if payload.get("kind") == "invoice_submit":
+        return InvoiceSubmitSnapshot.model_validate(payload)
     if payload.get("kind") == "procurement":
         return ProcurementSnapshot.model_validate(payload)
     if payload.get("kind") == "pickup":
