@@ -60,7 +60,7 @@ export function LiveBand({
           onClick={onChat}
         >
           <Icon name="chat" size={16} />
-          <span className="chat-count">{messages}</span>
+          {messages > 0 && <span className="chat-count">{messages}</span>}
         </button>
       )}
     </div>

@@ -138,3 +138,7 @@ A positive and a negative test per state and per notice priority; no more than o
 3. Show job events (sent to manager, manager said no, saved) inside the conversation as pills? I recommend yes.
 4. Is the stopwatch while waiting for the manager still wanted? I kept it.
 5. Phase: build after the native wording review, or now in English and Roman first?
+
+## Follow-up, 6 Dec 2026: ticks and a calmer header
+
+The owner found the header still crowded. Changes: the four thin segments became four joined marks with the same ticks as the example on the first page (a tick for a done step, a ring for the current one, an empty circle for what is left, an amber ring when stepped back). The step line sits beside the marks, not under them. On a phone the "next" label is dropped, and a sent or saved time stays. The state is a rounded pill, not a bar with a divider, and the chat button no longer shows a count of 0. The header on the first job screen is 93 px at 390 px, down from 114 px.

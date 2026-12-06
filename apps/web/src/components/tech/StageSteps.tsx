@@ -1,5 +1,6 @@
 import type { Copy } from "../../core/copy";
 import type { Stage } from "../../core/techStage";
+import { Icon } from "../ui/Icon";
 
 type StepName = "order" | "manager" | "readback" | "saved";
 const ORDER: StepName[] = ["order", "manager", "readback", "saved"];
@@ -22,9 +23,10 @@ export function stepIndex(stage: Stage): number {
   }
 }
 
-// Four thin segments and one line under them: the current step by name, "step 2 of 4", and on the
-// right the next step, or the time the request went to the manager, or the time it was saved.
-// Only the current step is named on screen; the other names stay for screen readers.
+// Four joined marks and one line beside them, the same ticks as the example on the first page: a
+// tick for a step that is done, a ring for the current one, an empty circle for what is left. The
+// line names the current step ("step 2 of 4") and, on the right, the next step, or the time the
+// request went to the manager, or the time it was saved. The other names stay for screen readers.
 export function StageSteps({
   stage,
   copy,
@@ -42,14 +44,13 @@ export function StageSteps({
   const names = copy.job.stages;
   const current = ORDER[now]!;
   const next = ORDER[now + 1];
-  const right =
+  const time =
     stage === "saved" && savedAt
       ? copy.job.stepSavedAt(savedAt)
       : stage === "waiting" && sentAt
         ? copy.job.stepSent(sentAt)
-        : next
-          ? copy.job.stepNext(names[next])
-          : "";
+        : "";
+  const right = time || (next ? copy.job.stepNext(names[next]) : "");
   return (
     <div className="stage-progress">
       <ol className="stage-steps" aria-label={names.label}>
@@ -65,6 +66,9 @@ export function StageSteps({
               .filter(Boolean)
               .join(" ")}
           >
+            <span className="step-node" aria-hidden="true">
+              {i < now && <Icon name="check" size={12} />}
+            </span>
             <span className="visually-hidden">{names[name]}</span>
           </li>
         ))}
@@ -74,7 +78,7 @@ export function StageSteps({
           {copy.job.stepLine(now + 1, ORDER.length, names[current])}
           {back && ` · ${copy.job.stepBack}`}
         </span>
-        {right && <span className="stage-next">{right}</span>}
+        {right && <span className={`stage-next${time ? " is-time" : ""}`}>{right}</span>}
       </p>
     </div>
   );

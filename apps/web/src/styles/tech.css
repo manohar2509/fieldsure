@@ -674,20 +674,18 @@ button.job-card:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  min-height: 2.75rem;
-  padding: var(--s-1) var(--s-4) var(--s-2);
-  border-top: var(--border) solid var(--ink-line);
+  padding: var(--s-1) var(--s-4) var(--s-3);
 }
 
 /* The state, drawn on the ink. Same ten states as everywhere, each with its own icon and word. */
 .live-band .live-state {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 0;
-  gap: var(--s-3);
-  background: transparent;
-  border-radius: 0;
-  font-size: var(--fs-lg);
+  padding: var(--s-1) var(--s-4) var(--s-1) var(--s-1);
+  gap: var(--s-2);
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
   letter-spacing: 0;
   line-height: 1.3;
@@ -695,8 +693,8 @@ button.job-card:hover:not(:disabled) {
 }
 
 .live-band .live-icon {
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 50%;
   background: currentcolor;
   flex: none;
@@ -745,7 +743,16 @@ button.job-card:hover:not(:disabled) {
 }
 
 .live-band .live-seconds {
+  margin-left: var(--s-1);
   color: inherit;
+}
+
+.live-band .chat-button {
+  margin-left: auto;
+}
+
+.live-reply + .chat-button {
+  margin-left: 0;
 }
 
 .live-reply {
@@ -1011,48 +1018,82 @@ button.job-card:hover:not(:disabled) {
   padding-bottom: max(var(--s-4), env(safe-area-inset-bottom));
 }
 
-/* ---- Where the job is: four thin segments and one line, in the ink header ---- */
+/* ---- Where the job is: joined marks and one line, in the ink header ---- */
 .stage-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
   padding: var(--s-1) var(--s-4) var(--s-2);
 }
 
 .stage-steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-2);
+  flex: none;
+  display: flex;
+  align-items: center;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .stage-steps li {
-  height: 3px;
-  border-radius: 2px;
+  display: flex;
+  align-items: center;
+}
+
+/* The joint between two marks. It is lit once the step before it is done. */
+.stage-steps li + li::before {
+  content: "";
+  width: 0.625rem;
+  height: 2px;
   background: var(--ink-line);
 }
 
-.stage-steps .done {
-  background: var(--ink-accent);
+.stage-steps li.done + li::before,
+.stage-steps li.now::before {
+  background: var(--on-ink-go);
 }
 
-.stage-steps .now {
-  background: var(--on-ink);
+.step-node {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--ink-line);
+  border-radius: 50%;
+  color: var(--ink);
 }
 
-.stage-steps .now.back {
-  background: var(--warn-line);
+.stage-steps .done .step-node {
+  border-color: var(--on-ink-go);
+  background: var(--on-ink-go);
+}
+
+.stage-steps .now .step-node {
+  border-color: var(--on-ink);
+  background: radial-gradient(circle, var(--on-ink) 0 28%, transparent 32%);
+}
+
+.stage-steps .now.back .step-node {
+  border-color: var(--on-ink-warn);
+  background: radial-gradient(circle, var(--on-ink-warn) 0 28%, transparent 32%);
 }
 
 .stage-line {
+  flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--s-3);
-  margin: var(--s-1) 0 0;
+  margin: 0;
   font-size: var(--fs-xs);
   color: var(--on-ink-muted);
 }
 
 .stage-now {
+  min-width: 0;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   color: var(--on-ink);
 }
@@ -1067,8 +1108,9 @@ button.job-card:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 22.5rem) {
-  .stage-next {
+/* On a phone the line keeps the current step. "Next" goes; a time that was sent or saved stays. */
+@media (max-width: 30rem) {
+  .stage-next:not(.is-time) {
     display: none;
   }
 }
