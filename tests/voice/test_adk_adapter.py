@@ -201,6 +201,24 @@ async def test_a_broken_stream_becomes_a_disconnect_not_an_exception():
 
 
 @pytest.mark.asyncio
+async def test_readiness_requires_provider_activity_and_ending_before_it_is_an_error():
+    conn = AdkLiveConnection(FakeRunner([], hold=True), user_id="u", session_id="s",
+                             run_config=build_run_config(Mode.LISTENING))
+    waiting = asyncio.create_task(conn.wait_ready())
+    await asyncio.sleep(0)
+    assert not waiting.done()
+    await conn.close()
+    with pytest.raises(ConnectionError, match="before readiness"):
+        await waiting
+
+    conn = AdkLiveConnection(FakeRunner([ev(content=audio())], hold=True),
+                             user_id="u", session_id="s2",
+                             run_config=build_run_config(Mode.LISTENING))
+    await asyncio.wait_for(conn.wait_ready(), 1)
+    await conn.close()
+
+
+@pytest.mark.asyncio
 async def test_our_calls_reach_the_request_queue():
     runner = FakeRunner([], hold=True)
     conn = AdkLiveConnection(runner, user_id="u", session_id="s",
@@ -249,6 +267,30 @@ async def test_open_sends_the_summary_as_the_first_turn_and_creates_the_session_
     first = await runner.queue.get()
     assert first.content.parts[0].text.startswith("[system] Reconnected")
     await conn.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail_flush", [False, True])
+async def test_closing_drains_history_and_disposes_store_once_even_if_flush_fails(fail_flush):
+    calls = []
+
+    class Svc:
+        async def create_session(self, **kw):
+            pass
+
+        async def flush_session(self, **kw):
+            calls.append(("flush", kw))
+            if fail_flush:
+                raise RuntimeError("history unavailable")
+
+        async def close(self):
+            calls.append(("close", None))
+
+    adapter = AdkLiveAdapter(FakeRunner([], hold=True), session_service=Svc(), app_name="fieldsure")
+    conn = await adapter.open(user_id="T-17", session_id="s2", mode=Mode.LISTENING)
+    await asyncio.gather(conn.close(), conn.close())
+    assert calls == [("flush", {"app_name": "fieldsure", "user_id": "T-17", "session_id": "s2"}),
+                     ("close", None)]
 
 
 @pytest.mark.asyncio

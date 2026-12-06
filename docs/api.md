@@ -39,6 +39,40 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign, reassign or unassign work order with `expected_version` |
 | GET | `/healthz` | none | Liveness |
 
+## Voice connection readiness
+
+Voice readiness (CR32): the client first sends authenticated `hello`. The server sends
+`mode` for configuration, then `{"type":"ready"}` only after adapter readiness and a
+fresh safety-session/account/assignment check. Production ADK readiness requires
+provider-origin activity; scheduling `run_live` alone is insufficient. No microphone
+frames or push-to-talk start are sent before ready; startup audio is discarded, not
+replayed. The initial server summary can produce model output before the technician
+speaks. The client bounds websocket/provider startup to 30 seconds; the adapter bounds
+its readiness wait to 20 seconds after opening. Provider readiness failure closes 1013;
+authentication, protocol or ownership refusal closes 1008. The browser does not
+automatically retry 1008. Network/service drops retain the existing six backoff retries;
+retry count resets only after five seconds continuously ready. Stop/end and job changes
+cancel pending retry/stability timers. Ready confirms this connection's initialization,
+not business approval, saved state durability or an active confirmation window.
+The server observes browser disconnect while waiting for provider readiness and cancels
+that wait. Pre-ready binary input is discarded; only mode selection may be queued.
+
+The server records a durable opaque job-conversation identity separately from each
+safety session. This identity is not accepted as client authority or returned in ready.
+After a healthy drain, reconnect reuses that job's ADK generation and an eligible,
+compatible Gemini handle. An uncertain old writer gets a linked separate ADK generation.
+Provider-handle values are server-only. Missing/expired/rejected handles use bounded
+labelled ADK text history plus a current business checkpoint, not a complete archive.
+Both ends must support ready when deploying this protocol change.
+
+Fresh-capture control (CR32): the browser sends `{"type":"speech_start"}` when its
+continuous-mode voice detector observes a new utterance after ready. `ptt_start` supplies
+that marker in push-to-talk mode. A restored provider transcript is ignored until a new
+capture marker; read-back clears capture eligibility again. A marker alone is never a
+confirmation. Fresh transcript, playback completion, nonce/version/hash, epoch/turn,
+expiry and transactional commit checks remain mandatory. No historical function call
+may execute again. All progression tools are refused during the opening guard until
+fresh technician speech, or the existing matching awaited-approval event, unlocks it.
 ## fieldsure-worker (OIDC)
 `POST /tasks/sync`, `POST /tasks/report`, `POST /tasks/reconcile`,
 `POST /tasks/stock-refresh`, `GET /healthz`. Task and scheduler requests use the

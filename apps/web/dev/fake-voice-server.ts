@@ -94,6 +94,7 @@ server.on("connection", (socket: WebSocket) => {
         greeted = true;
         mode = message.mode;
         say({ type: "mode", mode });
+        say({ type: "ready" });
         break;
       case "set_mode":
         mode = message.mode;

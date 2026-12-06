@@ -18,6 +18,7 @@ import functools
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Literal
@@ -54,6 +55,8 @@ from services.core.voice import spoken_notes
 from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
 
+_call_scope: ContextVar[tuple[str, int, str] | None] = ContextVar("voice_call_scope", default=None)
+
 
 def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
                               quantities: dict[str, int]) -> str | None:
@@ -64,9 +67,10 @@ def _spoken_quantity_conflict(rt: SessionRuntime, conn: Connection,
     without a number and calls without captured speech still rely on read-back confirmation.
     Returns the text for CLARIFY.
     """
-    if not quantities or not rt.last_utterance.strip():
+    utterance = (_call_scope.get() or ("", 0, rt.last_utterance))[2]
+    if not quantities or not utterance.strip():
         return None
-    parsed = parse_quantity(rt.last_utterance)
+    parsed = parse_quantity(utterance)
     parts = store.load_parts(conn)
     weighed = [pid for pid in quantities if pid in parts and parts[pid].unit == "g"]
     if weighed and (not isinstance(parsed, Quantity) or parsed.unit != "g"):
@@ -135,6 +139,12 @@ class SessionRuntime:
     on_call: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
     on_tool: Callable[[str, dict[str, Any], dict[str, Any]], Awaitable[None]] | None = None
     stock_refresher: StockRefresher | None = None
+    conversation_id: str | None = None  # persistent identity, never a safety fence
+    transport_ready: bool = False
+    profile_language: str = "en"
+    pending_calls: set[asyncio.Task] = field(default_factory=set)
+    require_capture: bool = False
+    capture_seen: bool = False
 
     def opening_event(self, kind: str, draft_id: str | None, version: int | None,
                       decision: str | None = None) -> None:
@@ -269,9 +279,17 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     """The gate. Runs before every tool call and returns a reply instead of running the tool when
     the call is not legal now. It never edits a call to make it pass (non-negotiable 4)."""
 
+    bound_session = rt.session_id
+
     async def before_tool_callback(
         tool: Any, args: dict[str, Any], tool_context: Any
     ) -> dict | None:
+        identity = (bound_session, rt.response_turn, rt.last_utterance)
+        opening_wait = rt.opening_wait
+        # Context belongs to this call, not to the mutable runtime of a later turn.
+        if tool_context is not None:
+            tool_context._fieldsure_scope = identity
+
         def check() -> dict[str, Any] | None:
             with rt.begin() as conn:
                 phase, version, _, draft_kind = _phase_and_version(rt, conn)
@@ -282,8 +300,14 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                 )
                 refused: ToolError | None = check_gate(tool.name, phase, version, gate_kind)
                 if refused is None:
-                    ctx = ToolContext(session_id=rt.session_id, turn_id=rt.response_turn)
+                    ctx = ToolContext(session_id=identity[0], turn_id=identity[1])
                     refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
+                if (refused is None and opening_wait and tool.name not in (
+                        "get_job_context", "get_operation_status", "resolve_part")):
+                    refused = ToolError(
+                        code=ErrorCode.ILLEGAL_STATE,
+                        message=("Resume status only. Wait for fresh speech "
+                                 "before progressing the job."))
                 if refused is None:
                     return None
                 if refused.code in (ErrorCode.STALE_SESSION, ErrorCode.STALE_TURN):
@@ -309,6 +333,13 @@ class LeanFunctionTool(FunctionTool):
         if decl is not None and decl.parameters_json_schema is not None:
             decl.parameters_json_schema = lean_schema(decl.parameters_json_schema)
         return decl
+
+    async def run_async(self, *, args: dict[str, Any], tool_context: Any) -> Any:
+        token = _call_scope.set(getattr(tool_context, "_fieldsure_scope", None))
+        try:
+            return await super().run_async(args=args, tool_context=tool_context)
+        finally:
+            _call_scope.reset(token)
 
 
 def lean_tools(rt: SessionRuntime) -> list[FunctionTool]:
@@ -338,8 +369,12 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     """The tool functions for one session. ADK builds each schema from the signature and the
     docstring, so both stay short: the context is billed again on every turn."""
 
+    bound_session = rt.session_id
+
     def ctx(draft_id: str | None, expected_version: int | None) -> ToolContext:
-        return ToolContext(session_id=rt.session_id, turn_id=rt.response_turn,
+        session_id, turn, _ = _call_scope.get() or (
+            bound_session, rt.response_turn, rt.last_utterance)
+        return ToolContext(session_id=session_id, turn_id=turn,
                            draft_id=draft_id, expected_version=expected_version)
 
     async def get_job_context(expected_version: int | None = None) -> dict[str, Any]:
@@ -543,8 +578,9 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
         def run() -> dict[str, Any]:
             with rt.begin() as conn:
                 phase, _, draft_id, draft_kind = _phase_and_version(rt, conn)
-                if quantities and rt.last_utterance.strip():
-                    parsed = parse_quantity(rt.last_utterance)
+                utterance = (_call_scope.get() or ("", 0, rt.last_utterance))[2]
+                if quantities and utterance.strip():
+                    parsed = parse_quantity(utterance)
                     if isinstance(parsed, Clarify):
                         return _json(
                             ToolError(
@@ -660,10 +696,28 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
     def observed(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            await rt.begin_call(fn.__name__, kwargs)
-            reply = await fn(*args, **kwargs)
-            await rt.observe(fn.__name__, kwargs, reply)
-            return reply
+            token = _call_scope.set(_call_scope.get() or (
+                bound_session, rt.response_turn, rt.last_utterance))
+
+            async def execute_call() -> Any:
+                if bound_session == rt.session_id:
+                    await rt.begin_call(fn.__name__, kwargs)
+                reply = await fn(*args, **kwargs)
+                if bound_session == rt.session_id:
+                    await rt.observe(fn.__name__, kwargs, reply)
+                return reply
+
+            task = asyncio.create_task(execute_call())
+            rt.pending_calls.add(task)
+            def finished(done: asyncio.Task) -> None:
+                rt.pending_calls.discard(done)
+                if not done.cancelled():
+                    done.exception()  # Observe exceptions even if the awaiting SDK was cancelled.
+            task.add_done_callback(finished)
+            try:
+                return await asyncio.shield(task)
+            finally:
+                _call_scope.reset(token)
         return wrapper
 
     return [observed(fn) for fn in (

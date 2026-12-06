@@ -16,9 +16,10 @@ import {
 } from "./voiceState";
 
 // Trying again cannot fix these: the person has to change something first.
-const NO_RETRY: ErrorKind[] = ["permission", "insecure", "no_mic"];
+const NO_RETRY: ErrorKind[] = ["permission", "insecure", "no_mic", "server"];
 
 export const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000] as const;
+export const RECONNECT_STABLE_MS = 5000;
 
 export interface VoiceHandle {
   state: VoiceState;
@@ -39,12 +40,15 @@ export function useVoice(): VoiceHandle {
   const job = useRef<string | null>(null);
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stableTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visibilityListener = useRef<(() => void) | null>(null);
   const wanted = useRef(false);
   const generation = useRef(0);
   const dead = useRef(false);
 
   const clearTimer = useCallback(() => {
+    if (stableTimer.current) clearTimeout(stableTimer.current);
+    stableTimer.current = null;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (visibilityListener.current)
@@ -102,7 +106,15 @@ export function useVoice(): VoiceHandle {
       }
       dispatch(action);
       if (action.type === "open") {
-        attempt.current = 0;
+        if (stableTimer.current) clearTimeout(stableTimer.current);
+        stableTimer.current = setTimeout(() => {
+          if (controller.current === next && wanted.current) attempt.current = 0;
+          stableTimer.current = null;
+        }, RECONNECT_STABLE_MS);
+      }
+      if (action.type === "closed") {
+        if (stableTimer.current) clearTimeout(stableTimer.current);
+        stableTimer.current = null;
       }
       if (action.type === "closed" && action.code && NO_RETRY.includes(action.code))
         wanted.current = false;

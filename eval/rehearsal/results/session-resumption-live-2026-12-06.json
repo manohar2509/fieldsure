@@ -1,0 +1,460 @@
+{
+  "scope": "local branch, real ADK Runner and Vertex, dedicated local ADK Postgres",
+  "start": "2026-12-05T20:22:45.547749+00:00",
+  "before": {
+    "runs": 48,
+    "audio_s": 84.62743750000001
+  },
+  "attempts": [
+    {
+      "number": 49,
+      "supplied_handle": false,
+      "at": "2026-12-05T20:22:46.363673+00:00"
+    },
+    {
+      "number": 50,
+      "supplied_handle": true,
+      "at": "2026-12-05T20:22:58.815617+00:00"
+    },
+    {
+      "number": 51,
+      "supplied_handle": false,
+      "at": "2026-12-05T20:23:09.717364+00:00"
+    },
+    {
+      "number": 52,
+      "supplied_handle": true,
+      "at": "2026-12-05T20:23:17.408234+00:00"
+    },
+    {
+      "number": 53,
+      "supplied_handle": false,
+      "at": "2026-12-05T20:23:18.440072+00:00"
+    },
+    {
+      "number": 54,
+      "supplied_handle": false,
+      "at": "2026-12-05T20:23:26.499310+00:00"
+    }
+  ],
+  "cases": [
+    {
+      "name": "fresh",
+      "start": "2026-12-05T20:22:45.973417+00:00",
+      "before": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": false
+      },
+      "events": [
+        {
+          "type": "OutputTranscript",
+          "text": "R-410A gas, ",
+          "finished": false,
+          "at": 1716671.871625541
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "five hundred",
+          "finished": false,
+          "at": 1716672.51764875
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " grams, from V-17.",
+          "finished": false,
+          "at": 1716673.521074041
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "R-410A gas, five hundred grams, from V-17.",
+          "finished": true,
+          "at": 1716675.967021875
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 0,
+          "prompt_text": 1397,
+          "output_audio": 111,
+          "output_text": 18,
+          "thoughts": 122,
+          "cached": 0,
+          "at": 1716675.989335541
+        },
+        {
+          "type": "InputTranscript",
+          "text": "\u092e\u0947\u0930\u0947 \u0921\u094d\u0930\u093e\u092b\u094d\u091f \u092e\u0947\u0902 \u0915\u094d\u092f\u093e \u0939\u0948?",
+          "finished": true,
+          "at": 1716681.525348375
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 158,
+          "prompt_text": 1422,
+          "output_audio": 0,
+          "output_text": 21,
+          "thoughts": 43,
+          "cached": 0,
+          "at": 1716681.614185916
+        },
+        {
+          "type": "ToolCallFinished",
+          "call_id": "call_11802839131161890118",
+          "phase": "DRAFTING",
+          "at": 1716681.647631666,
+          "name": "get_job_context",
+          "error_code": null,
+          "say_aloud": null
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "\u0921\u094d\u0930\u093e\u092b\u094d\u091f \u092e\u0947\u0902 V-17 ",
+          "finished": false,
+          "at": 1716682.239258666
+        },
+        {
+          "type": "LiveDisconnected",
+          "reason": "closed",
+          "at": 1716682.296385708
+        }
+      ],
+      "ready": true,
+      "output_audio_bytes": 200644,
+      "after": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": true
+      },
+      "adapter_resumed": false,
+      "end": "2026-12-05T20:22:58.648764+00:00"
+    },
+    {
+      "name": "clean_reconnect",
+      "start": "2026-12-05T20:22:58.718024+00:00",
+      "before": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": true
+      },
+      "events": [
+        {
+          "type": "OutputTranscript",
+          "text": "The current phase ",
+          "finished": false,
+          "at": 1716683.972151208
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "is drafting.",
+          "finished": false,
+          "at": 1716684.817769416
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "The current phase is drafting.",
+          "finished": true,
+          "at": 1716685.856332458
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 158,
+          "prompt_text": 1752,
+          "output_audio": 56,
+          "output_text": 6,
+          "thoughts": 83,
+          "cached": 0,
+          "at": 1716685.863583416
+        },
+        {
+          "type": "InputTranscript",
+          "text": "\u092e\u0947\u0930\u0947 \u0921\u094d\u0930\u093e\u092b\u094d\u091f \u092e\u0947\u0902 \u0915\u094d\u092f\u093e \u0939\u0948?",
+          "finished": true,
+          "at": 1716688.732947208
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "R410A refrigerant ",
+          "finished": false,
+          "at": 1716688.752123916
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "gas, 500",
+          "finished": false,
+          "at": 1716689.561361458
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " grams, from",
+          "finished": false,
+          "at": 1716690.561676166
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " V-17.",
+          "finished": false,
+          "at": 1716691.760922333
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "R410A refrigerant gas, 500 grams, from V-17.",
+          "finished": true,
+          "at": 1716693.089660333
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 261,
+          "prompt_text": 1765,
+          "output_audio": 113,
+          "output_text": 27,
+          "thoughts": 120,
+          "cached": 0,
+          "at": 1716693.107654875
+        },
+        {
+          "type": "LiveDisconnected",
+          "reason": "closed",
+          "at": 1716693.185033125
+        }
+      ],
+      "ready": true,
+      "output_audio_bytes": 309122,
+      "after": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": true
+      },
+      "adapter_resumed": true,
+      "end": "2026-12-05T20:23:09.527051+00:00"
+    },
+    {
+      "name": "mode_change",
+      "start": "2026-12-05T20:23:09.611266+00:00",
+      "before": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": true
+      },
+      "events": [
+        {
+          "type": "OutputTranscript",
+          "text": "The draft contains ",
+          "finished": false,
+          "at": 1716695.357004375
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "R410A refrigerant",
+          "finished": false,
+          "at": 1716696.056484
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " gas, 500",
+          "finished": false,
+          "at": 1716697.050595
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " grams, from V-17.",
+          "finished": false,
+          "at": 1716698.055371708
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "The draft contains R410A refrigerant gas, 500 grams, from V-17.",
+          "finished": true,
+          "at": 1716700.784750625
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 0,
+          "prompt_text": 1833,
+          "output_audio": 143,
+          "output_text": 23,
+          "thoughts": 172,
+          "cached": 0,
+          "at": 1716700.801125
+        },
+        {
+          "type": "LiveDisconnected",
+          "reason": "closed",
+          "at": 1716700.874806083
+        }
+      ],
+      "ready": true,
+      "output_audio_bytes": 263042,
+      "after": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": false
+      },
+      "adapter_resumed": false,
+      "end": "2026-12-05T20:23:17.214335+00:00"
+    },
+    {
+      "name": "invalid_handle_fallback",
+      "start": "2026-12-05T20:23:17.305714+00:00",
+      "before": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": true
+      },
+      "events": [
+        {
+          "type": "OutputTranscript",
+          "text": "The draft contains ",
+          "finished": false,
+          "at": 1716705.160309041
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "R410A gas,",
+          "finished": false,
+          "at": 1716705.795915333
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " 500 grams,",
+          "finished": false,
+          "at": 1716706.795514875
+        },
+        {
+          "type": "OutputTranscript",
+          "text": " from V-17.",
+          "finished": false,
+          "at": 1716707.987545666
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "The draft contains R410A gas, 500 grams, from V-17.",
+          "finished": true,
+          "at": 1716709.992628958
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 0,
+          "prompt_text": 1790,
+          "output_audio": 130,
+          "output_text": 22,
+          "thoughts": 320,
+          "cached": 0,
+          "at": 1716710.004685166
+        },
+        {
+          "type": "LiveDisconnected",
+          "reason": "error: PermissionError('Obsolete voice runner cannot append history')",
+          "at": 1716710.079172208
+        }
+      ],
+      "ready": true,
+      "output_audio_bytes": 236162,
+      "after": {
+        "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+        "generation": 1,
+        "drained": false,
+        "has_handle": false
+      },
+      "adapter_resumed": false,
+      "end": "2026-12-05T20:23:26.409396+00:00"
+    },
+    {
+      "name": "unclean_takeover",
+      "start": "2026-12-05T20:23:26.417034+00:00",
+      "before": {
+        "adk_session_id": "a75cd393-988f-4a10-8271-ce452388ab43",
+        "generation": 2,
+        "drained": false,
+        "has_handle": false
+      },
+      "events": [
+        {
+          "type": "OutputTranscript",
+          "text": "R410A gas ",
+          "finished": false,
+          "at": 1716711.599725583
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "is added.",
+          "finished": false,
+          "at": 1716712.616208625
+        },
+        {
+          "type": "OutputTranscript",
+          "text": "R410A gas is added.",
+          "finished": true,
+          "at": 1716713.715202291
+        },
+        {
+          "type": "Usage",
+          "prompt_audio": 0,
+          "prompt_text": 1397,
+          "output_audio": 57,
+          "output_text": 9,
+          "thoughts": 131,
+          "cached": 0,
+          "at": 1716713.729082583
+        },
+        {
+          "type": "LiveDisconnected",
+          "reason": "closed",
+          "at": 1716713.792943291
+        }
+      ],
+      "ready": true,
+      "output_audio_bytes": 105600,
+      "after": {
+        "adk_session_id": "a75cd393-988f-4a10-8271-ce452388ab43",
+        "generation": 2,
+        "drained": false,
+        "has_handle": false
+      },
+      "adapter_resumed": false,
+      "end": "2026-12-05T20:23:30.139035+00:00"
+    }
+  ],
+  "logical_conversation_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+  "model": "gemini-3.8-live",
+  "project": "vaani-field-copilot-2026",
+  "location": "asia-south1",
+  "actor": "T-17",
+  "job": "WO-4412",
+  "source": "f80d1537a5054cabeca4d3fbf4d88b23d06f0930",
+  "clean_checkpoint": {
+    "adk_session_id": "88a5f406-3296-4a7d-bf61-e679a96ef66c",
+    "generation": 1,
+    "drained": true,
+    "has_handle": true
+  },
+  "probe_job_operations": 0,
+  "verdict": "PASS (local adapter/Vertex; not physical browser or staging)",
+  "after": {
+    "runs": 54,
+    "audio_s": 91.47118750000001
+  },
+  "audio_seconds_charged": 6.84375,
+  "end": "2026-12-05T20:23:30.308074+00:00",
+  "cleanup": "connections closed; disposable databases dropped",
+  "review": {
+    "verdict": "PASS for adapter lifecycle assertions; partial first speech-answer acceptance",
+    "limits": [
+      "Direct adapter harness, not browser/microphone or staging",
+      "First speech recognized and context tool completed, but harness closed before full answer",
+      "Clean reconnect speech answer completed with 500 grams from V-17",
+      "Dedicated local ADK Postgres, not managed Agent Engine",
+      "No remaining approved provider attempts; no rerun after harness waiting refinement"
+    ],
+    "approved_total_cap": 54,
+    "approved_additional_audio_seconds": 120,
+    "additional_attempts": 6,
+    "additional_audio_seconds": 6.84375
+  }
+}

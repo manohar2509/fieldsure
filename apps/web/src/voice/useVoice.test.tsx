@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPrefsCache, setPrefs } from "../core/prefs";
 import { fakes } from "../test/fakes";
 import { ServicesProvider, type Services } from "../services";
-import { RECONNECT_DELAYS_MS, useVoice } from "./useVoice";
+import { RECONNECT_DELAYS_MS, RECONNECT_STABLE_MS, useVoice } from "./useVoice";
 import type { VoiceAction } from "./voiceState";
 
 function setup() {
@@ -82,7 +82,8 @@ describe("useVoice reconnect", () => {
     expect(hook.result.current.state).toMatchObject({ reconnecting: false, gaveUp: false });
     expect(hook.result.current.state.connection).toBe("open");
 
-    // The counter starts again after a success: the next drop waits one second.
+    // Reset only after the ready connection remains stable.
+    act(() => vi.advanceTimersByTime(RECONNECT_STABLE_MS));
     send({ type: "closed" }, sessions[2]!);
     act(() => vi.advanceTimersByTime(RECONNECT_DELAYS_MS[0]));
     expect(sessions).toHaveLength(4);
@@ -105,6 +106,29 @@ describe("useVoice reconnect", () => {
 
     act(() => hook.result.current.start("WO-4412"));
     expect(sessions).toHaveLength(RECONNECT_DELAYS_MS.length + 2);
+  });
+
+  it("bounds retries even when every connection briefly becomes ready", () => {
+    const { hook, sessions } = setup();
+    act(() => hook.result.current.start("WO-4412"));
+    for (let i = 0; i <= RECONNECT_DELAYS_MS.length; i++) {
+      send({ type: "open" }, sessions[i]!);
+      send({ type: "closed", code: "network" }, sessions[i]!);
+      if (i < RECONNECT_DELAYS_MS.length)
+        act(() => vi.advanceTimersByTime(RECONNECT_DELAYS_MS[i]!));
+    }
+    expect(hook.result.current.state.gaveUp).toBe(true);
+    act(() => vi.advanceTimersByTime(120000));
+    expect(sessions).toHaveLength(RECONNECT_DELAYS_MS.length + 1);
+  });
+
+  it("does not retry a server refusal", () => {
+    const { hook, sessions } = setup();
+    act(() => hook.result.current.start("WO-4412"));
+    send({ type: "closed", code: "server" }, sessions[0]!);
+    act(() => vi.advanceTimersByTime(120000));
+    expect(sessions).toHaveLength(1);
+    expect(hook.result.current.state.reconnecting).toBe(false);
   });
 
   it("does not reconnect after the person pressed Stop", () => {

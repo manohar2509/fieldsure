@@ -1,0 +1,14 @@
+{
+  "start": "2026-12-05T20:27:38.269976+00:00",
+  "gemini_attempts": 0,
+  "session_id": "5201210d-f8e9-497d-8f6a-87f8c4bf8ee5",
+  "backend": "existing fieldsure-sessions Agent Engine",
+  "verdict": "PASS",
+  "custom_id_preserved": true,
+  "state_restored": true,
+  "event_restored": true,
+  "event_count": 1,
+  "degraded": false,
+  "cleanup": "disposable session deleted and absence verified",
+  "end": "2026-12-05T20:27:43.351883+00:00"
+}

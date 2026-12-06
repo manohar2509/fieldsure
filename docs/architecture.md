@@ -97,7 +97,7 @@ Rules the code follows, each checked by a test:
 
 **Live connection limits.** A connection lasts about 10 minutes. The gateway renews it only at safe moments (after a turn completes, never during read-back or confirmation) so a renewal cannot close a confirmation window. A `go_away` notice during confirmation is handled by finishing the window first when time allows, and otherwise failing closed to tap.
 
-**Reconnect.** New epoch, open windows closed. The new Live session starts with a short server summary built from the draft and receipt in Postgres. Chat history is not replayed.
+**Reconnect (CR32).** New safety epoch, open windows closed, persistent job conversation retained. A healthy drained connection reuses its ADK session ID and compatible provider handle. Uncertain old writers get a linked separate ADK generation. Without a usable handle, the runner receives only a bounded labelled text view of ADK history, never historical tools, media or confirmation input. A compact current business checkpoint repairs state uncertainty; Postgres remains authority. See [implementation and evidence](session-registry-implementation.md).
 
 ## 5. Tool layer and gating
 
@@ -138,7 +138,7 @@ The server prices every draft line when it is patched: coverage (covered, exclud
 | Drafts, versions, hash, approvals, confirmation windows, session epoch, inventory, reservations, receipts, outbox, audit | Postgres | Only source of truth. Checked at commit under the lock order |
 | Live session, epoch and turn generation | Postgres table `live_sessions`, checked with a shared row lock at every mutation | Fence |
 | Transcripts, tool calls, voice activity timing, usage | Agent Engine Sessions | Log only |
-| ADK session state dictionary | Agent Engine Sessions | Read-only identity context (actor, job, tenant) set at creation |
+| ADK session state dictionary | Agent Engine Sessions or dedicated local ADK Postgres | Server-owned identity and current business projection; never transaction authority |
 | Reducer working state | Memory | Rebuilt from Postgres on reconnect |
 
 Instances stay stateless. Cloud Run session affinity is best effort, so a reconnect can land anywhere. One active Live session per technician is enforced in Postgres by a partial unique index. Lock order everywhere: live session, work order, draft, inventory, confirmation.
@@ -146,7 +146,7 @@ Instances stay stateless. Cloud Run session affinity is best effort, so a reconn
 ## 8. Agent session store
 
 - One empty Agent Engine instance: `fieldsure-sessions`, id `6461513177090752512`, project `vaani-field-copilot-2026`, asia-south1. It holds only synthetic test sessions today.
-- The store is chosen by one environment variable: unset means in-memory (tests, local runs, the noise harness); an Agent Engine id means the managed store; a database URL means ADK `DatabaseSessionService` on Postgres (tested alternative, not built).
+- `FIELDSURE_AGENT_ENGINE_ID` chooses the managed store; `FIELDSURE_ADK_DATABASE_URL` chooses DatabaseSessionService on a dedicated Postgres database. They are mutually exclusive. Neither means event-loop-local disposable memory, shared across reconnects in that process only.
 - Always wrap the managed store in `BufferedSessionService`. Measured from a laptop: unwrapped it delayed the barge-in `interrupted` event from 0.17 s to 0.67 s; wrapped it is 0.17 s.
 - Add our own thin class around the buffered service that catches `SessionPersistenceError`, logs it and carries on, so a failed log write never ends a voice turn. Call `flush_session` when a session ends. Test it with a fake store that fails.
 - Events we append ourselves (for example injected server events) must set `invocation_id`, which Agent Engine requires.
