@@ -1079,3 +1079,22 @@ Visible-screen refresh intervals are spread over 45–60 seconds. Per-event SSE 
 Validation and serving revision evidence are recorded in [the connection rollout record](database-connection-rollout-2026-12-06.md). The earlier [audit](database-connection-audit-2026-12-06.md) is historical; its original five-plus-two-instance allowance predates these limits.
 
 Follow-up after the first rollout: old idle sessions survived revision deletion briefly. Business connections now set PostgreSQL `idle_session_timeout=60000` and TCP keepalive probes; pre-ping replaces expired idle connections on the next request. This timeout does not terminate an open transaction. The dedicated LISTEN connection is labelled `<service>-events` and has the same 60-second server idle deadline. Its 20-second heartbeat retains a healthy listener; abandoned listeners expire too. Reconnect emits a resync hint because NOTIFY has no replay. Keepalives are best effort: Cloud SQL reported zero for the underlying socket setting, so cleanup relies on server idle expiry and heartbeats. A one-time cleanup terminated only three obsolete, idle staging sessions with no open transaction; current pools and the current listener were excluded.
+
+## ERP adapter fixes (step 1, 6 Dec 2026)
+
+Offline only: tests use `httpx` mock transports and the fake adapter. Nothing was written to a real ERP and staging still runs the fake adapter. Plan: `docs/erp-real-integration-plan.md`.
+
+What changed (worker only, frozen files untouched):
+- **Stock (F1).** `get_stock` reads `Bin.reserved_stock` (stock held by Stock Reservation Entries) into `StockLevel.reserved_qty`. `Bin.reserved_qty` (open Sales Order demand) is ignored. A Bin row without `reserved_stock` is refused, never read as zero. Core already clamps availability at zero (`validation.py`, `store.py`); a test covers reserved above actual.
+- **Sales Order per work order (F2, option A).** `services/worker/erp/sales_order.py` adds an optional `ensure_sales_order` capability (outside the frozen `base.py`). The dispatcher calls it before reserving. It finds the order by the fixed event id `WORKORDER:<work order id>:sales_order`, or creates one submitted order (customer = work order client, `reserve_stock` off, one line per part, price from the draft, `ERP_COMPANY`). Later authorises raise a line or add a line through `update_child_qty_rate`; retries are safe because reservations of the same event are not counted twice. `reserve()` then reserves against that line and checks stock available (actual minus reserved_stock). A static `ERP_RESERVATION_BINDINGS_JSON` binding still wins when it exists (WO-4412 is unchanged) and no order is made for it.
+- **Setup this needs.** A unique custom field `fieldsure_event_id` (Data) on Sales Order. `infra/erpnext/seed.py` adds it on the local site only. The live site gets it in step 2, by the owner.
+- **Completion (F3).** Invoice and credit note take `ERP_COMPANY` and `ERP_COST_CENTER` (required) and `ERP_INCOME_ACCOUNT`, `ERP_DEBIT_TO` (optional, sent only when set); missing required values give `ErpRejected` before any request. The credit note is a return Sales Invoice (`is_return`, `return_against`) with one negative line (qty -1, rate = amount, exact string paise) and no hand-set total; it is refused above the original `grand_total` or on a return. `issue_stock` adds `sales_order` and `sales_order_item` to each Stock Entry line when the order line is known.
+- **Id preflight (F5.3).** `python -m erp.live_gate ids --label <site>` (read-only, GET only) lists FieldSure ids missing from or extra in the ERP for Item, Customer, Serial No, Warehouse and Company. Exit 1 when any is missing.
+
+Unverified against real ERPNext until the step 3 live gate:
+1. Sales Order creation with `reserve_stock` off, and the `update_child_qty_rate` call (payload shape, allowed on a submitted order).
+2. A Stock Reservation Entry against a created order line, and `Bin.reserved_stock` moving as expected.
+3. `sales_order` and `sales_order_item` on Stock Entry lines consuming the reservation.
+4. Return invoice from one negative line (rate with qty -1), tax and account defaults, and the `ERP_*` account names on the site.
+5. Field names `reserved_stock` on Bin and a unique lookup by event id on Sales Order, Stock Entry and Sales Invoice.
+6. A second credit note against the same invoice (the adapter checks only the original total).

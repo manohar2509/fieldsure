@@ -64,6 +64,8 @@ A permanent ERP refusal sets the outbox row to FAILED and stops the later rows o
 |---|---|---|---|
 | 0 | Owner decisions in section 5; check the Frappe Cloud plan and expiry; make a site backup | Owner | Decisions written in `docs/` |
 | 1 | Adapter fixes with offline tests only: read `reserved_stock` (F1); build the Sales Order per work order (F2, option A); correct invoice and credit note payloads; id preflight (F5.3). Recorded-response fixtures, no network. | Worker | ruff, mypy, unit and ERP tests pass; no frozen file touched |
+
+Status of step 1 (6 Dec 2026): **done offline** on branch `claude/erp-adapter-fixes-9db1b0` (F1, F2 option A, F3 payloads, F5.3 id preflight, mirror test). Details and the list of what stays unverified until the step 3 live gate: `docs/runbook.md`, section "ERP adapter fixes (step 1)". Needs before step 3: the `fieldsure_event_id` field on Sales Order, and `ERP_COMPANY`, `ERP_COST_CENTER` set in the worker environment.
 | 2 | ERP setup on the live site: dedicated user and key, new custom field on Sales Order, clean the leftover records (owner approves each write) | Owner with an agent | Preflight (`python -m erp.live_gate`, read-only) passes with the new key |
 | 3 | Extend `erp/live_gate.py` to the completion path and Sales Order creation; run it with `--write` against the live site, with cleanup by event id prefix | Worker | Every check passes twice; cleanup leaves 0 records; owner approves the write run |
 | 4 | Failed-delivery visibility and retry (F4): Core route (docs/api.md change request first), Ops list, retry, counter | Core, Web | Positive and negative tests; change request approved |
