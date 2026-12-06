@@ -1229,3 +1229,26 @@ If a part arrived but the ERP shows nothing: Ops opens the job and taps Mark rec
 
 Tests: `tests/unit/test_procurement.py`, `tests/integrity/test_s1b_procurement.py` (real Postgres), `tests/erp/test_s1b_procurement.py`, `tests/voice/test_waiting_note.py`, `apps/web` (`PartsToOrder`, `SavedWaiting`, `techStage`). Not run against a real ERP or live Gemini.
 
+
+## Service report (S4, CR40, 6 Dec 2026)
+
+Apply migration `0013_service_report` (`make migrate`; the number is final only at merge, S1d and S5 may also add a revision). Settings on Core, both optional:
+
+- `REPORT_PHOTO_BUCKET`: name of the private bucket. Unset means photo upload is off (409 "Photo storage is not set up"); notes, sign-off and links work without it. The bucket is **not created**: `infra/gcp/setup-photos.sh <staging|prod>` is for the owner to run (it makes the bucket, grants Core object access and the right to sign links as itself, and prints the variable). Then deploy Core with the variable.
+- `REPORT_PHOTO_RETENTION_MONTHS` (default 12, provisional): sets `retain_until` on each new photo. Existing photos keep the date they got.
+
+Customer link: Ops opens the job, chooses the hours and presses Make a link. The page shows the address once. A lost link cannot be read back (only its hash is stored): withdraw it and make a new one. The customer address is `<web address>/r/<token>`; add `?lang=hi-en` or `?lang=te-en` for the other words. Withdrawing a link works at once.
+
+Purge by hand (nothing runs it): in a Python shell with `DATABASE_URL` and the bucket variable set,
+
+```
+from services.core.db.engine import make_engine
+from services.core.platform.gcp.photos import make_photo_store
+from services.core.workflows.service_report import purge_expired
+with make_engine(DATABASE_URL).begin() as conn:
+    print(purge_expired(conn, make_photo_store()))
+```
+
+It deletes the object of each photo past `retain_until`, marks the row `purged_at` (the row stays as the record) and writes an audit row `service_report.photo_purged`. Run it only after the owner confirms the retention.
+
+Tests: `tests/unit/test_service_report.py`, `tests/integrity/test_service_report.py` (real Postgres, in-memory photo store), web `ReportEditor.test.tsx`, `ReportViews.test.tsx`, `ReportPrint.test.tsx`. Not verified: the Google adapter (signed links through the service account) and the bucket script, because nothing was created or run in the cloud.

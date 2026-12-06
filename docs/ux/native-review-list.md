@@ -311,3 +311,7 @@ All hi-en and te-en lines are drafts and need a native speaker. `home`: needsNow
 ## Manager dashboard strings (5 Dec 2026), `dash` group in `core/copy.ts`
 
 All hi-en and te-en lines in the `dash` group are drafts and need a native speaker. The Ops screens and the profile page are English only.
+
+## Service report strings (6 Dec 2026), `report` group in `core/copy.ts` and `copyNative.ts`
+
+All hi-en and te-en lines, and the Devanagari and Telugu script lines for the technician editor, are drafts and need a native speaker. The customer page and the Ops view use the Roman words only.

@@ -208,3 +208,26 @@ Closes gaps G2, G3, G4 and G8. Frozen files changed through CR37: `events.py` (`
 - **Wording.** The read-back says "ordered, about 2 to 3 days" for a procurement line; the saved screen, job cards, voice resume and `get_job_context` say the waiting sentence (server written, three languages). Ops sees the request, its state and Mark received; the manager sees the cost as information.
 - **Not built.** Posting the Purchase Receipt stock into FieldSure inventory or issuing it in the ERP at completion (the ERP issue still skips procurement lines; the invoice bills them). A notification to the technician and manager when the part arrives beyond the screen refresh. Partial cancellation of a procurement line (the request stays whole, so the delivery records it as unsupported). Live gate group `procurement` is written but has not been run: Material Request needs the `fieldsure_event_id` custom field on the site first.
 
+
+## 17. S4 built (6 Dec 2026, branch `claude/s4-service-report-c09c9c`, CR40): service report
+
+Closes gap F8 and the customer-document part of F3. Owner approved the slice on 6 Dec 2026 ("Yes, start all three"). Storage and retention are provisional owner defaults, listed under the decisions below.
+
+**What exists.** A per-job report with work notes, up to 3 before and 3 after photos, and the customer's sign-off (name, a drawn or typed signature kept as data, and the time). Staff read it on the existing `GET /v1/reports/{wo}` (JSON and PDF, both now carry notes and sign-off). There is a print view in the web app (`/report/{wo}`, uses the browser's print or save as PDF) and a customer link (`/r/{token}`, no login, read only).
+
+**Who does what.** Only the assigned technician writes notes and photos and records the sign-off, from the Details sheet of the job. Ops reads the report, makes and withdraws customer links. The manager reads the report (a link on the approval card). The sign-off is stored as data and changes nothing else: not the work order status or version, not a draft, not an approval. After the customer has signed, notes and photos are refused, so the signed report cannot change under the customer.
+
+**Customer link.** Ops makes it with a duration (1 to 720 hours, default 72). The token has 256 random bits and is shown once; the database keeps only its SHA-256. An unknown token answers 404, an expired or withdrawn one 410, and the answer is never cached. What the customer sees is built field by field by `domain/service_report.customer_view`: client, asset, symptom, site, visit window, work notes, parts used with covered or charged and the net charge, sign-off, photos, and the customer-safe milestones of S6 (created, scheduled, authorised, completed, invoice, with fixed wording). Never a phone or contact, a staff name, an approval note, a cap, a credit note reason, a part or warehouse id, or an ERP error. A new field on the internal report stays hidden until it is added to that function on purpose (tested).
+
+**Photos.** Stored in a private bucket behind `platform/photos.py` (the Google adapter is in `platform/gcp/photos.py`, an in-memory fake is used in tests). The type is decided from the first bytes (JPEG, PNG, WebP), at most 5 MB, at most 3 per kind. Reads are only by signed links of 10 minutes, made each time the report is read. The bucket is defined in `infra/gcp/setup-photos.sh` and has not been created. If `REPORT_PHOTO_BUCKET` is not set, photo upload answers that storage is not set up and everything else still works.
+
+**Retention.** `REPORT_PHOTO_RETENTION_MONTHS` (default 12). Each photo row has `retain_until`; nothing deletes automatically. The purge path is `workflows.service_report.purge_expired` (deletes the object, then marks the row, writes an audit row); see the runbook section "Service report".
+
+**Not built.** Labour lines and the rate card (S3), customer name and phone of record (S2 left the contact per job), sending the link by email or WhatsApp, a customer-facing language setting on the job (the link reads `?lang=hi-en` or `te-en`), a scheduled purge, deleting a single photo, a time on site (start and end), PDF photos (the PDF lists the photo count only), a drawn-signature image in the PDF. Native-script copy exists for the technician editor only (draft, native review needed); the customer page and Ops words are Roman.
+
+**Owner decisions still open.**
+1. Bucket: private, project region, signed links, 12 months, no automatic deletion are provisional defaults. Confirm, or set another retention.
+2. Do the work notes go to the customer as written (today yes, with a hint on the screen), or does the technician write a separate customer note?
+3. May the technician make the customer link at the visit (today Ops only)?
+4. Should the customer see the net charge on the report (today yes), or only the invoice?
+5. A hard backstop lifecycle in the bucket (an optional variable in the script, off by default).

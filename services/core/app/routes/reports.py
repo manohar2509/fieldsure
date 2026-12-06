@@ -39,6 +39,11 @@ def _engine(request: Request):
     return engine
 
 
+def _photos(request: Request):
+    """The photo store, or None when no bucket is configured."""
+    return getattr(request.app.state, "photo_store", None)
+
+
 def _retention_months() -> int:
     try:
         months = int(os.environ.get("REPORT_PHOTO_RETENTION_MONTHS", ""))
@@ -55,7 +60,7 @@ def get_report(
     conn: Conn,
     format: Annotated[str, Query(pattern="^(json|pdf)$")] = "json",
 ):
-    result = wf.read_report(conn, user.id, work_order_id, request.app.state.photo_store)
+    result = wf.read_report(conn, user.id, work_order_id, _photos(request))
     if isinstance(result, ToolError):
         return not_found(not_assigned())
     if format == "pdf":
@@ -98,7 +103,7 @@ async def add_photo(
 
     def write():
         with engine.begin() as conn:
-            return wf.add_photo(conn, request.app.state.photo_store, user.id, work_order_id,
+            return wf.add_photo(conn, _photos(request), user.id, work_order_id,
                                 kind, bytes(data), _retention_months())
 
     return _respond(await run_in_threadpool(write))
@@ -147,7 +152,7 @@ def _gone(result: ToolError) -> JSONResponse:
 
 @public_router.get("/{token}")
 def public_report(token: str, request: Request, conn: Conn):
-    result = wf.public_report(conn, request.app.state.photo_store, token)
+    result = wf.public_report(conn, _photos(request), token)
     if isinstance(result, ToolError):
         return _gone(result)
     return JSONResponse(content={"ok": True, **result}, headers={"Cache-Control": "no-store"})
@@ -155,7 +160,7 @@ def public_report(token: str, request: Request, conn: Conn):
 
 @public_router.get("/{token}/pdf")
 def public_report_pdf(token: str, request: Request, conn: Conn):
-    result = wf.public_report(conn, request.app.state.photo_store, token)
+    result = wf.public_report(conn, _photos(request), token)
     if isinstance(result, ToolError):
         return _gone(result)
     return Response(

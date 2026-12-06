@@ -67,7 +67,8 @@ def test_fake_store_signed_link_works_only_for_a_stored_object():
 
 
 def _entry(kind, **kw):
-    base = dict(id=f"e-{kind}", at=datetime(2026, 12, 6, tzinfo=UTC), kind=kind, summary="internal")
+    base = {"id": f"e-{kind}", "at": datetime(2026, 12, 6, tzinfo=UTC), "kind": kind,
+            "summary": "internal"}
     return tl.TimelineEntry(**{**base, **kw})
 
 
