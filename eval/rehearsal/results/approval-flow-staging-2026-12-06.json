@@ -1,0 +1,1337 @@
+{
+  "at": "2026-12-06T12:09:16.407001+00:00",
+  "deployed_build": "e40a7ce7-35a7-4dba-9c71-9e88a7af5d8e",
+  "core_revision": "fieldsure-core-staging-00038-dt4",
+  "web_revision": "fieldsure-web-staging-00031-ndj",
+  "worker_revision": "fieldsure-worker-staging-00037-m7v",
+  "budget_before": {
+    "runs": 54,
+    "audio_s": 91.47118750000001
+  },
+  "approved_cap": 60,
+  "approved_new_input_audio_seconds": 120,
+  "cases": [
+    {
+      "name": "approve",
+      "job": "WO-4543",
+      "budget_before": {
+        "runs": 54,
+        "audio_s": 91.47118750000001
+      },
+      "transcripts": [
+        {
+          "t": 1751021.636827666,
+          "role": "model",
+          "text": "\u0928\u092e\u0938\u094d\u0915\u093e\u0930, \u092e\u0948\u0902 Vira \u0939\u0942\u0901, \u0906\u092a\u0915\u0940 FieldSure repair assistant. \u092e\u0948\u0902 parts record \u0915\u0930\u0928\u0947, coverage \u0914\u0930 stock \u091a\u0947\u0915 \u0915\u0930\u0928\u0947 \u0914\u0930 \u091c\u093c\u0930\u0942\u0930\u0924 \u092a\u095c\u0928\u0947 \u092a\u0930 approval requests \u092d\u0947\u091c\u0928\u0947 \u092e\u0947\u0902 \u0906\u092a\u0915\u0940 \u092e\u0926\u0926 \u0915\u0930\u0924\u0940 \u0939\u0942\u0901. \u092c\u0924\u093e\u0907\u090f, \u0906\u092a\u0915\u094b \u0915\u094c\u0928 \u0938\u0947 repairs \u092f\u093e parts \u091a\u093e\u0939\u093f\u090f?"
+        },
+        {
+          "t": 1751032.553136708,
+          "role": "user",
+          "text": "Add 2 kilograms of R410A gas from my van. Hope yeh acting lambaa manager approval."
+        },
+        {
+          "t": 1751041.942115083,
+          "role": "model",
+          "text": "Manager approval request \u092d\u0947\u091c \u0926\u093f\u092f\u093e \u0939\u0948, \u0915\u0943\u092a\u092f\u093e \u0907\u0902\u0924\u091c\u093c\u093e\u0930 \u0915\u0930\u0947\u0902\u0964"
+        },
+        {
+          "t": 1751076.102969166,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        },
+        {
+          "t": 1751139.675023041,
+          "role": "model",
+          "text": "\u092e\u0941\u091d\u0947 \u0906\u092a\u0915\u0940 \u0906\u0935\u093e\u091c\u093c \u0928\u0939\u0940\u0902 \u0906 \u0930\u0939\u0940 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e microphone \u091a\u0947\u0915 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0926\u0947\u0916\u0947\u0902 \u0915\u093f \u092b\u094b\u0928 locked \u0924\u094b \u0928\u0939\u0940\u0902 \u0939\u0948\u0964"
+        },
+        {
+          "t": 1751174.532727541,
+          "role": "model",
+          "text": "Draft saved hai, main pause kar raha hoon. Jab microphone theek ho jaye, toh tap karke continue karein."
+        }
+      ],
+      "errors": [],
+      "playbacks": 1,
+      "playback_acks": 1,
+      "phase_changes": [
+        {
+          "at": 1796557928.8646889,
+          "job_status": "open",
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        },
+        {
+          "at": 1796557944.5456462,
+          "job_status": "open",
+          "phase": "APPROVED",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": 1796557947.089817,
+          "job_status": "open",
+          "phase": "READING_BACK",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": "opened",
+          "confirmation_expiry": "2026-12-06T11:54:24.730162+00:00",
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": 1796557965.092065,
+          "job_status": "open",
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": "armed",
+          "confirmation_expiry": "2026-12-06T11:53:14.065345+00:00",
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": 1796557995.754148,
+          "job_status": "open",
+          "phase": "APPROVED",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "reject",
+      "job": "WO-4544",
+      "budget_before": {
+        "runs": 55,
+        "audio_s": 97.57537500000001
+      },
+      "transcripts": [
+        {
+          "t": 1751196.684377875,
+          "role": "model",
+          "text": "\u0928\u092e\u0938\u094d\u0924\u0947, \u092e\u0948\u0902 Vira \u0939\u0942\u0901, \u0906\u092a\u0915\u0940 FieldSure repair assistant. \u092e\u0948\u0902 parts record karne, coverage aur stock check karne aur approval bhej\u0aa8\u0ac7 mein madad karti hoon. Bataiye, kaunsa repair ya parts chahiye?"
+        },
+        {
+          "t": 1751206.742209833,
+          "role": "user",
+          "text": "2 kilograms of R410A refrigerant gas from my van. Send this for manager approval."
+        },
+        {
+          "t": 1751217.585736625,
+          "role": "model",
+          "text": "\u092e\u0948\u0902\u0928\u0947 R410A refrigerant gas \u0915\u093e approval request manager ko bhej diya hai."
+        },
+        {
+          "t": 1751307.205331333,
+          "role": "model",
+          "text": "Refrigerant gas \u0915\u0940 \u0938\u0939\u0940 quantity \u0915\u094d\u092f\u093e \u091a\u093e\u0939\u093f\u090f?"
+        },
+        {
+          "t": 1751341.893145208,
+          "role": "model",
+          "text": "\u0906\u092a\u0915\u0940 \u0906\u0935\u093e\u091c\u093c \u0928\u0939\u0940\u0902 \u0906 \u0930\u0939\u0940 \u0939\u0948, \u0915\u0943\u092a\u092f\u093e \u092e\u093e\u0907\u0915\u094d\u0930\u094b\u092b\u094b\u0928 \u0914\u0930 \u092b\u094b\u0928 \u0905\u0928\u0932\u0949\u0915 \u091a\u0947\u0915 \u0915\u0930\u0947\u0902\u0964"
+        }
+      ],
+      "errors": [],
+      "playbacks": 0,
+      "playback_acks": 0,
+      "phase_changes": [
+        {
+          "at": 1796558104.592573,
+          "job_status": "open",
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "f38ae817-ae38-4d30-b6a4-3a5cea3039da",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        },
+        {
+          "at": 1796558187.3807518,
+          "job_status": "open",
+          "phase": "DRAFTING",
+          "draft_id": "f38ae817-ae38-4d30-b6a4-3a5cea3039da",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+              "decision": "rejected",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:56:26.242494+00:00",
+              "note": "Synthetic approval audit: reduce gas to one kilogram."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "resume",
+      "job": "WO-4543",
+      "budget_before": {
+        "runs": 56,
+        "audio_s": 103.14993750000001
+      },
+      "transcripts": [
+        {
+          "t": 1751415.134215166,
+          "role": "model",
+          "text": "Phase APPROVED \u0939\u0948, \u0915\u0943\u092a\u092f\u093e \u0905\u0917\u0932\u0947 action \u0915\u0947 \u0932\u093f\u090f \u092c\u0924\u093e\u090f\u0902\u0964"
+        },
+        {
+          "t": 1751422.898242708,
+          "role": "user",
+          "text": "Read back the approved order again so I can confirm it."
+        },
+        {
+          "t": 1751438.336921541,
+          "role": "model",
+          "text": "Final: repair ki manzoori. 2 kg R410A refrigerant gas, charged, from Van 17. Customer ka charge \u20b96,400. Repair abhi poora nahi hua hai. Confirm karne ke liye \"haan confirm\" boliye."
+        },
+        {
+          "t": 1751470.581449625,
+          "role": "model",
+          "text": "Synchronization ka wait kar raha hoon, bas kuch pal."
+        },
+        {
+          "t": 1751512.850638583,
+          "role": "user",
+          "text": "Cancel all the unused R410A refrigerant gas from this order."
+        },
+        {
+          "t": 1751517.517402541,
+          "role": "model",
+          "text": "Gas cancel kar di hai."
+        },
+        {
+          "t": 1751540.456953375,
+          "role": "model",
+          "text": "Final: unused parts cancel karna hai. Cancel 2 kg R410A refrigerant gas, charged, from Van 17. Kam hua charge \u20b96,400. Customer ka charge ab nahi hai. Yeh sirf unused parts cancel karne ke liye hai. Confirm karne ke liye \"haan confirm\" boliye."
+        },
+        {
+          "t": 1751577.160769708,
+          "role": "model",
+          "text": "ERP synchronization poori ho gayi hai."
+        },
+        {
+          "t": 1751594.379203458,
+          "role": "user",
+          "text": "Read back the cancellation again so I can confirm it."
+        },
+        {
+          "t": 1751613.68848475,
+          "role": "model",
+          "text": "Final: unused parts cancel karna hai. Cancel 2 kg R410A refrigerant gas, charged, from Van 17. Kam hua charge \u20b96,400. Customer ka charge ab nahi hai. Yeh sirf unused parts cancel \u0915\u0930\u0928\u0947 ke liye hai. Confirm karne ke liye \"haan confirm\" boliye."
+        },
+        {
+          "t": 1751620.530506125,
+          "role": "model",
+          "text": "Synchronization ka wait kar raha hoon, bas kuch pal."
+        }
+      ],
+      "errors": [],
+      "playbacks": 3,
+      "playback_acks": 3,
+      "phase_changes": [
+        {
+          "at": 1796558325.4994729,
+          "job_status": "open",
+          "phase": "READING_BACK",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": "opened",
+          "confirmation_expiry": "2026-12-06T12:00:27.220911+00:00",
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": 1796558328.138546,
+          "job_status": "open",
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": "armed",
+          "confirmation_expiry": "2026-12-06T11:59:16.310625+00:00",
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": 1796558352.0875762,
+          "job_status": "authorised",
+          "phase": "COMMITTED",
+          "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "b9678e98fba68d2da508979323e154b6b810ba86dda6795e4ef5e97b2df15e75",
+              "decision": "approved",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T11:52:23.603533+00:00",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": 1796558404.23405,
+          "job_status": "authorised",
+          "phase": "DRAFTING",
+          "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+          "kind": "cancel",
+          "version": 1,
+          "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        },
+        {
+          "at": 1796558407.156659,
+          "job_status": "authorised",
+          "phase": "READING_BACK",
+          "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+          "kind": "cancel",
+          "version": 1,
+          "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+          "confirmation_state": "opened",
+          "confirmation_expiry": "2026-12-06T12:02:05.908947+00:00",
+          "approvals": []
+        },
+        {
+          "at": 1796558428.7574432,
+          "job_status": "authorised",
+          "phase": "READING_BACK",
+          "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+          "kind": "cancel",
+          "version": 1,
+          "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+          "confirmation_state": "armed",
+          "confirmation_expiry": "2026-12-06T12:00:58.383125+00:00",
+          "approvals": []
+        },
+        {
+          "at": 1796558431.465814,
+          "job_status": "authorised",
+          "phase": "AWAITING_CONFIRMATION",
+          "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+          "kind": "cancel",
+          "version": 1,
+          "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+          "confirmation_state": "armed",
+          "confirmation_expiry": "2026-12-06T12:00:58.383125+00:00",
+          "approvals": []
+        },
+        {
+          "at": 1796558460.952966,
+          "job_status": "authorised",
+          "phase": "DRAFTING",
+          "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+          "kind": "cancel",
+          "version": 1,
+          "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        },
+        {
+          "at": 1796558500.291164,
+          "job_status": "authorised",
+          "phase": "COMMITTED",
+          "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+          "kind": "cancel",
+          "version": 1,
+          "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        }
+      ]
+    },
+    {
+      "name": "rejectui",
+      "job": "WO-4545",
+      "budget_before": {
+        "runs": 57,
+        "audio_s": 113.68481249999999
+      },
+      "transcripts": [
+        {
+          "t": 1751655.472614875,
+          "role": "model",
+          "text": "\u0928\u092e\u0938\u094d\u0924\u0947, \u092e\u0948\u0902 Vira \u0939\u0942\u0901, \u0906\u092a\u0915\u0940 FieldSure repair assistant\u0964 \u092e\u0948\u0902 \u092a\u093e\u0930\u094d\u091f\u094d\u0938 \u0930\u093f\u0915\u0949\u0930\u094d\u0921 \u0915\u0930\u0928\u0947, \u0915\u0935\u0930\u0947\u091c \u0914\u0930 stock \u091a\u0947\u0915 \u0915\u0930\u0928\u0947 \u0914\u0930 approval requests \u092d\u0947\u091c\u0928\u0947 \u092e\u0947\u0902 \u092e\u0926\u0926 \u0915\u0930\u0924\u0940 \u0939\u0942\u0901\u0964 \u092c\u0924\u093e\u0907\u092f\u0947, \u0906\u092a\u0915\u094b \u0915\u094d\u092f\u093e repair \u092f\u093e \u092a\u093e\u0930\u094d\u091f\u094d\u0938 \u091a\u093e\u0939\u093f\u090f?"
+        },
+        {
+          "t": 1751663.48210625,
+          "role": "user",
+          "text": "Add to proposal and mitana. Send this for manager approval."
+        },
+        {
+          "t": 1751667.255280208,
+          "role": "model",
+          "text": "Mitana nahi mil raha hai. Phir se bolo."
+        },
+        {
+          "t": 1751703.308974625,
+          "role": "model",
+          "text": "\u092e\u0941\u091d\u0947 \u0906\u092a\u0915\u0940 \u0906\u0935\u093e\u095b \u0928\u0939\u0940\u0902 \u0906 \u0930\u0939\u0940 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e \u092e\u093e\u0907\u0915\u094d\u0930\u094b\u092b\u094b\u0928 \u091a\u0947\u0915 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0926\u0947\u0916\u0947\u0902 \u0915\u093f \u092b\u094b\u0928 \u0932\u0949\u0915 \u0924\u094b \u0928\u0939\u0940\u0902 \u0939\u0948\u0964"
+        },
+        {
+          "t": 1751737.473318416,
+          "role": "model",
+          "text": "Draft saved hai aur main pause ho raha hoon. \u0920\u0940\u0915 \u0939\u094b\u0928\u0947 \u092a\u0930 microphone tap \u0915\u0930\u0947\u0902\u0964"
+        },
+        {
+          "t": 1751751.58981975,
+          "role": "user",
+          "text": "Add RF-410A refrigerant gas, 2 kilograms, from my van. Send for manager approval."
+        },
+        {
+          "t": 1751760.481161958,
+          "role": "model",
+          "text": "Manager approval request \u092d\u0947\u091c \u0926\u093f\u092f\u093e \u0939\u0948\u0964"
+        },
+        {
+          "t": 1751826.441307166,
+          "role": "model",
+          "text": "Manager ne quantity zyada hone ki wajah se request reject kar di hai. Please customer se gas quantity verify karen."
+        },
+        {
+          "t": 1751862.616833916,
+          "role": "model",
+          "text": "\u092e\u0941\u091d\u0947 \u0906\u092a\u0915\u0940 \u0906\u0935\u093e\u095b \u0928\u0939\u0940\u0902 \u0906 \u0930\u0939\u0940 \u0939\u0948\u0964 \u0915\u0943\u092a\u092f\u093e \u092e\u093e\u0907\u0915\u094d\u0930\u094b\u092b\u094b\u0928 \u091a\u0947\u0915 \u0915\u0930\u0947\u0902 \u0914\u0930 \u0926\u0947\u0916\u0947\u0902 \u0915\u093f \u092b\u094b\u0928 \u0932\u0949\u0915 \u0924\u094b \u0928\u0939\u0940\u0902 \u0939\u0948\u0964"
+        },
+        {
+          "t": 1751896.600244083,
+          "role": "model",
+          "text": "Draft saved hai aur main pause ho raha hoon. \u0920\u0940\u0915 \u0939\u094b\u0928\u0947 \u092a\u0930 microphone tap \u0915\u0930\u0947\u0902\u0964"
+        }
+      ],
+      "errors": [],
+      "playbacks": 0,
+      "playback_acks": 0,
+      "phase_changes": [
+        {
+          "at": 1796558553.935829,
+          "job_status": "open",
+          "phase": "IDLE",
+          "draft_id": null,
+          "kind": null,
+          "version": null,
+          "canonical_hash": null,
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        },
+        {
+          "at": 1796558647.1888242,
+          "job_status": "open",
+          "phase": "AWAITING_APPROVAL",
+          "draft_id": "7433f91e-3775-45ab-b4e8-4e70920c66ac",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "2ed0593e6ea1b7f8914ba3d0b1da930fe5cc9a3067dec404dbe3d92a25141825",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": []
+        },
+        {
+          "at": 1796558704.034066,
+          "job_status": "open",
+          "phase": "DRAFTING",
+          "draft_id": "7433f91e-3775-45ab-b4e8-4e70920c66ac",
+          "kind": "authorise",
+          "version": 2,
+          "canonical_hash": "2ed0593e6ea1b7f8914ba3d0b1da930fe5cc9a3067dec404dbe3d92a25141825",
+          "confirmation_state": null,
+          "confirmation_expiry": null,
+          "approvals": [
+            {
+              "version": 2,
+              "canonical_hash": "2ed0593e6ea1b7f8914ba3d0b1da930fe5cc9a3067dec404dbe3d92a25141825",
+              "decision": "rejected",
+              "superseded": false,
+              "manager_id": "M-03",
+              "decided_at": "2026-12-06T12:05:02.610485+00:00",
+              "note": "Quantity too high \u00b7 Synthetic staging check: review the gas quantity with the customer."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Synthetic audio on deployed WebSocket; browser UI manager decisions and technician tap confirmation. Not a physical microphone acceptance test.",
+    "Four voice-route openings metered before connection. No client automatic reconnect; each session below application scheduled-renewal age. Provider-internal reconnects were not separately instrumented on the deployed server.",
+    "These results exercise the pre-fix deployed build. Branch changes have offline evidence only."
+  ],
+  "cleanup": {
+    "ok": true,
+    "replayed": false,
+    "outcome": "LINES_CANCELLED",
+    "receipt": {
+      "operation_id": "OP-53202c3e-7175-41c4-a027-1b237ade4f46",
+      "kind": "cancel",
+      "version": 1,
+      "total_paise": 640000,
+      "lines": [
+        {
+          "part_id": "RF-410A",
+          "qty": 2000,
+          "warehouse_id": "V-17",
+          "billable": true,
+          "coverage": "excluded",
+          "rate_paise": 320,
+          "amount_paise": 640000
+        }
+      ],
+      "erp_status": "PENDING",
+      "original_operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+      "released_paise": 640000,
+      "remaining_total_paise": 0
+    }
+  },
+  "final_jobs": {
+    "WO-4543": {
+      "status": "authorised",
+      "phase": "COMMITTED",
+      "estimate_paise": 0,
+      "reservation_lines": [
+        {
+          "reservation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae:1",
+          "original_operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "original_line_no": 1,
+          "part_id": "RF-410A",
+          "name": "R410A refrigerant gas",
+          "unit": "g",
+          "warehouse_id": "V-17",
+          "qty": 2000,
+          "remaining_qty": 0,
+          "issued_qty": 0,
+          "dispatched_qty": 0,
+          "reserve": true,
+          "rate_paise": 320,
+          "billable": true
+        }
+      ],
+      "draft": {
+        "ok": true,
+        "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+        "work_order_id": "WO-4543",
+        "kind": "cancel",
+        "status": "committed",
+        "phase": "COMMITTED",
+        "version": 1,
+        "canonical_hash": "99ccf7e5bcd20c7a90fa6dbfda01116fe2e0b9eceed7127d73e510ab798adad0",
+        "lines": [
+          {
+            "part_id": "RF-410A",
+            "qty": 2000,
+            "warehouse_id": "V-17",
+            "billable": true,
+            "coverage": "excluded",
+            "rate_paise": 320,
+            "amount_paise": 640000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          }
+        ],
+        "notes": "",
+        "total_paise": 640000,
+        "findings": [],
+        "confirmation": null,
+        "approvals": [],
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "get_operation_status",
+          "propose_cancellation"
+        ],
+        "work_order_version": 3,
+        "source_operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+        "reservation_lines": [
+          {
+            "reservation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae:1",
+            "original_operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+            "original_line_no": 1,
+            "part_id": "RF-410A",
+            "name": "R410A refrigerant gas",
+            "unit": "g",
+            "warehouse_id": "V-17",
+            "qty": 2000,
+            "remaining_qty": 0,
+            "issued_qty": 0,
+            "dispatched_qty": 0,
+            "reserve": true,
+            "rate_paise": 320,
+            "billable": true
+          }
+        ],
+        "estimate_paise": 0,
+        "cancellation": {
+          "original_operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+          "expected_work_order_version": 2,
+          "reason": "CUSTOMER_DECLINED",
+          "selections": [
+            {
+              "original_line_no": 1,
+              "reservation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae:1",
+              "qty": 2000
+            }
+          ],
+          "remaining_total_paise": 0
+        },
+        "remaining_total_paise": 0
+      }
+    },
+    "WO-4544": {
+      "status": "open",
+      "phase": "DRAFTING",
+      "estimate_paise": 0,
+      "reservation_lines": [],
+      "draft": {
+        "ok": true,
+        "draft_id": "f38ae817-ae38-4d30-b6a4-3a5cea3039da",
+        "work_order_id": "WO-4544",
+        "kind": "authorise",
+        "status": "awaiting_approval",
+        "phase": "DRAFTING",
+        "version": 2,
+        "canonical_hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+        "lines": [
+          {
+            "part_id": "RF-410A",
+            "qty": 2000,
+            "warehouse_id": "V-17",
+            "billable": true,
+            "coverage": "excluded",
+            "rate_paise": 320,
+            "amount_paise": 640000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          }
+        ],
+        "notes": "",
+        "total_paise": 640000,
+        "findings": [
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "RF-410A: excluded",
+            "options": []
+          },
+          {
+            "rule": "R06",
+            "severity": "warn",
+            "code": "REPEAT_REPAIR",
+            "message": "RF-410A was replaced on WO-4543, 0 days ago",
+            "options": []
+          },
+          {
+            "rule": "R07",
+            "severity": "info",
+            "code": null,
+            "message": "Other sources for RF-410A",
+            "options": [
+              "RF-410A@PROCUREMENT",
+              "RF-410A@V-17"
+            ]
+          },
+          {
+            "rule": "R08",
+            "severity": "warn",
+            "code": "TECH_CAP_EXCEEDED",
+            "message": "Visit charge exceeds technician authority",
+            "options": []
+          }
+        ],
+        "confirmation": null,
+        "approvals": [
+          {
+            "version": 2,
+            "canonical_hash": "1a63d53b22f69bcc4b5d94ac8a38237ed2410c6084ac7188d49aca2b505d42af",
+            "decision": "rejected",
+            "superseded": false,
+            "manager_id": "M-03",
+            "decided_at": "2026-12-06T11:56:26.242494+00:00",
+            "note": "Synthetic approval audit: reduce gas to one kilogram."
+          }
+        ],
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "validate_draft",
+          "choose_option",
+          "request_approval",
+          "prepare_confirmation",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0,
+        "cancellation": null,
+        "remaining_total_paise": null
+      }
+    },
+    "WO-4545": {
+      "status": "open",
+      "phase": "DRAFTING",
+      "estimate_paise": 0,
+      "reservation_lines": [],
+      "draft": {
+        "ok": true,
+        "draft_id": "7433f91e-3775-45ab-b4e8-4e70920c66ac",
+        "work_order_id": "WO-4545",
+        "kind": "authorise",
+        "status": "awaiting_approval",
+        "phase": "DRAFTING",
+        "version": 2,
+        "canonical_hash": "2ed0593e6ea1b7f8914ba3d0b1da930fe5cc9a3067dec404dbe3d92a25141825",
+        "lines": [
+          {
+            "part_id": "RF-410A",
+            "qty": 2000,
+            "warehouse_id": "V-17",
+            "billable": true,
+            "coverage": "excluded",
+            "rate_paise": 320,
+            "amount_paise": 640000,
+            "name": "R410A refrigerant gas",
+            "unit": "g"
+          }
+        ],
+        "notes": "",
+        "total_paise": 640000,
+        "findings": [
+          {
+            "rule": "R04",
+            "severity": "info",
+            "code": null,
+            "message": "RF-410A: excluded",
+            "options": []
+          },
+          {
+            "rule": "R06",
+            "severity": "warn",
+            "code": "REPEAT_REPAIR",
+            "message": "RF-410A was replaced on WO-4543, 0 days ago",
+            "options": []
+          },
+          {
+            "rule": "R07",
+            "severity": "info",
+            "code": null,
+            "message": "Other sources for RF-410A",
+            "options": [
+              "RF-410A@PROCUREMENT",
+              "RF-410A@V-17"
+            ]
+          },
+          {
+            "rule": "R08",
+            "severity": "warn",
+            "code": "TECH_CAP_EXCEEDED",
+            "message": "Visit charge exceeds technician authority",
+            "options": []
+          }
+        ],
+        "confirmation": null,
+        "approvals": [
+          {
+            "version": 2,
+            "canonical_hash": "2ed0593e6ea1b7f8914ba3d0b1da930fe5cc9a3067dec404dbe3d92a25141825",
+            "decision": "rejected",
+            "superseded": false,
+            "manager_id": "M-03",
+            "decided_at": "2026-12-06T12:05:02.610485+00:00",
+            "note": "Quantity too high \u00b7 Synthetic staging check: review the gas quantity with the customer."
+          }
+        ],
+        "allowed_tools": [
+          "get_job_context",
+          "resolve_part",
+          "apply_draft_patch",
+          "validate_draft",
+          "choose_option",
+          "request_approval",
+          "prepare_confirmation",
+          "get_operation_status"
+        ],
+        "work_order_version": 1,
+        "source_operation_id": null,
+        "reservation_lines": [],
+        "estimate_paise": 0,
+        "cancellation": null,
+        "remaining_total_paise": null
+      }
+    }
+  },
+  "gas_available_after": [
+    {
+      "warehouse_id": "V-17",
+      "warehouse_kind": "van",
+      "part_id": "RF-410A",
+      "available": 5000,
+      "name": "R410A refrigerant gas",
+      "unit": "g"
+    }
+  ],
+  "pending_test_requests": [],
+  "budget_after": {
+    "runs": 58,
+    "audio_s": 128.55975
+  },
+  "erp_mode_observed": "erpnext",
+  "outbox_poller_enabled": false,
+  "receipts": {
+    "OP-53202c3e-7175-41c4-a027-1b237ade4f46": {
+      "ok": true,
+      "work_order_id": "WO-4543",
+      "draft_id": "53202c3e-7175-41c4-a027-1b237ade4f46",
+      "outcome": "LINES_CANCELLED",
+      "committed_at": "2026-12-06T12:01:25.919656+00:00",
+      "receipt": {
+        "operation_id": "OP-53202c3e-7175-41c4-a027-1b237ade4f46",
+        "kind": "cancel",
+        "version": 1,
+        "total_paise": 640000,
+        "lines": [
+          {
+            "part_id": "RF-410A",
+            "qty": 2000,
+            "warehouse_id": "V-17",
+            "billable": true,
+            "coverage": "excluded",
+            "rate_paise": 320,
+            "amount_paise": 640000
+          }
+        ],
+        "erp_status": "FAILED",
+        "original_operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+        "released_paise": 640000,
+        "remaining_total_paise": 0
+      },
+      "erp": {
+        "status": "FAILED",
+        "event_id": "OP-53202c3e-7175-41c4-a027-1b237ade4f46:cancel",
+        "erp_ref": null,
+        "attempts": 1,
+        "last_error": "cannot remove every remaining quotation item",
+        "synced_at": null
+      }
+    },
+    "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae": {
+      "ok": true,
+      "work_order_id": "WO-4543",
+      "draft_id": "b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+      "outcome": "REPAIR_AUTHORISED",
+      "committed_at": "2026-12-06T11:59:11.048012+00:00",
+      "receipt": {
+        "operation_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae",
+        "kind": "authorise",
+        "version": 2,
+        "total_paise": 640000,
+        "lines": [
+          {
+            "part_id": "RF-410A",
+            "qty": 2000,
+            "warehouse_id": "V-17",
+            "billable": true,
+            "coverage": "excluded",
+            "rate_paise": 320,
+            "amount_paise": 640000
+          }
+        ],
+        "erp_status": "SYNCED",
+        "original_operation_id": null,
+        "released_paise": null,
+        "remaining_total_paise": null
+      },
+      "erp": {
+        "status": "SYNCED",
+        "event_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae:authorise",
+        "erp_ref": "{\"reservations\": [{\"line_no\": 1, \"doctype\": \"Stock Reservation Entry\", \"name\": \"MAT-SRE-2026-00014\"}], \"unsupported_procurement\": [], \"sales_order\": {\"doctype\": \"Sales Order\", \"name\": \"SAL-ORD-2026-00004\"}, \"quotation\": {\"doctype\": \"Quotation\", \"name\": \"SAL-QTN-2026-00002\"}, \"visit\": {\"doctype\": \"Maintenance Visit\", \"name\": \"MAT-MVS-2026-00005\"}}",
+        "attempts": 1,
+        "last_error": null,
+        "synced_at": "2026-12-06T12:00:07.663497+00:00"
+      }
+    }
+  },
+  "erp_read_only_cleanup_check": {
+    "MAT-SRE-2026-00014": {
+      "doctype": "Stock Reservation Entry",
+      "name": "MAT-SRE-2026-00014",
+      "docstatus": 2,
+      "status": "Cancelled",
+      "reserved_qty": 2000.0,
+      "delivered_qty": 0.0,
+      "fieldsure_event_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae:authorise:reservation:1",
+      "fieldsure_last_event_id": "OP-53202c3e-7175-41c4-a027-1b237ade4f46:cancel:release:1"
+    },
+    "SAL-QTN-2026-00002": {
+      "doctype": "Quotation",
+      "name": "SAL-QTN-2026-00002",
+      "docstatus": 0,
+      "status": "Draft",
+      "grand_total": 6400.0,
+      "fieldsure_event_id": "OP-b0a0efae-6d7d-41f8-8d91-4d9060448fae:authorise:quotation"
+    }
+  },
+  "deployment": {
+    "core": {
+      "traffic": [
+        {
+          "latestRevision": true,
+          "percent": 100,
+          "revisionName": "fieldsure-core-staging-00039-q6p"
+        }
+      ],
+      "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/core:04f4a375-be19-4f71-bd27-d941dbf802aa",
+      "ready_revision": "fieldsure-core-staging-00039-q6p"
+    },
+    "web": {
+      "traffic": [
+        {
+          "latestRevision": true,
+          "percent": 100,
+          "revisionName": "fieldsure-web-staging-00032-28x"
+        }
+      ],
+      "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/web:04f4a375-be19-4f71-bd27-d941dbf802aa",
+      "ready_revision": "fieldsure-web-staging-00032-28x"
+    },
+    "worker": {
+      "traffic": [
+        {
+          "latestRevision": true,
+          "percent": 100,
+          "revisionName": "fieldsure-worker-staging-00038-mn6"
+        }
+      ],
+      "image": "asia-south1-docker.pkg.dev/vaani-field-copilot-2026/fieldsure-images/worker:04f4a375-be19-4f71-bd27-d941dbf802aa",
+      "ready_revision": "fieldsure-worker-staging-00038-mn6"
+    }
+  },
+  "reported_case": {
+    "job": {
+      "ok": true,
+      "work_order_id": "WO-4511",
+      "status": "open",
+      "client_id": "CL-03",
+      "client_name": "Lakeview Mall (demo)",
+      "serial_no": "LM-01",
+      "contract_id": "C9",
+      "coverage": [
+        {
+          "part_id": "CT-01",
+          "covered": true
+        },
+        {
+          "part_id": "FD-01",
+          "covered": true
+        }
+      ],
+      "tech_cap_paise": 300000,
+      "client_preapproval_cap_paise": 500000,
+      "stock": [
+        {
+          "warehouse_id": "DEPOT-MADHAPUR",
+          "warehouse_kind": "depot",
+          "part_id": "FM-01",
+          "available": 0,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-MADHAPUR",
+          "warehouse_kind": "depot",
+          "part_id": "PT-01",
+          "available": 1,
+          "name": "Pressure transducer",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "CT-01",
+          "available": 0,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "FD-01",
+          "available": 0,
+          "name": "Filter drier",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "FM-01",
+          "available": 0,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "DEPOT-SECUNDERABAD",
+          "warehouse_kind": "depot",
+          "part_id": "RF-32",
+          "available": 0,
+          "name": "R32 refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-17",
+          "warehouse_kind": "van",
+          "part_id": "PT-01",
+          "available": 0,
+          "name": "Pressure transducer",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-17",
+          "warehouse_kind": "van",
+          "part_id": "RF-410A",
+          "available": 5000,
+          "name": "R410A refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-31",
+          "warehouse_kind": "van",
+          "part_id": "CT-01",
+          "available": 0,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-31",
+          "warehouse_kind": "van",
+          "part_id": "FM-01",
+          "available": 0,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-31",
+          "warehouse_kind": "van",
+          "part_id": "RF-32",
+          "available": 0,
+          "name": "R32 refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-33",
+          "warehouse_kind": "van",
+          "part_id": "CT-01",
+          "available": 0,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-33",
+          "warehouse_kind": "van",
+          "part_id": "FD-01",
+          "available": 0,
+          "name": "Filter drier",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-33",
+          "warehouse_kind": "van",
+          "part_id": "RF-32",
+          "available": 0,
+          "name": "R32 refrigerant gas",
+          "unit": "g"
+        },
+        {
+          "warehouse_id": "V-35",
+          "warehouse_kind": "van",
+          "part_id": "FD-01",
+          "available": 0,
+          "name": "Filter drier",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-35",
+          "warehouse_kind": "van",
+          "part_id": "FM-01",
+          "available": 0,
+          "name": "Fan motor",
+          "unit": "pc"
+        },
+        {
+          "warehouse_id": "V-37",
+          "warehouse_kind": "van",
+          "part_id": "CT-01",
+          "available": 0,
+          "name": "Compressor contactor",
+          "unit": "pc"
+        }
+      ],
+      "draft_id": "edc076ab-225e-46d2-a50b-e9ed7720db2f",
+      "draft_version": 1,
+      "phase": "DRAFTING",
+      "allowed_tools": [
+        "get_job_context",
+        "resolve_part",
+        "apply_draft_patch",
+        "validate_draft",
+        "choose_option",
+        "request_approval",
+        "prepare_confirmation",
+        "get_operation_status"
+      ],
+      "work_order_version": 1,
+      "source_operation_id": null,
+      "reservation_lines": [],
+      "estimate_paise": 0
+    },
+    "turns": {
+      "data": [
+        {
+          "id": "a046de48-9222-41ad-a80a-cce99e9d0755",
+          "speaker": "user",
+          "text": "LM-01 ka contactor kharab hai, ek naya chahiye.",
+          "created_at": "2026-12-05T12:34:35.286834+00:00"
+        },
+        {
+          "id": "a8f1843c-60e6-4601-8631-0571119bce98",
+          "speaker": "model",
+          "text": "Contactor, ek piece. Van se loon?",
+          "created_at": "2026-12-05T12:34:55.286834+00:00"
+        },
+        {
+          "id": "4a121f7b-b106-473d-9560-a335bde95d73",
+          "speaker": "user",
+          "text": "Ruko, valve theek hai, sirf sensor.",
+          "created_at": "2026-12-05T12:35:15.286834+00:00"
+        },
+        {
+          "id": "d7285daf-4892-4237-975d-7b8bb38be34c",
+          "speaker": "model",
+          "text": "Samajh gaya. Sirf sensor, ek piece.",
+          "created_at": "2026-12-05T12:35:35.286834+00:00"
+        }
+      ]
+    },
+    "actions": {
+      "data": [
+        {
+          "seq": 132,
+          "at": "2026-12-05T12:34:35.286834+00:00",
+          "kind": "heard",
+          "outcome": "info",
+          "summary": "LM-01 ka contactor kharab hai, ek naya chahiye.",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 133,
+          "at": "2026-12-05T12:35:05.286834+00:00",
+          "kind": "tool_call",
+          "outcome": "allowed",
+          "summary": "Asked for the part and the quantity",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 134,
+          "at": "2026-12-05T12:35:35.286834+00:00",
+          "kind": "decision",
+          "outcome": "allowed",
+          "summary": "The server priced the draft and checked stock",
+          "code": null,
+          "reason": null,
+          "version": null
+        },
+        {
+          "seq": 141,
+          "at": "2026-12-06T11:37:31.635028+00:00",
+          "kind": "human",
+          "outcome": "info",
+          "summary": "The manager said no to version 1",
+          "code": null,
+          "reason": null,
+          "version": 1
+        }
+      ]
+    },
+    "draft": {
+      "ok": true,
+      "draft_id": "edc076ab-225e-46d2-a50b-e9ed7720db2f",
+      "work_order_id": "WO-4511",
+      "kind": "authorise",
+      "status": "awaiting_approval",
+      "phase": "DRAFTING",
+      "version": 1,
+      "canonical_hash": "7d790f4fe1431deb802f84891c6021d8726ed67be296b5d55966862ef703b754",
+      "lines": [
+        {
+          "part_id": "FM-01",
+          "qty": 1,
+          "warehouse_id": "DEPOT-MADHAPUR",
+          "billable": true,
+          "coverage": "unknown",
+          "rate_paise": 280000,
+          "amount_paise": 280000,
+          "name": "Fan motor",
+          "unit": "pc"
+        }
+      ],
+      "notes": "",
+      "total_paise": 280000,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "warn",
+          "code": "NOT_COVERED",
+          "message": "FM-01: coverage needs manager review",
+          "options": []
+        },
+        {
+          "rule": "R06",
+          "severity": "warn",
+          "code": "REPEAT_REPAIR",
+          "message": "FM-01 was replaced on WO-4522, 0 days ago",
+          "options": []
+        },
+        {
+          "rule": "R07",
+          "severity": "block",
+          "code": "INSUFFICIENT_STOCK",
+          "message": "Choose an available source for FM-01",
+          "options": [
+            "FM-01@PROCUREMENT"
+          ]
+        }
+      ],
+      "confirmation": null,
+      "approvals": [
+        {
+          "version": 1,
+          "canonical_hash": "7d790f4fe1431deb802f84891c6021d8726ed67be296b5d55966862ef703b754",
+          "decision": "rejected",
+          "superseded": false,
+          "manager_id": "M-03",
+          "decided_at": "2026-12-06T11:37:31.635028+00:00",
+          "note": "Quantity too high"
+        }
+      ],
+      "allowed_tools": [
+        "get_job_context",
+        "resolve_part",
+        "apply_draft_patch",
+        "validate_draft",
+        "choose_option",
+        "request_approval",
+        "prepare_confirmation",
+        "get_operation_status"
+      ],
+      "work_order_version": 1,
+      "source_operation_id": null,
+      "reservation_lines": [],
+      "estimate_paise": 0,
+      "cancellation": null,
+      "remaining_total_paise": null
+    }
+  },
+  "scheduler_observed": "ENABLED"
+}

@@ -57,3 +57,5 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 - [Conversation guardrails plan](conversation-guardrails-plan.md): verified injection and bystander gaps, pinned ADK live callbacks, proposed interaction authority, confirmation policy, recovery, delivery order and adversarial acceptance.
 
 - [Conversation guardrails implementation](conversation-guardrails-implementation.md): first server protection layer, offline/database evidence and explicit remaining intent, output, speaker and live acceptance gaps.
+
+- [Approval flow staging audit](approval-flow-audit-2026-12-06.md): WO-4511 rejection correlation, real deployed approve/reject evidence, branch messaging fixes, tests and unresolved full-cancellation ERP failure.
