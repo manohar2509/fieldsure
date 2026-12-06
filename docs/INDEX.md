@@ -12,6 +12,7 @@ Reading every document costs thousands of tokens and most of it is not needed fo
 | Safety, data model, rules R01 to R11 | `docs/spec-v4.2.md` sections for that rule | the rest |
 | Code layout, layers, stack | `docs/architecture.md` section 3a, then the section you change | the rest |
 | A REST route | `docs/api.md` (112 lines) | |
+| S3 labour and service lines (not started) | `docs/s3-labour-lines-handover.md` | the rest |
 | A frozen file | `docs/change-requests.md`: only the request you change or add | older requests |
 | Run, test, deploy, measured results | the one `docs/runbook.md` section (31 sections, `grep -n '^## '`) | other sections |
 | Hackathon requirements and our score | `docs/problem-statement.md` section 2, `docs/output-requirements-audit.md` | |
