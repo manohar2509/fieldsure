@@ -391,6 +391,10 @@ const en = {
   syncLate: "Office update is late. Your work is saved.",
   syncRefused:
     "The office could not reserve the part. Your repair is saved, but the part is not held. Tell your manager or the office, or say cancel.",
+  collectButton: "Collected",
+  collectLine: (parts: string) => `Collect ${parts} from the depot, then tap Collected or say it.`,
+  collectDone: "Done. The parts are now in your van.",
+  collectFailed: "Could not save that. Check your network and tap Collected again.",
   stockLeft: "Left on this job",
   unusedQty: "unused",
   // Problems
@@ -938,6 +942,10 @@ const hiEn: Copy = {
   syncLate: "Office mein late hai. Aapka kaam safe hai.",
   syncRefused:
     "Office part reserve nahi kar paya. Repair save hai, par part hold nahi hua. Manager ya office ko bataiye, ya cancel boliye.",
+  collectButton: "Collected",
+  collectLine: (parts) => `Depot se ${parts} lijiye, phir Collected dabaiye ya bol dijiye.`,
+  collectDone: "Ho gaya. Parts ab aapki van mein hain.",
+  collectFailed: "Save nahi hua. Network dekhiye aur Collected phir dabaiye.",
   stockLeft: "Is kaam mein bacha",
   unusedQty: "bacha hua",
   noNetwork: "Net nahi hai. Aapka kaam safe hai.",
@@ -1457,6 +1465,11 @@ const teEn: Copy = {
   syncLate: "Office update late. Mee pani save ayyindi.",
   syncRefused:
     "Office part reserve cheyaledu. Repair save ayindi, kani part hold kaaledu. Manager ki leda office ki cheppandi, leda cancel anandi.",
+  collectButton: "Collected",
+  collectLine: (parts) =>
+    `Depot nundi ${parts} teesukondi, tarvata Collected nokkandi leda cheppandi.`,
+  collectDone: "Ayindi. Parts ippudu mee van lo unnayi.",
+  collectFailed: "Save kaaledu. Network chudandi, Collected malli nokkandi.",
   stockLeft: "Ee pani lo migilindi",
   unusedQty: "migilindi",
   noNetwork: "Net ledu. Mee pani safe.",

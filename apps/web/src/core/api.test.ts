@@ -98,3 +98,15 @@ it("resends an invite for the existing user with an authenticated POST", async (
   );
   expect(result.invite_email_status).toBe("accepted");
 });
+
+describe("collectParts", () => {
+  it("posts only the job version, never a quantity or a warehouse", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(json({ ok: true, replayed: false, lines: [] }));
+    await createApi("tok", fetchFn).collectParts!("WO/1", 3);
+    expect(fetchFn).toHaveBeenCalledWith("/v1/jobs/WO%2F1/pickup", {
+      method: "POST",
+      body: JSON.stringify({ expected_work_order_version: 3 }),
+      headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+    });
+  });
+});
