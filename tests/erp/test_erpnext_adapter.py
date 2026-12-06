@@ -227,6 +227,25 @@ def test_visit_uses_snapshot_customer_date_serial_and_operation():
     assert writes[0]["fieldsure_event_id"] == "E:visit"
 
 
+def test_completion_visit_is_fully_completed_and_says_completed():
+    writes = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": []})
+        writes.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": {"name": "VISIT-2"}})
+
+    writing_adapter(handler).upsert_visit("E:visit", "WO-4412", {
+        "kind": "complete", "work_order": {"client_id": "CL-01", "serial_no": "VRF-02"},
+        "committed_at": "2026-12-04T10:15:00+00:00", "operation_id": "OP-2",
+        "lines": [{"part_id": "PT-01"}],
+    })
+    assert writes[0]["completion_status"] == "Fully Completed"
+    assert writes[0]["purposes"][0]["work_done"] == "Completed (OP-2)"
+    assert writes[0]["purposes"][0]["description"] == "Completed by OP-2"
+
+
 def test_malformed_lookup_name_is_rejected():
     with pytest.raises(ErpRejected, match="no record name"):
         writing_adapter(lambda _: httpx.Response(200, json={"data": [{}]})).find_by_event_id("E")

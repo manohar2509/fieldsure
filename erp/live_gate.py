@@ -74,6 +74,7 @@ class Probe(Protocol):
     def reservation(self, ref: ErpRef) -> tuple[int, int]: ...  # (docstatus, reserved_qty)
     def bin_reserved(self, part_id: str, warehouse_id: str) -> int: ...  # Bin.reserved_stock
     def invoice(self, ref: ErpRef) -> tuple[int, int, bool]: ...  # (docstatus, grand_total paise, is_return)
+    def invoice_order(self, ref: ErpRef) -> str | None: ...  # Sales Order the first line is billed on
     def quotation(self, ref: ErpRef) -> dict[str, int]: ...  # part_id to qty
     def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None: ...
     def edit_quotation_directly(self, ref: ErpRef, part_id: str, qty: int) -> None: ...
@@ -311,7 +312,7 @@ def run_completion_checks(t: Target, run_id: str) -> list[Check]:
     out: list[Check] = []
     amount = CO_QTY * GAS_RATE_PAISE
     inv_lines = [{"part_id": GAS, "qty": CO_QTY, "rate_paise": GAS_RATE_PAISE, "amount_paise": amount,
-                  "client_id": "CL-01"}]
+                  "client_id": "CL-01", "warehouse_id": GAS_WAREHOUSE}]
     try:
         so = _ensure_so(t, wo, _so_lines(CO_QTY, op, "co"))
         before = p.bin_reserved(GAS, GAS_WAREHOUSE)
@@ -331,6 +332,10 @@ def run_completion_checks(t: Target, run_id: str) -> list[Check]:
                          PASS if status == 1 and not is_return and total >= amount else FAIL,
                          f"docstatus {status}, grand total {total} paise (lines {amount}; more means tax was added)",
                          [f"{inv.doctype} {inv.name} <- {ev['invoice']}"]))
+        billed_on = p.invoice_order(inv)
+        out.append(Check("C3b", "the invoice line is billed on the work order's Sales Order",
+                         PASS if billed_on else FAIL, f"Sales Order on the invoice line: {billed_on}",
+                         [f"{inv.doctype} {inv.name}"]))
         credit = a.create_credit_note(ev["credit"], inv, CREDIT_PAISE, "live gate partial credit")
         c_status, c_total, c_return = p.invoice(credit)
         again = a.create_credit_note(ev["credit"], inv, CREDIT_PAISE, "live gate partial credit")
@@ -485,6 +490,9 @@ class FakeProbe:
         if "amount_paise" in payload:
             return 1, -int(payload["amount_paise"]), True
         return 1, sum(int(line["amount_paise"]) for line in payload.get("lines", [])), False
+
+    def invoice_order(self, ref: ErpRef) -> str | None:
+        return "FAKE-SALES-ORDER"
 
     def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None:
         self.f.reservations[ref.name]["qty"] = qty
@@ -687,6 +695,10 @@ class ErpNextProbe:
     def invoice(self, ref: ErpRef) -> tuple[int, int, bool]:
         d = self._doc(ref)
         return int(d["docstatus"]), round(Decimal(str(d["grand_total"])) * 100), bool(d.get("is_return"))
+
+    def invoice_order(self, ref: ErpRef) -> str | None:
+        items = self._doc(ref).get("items") or []
+        return items[0].get("sales_order") if items else None
 
     def _put(self, ref: ErpRef, patch: dict) -> None:
         d = self._doc(ref)
