@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Callable
 
 from sqlalchemy import Connection, select
@@ -23,6 +24,10 @@ def _money_str(paise: int) -> str:
     return f"Rs {paise // 100}.{paise % 100:02d}"
 
 
+def _iso(value) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
 def build_service_report(
     conn: Connection,
     work_order_id: str,
@@ -38,6 +43,11 @@ def build_service_report(
                 work_orders.c.serial_no,
                 work_orders.c.assigned_to,
                 work_orders.c.version,
+                work_orders.c.symptom,
+                work_orders.c.site_name,
+                work_orders.c.site_address,
+                work_orders.c.scheduled_from,
+                work_orders.c.scheduled_to,
                 clients.c.name.label("client_name"),
                 equipment.c.model.label("equipment_model"),
             )
@@ -153,6 +163,11 @@ def build_service_report(
         "equipment_model": wo["equipment_model"],
         "technician_id": wo["assigned_to"],
         "work_order_version": wo["version"],
+        "symptom": wo["symptom"],
+        "site_name": wo["site_name"],
+        "site_address": wo["site_address"],
+        "scheduled_from": _iso(wo["scheduled_from"]),
+        "scheduled_to": _iso(wo["scheduled_to"]),
         "operations": [
             {
                 "operation_id": r["id"],
@@ -187,6 +202,19 @@ def build_service_report(
     return report
 
 
+def _detail_lines(report: dict) -> list[str]:
+    """Symptom, site and the scheduled window for the printed report. Never the contact."""
+    out: list[str] = []
+    if report.get("symptom"):
+        out.extend(textwrap.wrap(f"Complaint: {report['symptom']}", 95))
+    site = ", ".join(p for p in (report.get("site_name"), report.get("site_address")) if p)
+    if site:
+        out.extend(textwrap.wrap(f"Site: {site}", 95))
+    if report.get("scheduled_from") and report.get("scheduled_to"):
+        out.append(f"Scheduled: {report['scheduled_from']} to {report['scheduled_to']}")
+    return out
+
+
 def render_pdf(report: dict) -> bytes:
     """Minimal pure-Python PDF 1.4 document containing the service report summary and lines."""
     lines = [
@@ -194,6 +222,7 @@ def render_pdf(report: dict) -> bytes:
         f"Client: {report['client_name']} ({report['client_id']})",
         f"Asset: {report['serial_no']} - {report['equipment_model']}",
         f"Status: {report['status']} | Technician: {report['technician_id']}",
+        *_detail_lines(report),
         f"Summary: {report['summary']}",
         "Lines:",
     ]

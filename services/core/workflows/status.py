@@ -2,6 +2,7 @@
 
 from sqlalchemy import func, select
 
+from services.core.db.repo import dispatch as dispatch_repo
 from services.core.db.repo import store
 from services.core.db.tables import (
     audit_log,
@@ -115,6 +116,7 @@ def pending(conn, actor_id):
             ).all()
         )
         total_paise = sum(line.amount_paise for line in draft.body.lines)
+        detail = dispatch_repo.job_details(conn, [wo.id]).get(wo.id, {})
         cap_values = validation.caps(snap)
         counted = cap_values["committed_paise"] + total_paise
         requested_at = conn.execute(
@@ -136,6 +138,8 @@ def pending(conn, actor_id):
                 technician_id=wo.assigned_to,
                 client_name=store.client_summary(conn, wo.client_id)[0],
                 serial_no=wo.serial_no,
+                symptom=detail.get("symptom"),
+                site_name=detail.get("site_name"),
                 requested_at=(requested_at or row.created_at).isoformat(),
                 reasons=[f for f in findings if f.severity == "warn"],
                 lines=[

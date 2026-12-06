@@ -28,6 +28,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Approved by owner 6 Dec 2026, in build |
 | 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Option B chosen by owner 6 Dec 2026, built (no frozen file); option A not built |
 | 35 | Depot pick-up: Material Transfer depot to van (`docs/api.md`, `base.py`, `contracts.py`; no schema change) | Approved by owner 6 Dec 2026 ("Yes, start S1c"), built on `claude/s1c-depot-pickup-eb14fb` |
+| 36 | Job detail fields on a work order (`docs/api.md`, migration 0011, no change to `schema.sql`) | Approved by owner 6 Dec 2026 ("Yes, start S2"), built on branch `claude/s2-job-detail-532ef4` |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
@@ -631,3 +632,24 @@ Status: approved by owner 6 December 2026 ("Yes, start S1c"); built on branch `c
 **Tests.** Real Postgres: pick-up moves reservation and inventory, bumps the version, writes outbox, audit and action; a second tap replays; wrong technician, manager, ops get refused; van line and procurement line are not touched; no van gives a refusal; refused authorisation blocks it; completion after pick-up issues from the van and leaves both warehouses right; completion before pick-up is refused; cancellation of a collected line is refused; voice tool fences (stale session, stale turn, stale version). Worker with the fake ERP: transfer, retry makes no duplicate, order behind the authorisation, failure keeps later rows waiting; ERPNext adapter with `httpx.MockTransport`. Web: Collected button, copy in three languages.
 
 **Not verified.** ERPNext behaviour of releasing, transferring and re-reserving against the Sales Order line is proved only by the live gate (new check in the completion group). Not run: the owner approves live writes.
+
+## 36. Job detail fields on a work order (S2, gap F1)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start S2"). Built on branch `claude/s2-job-detail-532ef4`.
+
+**Why.** A work order holds only client, asset, technician, status, cap, priority and notes. The technician, manager and Ops screens lack the context a real job needs (what is wrong, where, who to call, when), and the service report has nothing to print (`docs/enterprise-job-flow-design.md`, F1).
+
+**What.**
+1. Alembic revision `0011_job_detail.py` (the next free number on 6 Dec 2026; if another branch also adds 0011, renumber at merge and fix `down_revision`). `schema.sql` stays the v1 baseline, as for revisions 0004 to 0010. New nullable columns on `work_orders`: `symptom`, `site_name`, `site_address`, `contact_name`, `contact_phone`, `scheduled_from`, `scheduled_to`, plus `details_version integer NOT NULL DEFAULT 1`. CHECK constraints: symptom 5 to 500 characters, site name at most 200, site address at most 400, schedule `scheduled_from < scheduled_to` when both are set.
+2. `sla_due_at` is not stored. The server computes it as `created_at` plus 4 hours (urgent), 8 (high), 24 (normal) or 72 (low). It is read only in every response.
+3. `POST /v1/admin/work-orders` accepts the new optional fields; `symptom` is required on create. The idempotency rule is unchanged: a replay with the same key returns the existing job; a replay with different fields keeps the existing behaviour (the existing job is returned, nothing is rewritten).
+4. New route `POST /v1/admin/work-orders/{work_order_id}/details` (Ops only): body `{expected_version, ...fields}`. `expected_version` is compared with `details_version`, so a stale form returns 409 `STALE_VERSION`. Allowed while the job is `open` or `authorised`; any other status gives 409 `ILLEGAL_STATE`. Writes an `audit_log` row `work_order.details_edit` (field names only, never values) and publishes the existing `work_order.assigned` event with `mode: "details"` so screens refresh (`events.py` is not changed).
+5. Responses: `GET /v1/jobs`, `GET /v1/jobs/available`, `GET /v1/admin/work-orders` and the claim reply carry the fields. `GET /v1/jobs/{wo}` (the job context the agent also reads) carries symptom, site, schedule and SLA but never the contact phone. `GET /v1/approvals` items carry symptom and site. `GET /v1/reports/{wo}` carries symptom, site and the scheduled window.
+
+**Safety.**
+1. The fields are never read by rules, pricing or the canonical draft hash. Editing them bumps `details_version` only; `work_orders.version`, drafts, approvals and confirmation windows are untouched, so nothing is voided.
+2. The model gets no new tool. It receives symptom and site in the job context; the contact phone and name are never sent to it.
+3. The contact phone is personal data: never written to logs, events, the audit row or the outbox payload.
+4. Role isolation: only Ops may create or edit; manager and technician get 403. A technician sees only their own jobs' fields; a manager sees symptom and site on the approval card.
+
+**Tests.** Unit: field validation and the SLA table (positive and negative). Real Postgres: create with fields, replay, stale edit, edit on a completed job refused, edit leaves `version`, drafts and approvals untouched, audit row has no values, 403 for manager and technician, report carries the fields. Web: Ops form, technician card, manager card, copy in en, hi-en, te-en.

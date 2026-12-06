@@ -217,3 +217,18 @@ def test_resume_says_the_office_could_not_reserve_and_never_that_parts_are_reser
 def test_resume_without_a_refusal_is_unchanged():
     ctx = {"status": "authorised", "phase": "COMMITTED", "draft_version": 3}
     assert "parts are reserved" in resume_summary(json.dumps(ctx), "reconnect", "en")
+
+
+def test_resume_context_carries_symptom_and_site_but_never_the_contact():
+    ctx = JobContext(
+        work_order_id="WO-1", status="open", client_id="CL-01", client_name="Demo", serial_no="X",
+        contract_id=None, coverage=[], tech_cap_paise=1, client_preapproval_cap_paise=1,
+        stock=[], draft_id=None, draft_version=None, phase="IDLE", allowed_tools=[],
+        symptom="Outdoor unit trips on high pressure", site_name="East Block",
+    )
+    text = resume_summary(ctx.model_dump_json(), "connect", "en")
+    assert "Outdoor unit trips on high pressure" in text and "East Block" in text
+    assert "contact" not in text and "phone" not in text
+    bare = resume_summary(JobContext(**{**ctx.model_dump(), "symptom": None,
+                                        "site_name": None}).model_dump_json(), "connect", "en")
+    assert "symptom" not in bare  # a job without a symptom adds nothing

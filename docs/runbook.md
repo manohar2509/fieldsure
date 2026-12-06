@@ -1196,3 +1196,15 @@ A part reserved at a depot reaches the van only when the technician confirms it:
 - **Not proved until the live gate runs.** That ERPNext accepts a reservation on a warehouse other than the one named on the Sales Order line, and that it lets the Material Transfer through once the depot reservation is reduced.
 - Tests: `tests/integrity/test_s1c_pickup.py` (real Postgres), `tests/erp/test_s1c_transfer.py`, `tests/erp/test_live_gate.py`, `tests/voice/test_pickup_note.py`, `apps/web/src/components/tech/SavedView.test.tsx`.
 
+
+## Job detail on a work order (S2, CR36, 6 Dec 2026)
+
+A work order now carries a symptom, a site, a contact, a visit window and an SLA due time. Apply migration `0011_job_detail` (`make migrate`); jobs made before it keep working and show "No symptom recorded".
+
+- Ops posts a job with a symptom (required, 5 to 500 characters) and optional site, contact and window. Ops edits them later with "Edit details" on an open or authorised job. The edit is version fenced on `details_version`: a stale form gets 409 and must be reloaded.
+- Editing details never changes `work_orders.version`, a draft, an approval or a confirmation window. The audit row `work_order.details_edit` lists field names only.
+- SLA due time is computed, not stored: `created_at` plus 4 h (urgent), 8 h (high), 24 h (normal), 72 h (low). The table is `SLA_HOURS` in `services/core/domain/job_detail.py`.
+- The contact phone is shown to the assigned technician (tap to call), managers and Ops. It is never sent to the voice agent, the audit log, events, the outbox or the service report. Pool jobs show no contact until claimed.
+- The agent reads the symptom and site in the job context. It has no new tool and no way to change them.
+
+Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web` (`JobInfo`, `HomeView`, `Ops`, `Manager` tests). Not run against live Gemini or a real ERP.

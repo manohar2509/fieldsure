@@ -6,20 +6,20 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | WS | `/v1/voice` | technician | Audio session (PCM 16 kHz in, 24 kHz out) plus JSON control messages (`ptt_start`, `ptt_stop`, `tap_confirm`, `interrupt`) |
-| GET | `/v1/jobs` | technician | Jobs assigned to me |
+| GET | `/v1/jobs` | technician | Jobs assigned to me. Each job also carries `priority`, `symptom`, `site_name`, `site_address`, `contact_name`, `contact_phone`, `scheduled_from`, `scheduled_to`, `sla_due_at` (change request 36) |
 | GET | `/v1/jobs/available` | technician | Unassigned open pool jobs available to claim |
 | POST | `/v1/jobs/{work_order_id}/claim` | technician | Atomically claim an unassigned open job |
 | POST | `/v1/jobs/{work_order_id}/pickup` | technician | Tap: the reserved depot parts are collected. Body `{expected_work_order_version}`. Moves each depot line to the technician's van and queues the ERP Material Transfer (`pickup` outbox row). Returns `{ok, replayed, lines: [{part_id, name, qty}], work_order_version}`; a second call replays and moves nothing. 409 `ILLEGAL_STATE` (nothing to collect, no van, ERP refused the authorisation), 409 `STALE_VERSION`, 409 `STOCK_CONFLICT`, 404 not assigned. The voice tool `confirm_pickup` does the same (change request 35) |
-| GET | `/v1/jobs/{wo}` | any | Job context after a worker stock refresh |
+| GET | `/v1/jobs/{wo}` | any | Job context after a worker stock refresh. Also `symptom`, `site_name`, `site_address`, `scheduled_from`, `scheduled_to`, `sla_due_at`; never the contact name or phone, because the agent reads this (change request 36) |
 | GET | `/v1/jobs/{work_order_id}/turns` | any | Recent voice conversation turns for this work order |
 | GET | `/v1/jobs/{work_order_id}/actions` | any | The agent action timeline for this work order, oldest first: what was heard, each tool call, each server decision, each human step. Same access as `/turns` (change request 25) |
 | GET | `/v1/drafts/{id}` | any | Draft, findings, version, hash |
 | GET | `/v1/dashboard` | manager, ops | Role-scoped read-only figures: `{generated_at, role, manager?, ops?}` (change request 26). A manager sees only technicians mapped to them; Ops sees organisation figures and no manager notes (its block also has the integers `erp_failed` and `erp_stuck`, change request 33); a technician gets 403. Fields: runbook section "Dashboard endpoint" |
-| GET | `/v1/approvals` | manager | Pending approvals routed to this manager, oldest first |
+| GET | `/v1/approvals` | manager | Pending approvals routed to this manager, oldest first. Each item also carries `symptom` and `site_name` (change request 36) |
 | POST | `/v1/drafts/{id}/approve` | manager | Body: version, hash, decision |
 | POST | `/v1/drafts/{id}/confirm` | technician | Tap confirm: version, hash |
 | GET | `/v1/receipts/{operation_id}` | any | Receipt and ERP status |
-| GET | `/v1/reports/{wo}` | any | Service report (JSON) and `?format=pdf` |
+| GET | `/v1/reports/{wo}` | any | Service report (JSON) and `?format=pdf`. Also `symptom`, `site_name`, `site_address`, `scheduled_from`, `scheduled_to`; never the contact (change request 36) |
 | GET | `/v1/events` | any | SSE stream of events (see `domain/events.py`) |
 | GET | `/v1/admin/events` | ops | The latest decisions, newest first (`?limit=` 1 to 200, default 50): `[{event, work_order_id, correlation_id, version, decision, at}]`. Approval, completion, credit note and cancellation steps only. Never the manager's note (change request 31) |
 | GET | `/v1/admin/erp-deliveries` | ops | Failed or stuck ERP deliveries, oldest first (`?status=failed\|stuck\|all`, default `failed`; `?limit=` 1 to 200, default 50): `[{event_id, work_order_id, seq, kind, status, attempts, last_error, created_at, age_seconds, blocked_after}]`. Stuck means `PENDING` for over 10 minutes or with 5 or more attempts. `last_error` is cut to 300 characters; the payload is never returned (change request 33) |
@@ -38,7 +38,8 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | POST | `/v1/admin/users/{user_id}` | ops | Update invited user, role profile, or disable account |
 | POST | `/v1/admin/users/{user_id}/resend-invite` | ops | Retry invitation email for an invited account without provisioning it again |
 | GET | `/v1/admin/work-orders` | ops | List dispatch work orders, clients and equipment for Ops |
-| POST | `/v1/admin/work-orders` | ops | Post a new work order (direct or open pool), idempotent via `idempotency_key` |
+| POST | `/v1/admin/work-orders` | ops | Post a new work order (direct or open pool), idempotent via `idempotency_key`. Job detail (change request 36): `symptom` required (5 to 500 characters); optional `site_name` (200), `site_address` (400), `contact_name` (120), `contact_phone` (digits, spaces, plus, dash; 7 to 20), `scheduled_from` and `scheduled_to` (ISO times, from before to). The reply adds those fields, `details_version` and the computed `sla_due_at` (`created_at` plus 4 h urgent, 8 h high, 24 h normal, 72 h low). A replay with the same key returns the existing job and never rewrites it. Bad input gives 422 and never echoes the phone |
+| POST | `/v1/admin/work-orders/{work_order_id}/details` | ops | Edit the detail fields of an `open` or `authorised` job (change request 36). Body `{expected_version, ...fields}`: only the fields sent change, `null` clears an optional one, `symptom` cannot be cleared. `expected_version` is the job's `details_version`; a stale value gives 409. Any other status gives 409 `ILLEGAL_STATE`. It does not change `work_orders.version`, drafts or approvals. Writes audit `work_order.details_edit` (field names only) and a `work_order.assigned` event with `mode: "details"` |
 | POST | `/v1/admin/work-orders/{work_order_id}/assign` | ops | Assign, reassign or unassign work order with `expected_version` |
 | GET | `/healthz` | none | Liveness |
 

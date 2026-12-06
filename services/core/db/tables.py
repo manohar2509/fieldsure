@@ -150,7 +150,12 @@ work_orders = _table("work_orders", _text("id", primary_key=True),
                      _text("priority", nullable=False, server_default=sa.text("'normal'")),
                      _text("notes"),
                      _text("created_by"),
-                     _ts("created_at", nullable=False, server_default=_NOW))
+                     _ts("created_at", nullable=False, server_default=_NOW),
+                     # Job detail (CR36). Never read by rules, pricing or the draft hash.
+                     _text("symptom"), _text("site_name"), _text("site_address"),
+                     _text("contact_name"), _text("contact_phone"),
+                     _ts("scheduled_from"), _ts("scheduled_to"),
+                     _int("details_version", nullable=False, server_default=sa.text("1")))
 
 warehouses = _table("warehouses", _text("id", primary_key=True), _text("name", nullable=False),
                     _text("kind", nullable=False))

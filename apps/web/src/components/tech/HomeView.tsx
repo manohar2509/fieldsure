@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { DispatchWorkOrder, JobSummary } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import { ATTENTION_PHASES } from "../../core/techStage";
@@ -30,6 +31,7 @@ export function HomeView({
   onStart(workOrderId: string): void;
   onClaim?(workOrderId: string): void;
 }) {
+  const [nowMs] = useState(Date.now);
   const open = jobs.filter(isOpenJob);
   const now = open.filter(needsTechnician);
   const rest = open.filter((job) => !needsTechnician(job));
@@ -52,7 +54,7 @@ export function HomeView({
             <ul className="job-cards">
               {now.map((job) => (
                 <li key={job.work_order_id}>
-                  <JobCard job={job} copy={copy} attention onOpen={onOpen} />
+                  <JobCard job={job} copy={copy} attention nowMs={nowMs} onOpen={onOpen} />
                 </li>
               ))}
             </ul>
@@ -66,7 +68,7 @@ export function HomeView({
             <ul className="job-cards">
               {rest.map((job) => (
                 <li key={job.work_order_id}>
-                  <JobCard job={job} copy={copy} onOpen={onOpen} />
+                  <JobCard job={job} copy={copy} nowMs={nowMs} onOpen={onOpen} />
                 </li>
               ))}
             </ul>
@@ -90,6 +92,9 @@ export function HomeView({
                     <strong>{job.client_name}</strong>
                     <span className="job-card-equipment">
                       {job.serial_no} · {copy.jobNumber(job.work_order_id)}
+                    </span>
+                    <span className="job-card-symptom">
+                      {job.symptom ?? copy.jobInfo.noSymptom}
                     </span>
                     <Chip
                       tone={
@@ -117,7 +122,7 @@ export function HomeView({
             <ul className="job-cards">
               {past.map((job) => (
                 <li key={job.work_order_id}>
-                  <JobCard job={job} copy={copy} onOpen={onOpen} />
+                  <JobCard job={job} copy={copy} nowMs={nowMs} onOpen={onOpen} />
                 </li>
               ))}
             </ul>

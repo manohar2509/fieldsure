@@ -26,6 +26,15 @@ export const job = (over: Partial<JobSummary> = {}): JobSummary => ({
   draft_id: "D-1",
   draft_version: 2,
   phase: "DRAFTING",
+  priority: "normal",
+  symptom: "Outdoor unit trips on high pressure",
+  site_name: "East Block",
+  site_address: "Plot 12, Madhapur",
+  contact_name: "Anil Rao",
+  contact_phone: "+91 555 010 4412",
+  scheduled_from: null,
+  scheduled_to: null,
+  sla_due_at: "2999-12-05T09:00:00Z",
   ...over,
 });
 
@@ -97,6 +106,8 @@ export const approval = (over: Partial<ApprovalItem> = {}): ApprovalItem => ({
   technician_id: "T-17",
   client_name: "Aurora Mall",
   serial_no: "VRF-02",
+  symptom: "Outdoor unit trips on high pressure",
+  site_name: "East Block",
   requested_at: "2026-12-03T10:00:00Z",
   reasons: [
     {
@@ -354,6 +365,15 @@ export const dispatchOrder = (over: Partial<DispatchWorkOrder> = {}): DispatchWo
   notes: null,
   created_by: "O-01",
   created_at: "2026-12-04T00:00:00Z",
+  symptom: "Outdoor unit trips on high pressure",
+  site_name: "East Block",
+  site_address: "Plot 12, Madhapur",
+  contact_name: "Anil Rao",
+  contact_phone: "+91 555 010 4412",
+  scheduled_from: null,
+  scheduled_to: null,
+  sla_due_at: "2026-12-05T09:00:00Z",
+  details_version: 1,
   ...over,
 });
 
@@ -441,6 +461,7 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
     }),
     createWorkOrder: vi.fn().mockResolvedValue(dispatchOrder({ work_order_id: "WO-4500" })),
     listRecentEvents: vi.fn().mockResolvedValue([]),
+    editJobDetails: vi.fn().mockResolvedValue(dispatchOrder({ details_version: 2 })),
     assignWorkOrder: vi.fn().mockResolvedValue({ id: "WO-4412", assigned_to: "U-RAVI" }),
     listJobs: vi.fn().mockResolvedValue(opts.jobs ?? [job()]),
     getJob: vi.fn().mockResolvedValue(context()),

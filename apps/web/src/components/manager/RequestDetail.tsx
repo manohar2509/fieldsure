@@ -122,6 +122,15 @@ export function RequestDetail({
       </header>
 
       <div className="mgr-detail-body">
+        <section className="mgr-full mgr-job-info" aria-label={copy.jobInfo.symptomTitle}>
+          <h3>{copy.jobInfo.symptomTitle}</h3>
+          <p>{item.symptom ?? copy.jobInfo.noSymptom}</p>
+          {item.site_name && (
+            <p className="muted">
+              {copy.jobInfo.siteTitle}: {item.site_name}
+            </p>
+          )}
+        </section>
         {superseded && (
           <div className="attn mgr-full" role="alert" data-never-fade="true">
             <h3>

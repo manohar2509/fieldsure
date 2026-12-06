@@ -170,3 +170,7 @@ Closes gap G1. Frozen files changed through CR35: `docs/api.md` (one route), `se
 - **Screens.** Collected is the one primary action on the saved screen while a depot part waits; the server-written sentence (`services/core/domain/pickup_note.py`) is shown there and said by the agent on resume and in `get_job_context`.
 - **Open.** Live gate group `pickup` has not been run against a real ERP. A technician without a van profile cannot collect. Owner decision still open: should the office be able to collect on the technician's behalf (a Ops route)? Not built.
 
+
+## 13. S2 built (6 Dec 2026, branch `claude/s2-job-detail-532ef4`, CR36)
+
+Gap F1 is closed for the fields the owner approved: symptom (required on create), site name and address, contact name and phone, a visit window, and an SLA due time computed from priority and creation time (urgent 4 h, high 8 h, normal 24 h, low 72 h). They are plain text for people: no rule, price or draft hash reads them, so editing them voids nothing. Ops posts and edits them; the technician card and job screen show them with a tap-to-call link; the manager approval card shows symptom and site; the agent reads symptom and site; the service report prints symptom, site and window (not the contact). Section 4 slice S2 is done except "priority" and "notes", which already existed. Remaining for later slices: a customer record that owns the site and contact (today they are typed per job), and a customer message when the technician is on the way.

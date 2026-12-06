@@ -597,3 +597,14 @@ a.mgr-link {
     min-height: 2.75rem;
   }
 }
+
+.mgr-job-info h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.mgr-job-info p {
+  margin: var(--s-1) 0 0;
+  overflow-wrap: anywhere;
+}
