@@ -46,6 +46,8 @@ CLEANUP_ORDER = ("Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quo
                  "Maintenance Visit", "Sales Order")
 # ERPNext refuses to delete these once cancelled ("linked with GL Entry"), so cleanup only cancels them.
 CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
+# A Sales Order is deleted when it can be; once an invoice was billed on it, ERPNext refuses and
+# cleanup leaves it cancelled (the same rule as CANCEL_ONLY).
 GROUPS = ("base", "sales-order", "completion")
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
@@ -731,29 +733,42 @@ class ErpNextProbe:
             found += [(dt, row) for row in ordered]
         return found
 
+    @staticmethod
+    def _kept(dt: str, row: dict, billed: bool) -> bool:
+        """A cancelled record cleanup leaves behind: ERPNext refuses to delete it."""
+        return row["docstatus"] == 2 and (dt in CANCEL_ONLY or (dt == "Sales Order" and billed))
+
     def cleanup(self, prefix: str) -> int:
         n = 0
-        for dt, row in self._owned(prefix):
+        owned = self._owned(prefix)
+        billed = any(dt == "Sales Invoice" for dt, _ in owned)
+        for dt, row in owned:
             path = f"/api/resource/{quote(dt, safe='')}/{quote(row['name'], safe='')}"
             if row["docstatus"] == 1:
                 self.c.post("/api/method/frappe.client.cancel",
                             json={"doctype": dt, "name": row["name"]}).raise_for_status()
-            elif row["docstatus"] == 2 and dt in CANCEL_ONLY:
+            elif self._kept(dt, row, billed):
                 continue
             if dt in CANCEL_ONLY:
                 n += 1
                 continue
-            self.c.delete(path).raise_for_status()
+            response = self.c.delete(path)
+            if dt == "Sales Order" and billed and response.status_code == 417:
+                n += 1
+                continue
+            response.raise_for_status()
             n += 1
         return n
 
     def leftovers(self, prefix: str) -> int:
-        return sum(1 for dt, row in self._owned(prefix)
-                   if not (dt in CANCEL_ONLY and row["docstatus"] == 2))
+        owned = self._owned(prefix)
+        billed = any(dt == "Sales Invoice" for dt, _ in owned)
+        return sum(1 for dt, row in owned if not self._kept(dt, row, billed))
 
     def kept_cancelled(self, prefix: str) -> list[str]:
-        return [f"{dt} {row['name']}" for dt, row in self._owned(prefix)
-                if dt in CANCEL_ONLY and row["docstatus"] == 2]
+        owned = self._owned(prefix)
+        billed = any(dt == "Sales Invoice" for dt, _ in owned)
+        return [f"{dt} {row['name']}" for dt, row in owned if self._kept(dt, row, billed)]
 
 
 def erpnext_target(label: str, env: Mapping[str, str],

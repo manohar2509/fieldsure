@@ -382,8 +382,23 @@ def test_cleanup_failure_is_reported_and_names_what_is_left() -> None:
         return original(prefix)
 
     probe.cleanup = stuck  # type: ignore[method-assign]
-    got = by_id(live_gate.run(target, write=True, run_id="t14"))
+    got = by_id(live_gate.run(target, write=True, run_id="t14", groups=("base", "sales-order")))
     assert got["CLEAN"].status == FAIL and "still in the ERP" in got["CLEAN"].detail
+
+
+def test_a_billed_sales_order_that_cannot_be_deleted_is_kept_cancelled_not_a_failure() -> None:
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    probe = target.probe
+    original = probe.cleanup
+
+    def stuck(prefix: str) -> int:
+        server.undeletable |= {("Sales Order", n) for n in server.docs["Sales Order"]}
+        return original(prefix)
+
+    probe.cleanup = stuck  # type: ignore[method-assign]
+    got = by_id(live_gate.run(target, write=True, run_id="t15", groups=("completion",)))
+    assert got["CLEAN"].status == PASS
 
 
 def test_the_record_cap_stops_a_run_before_it_creates_anything(monkeypatch: pytest.MonkeyPatch) -> None:
