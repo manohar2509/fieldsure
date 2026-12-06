@@ -33,6 +33,18 @@ for key in SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_FROM APP_PUBLIC_URL; do
   if [ -n "$value" ]; then substitutions="${substitutions}|_${key}=${value}"; fi
 done
 
+# ERP settings are not secrets (the key and secret stay in Secret Manager). Prod keeps promote.yaml.
+if [ "$target" != prod ]; then
+  for key in ERP_MODE ERP_BASE_URL ERP_RESERVATION_BINDINGS_JSON ERP_WAREHOUSE_MAP_JSON ERP_COMPANY \
+      ERP_COST_CENTER ERP_INCOME_ACCOUNT ERP_DEBIT_TO; do
+    value="${!key:-$(env_value "$key")}"
+    case "$value" in
+      *'|'*|*$'\n'*|*$'\r'*) echo "Invalid configuration for $key" >&2; exit 1 ;;
+    esac
+    if [ -n "$value" ]; then substitutions="${substitutions}|_${key}=${value}"; fi
+  done
+fi
+
 # Background delivery is opt in and staging only: prod keeps what promote.yaml says.
 outbox_mode="${WORKER_OUTBOX_MODE:-}"
 case "$outbox_mode:$target" in

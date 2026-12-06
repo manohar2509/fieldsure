@@ -117,11 +117,17 @@ fi
 worker_secrets="$database_url"
 if [ "$erp_mode" = erpnext ]; then
   worker_env+=("ERP_BASE_URL=${ERP_BASE_URL:?ERP_BASE_URL is needed for ERP_MODE=erpnext}")
+  for key in ERP_COMPANY ERP_COST_CENTER ERP_INCOME_ACCOUNT ERP_DEBIT_TO; do
+    [ -z "${!key:-}" ] || worker_env+=("${key}=${!key}")
+  done
   worker_secrets="${worker_secrets},ERP_API_KEY=${SECRET_ERP_KEY}:latest,ERP_API_SECRET=${SECRET_ERP_SECRET}:latest"
 fi
 bindings="${ERP_RESERVATION_BINDINGS_JSON:-}"
 [ -n "$bindings" ] || bindings='{}'
-write_env_file "$worker_env_file" "${worker_env[@]}" "ERP_RESERVATION_BINDINGS_JSON=${bindings}"
+warehouses="${ERP_WAREHOUSE_MAP_JSON:-}"
+[ -n "$warehouses" ] || warehouses='{}'
+write_env_file "$worker_env_file" "${worker_env[@]}" "ERP_RESERVATION_BINDINGS_JSON=${bindings}" \
+  "ERP_WAREHOUSE_MAP_JSON=${warehouses}"
 
 gcloud run deploy "$worker" "${run_args[@]}" --image "$worker_image" \
   --service-account "$SA_WORKER" --no-allow-unauthenticated \
