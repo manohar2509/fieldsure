@@ -1098,3 +1098,45 @@ Unverified against real ERPNext until the step 3 live gate:
 4. Return invoice from one negative line (rate with qty -1), tax and account defaults, and the `ERP_*` account names on the site.
 5. Field names `reserved_stock` on Bin and a unique lookup by event id on Sales Order, Stock Entry and Sales Invoice.
 6. A second credit note against the same invoice (the adapter checks only the original total).
+
+## Live ERP step 3 gate (built 6 Dec 2026, not yet run)
+
+Built offline in `erp/live_gate.py` (tests in `tests/erp/test_live_gate.py`, httpx mock transport and the fake adapter). It has not been run against any real ERP. Plan: `docs/erp-real-integration-plan.md`, step 3.
+
+What it adds to the gate above: group `sales-order` (S1 to S4), group `completion` (C1 to C7), and the old checks as group `base` (A1 to E05). Every record carries an event id starting `LIVEGATE-<run id>`; the Sales Order's fixed id is `WORKORDER:LIVEGATE-<run id>-SO:sales_order` (and `-CO`), so cleanup matches that form too.
+
+| Check | Meaning |
+|---|---|
+| S1, S2 | `ensure_sales_order` creates one Sales Order, `find_by_event_id` finds it, a second call makes no duplicate |
+| S3, S4 | `Bin.reserved_stock` of RF-410A at V-17 rises by 200 g on reserve and returns after release |
+| C1 | completion setup: order for 300 g and a 300 g reservation |
+| C2 | stock issue (Material Issue linked to the order line) consumes the reservation: `reserved_stock` back to where it was |
+| C3 | Sales Invoice submitted; the detail shows the grand total (above 960.00 means tax was added) |
+| C4 | partial credit note (300.00) is a submitted return invoice with total -300.00, once, same ref on retry |
+| C5 | a second credit note above what is left (1.00 above what is left) is refused and creates nothing |
+| C6, C7 | lookup by event id works on Sales Order, Stock Entry and Sales Invoice; an unknown id finds nothing |
+| CLEAN | cancel then delete in order credit note, invoice, stock entry, reservations, quotation, visit, Sales Order; then count of records with the prefix must be 0 |
+
+Safety: the default is a dry run (GET only) that prints every record it would create and the cleanup. A cap of 20 records per run is checked on the plan and again between groups (the plan is 12). `--write` on any site other than localhost also needs `--i-have-owner-approval`, and `--label` must contain the site name (the first part of the host). The completion group refuses to start unless `ERP_COMPANY`, `ERP_COST_CENTER`, `ERP_INCOME_ACCOUNT` and `ERP_DEBIT_TO` are set. Do not run it without the owner.
+
+Dry run (read-only), then the write run the owner approves:
+
+```bash
+set -a; . ./.env; set +a
+export ERP_COMPANY=CoolServ ERP_COST_CENTER='Main - CS' ERP_INCOME_ACCOUNT='Service - CS' ERP_DEBIT_TO='Debtors - CS'
+python -m erp.live_gate --target erpnext --label live-erpnext-fieldsure
+python -m erp.live_gate --target erpnext --label live-erpnext-fieldsure --write --i-have-owner-approval --json step3.json
+```
+
+`--only base`, `--only sales-order` or `--only completion` runs one group. Run the write command twice: the plan says every check must pass twice.
+
+Expected output ends with `[PASS] CLEAN: ... | removed 12, left 0` and `result: OK (... pass, 0 fail, 0 skipped)`.
+
+How to read a failure:
+- `[FAIL] S1 ... ErpRejected: ERPNext refused the request with 417` or 400: the Sales Order was refused. Check the `fieldsure_event_id` field on Sales Order, customer CL-01, items and the company.
+- `[FAIL] C3 ... ErpRejected: ... refused ... 417` (or 400): the invoice was refused. With the site defaults this is how a missing GST template or a wrong account shows: the adapter only reports the status code. Open the ERP's Error Log (or retry the same invoice by hand in the desk) to read the message. If it asks for a tax template, GST category or place of supply, stop and give the result to the owner: tax setup is the owner's decision (plan, decision 5). If it names an account or cost center, check the four `ERP_*` values against the chart of accounts. C4 to C7 then do not run; CLEAN still runs.
+- `[FAIL] C2 ... after issue N` where N is above the starting value: the stock issue did not consume the reservation, so ERPNext 16 needs another link or a different flow. Report it; do not change the adapter blindly.
+- `[FAIL] S3` with the same before and after: `Bin.reserved_stock` did not move, so the reservation was not against a counted line.
+- `[FAIL] C5 ... was accepted`: ERPNext allowed a credit above the invoice. The adapter only checks the original total, so this means a second return can over-credit; report it.
+- `[FAIL] CLEAN ... still in the ERP`: remove the listed prefix by hand (cancel, then delete, dependants first) before any other run.
+- `[FAIL] CAP`: the run would have created more than 20 records; nothing was created.

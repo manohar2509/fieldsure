@@ -27,6 +27,8 @@ class FakeErpAdapter(ErpAdapter):
         self.payloads: dict[str, dict] = {}
         self.reservations: dict[str, dict] = {}
         self.quotations: dict[str, dict] = {}
+        self.invoice_totals: dict[str, int] = {}
+        self.credited: dict[str, int] = {}
 
     def get_stock(self, part_ids: list[str]) -> list[StockLevel]:
         return [level for level in self.stock if level.part_id in part_ids]
@@ -168,14 +170,27 @@ class FakeErpAdapter(ErpAdapter):
 
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
+        for line in lines:
+            for state in self.reservations.values():
+                if (state["work_order_id"] == work_order_id and state["part_id"] == line["part_id"]
+                        and state["warehouse_id"] == line["warehouse_id"]):
+                    state["consumed"] = True
         return self._create(event_id, "Stock Entry")
 
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
-        return self._create(event_id, "Sales Invoice")
+        ref = self._create(event_id, "Sales Invoice")
+        self.invoice_totals.setdefault(ref.name, sum(int(line["amount_paise"]) for line in lines))
+        return ref
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:
+        if event_id in self.records:
+            return self.records[event_id]
+        total = self.invoice_totals.get(invoice.name)
+        if total is not None and amount_paise > total - self.credited.get(invoice.name, 0):
+            raise ErpRejected("credit note is above what is left of the invoice")
+        self.credited[invoice.name] = self.credited.get(invoice.name, 0) + amount_paise
         self.payloads.setdefault(
             event_id, {"invoice": vars(invoice), "amount_paise": amount_paise, "reason": reason}
         )

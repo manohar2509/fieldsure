@@ -69,10 +69,13 @@ A permanent ERP refusal sets the outbox row to FAILED and stops the later rows o
 Status of step 1 (6 Dec 2026): **done offline** on branch `claude/erp-adapter-fixes-9db1b0` (F1, F2 option A, F3 payloads, F5.3 id preflight, mirror test). Details and the list of what stays unverified until the step 3 live gate: `docs/runbook.md`, section "ERP adapter fixes (step 1)". Needs before step 3: the `fieldsure_event_id` field on Sales Order, and `ERP_COMPANY`, `ERP_COST_CENTER` set in the worker environment.
 | 2 | ERP setup on the live site: dedicated user and key, new custom field on Sales Order, clean the leftover records (owner approves each write) | Owner with an agent | Preflight (`python -m erp.live_gate`, read-only) passes with the new key |
 | 3 | Extend `erp/live_gate.py` to the completion path and Sales Order creation; run it with `--write` against the live site, with cleanup by event id prefix | Worker | Every check passes twice; cleanup leaves 0 records; owner approves the write run |
+
 | 4 | Failed-delivery visibility and retry (F4): Core route (docs/api.md change request first), Ops list, retry, counter | Core, Web | Positive and negative tests; change request approved |
 | 5 | Switch staging: `ERP_MODE=erpnext`, `WORKER_OUTBOX_MODE=direct` (or tasks), resume the sweep, reseed FieldSure, align ERP stock; `make deploy-staging-fast` | Owner runs the deploy | Read-only stock refresh shows 4,500 g and 1 piece |
 | 6 | Acceptance: one full run by voice, receipt PENDING then SYNCED, record names checked in the ERP; cancel by voice; completion; an outage drill (block the worker's route to the ERP, authorise, restore, check one set of records); the reconciliation report is clean | Owner and demo-rehearsal session | Results written in the runbook; counts of ERP documents equal what FieldSure says |
 | 7 | Production only after step 6 and the owner's say-so | Owner | `make promote` is the owner's |
+
+Status of step 3 (6 Dec 2026): **built offline, not yet run.** The gate now covers the Sales Order, completion, credit notes and ordered cleanup, with a dry run by default, a 20 record cap and an owner approval flag for non-local writes. Exact command and failure guide: `docs/runbook.md`, section "Live ERP step 3 gate".
 
 Rough effort: steps 1 and 3 are about a day of agent work each; step 4 about half a day; the rest is owner time and deploys. Live voice runs are needed only in step 6 and fall under the live-run caps.
 

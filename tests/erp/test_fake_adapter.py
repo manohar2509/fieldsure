@@ -1,3 +1,5 @@
+import pytest
+
 from services.core.db import seed
 from services.worker.erp.base import ErpAdapter, ErpRef, StockLevel
 from services.worker.erp.fake import FakeErpAdapter
@@ -52,3 +54,15 @@ def test_release_is_recorded():
     erp.release("E2", ref)
     assert ref in erp.cancelled
     assert ErpRef("Quotation", "x") not in erp.cancelled
+
+
+def test_fake_credit_note_above_what_is_left_is_refused_and_retry_is_idempotent() -> None:
+    from services.worker.erp.base import ErpRejected
+    fake = FakeErpAdapter()
+    line = {"part_id": "RF-410A", "qty": 10, "rate_paise": 100, "amount_paise": 1000, "client_id": "CL-01"}
+    inv = fake.create_invoice("INV-1", "WO-1", [line])
+    first = fake.create_credit_note("CN-1", inv, 600, "r")
+    assert fake.create_credit_note("CN-1", inv, 600, "r") == first
+    with pytest.raises(ErpRejected):
+        fake.create_credit_note("CN-2", inv, 500, "r")
+    assert fake.create_credit_note("CN-3", inv, 400, "r") != first
