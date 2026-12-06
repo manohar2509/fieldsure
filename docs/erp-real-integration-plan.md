@@ -74,6 +74,8 @@ Status of step 1 (6 Dec 2026): **done offline** on branch `claude/erp-adapter-fi
 | 6 | Acceptance: one full run by voice, receipt PENDING then SYNCED, record names checked in the ERP; cancel by voice; completion; an outage drill (block the worker's route to the ERP, authorise, restore, check one set of records); the reconciliation report is clean | Owner and demo-rehearsal session | Results written in the runbook; counts of ERP documents equal what FieldSure says |
 | 7 | Production only after step 6 and the owner's say-so | Owner | `make promote` is the owner's |
 
+Status of step 3 (6 Dec 2026): **built offline, not yet run.** The gate now covers the Sales Order, completion, credit notes and ordered cleanup, with a dry run by default, a 20 record cap and an owner approval flag for non-local writes. Exact command and failure guide: `docs/runbook.md`, section "Live ERP step 3 gate".
+
 Rough effort: steps 1 and 3 are about a day of agent work each; step 4 about half a day; the rest is owner time and deploys. Live voice runs are needed only in step 6 and fall under the live-run caps.
 
 ## 5. Decisions for the owner

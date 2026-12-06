@@ -3,6 +3,7 @@
 No network. The in-memory server only imitates the parts of the Frappe REST API the script uses:
 unique `fieldsure_event_id`, `modified` checks on update, filters, delete.
 """
+import collections
 import itertools
 import json
 from urllib.parse import unquote
@@ -22,20 +23,26 @@ BINDINGS = {
 }
 SECRET = "s3cr3t-value"
 ENV = {"ERP_BASE_URL": "https://erp.example.test", "ERP_API_KEY": "key-value", "ERP_API_SECRET": SECRET,
+       "ERP_COMPANY": "CoolServ", "ERP_COST_CENTER": "Main - CS", "ERP_INCOME_ACCOUNT": "Service - CS",
+       "ERP_DEBIT_TO": "Debtors - CS",
        "ERP_RESERVATION_BINDINGS_JSON": json.dumps(BINDINGS),
        "ERP_WAREHOUSE_MAP_JSON": json.dumps({"V-17": "V-17 - CS", "DEPOT-MADHAPUR": "DEPOT-MADHAPUR - CS"})}
 
 
 class FakeFrappe(httpx.BaseTransport):
     def __init__(self, *, custom_fields: list[dict] | None = None) -> None:
-        self.docs: dict[str, dict[str, dict]] = {"Stock Reservation Entry": {}, "Quotation": {},
-                                                 "Maintenance Visit": {}}
+        self.docs: dict[str, dict[str, dict]] = collections.defaultdict(dict)
+        self.deleted: list[str] = []
+        self.undeletable: set[tuple[str, str]] = set()
+        self.refuse_invoices = False  # imitates a site that refuses invoices (no GST or account set up)
+        self.leave_stock_reserved = False  # imitates an ERP that does not consume the reservation
         self.seq = itertools.count(1)
         self.requests: list[tuple[str, str]] = []
         self.custom_fields = custom_fields if custom_fields is not None else [
             {"dt": dt, "fieldname": fn, "unique": int(fn == "fieldsure_event_id"), "allow_on_submit": int(fn != "fieldsure_event_id")}
             for dt in ("Stock Reservation Entry", "Quotation") for fn in ("fieldsure_event_id", "fieldsure_last_event_id")
-        ] + [{"dt": "Maintenance Visit", "fieldname": "fieldsure_event_id", "unique": 1, "allow_on_submit": 0}]
+        ] + [{"dt": dt, "fieldname": "fieldsure_event_id", "unique": 1, "allow_on_submit": 0}
+             for dt in ("Maintenance Visit", "Sales Order", "Stock Entry", "Sales Invoice")]
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         self.requests.append((request.method, request.url.path))
@@ -50,19 +57,38 @@ class FakeFrappe(httpx.BaseTransport):
         if request.method == "GET":
             doc = self.docs.get(doctype, {}).get(name or "")
             return _ok({"data": doc}) if doc else httpx.Response(404, json={})
+        if request.method == "POST" and path.endswith("frappe.client.cancel"):
+            body = json.loads(request.content)
+            self.docs[body["doctype"]][body["name"]]["docstatus"] = 2
+            return _ok({"message": "ok"})
         if request.method == "POST":
             body = json.loads(request.content)
+            refused = self._refuse(doctype, body)
+            if refused:
+                return refused
             if any(d.get("fieldsure_event_id") == body["fieldsure_event_id"] for d in self.docs[doctype].values()):
                 return httpx.Response(409, json={})
             new = f"{doctype[:3].upper()}-{next(self.seq)}"
-            self.docs[doctype][new] = {"name": new, "docstatus": 0, "modified": "1", **body}
-            return _ok({"data": self.docs[doctype][new]})
+            doc = {"name": new, "docstatus": 0, "modified": "1", **body}
+            for n, item in enumerate(doc.get("items", []), 1):
+                item.setdefault("name", f"{new}-row{n}")
+                item.setdefault("stock_uom", "Gram")
+            if doctype == "Sales Invoice":
+                doc["grand_total"] = sum(float(i["qty"]) * float(i["rate"]) for i in doc["items"])
+            if doctype == "Stock Entry" and not self.leave_stock_reserved:
+                for item in doc["items"]:
+                    for r in self.docs["Stock Reservation Entry"].values():
+                        if r.get("voucher_detail_no") == item.get("sales_order_item"):
+                            r["consumed"] = True
+            self.docs[doctype][new] = doc
+            return _ok({"data": doc})
         doc = self.docs[doctype].get(name or "")
         if doc is None:
             return httpx.Response(404, json={})
         if request.method == "DELETE":
-            if doc["docstatus"] == 1:
+            if doc["docstatus"] == 1 or (doctype, name) in self.undeletable:
                 return httpx.Response(417, json={})
+            self.deleted.append(doctype)
             del self.docs[doctype][name or ""]
             return _ok({"message": "ok"})
         patch = json.loads(request.content)
@@ -72,19 +98,43 @@ class FakeFrappe(httpx.BaseTransport):
         doc["modified"] = str(next(self.seq) + 1000)
         return _ok({"data": doc})
 
+    def _refuse(self, doctype: str, body: dict) -> httpx.Response | None:
+        if doctype == "Sales Invoice":
+            if self.refuse_invoices:
+                return httpx.Response(417, json={"exc_type": "ValidationError"})
+            if body.get("is_return"):
+                original = next((d for d in self.docs[doctype].values() if d["name"] == body["return_against"]), None)
+                credited = sum(-d["grand_total"] for d in self.docs[doctype].values()
+                               if d.get("return_against") == body["return_against"])
+                new = -sum(float(i["qty"]) * float(i["rate"]) for i in body["items"])
+                if original is None or credited + new > original["grand_total"] + 1e-9:
+                    return httpx.Response(417, json={"exc_type": "ValidationError"})
+        return None
+
+    def _bin(self, filters: list) -> list[dict]:
+        item = next(f[2] for f in filters if f[0] == "item_code")
+        item = item[0] if isinstance(item, list) else item
+        wh = next((f[2] for f in filters if f[0] == "warehouse"), "V-17 - CS")
+        held = sum(r["reserved_qty"] for r in self.docs["Stock Reservation Entry"].values()
+                   if r.get("item_code") == item and r.get("warehouse") == wh
+                   and r["docstatus"] == 1 and not r.get("consumed"))
+        return [{"item_code": item, "warehouse": wh, "actual_qty": 5000, "reserved_qty": 0, "reserved_stock": held}]
+
     def _list(self, doctype: str, filters: list) -> list[dict]:
         if doctype == "Custom Field":
-            return [f for f in self.custom_fields if f["fieldname"].startswith("fieldsure")]
+            return [f for f in self.custom_fields if str(f["fieldname"]).startswith("fieldsure")]
         if doctype == "Property Setter":
             return [{"value": "1"}]
         if doctype == "Bin":
-            return [{"actual_qty": 5000, "reserved_qty": 0}]
+            return self._bin(filters)
         rows = list(self.docs.get(doctype, {}).values())
         for field_, op, value in filters:
             if op == "=":
                 rows = [r for r in rows if r.get(field_) == value]
             elif op == "like":
                 rows = [r for r in rows if str(r.get(field_, "")).startswith(value.rstrip("%"))]
+            elif op == "in":
+                rows = [r for r in rows if r.get(field_) in value]
         return rows
 
 
@@ -110,7 +160,7 @@ def test_a_broken_adapter_is_reported_as_fail() -> None:
     assert isinstance(adapter, live_gate.FakeErpAdapter)
     original = adapter.release_quantity
 
-    def sloppy(*args, **kwargs):  # type: ignore[no-untyped-def]
+    def sloppy(*args, **kwargs):
         original(*args, **kwargs)
         state = adapter.reservations[args[1].name]
         state["qty"] -= 1  # releases once too much
@@ -209,3 +259,168 @@ def test_ids_command_is_read_only_and_exits_non_zero_when_missing(capsys):
     code = live_gate.ids_main(["--label", "t"], _ids_env(), httpx.MockTransport(handler))
     assert code == 1 and set(seen) == {"GET"}
     assert "VRF-05" in capsys.readouterr().out
+
+
+# ----------------------------------------------------------------------------------------------
+# Step 3: Sales Order, completion, credit notes, guards
+
+NEW_IDS = ("S1", "S2", "S3", "S4", "C1", "C2", "C3", "C4", "C5", "C6", "C7")
+
+
+def _erp_run(server: FakeFrappe | None = None, **kwargs):
+    server = server or FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    return server, by_id(live_gate.run(target, write=True, run_id="t9", **kwargs))
+
+
+def test_fake_target_passes_the_sales_order_and_completion_checks() -> None:
+    got = by_id(live_gate.run(live_gate.fake_target(), write=False, run_id="t7"))
+    for cid in NEW_IDS + ("CLEAN",):
+        assert got[cid].status == PASS, got[cid]
+    assert "left 0" in got["CLEAN"].detail
+
+
+def test_erpnext_run_passes_new_checks_and_removes_everything_in_dependency_order() -> None:
+    server, got = _erp_run()
+    for cid in NEW_IDS + ("CLEAN",):
+        assert got[cid].status == PASS, got[cid]
+    assert not any(server.docs[dt] for dt in server.docs)
+    order = list(server.deleted)
+    first = {dt: order.index(dt) for dt in set(order)}
+    chain = ["Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quotation", "Maintenance Visit", "Sales Order"]
+    assert [first[d] for d in chain] == sorted(first[d] for d in chain)
+    assert "Sales Order" in order
+    # the credit note (a return) goes before the invoice it returns
+    assert order.count("Sales Invoice") == 2
+
+
+def test_only_runs_one_group() -> None:
+    _, got = _erp_run(groups=("sales-order",))
+    assert {"S1", "S2", "S3", "S4", "CLEAN"} <= set(got) and not {"A1", "C1"} & set(got)
+    _, got = _erp_run(groups=("completion",))
+    assert {"C1", "C7"} <= set(got) and not {"A1", "S1"} & set(got)
+
+
+def test_stock_not_consumed_by_the_issue_is_reported() -> None:
+    server = FakeFrappe()
+    server.leave_stock_reserved = True
+    _, got = _erp_run(server)
+    assert got["C2"].status == FAIL and "after issue" in got["C2"].detail
+    assert got["CLEAN"].status == PASS
+
+
+def test_invoice_refused_by_the_erp_is_a_fail_with_the_refusal_and_cleanup_still_runs() -> None:
+    server = FakeFrappe()
+    server.refuse_invoices = True
+    _, got = _erp_run(server)
+    assert got["C3"].status == FAIL and "ErpRejected" in got["C3"].detail and "417" in got["C3"].detail
+    assert "C4" not in got and got["CLEAN"].status == PASS
+
+
+def test_a_second_credit_note_the_erp_accepts_is_a_fail() -> None:
+    target = live_gate.fake_target()
+    adapter = target.adapter
+    original = adapter.create_credit_note
+    adapter.create_credit_note = lambda eid, inv, amt, why: original(eid, inv, min(amt, 1), why)  # type: ignore[method-assign,assignment]
+    got = by_id(live_gate.run(target, write=False, run_id="t8"))
+    assert got["C5"].status == FAIL and "was accepted" in got["C5"].detail
+
+
+def test_broken_lookups_and_duplicates_are_fails() -> None:
+    target = live_gate.fake_target()
+    adapter = target.adapter
+    counter = iter(range(100))
+    adapter.ensure_sales_order = lambda *a, **k: live_gate.ErpRef("Sales Order", f"SO-{next(counter)}")  # type: ignore[attr-defined]
+    got = by_id(live_gate.run(target, write=False, run_id="t10"))
+    assert got["S2"].status == FAIL
+    target = live_gate.fake_target()
+    target.adapter.find_by_event_id = lambda eid: live_gate.ErpRef("Quotation", "X")  # type: ignore[method-assign,assignment]
+    got = by_id(live_gate.run(target, write=False, run_id="t11", groups=("completion",)))
+    assert got["C6"].status == FAIL and got["C7"].status == FAIL
+
+
+def test_reserved_stock_that_does_not_move_is_a_fail() -> None:
+    target = live_gate.fake_target()
+    target.probe.bin_reserved = lambda part, wh: 0  # type: ignore[method-assign,assignment]
+    got = by_id(live_gate.run(target, write=False, run_id="t12"))
+    assert got["S3"].status == FAIL and got["C1"].status == FAIL
+
+
+def test_a_wrong_credit_note_total_is_a_fail() -> None:
+    target = live_gate.fake_target()
+    target.probe.invoice = lambda ref: (1, 5, True)  # type: ignore[method-assign]
+    got = by_id(live_gate.run(target, write=False, run_id="t13"))
+    assert got["C4"].status == FAIL
+
+
+def test_cleanup_failure_is_reported_and_names_what_is_left() -> None:
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    probe = target.probe
+    original = probe.cleanup
+
+    def stuck(prefix: str) -> int:
+        server.undeletable |= {("Sales Order", n) for n in server.docs["Sales Order"]}
+        return original(prefix)
+
+    probe.cleanup = stuck  # type: ignore[method-assign]
+    got = by_id(live_gate.run(target, write=True, run_id="t14"))
+    assert got["CLEAN"].status == FAIL and "still in the ERP" in got["CLEAN"].detail
+
+
+def test_the_record_cap_stops_a_run_before_it_creates_anything(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(live_gate, "MAX_RECORDS", 3)
+    server, got = _erp_run()
+    assert got["CAP"].status == FAIL and "A1" not in got
+    assert not any(server.docs[dt] for dt in server.docs)
+
+
+def test_the_default_plan_fits_under_the_cap() -> None:
+    assert len(live_gate.planned_records("x", live_gate.GROUPS)) <= live_gate.MAX_RECORDS
+
+
+def test_dry_run_prints_what_it_would_create_and_delete(capsys: pytest.CaptureFixture[str]) -> None:
+    server = FakeFrappe()
+    target = live_gate.erpnext_target("test-site", ENV, server)
+    checks = live_gate.run(target, write=False, run_id="t15")
+    text = live_gate.render(checks, "test", "t15")
+    assert "would create Sales Order <- WORKORDER:LIVEGATE-t15-SO:sales_order" in text
+    assert "would create Sales Invoice (credit note)" in text and "would delete every record" in text
+    assert {m for m, _ in server.requests} == {"GET"}
+
+
+def test_preflight_fails_when_the_sales_order_field_is_missing() -> None:
+    fields = [f for f in FakeFrappe().custom_fields if f["dt"] != "Sales Order"]
+    got = by_id(live_gate.run(live_gate.erpnext_target("t", ENV, FakeFrappe(custom_fields=fields)), write=False, run_id="t16"))
+    assert got["P2"].status == FAIL and "Sales Order.fieldsure_event_id" in got["P2"].detail
+
+
+LIVE_ENV = {**ENV, "ERP_BASE_URL": "https://erpnext-fieldsure.m.frappe.cloud"}
+
+
+@pytest.mark.parametrize("argv, env, message", [
+    (["--target", "erpnext", "--label", "live-erpnext-fieldsure", "--write"], LIVE_ENV, "--i-have-owner-approval"),
+    (["--target", "erpnext", "--label", "live-cloud", "--write", "--i-have-owner-approval"], LIVE_ENV, "must name the site"),
+    (["--target", "erpnext", "--label", "live-erpnext-fieldsure", "--write", "--i-have-owner-approval"],
+     {k: v for k, v in LIVE_ENV.items() if k != "ERP_DEBIT_TO"}, "ERP_DEBIT_TO"),
+    (["--target", "erpnext", "--label", "x", "--write", "--only", "completion"],
+     {k: v for k, v in ENV.items() if k != "ERP_COST_CENTER"} | {"ERP_BASE_URL": "http://localhost:8080"}, "ERP_COST_CENTER"),
+])
+def test_write_guards_refuse(argv: list[str], env: dict[str, str], message: str) -> None:
+    with pytest.raises(SystemExit, match=message):
+        live_gate.main(argv, env)
+
+
+def test_write_guards_allow_local_and_approved_named_sites() -> None:
+    kw = {"approved": False, "env": ENV, "groups": live_gate.GROUPS}
+    live_gate.check_write_allowed(host="localhost", label="local", **kw)  # type: ignore[arg-type]
+    live_gate.check_write_allowed(host="127.0.0.1", label="local", **kw)  # type: ignore[arg-type]
+    kw["approved"] = True
+    live_gate.check_write_allowed(host="erpnext-fieldsure.m.frappe.cloud", label="live-erpnext-fieldsure", **kw)  # type: ignore[arg-type]
+    with pytest.raises(SystemExit):
+        live_gate.check_write_allowed(host="localhost.evil.test", label="x", approved=False, env=ENV, groups=live_gate.GROUPS)
+
+
+def test_only_flag_works_on_the_default_fake_target(capsys: pytest.CaptureFixture[str]) -> None:
+    # the fake target needs no site and no approval
+    assert live_gate.main(["--only", "completion"], ENV) == 0
