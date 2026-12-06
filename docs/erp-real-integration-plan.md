@@ -17,6 +17,7 @@ Nothing in this file was written to the ERP. Every check was a GET.
 | Stock | RF-410A 5,000 g at V-17, PT-01 1 piece at the depot. EV-01, PT-S and PT-D have an item but no stock. | `Bin` |
 | Staging worker | `ERP_MODE=fake`, bindings `{}`, outbox delivery off, scheduler sweep paused | `gcloud run services describe` |
 | Deploy script | `infra/gcp/deploy.sh` already supports `ERP_MODE=erpnext` (reads `ERP_BASE_URL`, the two secrets, `ERP_RESERVATION_BINDINGS_JSON`) | script lines 21 and 110 to 124 |
+| Trial expiry | The Frappe Cloud trial site expires on **17 December 2026**. Billing setup is not complete (the dashboard says no charge until the trial ends). If billing is not set up, the site goes away. Read from the Frappe Cloud welcome page on 6 Dec. | Frappe Cloud dashboard |
 | Leftovers from earlier runs | `MAT-SRE-2026-00005` (500 g gas, active), the cancelled SMOKE records, `SAL-ORD-2026-00002` (open), `SAL-QTN-2026-00001` and `00002`, two visits, one opening Stock Entry | lists |
 
 ## 2. Findings
@@ -44,7 +45,7 @@ Decision needed: A or C for the demo, A for anything beyond it.
 A permanent ERP refusal sets the outbox row to FAILED and stops the later rows of that work order. The receipt shows the ERP status, but I found no route or screen to list failed rows, see the reason, or retry or skip one, and no alert. With a real ERP this will happen (stock changed in the ERP, a missing master record, a trial site limit). Needed: an Ops list of FAILED and long PENDING rows with the ERP's reason, a retry button that re-queues the same row (same event id, so lookup-before-create keeps it safe), and a counter on the Ops dashboard.
 
 ### F5. Other gaps
-1. **Plan and expiry.** The site started as a Frappe Cloud trial on about 3 Dec. I cannot see its plan or expiry from the API. If it lapses, staging and the demo lose the ERP. The owner must check the plan and the date and add a payment method or extension before demo day.
+1. **Plan and expiry.** The site is a Frappe Cloud trial and expires on 17 December 2026 (seen in the dashboard on 6 Dec). If billing is not set up by then, staging and the demo lose the ERP. The owner decides the plan and cost, or exports a site backup and uses the local Docker ERPNext as the fallback.
 2. **Key ownership.** Create a dedicated integration user with only the roles it needs (stock, sales, maintenance and, for completion, accounts) and a new key. Rotate into Secret Manager, delete the personal key. Never commit or print it.
 3. **Master data is one-way manual.** Parts, clients, serials and warehouses are seeded on both sides by hand with matching ids. A new part or client in FieldSure does not exist in the ERP, so its quotation, visit or reservation is refused. Decision: keep manual for the demo (document the ids that must match), add a preflight that compares the ids and fails loudly.
 4. **Leftover records.** `MAT-SRE-2026-00005` still holds 500 g of gas and `SAL-ORD-2026-00002` is open. Cancel and delete before the acceptance run so counts are clean.
@@ -84,6 +85,6 @@ Rough effort: steps 1 and 3 are about a day of agent work each; step 4 about hal
 8. Master data: keep manual for the demo (recommended), or build an importer later.
 
 ## 6. What was not checked
-- The site's plan, expiry and backups (not visible through the API).
+- Site backups and the billing plan options (not visible through the API).
 - Permissions by role for a new integration user, and the live behaviour of items F3 and the Sales Order creation. They need writes.
 - Real Gemini voice runs against a real ERP: none exist.
