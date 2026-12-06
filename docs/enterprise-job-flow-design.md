@@ -124,3 +124,17 @@ S1 (invoice and visit linking) stays first and independent. S1b to S1e come befo
 - Completion now also creates a Maintenance Visit marked "Fully Completed" (event id `<event>:visit`), next to the visit made at authorise.
 - Live gate: new check C3b ("the invoice line is billed on the work order's Sales Order"). **Run live on 6 Dec 2026** (run LIVEGATE-2953319d, completion group, owner approved): C1 to C7 and C3b pass on ERPNext 16.61 / 16.60, so the invoice link fields work. CLEAN failed once because ERPNext refuses to delete a Sales Order that a cancelled invoice was billed on; the gate now keeps such an order cancelled, like the invoice and stock entry. All records of that run are cancelled (docstatus 2); no reservation, quotation or visit is left active.
 - Not done: closing the Sales Order after completion (needs the live gate to prove the right call) and linking the Quotation to the Sales Order.
+
+## 9. Owner decisions on the technician flow (6 Dec 2026)
+
+Recorded on the owner's "Yes, record and start". They answer the open questions of section 7.
+
+1. **Second visit for procurement: yes.** One work order, several visits, one completion. Completion unlocks only when every procurement line is received.
+2. **Receipt of a procured part:** the ERP Purchase Receipt is the source of truth. Ops may confirm by hand as an override. The technician never confirms receipt (separation of duties).
+3. **Depot pick-up:** the technician confirms by tap, and voice is also accepted. One confirmation, no read-back. The server posts the Material Transfer depot to van and advances `dispatched_qty`.
+4. **Lead time:** read from ERP, with a per-part default in FieldSure. Spoken as a range, never as a promise.
+5. **Procurement cost and approval:** shown to the manager as information. A warning rule above an owner-set limit adds a manager approval. The limit value is still to be set by the owner.
+
+UX rules for every slice: one next action per screen; every voice step has a tap fallback; only server-written wording is read back.
+
+Build order: S1e, S1c, S1b, S1d, then S2 to S6 as in sections 4 and 7. S1e is started first because it needs no frozen file.
