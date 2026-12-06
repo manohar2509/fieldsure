@@ -1,5 +1,6 @@
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
+import { JobTimeline } from "../JobTimeline";
 import { ReservationCard } from "../ReservationCard";
 import { Sheet } from "../ui/Sheet";
 
@@ -7,11 +8,15 @@ import { Sheet } from "../ui/Sheet";
 // it sits behind one tap.
 export function DetailsSheet({
   copy,
+  workOrderId,
+  tick,
   receipt,
   context,
   onClose,
 }: {
   copy: Copy;
+  workOrderId: string;
+  tick: number;
   receipt: ReceiptView | null;
   context: JobContext | null;
   onClose(): void;
@@ -39,6 +44,7 @@ export function DetailsSheet({
         </dl>
       )}
       {context && <ReservationCard context={context} />}
+      <JobTimeline workOrderId={workOrderId} tick={tick} compact />
     </Sheet>
   );
 }

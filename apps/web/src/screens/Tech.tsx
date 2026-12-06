@@ -664,6 +664,8 @@ function JobScreen({
       {details && (
         <DetailsSheet
           copy={copy}
+          workOrderId={job.work_order_id}
+          tick={tick}
           receipt={receipt.data}
           context={context.data}
           onClose={() => setDetails(false)}

@@ -1208,3 +1208,9 @@ A work order now carries a symptom, a site, a contact, a visit window and an SLA
 - The agent reads the symptom and site in the job context. It has no new tool and no way to change them.
 
 Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web` (`JobInfo`, `HomeView`, `Ops`, `Manager` tests). Not run against live Gemini or a real ERP.
+
+## Job timeline (S6, CR38)
+
+- `GET /v1/jobs/{wo}/timeline?audience=internal|customer&limit=` is read only and built from existing tables; it cannot change anything.
+- If a delivery looks wrong in the timeline, the Ops ERP delivery view (CR33) is still the place to retry.
+- Tests: `tests/unit/test_timeline.py`, `tests/integrity/test_job_timeline.py` (real Postgres), web `JobTimeline.test.tsx`. Not run against a deployed staging.

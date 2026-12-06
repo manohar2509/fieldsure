@@ -176,6 +176,47 @@ export interface AgentAction {
   version: number | null;
 }
 
+// One line of the job history (GET /v1/jobs/{id}/timeline, change request 38).
+export type TimelineKind =
+  | "created"
+  | "scheduled"
+  | "details_edited"
+  | "draft_proposed"
+  | "approval_requested"
+  | "approved"
+  | "rejected"
+  | "read_back"
+  | "confirmed"
+  | "visit_authorised"
+  | "pickup"
+  | "cancelled"
+  | "completed"
+  | "credit_note"
+  | "erp_pending"
+  | "erp_synced"
+  | "erp_failed"
+  | "erp_retried"
+  | "invoice";
+
+export interface TimelineEntry {
+  id: string;
+  at: string;
+  kind: TimelineKind;
+  summary: string;
+  actor_role: string | null;
+  actor_name: string | null;
+  note: string | null;
+  error: string | null;
+  refs: string[];
+}
+
+export interface JobTimeline {
+  work_order_id: string;
+  audience: "internal" | "customer";
+  entries: TimelineEntry[];
+  truncated: boolean;
+}
+
 export interface Api {
   listJobs(): Promise<JobSummary[]>;
   getJob(workOrderId: string): Promise<JobContext>;
@@ -208,6 +249,7 @@ export interface Api {
   editJobDetails?(workOrderId: string, body: EditJobDetailsPayload): Promise<DispatchWorkOrder>;
   getJobTurns?(workOrderId: string): Promise<WorkOrderTurn[]>;
   getJobActions?(workOrderId: string): Promise<AgentAction[]>;
+  getJobTimeline?(workOrderId: string, audience?: "internal" | "customer"): Promise<JobTimeline>;
   getDashboard?(): Promise<Dashboard>;
   listRecentEvents?(limit?: number): Promise<RecentEvent[]>;
   listErpDeliveries?(status?: "failed" | "stuck" | "all", limit?: number): Promise<ErpDelivery[]>;
@@ -280,6 +322,8 @@ export function createApi(token: string, fetchFn: typeof fetch = fetch): Api {
       request(`/admin/work-orders/${encodeURIComponent(workOrderId)}/details`, body),
     getJobTurns: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/turns`),
     getJobActions: (workOrderId) => request(`/jobs/${encodeURIComponent(workOrderId)}/actions`),
+    getJobTimeline: (workOrderId, audience = "internal") =>
+      request(`/jobs/${encodeURIComponent(workOrderId)}/timeline?audience=${audience}`),
     getDashboard: () => request("/dashboard"),
     listRecentEvents: (limit = 50) => request(`/admin/events?limit=${limit}`),
     listErpDeliveries: (status = "failed", limit = 50) =>

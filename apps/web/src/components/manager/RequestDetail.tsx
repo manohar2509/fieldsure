@@ -6,6 +6,7 @@ import { formatRupeesShort } from "../../core/money";
 import { formatQty } from "../../core/units";
 import { useServices } from "../../services";
 import { ActionTimeline } from "../ActionTimeline";
+import { JobTimeline } from "../JobTimeline";
 import { Chip } from "../ui/Chip";
 import { Icon } from "../ui/Icon";
 import { LimitMeter } from "../ui/LimitMeter";
@@ -258,12 +259,15 @@ export function RequestDetail({
         >
           <summary>{copy.mgrAgentDid}</summary>
           {logOpen && (
-            <ActionTimeline
-              workOrderId={item.work_order_id}
-              tick={tick}
-              compact
-              title={copy.mgrAgentDid}
-            />
+            <>
+              <JobTimeline workOrderId={item.work_order_id} tick={tick} compact />
+              <ActionTimeline
+                workOrderId={item.work_order_id}
+                tick={tick}
+                compact
+                title={copy.mgrAgentDid}
+              />
+            </>
           )}
         </details>
       </div>

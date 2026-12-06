@@ -407,6 +407,12 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
     }),
     resetDemo: vi.fn().mockResolvedValue({ ok: true, reset: true }),
     getJobActions: vi.fn().mockResolvedValue([]),
+    getJobTimeline: vi.fn().mockResolvedValue({
+      work_order_id: "WO-4412",
+      audience: "internal",
+      entries: [],
+      truncated: false,
+    }),
     getDashboard: vi.fn().mockResolvedValue(managerDashboard()),
     listErpDeliveries: vi.fn().mockResolvedValue([]),
     retryErpDelivery: vi.fn().mockResolvedValue({ ok: true, event_id: "E1", status: "PENDING" }),

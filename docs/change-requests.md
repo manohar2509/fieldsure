@@ -653,3 +653,19 @@ Status: approved by owner 6 Dec 2026 ("Yes, start S2"). Built on branch `claude/
 4. Role isolation: only Ops may create or edit; manager and technician get 403. A technician sees only their own jobs' fields; a manager sees symptom and site on the approval card.
 
 **Tests.** Unit: field validation and the SLA table (positive and negative). Real Postgres: create with fields, replay, stale edit, edit on a completed job refused, edit leaves `version`, drafts and approvals untouched, audit row has no values, 403 for manager and technician, report carries the fields. Web: Ops form, technician card, manager card, copy in en, hi-en, te-en.
+
+## 38. Job timeline read route (S6, gap F9)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start both"). Built on branch `claude/s6-job-timeline-6d4282`.
+
+**Why.** There is no single readable history per job. The pieces sit in `audit_log`, `approvals`, `confirmations`, `operations`, `outbox` and the work order (`docs/enterprise-job-flow-design.md`, F9 and section 14).
+
+**What.** One new read route in `docs/api.md`: `GET /v1/jobs/{work_order_id}/timeline?audience=internal|customer&limit=1..200`. No schema change, no new event, no write, no new tool. Entries are built from existing tables by pure functions in `services/core/domain/timeline.py`.
+
+**Safety.**
+1. Access is the same as `/actions`: Ops and managers read any job, a technician only their own; anyone else gets 404.
+2. Ops never receive a manager's name or decision note on an entry (CR26); a technician receives the note (CR29) but never the raw ERP error text; managers and Ops receive the cut ERP error.
+3. The customer audience is an allow-list: five business milestones with fixed wording, no names, notes, errors, money, phone, caps or receipt ids, and only the invoice name as a reference. Every role gets the same customer view.
+4. No entry holds money, contact phone or technician cap. The outbox payload is never read.
+
+**Tests.** `tests/unit/test_timeline.py` (order, role filters, one test per forbidden customer field), `tests/integrity/test_job_timeline.py` (real Postgres: chain, ERP states, roles, 404, limit, read writes nothing), web `JobTimeline.test.tsx` and the Ops, Manager and Tech screen tests.

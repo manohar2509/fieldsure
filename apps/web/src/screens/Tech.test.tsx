@@ -380,6 +380,8 @@ describe("Tech job states", () => {
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
     const dialog = await screen.findByRole("dialog", { name: "Details" });
     expect(within(dialog).getByText("OP-D-1")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Nothing recorded yet.")).toBeInTheDocument();
+    expect(fake.api.getJobTimeline).toHaveBeenCalledWith("WO-4412", "internal");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
