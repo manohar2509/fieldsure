@@ -193,3 +193,5 @@ For the end-to-end lifecycle diagram, the difference between Postgres, ADK and G
 ## Database connection resilience
 
 The owner-approved connection fixes, SQL capacity measurement, concurrency tests and staging rollout are tracked in [the database rollout record](database-connection-rollout-2026-12-06.md). The database allows 25 connections; deployment limits must follow that shared budget.
+
+Database rollout complete: source `e6b87a6`, staging build `84317e8f` succeeded. Final checks passed 1,553 local unit tests, 396 real-Postgres tests and the existing 749 web-test/lint/build gate. Staging passed 12 concurrent-batch job reads, three SSE streams, a 70-second idle-expiry check and successful recovery. App connections peaked at eight; final revisions and exact limits are in [the rollout record](database-connection-rollout-2026-12-06.md). This does not close the separate live Gemini or production-scale acceptance gates.

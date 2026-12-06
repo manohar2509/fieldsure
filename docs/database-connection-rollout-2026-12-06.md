@@ -1,6 +1,6 @@
 # Database connection resilience rollout, 6 December 2026
 
-Owner requested implementation, merge and staging deployment. This record is updated as rollout completes. No live Gemini attempt or new cloud resource is needed.
+Completed: implemented, pushed to main and deployed to staging. Final runtime source is `e6b87a6`, build `84317e8f-02c3-402b-9104-471cf2524ef9` (SUCCESS). Final acceptance is recorded below. No Gemini attempt or new cloud resource was used.
 
 ## Implemented
 
@@ -21,7 +21,7 @@ Local full suites before final small refinements: 1,552 Python non-integrity tes
 
 Tests cover: twelve simultaneous job loads through one pooled connection; no checked-out connection during ERP/identity verification; assignment change during stock refresh; fresh/expired/incomplete fallback; older reply arriving after newer publication; duplicate locked outbox retry and recovery. A pre-existing test leaked two connections and blocked the next test's TRUNCATE; it now closes its read connections explicitly.
 
-Pending: final focused checks, main push, Cloud Build and deployed smoke/concurrent job reads with post-rollout SQL measurements. Full production-scale load, real ERP outage and live browser/Gemini acceptance are separate from this bounded database rollout.
+The pending checks listed at the initial checkpoint are complete; see final acceptance below. Full production-scale load, real ERP outage and live browser/Gemini acceptance are separate from this bounded database rollout.
 
 ## First staging rollout and idle cleanup follow-up
 
@@ -40,3 +40,29 @@ Live probing confirmed the query idle expiry is active (`1min`), while Cloud SQL
 Real-Postgres listener acceptance uses a 300ms idle deadline and a 50ms heartbeat: the same backend survives beyond the deadline, delivers a notification, and is removed after cancellation. A separate unit check verifies initial listener readiness emits no resync and reconnection does. Query pre-ping recovery after server expiry is tested separately. Final staging acceptance will retain SSE requests for more than 60 seconds, verify healthy listener continuity and query-pool expiry, then read the job again to verify recovery.
 
 Final listener-aware source passed the complete local suites: 1,553 unit tests, 396 real-Postgres tests, Ruff and mypy. Web remains unchanged since its 749-test/lint/build pass. Focused listener, pool, architecture and query-layer checks passed 36 tests plus the resync unit check. The final cached rollout uses a clean archive of this checked source.
+
+## Final staging acceptance
+
+Final cached build `84317e8f-02c3-402b-9104-471cf2524ef9` succeeded from a clean archive of main `e6b87a6`, after the complete local checks above. Intermediate cached build `48b9315a-c5b0-4a03-b8c5-bc9c073c4d87` succeeded with query expiry before the listener heartbeat refinement. Initial archive build `eba812eb` was cancelled and replaced by the clean-archive full build; it is not counted as successful acceptance.
+
+| Service | Final Ready revision | Service / revision max | Request concurrency |
+| --- | --- | --- | --- |
+| Core | `fieldsure-core-staging-00035-ts8` | 2 / 2 | 40 |
+| Worker | `fieldsure-worker-staging-00034-8ct` | 1 / 1 | 2 |
+| Web | `fieldsure-web-staging-00029-rrj` | 20 / 3 (no SQL pool) | 80 |
+
+All have exactly one revision, 100% traffic on it, and image tags matching the final build. Core and Worker both have pool size 2, overflow 0, checkout timeout 5. Worker remains fake ERP with poller off. Google sign-in configuration fingerprint and staging demo-login configuration were preserved. Migration deployment succeeded without a reseed; schema remains 0010.
+
+Twelve job reads with four concurrent readers and three live SSE streams all returned 200. Maximum observed latency was 0.654 seconds. The streams stayed open for another 70 seconds: application-labelled connections fell from eight (four Core query connections, two listeners, two Worker query connections) to four (two Core query connections and two listeners). All Worker query connections and two Core query connections expired; remaining Core activity was not claimed to be quiescent. The next job read returned 200 and query connections reopened as needed. Sign-out returned 200. No transaction older than 30 seconds appeared in any sample, and no ERROR-level log entries were found for the final Core/Worker revisions when checked.
+
+Two DBeaver sessions and two unlabeled sessions were also observed during this run. They are reported separately from the new labelled application pools and were not terminated. Aggregate connection charts therefore should not be treated as application pool usage. The staging application's observed peak of eight matches its configured normal allowance; rollout and operator headroom remain necessary.
+
+After verifying only final revisions remained, a second guarded cleanup removed three idle legacy listener/unlabeled sessions predating the final Core revision. Current final listeners and all open transactions were excluded. These old sessions did not have the final heartbeat/idle-expiry protocol. Both cleanup scopes and exact results are retained in the evidence.
+
+Evidence:
+
+- [Final deployed images, limits and environment settings](../eval/rehearsal/results/database-connections-deployment-2026-12-06.json)
+- [Concurrent reads, 70-second idle observation and recovery](../eval/rehearsal/results/database-connections-staging-2026-12-06.json)
+- [Guarded legacy-session cleanup](../eval/rehearsal/results/database-connections-cleanup-2026-12-06.json)
+
+This is bounded staging database acceptance, not a production-scale technician load benchmark or live Gemini/browser acceptance. Larger-scale capacity, real ERP outage testing and the existing live voice acceptance gates remain open. No new live voice budget was consumed.
