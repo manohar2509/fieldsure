@@ -39,7 +39,7 @@ def saved_engine(engine):
     return engine
 
 
-def _authorise(engine, gas_qty=2000):
+def _authorise(engine, gas_qty=2000, second_source="DEPOT-MADHAPUR"):
     with engine.begin() as conn:
         sessions.open_session(conn, "T-17", "s1")
         draft = patch(
@@ -47,7 +47,7 @@ def _authorise(engine, gas_qty=2000):
             PgFences(conn),
             add=[
                 DraftLine(part_id="RF-410A", qty=gas_qty, warehouse_id="V-17"),
-                DraftLine(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR"),
+                DraftLine(part_id="PT-01", qty=1, warehouse_id=second_source),
             ],
         )
         tools.request_approval(

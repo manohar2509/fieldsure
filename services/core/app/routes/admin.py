@@ -25,9 +25,9 @@ from services.core.domain.contracts import (
 )
 from services.core.domain.results import (
     ApprovalDecisionRequest,
-    ProcurementReceived,
     ErpDelivery,
     ErpDeliveryRetried,
+    ProcurementReceived,
 )
 from services.core.domain.vocab import InviteEmailStatus, Role
 from services.core.platform.email import send_invitation

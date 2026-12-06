@@ -17,6 +17,7 @@ from services.core.db.tables import (
     parts,
     warehouses,
 )
+from services.core.domain import procurement
 from services.core.domain.contracts import (
     RULES_VERSION,
     DraftBody,
@@ -28,7 +29,6 @@ from services.core.domain.contracts import (
     ToolError,
     canonical_hash,
 )
-from services.core.domain import procurement
 from services.core.domain.events import Event
 from services.core.domain.office_hold import COMPLETION_REFUSED
 from services.core.domain.results import PatchResult

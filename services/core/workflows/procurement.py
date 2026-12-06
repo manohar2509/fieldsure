@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from sqlalchemy import Connection, select
 
-from services.core.db.repo import actions, procurement as procurement_repo, store
+from services.core.db.repo import actions, store
+from services.core.db.repo import procurement as procurement_repo
 from services.core.db.tables import reservation_lines
 from services.core.domain.contracts import ErrorCode, ToolError
 from services.core.domain.results import ProcurementReceived
@@ -24,7 +25,8 @@ def mark_received(
 ) -> ProcurementReceived | ToolError:
     user = store.get_user(conn, actor_id)
     if user is None or user.role != Role.OPS:
-        return ToolError(code=ErrorCode.FORBIDDEN, message="Only the office can mark a part received")
+        return ToolError(
+            code=ErrorCode.FORBIDDEN, message="Only the office can mark a part received")
     wo = store.lock_work_order(conn, work_order_id)
     if wo is None:
         return ToolError(code=ErrorCode.NOT_ASSIGNED, message="No such job")

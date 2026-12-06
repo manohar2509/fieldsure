@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from pydantic import ValidationError
 from sqlalchemy import Connection, Engine, exists, func, select, update
@@ -26,6 +27,7 @@ from services.worker.outbox.payload import (
     CompleteSnapshot,
     CreditNoteSnapshot,
     PickupSnapshot,
+    ProcurementSnapshot,
     Snapshot,
     parse_snapshot,
 )
@@ -88,6 +90,8 @@ def deliver(engine: Engine, erp: ErpAdapter, event_id: str) -> Delivery:
                 refs = credit_note(conn, erp, snapshot)
             elif isinstance(snapshot, PickupSnapshot):
                 refs = pickup(conn, erp, snapshot)
+            elif isinstance(snapshot, ProcurementSnapshot):
+                refs = procurement(erp, snapshot)
             else:
                 refs = authorise(erp, snapshot)
         except (ErpError, ValidationError) as err:
@@ -197,7 +201,13 @@ def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
     refs: dict = {"releases": [], "unsupported_procurement": []}
     for rel in snapshot.releases:
         if not rel.reserve:
-            refs["unsupported_procurement"].append(rel.original_line_no)
+            if rel.remaining_qty == 0:
+                # The purchase request goes only while purchasing has not ordered it (CR37).
+                erp.cancel_part_request(
+                    f"{snapshot.original_operation_id}:procurement:{rel.original_line_no}")
+                refs.setdefault("part_requests_cancelled", []).append(rel.original_line_no)
+            else:
+                refs["unsupported_procurement"].append(rel.original_line_no)
             continue
         orig_ref = res_by_line.get(rel.original_line_no)
         if orig_ref is None:
@@ -267,6 +277,19 @@ def cancel(conn: Connection, erp: ErpAdapter, snapshot: CancelSnapshot) -> dict:
     refs["visit"] = vars(
         erp.upsert_visit(f"{snapshot.event_id}:visit", snapshot.work_order.id, visit_data)
     )
+    return refs
+
+
+def procurement(erp: ErpAdapter, snapshot: ProcurementSnapshot) -> dict:
+    """One purchase-type Material Request per procurement line, linked by event id."""
+    committed = datetime.fromisoformat(snapshot.committed_at)
+    refs: dict = {"requests": []}
+    for line in snapshot.lines:
+        needed = (committed + timedelta(days=line.lead_days_max)).date().isoformat()
+        ref = erp.request_part(
+            f"{snapshot.operation_id}:procurement:{line.line_no}", snapshot.work_order.id,
+            line.part_id, line.qty, required_by=needed, lead_time_days=line.lead_days_max)
+        refs["requests"].append({"line_no": line.line_no, **vars(ref)})
     return refs
 
 

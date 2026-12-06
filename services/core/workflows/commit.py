@@ -28,13 +28,13 @@ from services.core.db.tables import (
     warehouses,
     work_orders,
 )
+from services.core.domain import procurement
 from services.core.domain.cancellation import (
     CancellationSelection as PolicySelection,
 )
 from services.core.domain.cancellation import evaluate_cancellation
 from services.core.domain.contracts import ErrorCode, Receipt, ToolContext, ToolError
 from services.core.domain.events import Event
-from services.core.domain import procurement
 from services.core.domain.operations import operation_id_for
 from services.core.domain.results import CommitReply, ConfirmRequest
 from services.core.domain.state.fences import check_fences

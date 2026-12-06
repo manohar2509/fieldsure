@@ -18,6 +18,7 @@ from services.core.db.tables import (
     stock_mirror,
     warehouses,
 )
+from services.core.domain import procurement
 from services.core.domain.cancellation import (
     CancellationSelection as PolicySelection,
 )
@@ -37,7 +38,6 @@ from services.core.domain.contracts import (
 )
 from services.core.domain.events import Event
 from services.core.domain.results import ValidateReply
-from services.core.domain import procurement
 from services.core.domain.rules import pricing
 from services.core.domain.rules.evaluate import Snapshot, evaluate
 from services.core.domain.state.fences import Fences, check_fences
