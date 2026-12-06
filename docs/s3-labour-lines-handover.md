@@ -34,4 +34,6 @@ Money is integer paise, quantities integer units, no floats. Every tool call car
 `make lint`, `make test`, `make test-integrity` and `make web-test` pass; small commits; pushed on its own branch; not merged by the agent. The report says what was not verified (nothing runs against the real ERP or live Gemini without the owner) and what the owner must decide (rate card values, rounding).
 
 ## Open owner decisions
-Real rate card values and who owns them. Whether travel time is billable. Rounding rule confirmation.
+- Rate card values: owner confirmed keeping the provisional nearby rates (`LAB-DIAGNOSTIC` ₹800/visit, `LAB-REPAIR-HR` ₹600/hr, `LAB-PM-VISIT` ₹1,200/visit) for now; Ops can edit them via `rate_cards` / `POST /v1/admin/rate-cards/{service_id}` later.
+- Travel time: non-billable for now (approved 6 Dec 2026).
+- Rounding rule: round each line once to whole paise, half up (approved 6 Dec 2026).
