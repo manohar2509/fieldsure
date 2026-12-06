@@ -389,6 +389,8 @@ const en = {
   syncOk: "Office updated",
   syncPending: "Office update is on its way",
   syncLate: "Office update is late. Your work is saved.",
+  syncRefused:
+    "The office could not reserve the part. Your repair is saved, but the part is not held. Tell your manager or the office, or say cancel.",
   stockLeft: "Left on this job",
   unusedQty: "unused",
   // Problems
@@ -540,6 +542,8 @@ const en = {
     blocked: (n: number) =>
       n === 1 ? "1 later step is waiting behind it" : `${n} later steps are waiting behind it`,
     retry: "Retry delivery",
+    refusedNext:
+      "The office system refused to reserve the part. Fix the cause there (add the stock or the missing Sales Order line), then retry. The technician was told the part is not held and cannot complete the job. Later steps stay blocked until this one is delivered. If the part cannot be supplied, the technician cancels it and a manager approves; that cancellation is delivered after this step.",
     confirmText:
       "Send this delivery again? It keeps the same id, so the office system will not make it twice.",
     confirmYes: "Yes, retry",
@@ -932,6 +936,8 @@ const hiEn: Copy = {
   syncOk: "Office mein chadh gaya",
   syncPending: "Office mein jaa raha hai",
   syncLate: "Office mein late hai. Aapka kaam safe hai.",
+  syncRefused:
+    "Office part reserve nahi kar paya. Repair save hai, par part hold nahi hua. Manager ya office ko bataiye, ya cancel boliye.",
   stockLeft: "Is kaam mein bacha",
   unusedQty: "bacha hua",
   noNetwork: "Net nahi hai. Aapka kaam safe hai.",
@@ -1056,6 +1062,8 @@ const hiEn: Copy = {
     blocked: (n) =>
       n === 1 ? "1 agla step iske peeche ruka hai" : `${n} agle step iske peeche ruke hain`,
     retry: "Delivery dobara bhejo",
+    refusedNext:
+      "Office system ne part reserve karne se mana kiya. Wahan karan theek karo (stock ya Sales Order line jodo), phir retry karo. Technician ko bataya gaya hai ki part hold nahi hai aur woh job complete nahi kar sakta. Jab tak yeh deliver nahi hota, aage ke steps ruke rahenge. Part na mile to technician cancel karta hai aur manager approve karta hai; woh cancel is step ke baad deliver hoga.",
     confirmText:
       "Ye delivery dobara bhejni hai? Iski id wahi rehti hai, isliye office system ise do baar nahi banayega.",
     confirmYes: "Haan, dobara bhejo",
@@ -1447,6 +1455,8 @@ const teEn: Copy = {
   syncOk: "Office lo update ayyindi",
   syncPending: "Office ki veltondi",
   syncLate: "Office update late. Mee pani save ayyindi.",
+  syncRefused:
+    "Office part reserve cheyaledu. Repair save ayindi, kani part hold kaaledu. Manager ki leda office ki cheppandi, leda cancel anandi.",
   stockLeft: "Ee pani lo migilindi",
   unusedQty: "migilindi",
   noNetwork: "Net ledu. Mee pani safe.",
@@ -1578,6 +1588,8 @@ const teEn: Copy = {
         ? "1 tarvaati step daani venuka aagi undi"
         : `${n} tarvaati steps daani venuka aagi unnayi`,
     retry: "Delivery malli pampu",
+    refusedNext:
+      "Office system part reserve cheyadaniki nirakarinchindi. Akkada karanam sari cheyyandi (stock leda Sales Order line cherchandi), tarvata retry cheyyandi. Technician ki part hold kaaledani cheppam, aatanu job complete cheyaleru. Idi deliver ayye varaku tarvati steps agipotayi. Part dorakapote technician cancel chestaru, manager approve chestaru; aa cancel e step tarvata deliver avutundi.",
     confirmText:
       "Ee delivery malli pampaalaa? Daani id maaradu, kaabatti office system rendu sarlu cheyyadu.",
     confirmYes: "Avunu, malli pampu",

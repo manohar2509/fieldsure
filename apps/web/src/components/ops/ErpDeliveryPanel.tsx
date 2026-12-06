@@ -95,6 +95,9 @@ export function ErpDeliveryPanel({
               <strong>{words.lastError}:</strong> {row.last_error}
             </p>
           )}
+          {row.status === "FAILED" && row.kind === "authorise" && (
+            <p>{words.refusedNext}</p>
+          )}
           {row.blocked_after > 0 && <p className="muted">{words.blocked(row.blocked_after)}</p>}
           {row.status === "FAILED" &&
             (asking === row.event_id ? (

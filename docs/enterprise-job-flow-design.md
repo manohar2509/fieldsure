@@ -138,3 +138,16 @@ Recorded on the owner's "Yes, record and start". They answer the open questions 
 UX rules for every slice: one next action per screen; every voice step has a tap fallback; only server-written wording is read back.
 
 Build order: S1e, S1c, S1b, S1d, then S2 to S6 as in sections 4 and 7. S1e is started first because it needs no frozen file.
+
+## 10. S1e built (6 Dec 2026, branch `claude/s1e-erp-refusal-e93c69`): ERP refuses the reservation
+
+Closes gap G7 with no frozen file.
+
+- **What counts.** A `FAILED` outbox row of kind `authorise` for the work order (the ERP rejected a reservation after FieldSure committed). `erp_deliveries.refused_authorisation` finds it.
+- **Technician.** The receipt rows and Details no longer say "Your work is saved" for this case. They say the office could not reserve the part, the part is not held, and to tell the manager or office or say cancel (`copy.syncRefused`, en, hi-en, te-en, native scripts too). A failed completion keeps the old late wording.
+- **Voice agent.** `office_hold` (server-written, `services/core/domain/office_hold.py`) is added to `get_job_context` and `get_operation_status` replies and to the resume opening, which no longer says "parts are reserved" in this case. The agent is told to say it word for word and not to complete the job.
+- **Completion is refused** with `ILLEGAL_STATE` while the authorisation delivery is failed, so no stock issue or invoice is queued behind a reservation the ERP never made.
+- **Ops.** The existing delivery view (CR33) shows the error plus the next step (`erpDelivery.refusedNext`).
+- **Recovery.** Ops fixes the cause in the ERP (add stock or the missing Sales Order line) and uses Retry. The same event id and lookup-before-create make it safe. If the part cannot be supplied, the technician cancels it by voice and the manager approves, as for any cancellation; no new commit path and no skip.
+- **Known limit.** The ERP side of a cancellation needs the original authorisation to be synced, and a failed row blocks later rows. So the cancellation is saved in FieldSure at once, but reaches the ERP only after Ops makes the retry succeed. A permanent refusal therefore needs an Ops "abandon" action, which is a new route (`docs/api.md`, frozen) and is left for the owner to decide.
+
