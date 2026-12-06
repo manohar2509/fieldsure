@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 
 import httpx
@@ -32,12 +34,56 @@ BACKOFF_SECONDS = 0.2
 WRITES_LATER = "This ERP operation is not implemented in M2"
 
 
+@dataclass(frozen=True)
+class ErpAccounts:
+    """Company and accounting names the ERP needs on sales documents. Never guessed.
+
+    All values come from the environment (ERP_COMPANY, ERP_COST_CENTER, ERP_INCOME_ACCOUNT,
+    ERP_DEBIT_TO). Company and cost center are required to bill; the two accounts are optional and
+    sent only when set (the site default is used otherwise).
+    """
+    company: str = ""
+    cost_center: str = ""
+    income_account: str = ""
+    debit_to: str = ""
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> ErpAccounts:
+        return cls(env.get("ERP_COMPANY", ""), env.get("ERP_COST_CENTER", ""),
+                   env.get("ERP_INCOME_ACCOUNT", ""), env.get("ERP_DEBIT_TO", ""))
+
+    def require_billing(self) -> None:
+        missing = [name for name, value in (("ERP_COMPANY", self.company),
+                                            ("ERP_COST_CENTER", self.cost_center)) if not value]
+        if missing:
+            raise ErpRejected(f"ERP billing needs {', '.join(missing)} to be set")
+
+    def item_fields(self) -> dict[str, str]:
+        fields = {"cost_center": self.cost_center}
+        if self.income_account:
+            fields["income_account"] = self.income_account
+        return fields
+
+    def header_fields(self) -> dict[str, str]:
+        fields = {"company": self.company}
+        if self.debit_to:
+            fields["debit_to"] = self.debit_to
+        return fields
+
+
+def sales_order_event_id(work_order_id: str) -> str:
+    """One Sales Order per work order: its event id is fixed, so any later step can find it."""
+    return f"WORKORDER:{work_order_id}:sales_order"
+
+
 class ErpNextAdapter(ErpAdapter):
     def __init__(self, base_url: str, api_key: str, api_secret: str, *,
                  transport: httpx.BaseTransport | None = None,
                  sleep: Callable[[float], None] = time.sleep,
                  reservation_bindings: dict | None = None,
-                 warehouse_map: dict[str, str] | None = None) -> None:
+                 warehouse_map: dict[str, str] | None = None,
+                 accounts: ErpAccounts | None = None) -> None:
+        self._accounts = accounts or ErpAccounts()
         self._client = httpx.Client(
             base_url=base_url, timeout=TIMEOUT, transport=transport,
             headers={"Authorization": f"token {api_key}:{api_secret}",
@@ -60,7 +106,7 @@ class ErpNextAdapter(ErpAdapter):
         if not part_ids:
             return []
         params = {
-            "fields": json.dumps(["item_code", "warehouse", "actual_qty", "reserved_qty"]),
+            "fields": json.dumps(["item_code", "warehouse", "actual_qty", "reserved_stock"]),
             "filters": json.dumps([["item_code", "in", part_ids]]),
             "limit_page_length": "0",
         }
@@ -71,7 +117,9 @@ class ErpNextAdapter(ErpAdapter):
                     warehouse_id=self._fs_warehouse(row["warehouse"]),
                     part_id=row["item_code"],
                     actual_qty=_whole(row["actual_qty"]),
-                    reserved_qty=_whole(row["reserved_qty"]),
+                    # Bin.reserved_stock is stock held by Stock Reservation Entries; reserved_qty
+                    # is open Sales Order demand and is not used. Missing is never zero.
+                    reserved_qty=_whole(row["reserved_stock"]),
                 )
                 for row in rows
             ]
@@ -82,17 +130,10 @@ class ErpNextAdapter(ErpAdapter):
                 qty: int) -> ErpRef:
         if type(qty) is not int or qty <= 0:
             raise ErpRejected("reservation quantity must be positive integer base units")
-        # ERPNext only reserves against a real Sales Order item. Bindings come from
-        # the ERP setup, never from Core table reads or a model-provided voucher id.
-        key = f"{work_order_id}:{part_id}:{warehouse_id}"
-        binding = self._reservation_bindings.get(key)
+        # ERPNext only reserves against a real Sales Order item. A static binding wins when it
+        # exists (the live demo job); otherwise the work order's own Sales Order is used.
+        binding = self._binding(work_order_id, part_id, warehouse_id, qty)
         required_text = ("voucher_no", "voucher_detail_no", "company", "stock_uom")
-        if (not isinstance(binding, dict)
-                or any(not isinstance(binding.get(k), str) or not binding[k]
-                       for k in required_text)
-                or any(type(binding.get(k)) is not int or binding[k] < qty
-                       for k in ("available_qty", "voucher_qty"))):
-            raise ErpRejected(f"ERP reservation binding missing or invalid for {key}")
         wh_name = (
             binding["warehouse"]
             if isinstance(binding.get("warehouse"), str) and binding.get("warehouse")
@@ -103,6 +144,125 @@ class ErpNextAdapter(ErpAdapter):
             "item_code": part_id, "warehouse": wh_name, "reserved_qty": qty,
             "voucher_type": "Sales Order", "reservation_based_on": "Qty", "docstatus": 1,
         })
+
+    def _static_binding(self, work_order_id: str, part_id: str, warehouse_id: str) -> object:
+        return self._reservation_bindings.get(f"{work_order_id}:{part_id}:{warehouse_id}")
+
+    def _binding(self, work_order_id: str, part_id: str, warehouse_id: str, qty: int) -> dict:
+        key = f"{work_order_id}:{part_id}:{warehouse_id}"
+        binding = self._static_binding(work_order_id, part_id, warehouse_id)
+        if binding is None:
+            binding = self._sales_order_binding(work_order_id, part_id, warehouse_id)
+        required_text = ("voucher_no", "voucher_detail_no", "company", "stock_uom")
+        if (not isinstance(binding, dict)
+                or any(not isinstance(binding.get(k), str) or not binding[k]
+                       for k in required_text)
+                or any(type(binding.get(k)) is not int or binding[k] < qty
+                       for k in ("available_qty", "voucher_qty"))):
+            raise ErpRejected(f"ERP reservation binding missing or invalid for {key}")
+        return binding
+
+    def _sales_order_binding(self, work_order_id: str, part_id: str, warehouse_id: str) -> dict:
+        ref = self.find_by_event_id(sales_order_event_id(work_order_id))
+        if ref is None or ref.doctype != "Sales Order":
+            raise ErpRejected(f"no ERP Sales Order for work order {work_order_id}")
+        doc = self._get_doc(ref.doctype, ref.name)
+        wh_name = self._erp_warehouse(warehouse_id)
+        item = _so_item(doc, part_id, wh_name)
+        if item is None or doc.get("docstatus") != 1:
+            raise ErpRejected(f"Sales Order {ref.name} has no open line for {part_id}")
+        bins = [b for b in self.get_stock([part_id]) if b.warehouse_id == warehouse_id]
+        available = sum(b.actual_qty - b.reserved_qty for b in bins)
+        return {"voucher_no": ref.name, "voucher_detail_no": item["name"],
+                "company": doc.get("company"), "stock_uom": item.get("stock_uom"),
+                "available_qty": available, "voucher_qty": _whole(item.get("qty", 0)),
+                "warehouse": wh_name}
+
+    def ensure_sales_order(self, work_order_id: str, client_id: str, lines: list[dict],
+                           delivery_date: str) -> ErpRef | None:
+        """Create or extend the work order's Sales Order. Only lines without a static binding count.
+
+        Each line holds part_id, warehouse_id, qty, rate_paise and event_id (the reservation event
+        id, so a retry does not count its own reservation twice). Returns None when every line
+        has a static binding. UNVERIFIED against real ERPNext until the step 3 live gate.
+        """
+        todo = [ln for ln in lines
+                if self._static_binding(work_order_id, ln["part_id"], ln["warehouse_id"]) is None]
+        if not todo:
+            return None
+        if not self._accounts.company:
+            raise ErpRejected("Sales Order creation needs ERP_COMPANY to be set")
+        wanted: dict[tuple[str, str], dict] = {}
+        for ln in todo:
+            if type(ln["qty"]) is not int or ln["qty"] <= 0:
+                raise ErpRejected("Sales Order quantity must be positive integer base units")
+            key = (ln["part_id"], self._erp_warehouse(ln["warehouse_id"]))
+            entry = wanted.setdefault(
+                key, {"qty": 0, "rate_paise": ln["rate_paise"], "events": set()})
+            entry["qty"] += ln["qty"]
+            entry["events"].add(ln["event_id"])
+        so_event = sales_order_event_id(work_order_id)
+        existing = self.find_by_event_id(so_event)
+        if existing is None:
+            return self._create(so_event, "Sales Order", {
+                "customer": client_id, "company": self._accounts.company, "currency": "INR",
+                "order_type": "Sales", "transaction_date": delivery_date,
+                "delivery_date": delivery_date, "reserve_stock": 0, "docstatus": 1,
+                "items": [{"item_code": part, "warehouse": wh, "qty": e["qty"],
+                           "rate": _currency(e["rate_paise"]), "delivery_date": delivery_date}
+                          for (part, wh), e in wanted.items()],
+            })
+        if existing.doctype != "Sales Order":
+            raise ErpRejected("event id belongs to another ERP record type")
+        doc = self._get_doc(existing.doctype, existing.name)
+        if doc.get("docstatus") != 1 or doc.get("customer") != client_id:
+            raise ErpRejected("ERPNext Sales Order identity or status mismatch")
+        changes: list[dict] = []
+        for (part, wh), e in wanted.items():
+            item = _so_item(doc, part, wh)
+            held = 0
+            if item is not None:
+                held = self._reserved_on_line(existing.name, item["name"], e["events"])
+            need = held + e["qty"]
+            if item is None:
+                changes.append({"item_code": part, "warehouse": wh, "qty": need,
+                                "rate": _currency(e["rate_paise"]),
+                                "delivery_date": delivery_date})
+            elif _whole(item.get("qty", 0)) < need:
+                changes.append({"docname": item["name"], "item_code": part, "qty": need,
+                                "rate": _rate_text(item.get("rate"))})
+        if changes:
+            self._update_child_items(existing, doc, changes)
+        return existing
+
+    def _reserved_on_line(self, so_name: str, line_name: str, own_events: set[str]) -> int:
+        rows = self._get("/api/resource/Stock%20Reservation%20Entry", {
+            "fields": json.dumps(["reserved_qty", "fieldsure_event_id"]),
+            "filters": json.dumps([["voucher_type", "=", "Sales Order"],
+                                   ["voucher_no", "=", so_name],
+                                   ["voucher_detail_no", "=", line_name], ["docstatus", "=", 1]]),
+            "limit_page_length": "0",
+        })
+        try:
+            return sum(_whole(r["reserved_qty"]) for r in rows
+                       if r.get("fieldsure_event_id") not in own_events)
+        except (KeyError, TypeError) as err:
+            raise ErpRejected("ERPNext reservation row is missing a field") from err
+
+    def _update_child_items(self, ref: ErpRef, doc: dict, changes: list[dict]) -> None:
+        """Change a submitted order's lines through ERPNext's own child update method."""
+        changed = {c.get("docname") for c in changes}
+        keep = [{"docname": i["name"], "item_code": i["item_code"], "qty": i["qty"],
+                 "rate": _rate_text(i.get("rate"))}
+                for i in doc.get("items", []) if i["name"] not in changed]
+        try:
+            response = self._client.post(
+                "/api/method/erpnext.controllers.accounts_controller.update_child_qty_rate",
+                json={"parent_doctype": "Sales Order", "parent_doctype_name": ref.name,
+                      "trans_items": json.dumps(keep + changes)})
+        except httpx.TransportError as err:
+            raise ErpUnavailable("ERPNext order update did not answer; retry is safe") from err
+        _check_status(response)
 
     def release(self, event_id: str, reservation: ErpRef) -> None:
         raise NotImplementedError(WRITES_LATER)
@@ -269,53 +429,91 @@ class ErpNextAdapter(ErpAdapter):
     def issue_stock(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         if not lines:
             raise ErpRejected("stock issue needs at least one line")
-        items = [
-            {
+        items = []
+        for line in lines:
+            item = {
                 "item_code": line["part_id"],
                 "s_warehouse": self._erp_warehouse(line["warehouse_id"]),
                 "qty": line["qty"],
             }
-            for line in lines
-        ]
-        return self._create(
-            event_id,
-            "Stock Entry",
-            {"stock_entry_type": "Material Issue", "docstatus": 1, "items": items},
-        )
+            # Link the issue to the order line it reserved against so ERPNext consumes the
+            # reservation. UNVERIFIED against real ERPNext until the step 3 live gate.
+            link = self._issue_link(work_order_id, line["part_id"], line["warehouse_id"])
+            if link:
+                item["sales_order"], item["sales_order_item"] = link
+            items.append(item)
+        data: dict = {"stock_entry_type": "Material Issue", "docstatus": 1, "items": items}
+        if self._accounts.company:
+            data["company"] = self._accounts.company
+        return self._create(event_id, "Stock Entry", data)
+
+    def _issue_link(self, work_order_id: str, part_id: str,
+                    warehouse_id: str) -> tuple[str, str] | None:
+        static = self._static_binding(work_order_id, part_id, warehouse_id)
+        if isinstance(static, dict):
+            order, line = static.get("voucher_no"), static.get("voucher_detail_no")
+            return (order, line) if isinstance(order, str) and isinstance(line, str) else None
+        ref = self.find_by_event_id(sales_order_event_id(work_order_id))
+        if ref is None or ref.doctype != "Sales Order":
+            return None
+        item = _so_item(self._get_doc(ref.doctype, ref.name), part_id,
+                        self._erp_warehouse(warehouse_id))
+        return (ref.name, item["name"]) if item else None
 
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         if not lines:
             raise ErpRejected("invoice needs at least one billable line")
+        self._accounts.require_billing()
         items = [
             {
                 "item_code": line["part_id"],
                 "qty": line["qty"],
                 "rate": _currency(line["rate_paise"]),
                 "amount": _currency(line["amount_paise"]),
+                **self._accounts.item_fields(),
             }
             for line in lines
         ]
         return self._create(
             event_id,
             "Sales Invoice",
-            {"customer": lines[0]["client_id"], "currency": "INR", "docstatus": 1, "items": items},
+            {"customer": lines[0]["client_id"], "currency": "INR", "docstatus": 1, "items": items,
+             **self._accounts.header_fields()},
         )
 
     def create_credit_note(self, event_id: str, invoice: ErpRef, amount_paise: int,
                            reason: str) -> ErpRef:
+        """Return Sales Invoice: one negative line for the credited amount.
+
+        UNVERIFIED against real ERPNext until the step 3 live gate: ERPNext builds a return from
+        negative item quantities and computes the total itself, so none is set here.
+        """
         if invoice.doctype != "Sales Invoice":
             raise ErpRejected("credit note requires a Sales Invoice reference")
         if type(amount_paise) is not int or amount_paise <= 0:
             raise ErpRejected("credit note amount must be positive integer paise")
+        self._accounts.require_billing()
+        original = self._get_doc(invoice.doctype, invoice.name)
+        if original.get("docstatus") != 1 or original.get("is_return"):
+            raise ErpRejected("credit note needs a submitted, non-return Sales Invoice")
+        if amount_paise > _to_paise(original.get("grand_total")):
+            raise ErpRejected("credit note is above the original invoice total")
+        first = (original.get("items") or [{}])[0]
+        if not isinstance(first, dict) or not first.get("item_code"):
+            raise ErpRejected("original invoice has no item to credit")
         return self._create(
             event_id,
             "Sales Invoice",
             {
+                "customer": original.get("customer"),
+                "currency": "INR",
                 "is_return": 1,
                 "return_against": invoice.name,
                 "docstatus": 1,
-                "grand_total": f"-{_currency(amount_paise)}",
+                "items": [{"item_code": first["item_code"], "qty": -1,
+                           "rate": _currency(amount_paise), **self._accounts.item_fields()}],
                 "remarks": reason,
+                **self._accounts.header_fields(),
             },
         )
 
@@ -323,6 +521,7 @@ class ErpNextAdapter(ErpAdapter):
         matches: list[ErpRef] = []
         for doctype in (
             "Stock Reservation Entry",
+            "Sales Order",
             "Quotation",
             "Maintenance Visit",
             "Stock Entry",
@@ -459,3 +658,26 @@ def _currency(paise: int) -> str:
     if type(paise) is not int or paise < 0:
         raise ErpRejected("money must be nonnegative integer paise")
     return f"{paise // 100}.{paise % 100:02d}"
+
+
+def _so_item(doc: dict, part_id: str, erp_warehouse: str) -> dict | None:
+    for item in doc.get("items") or []:
+        if (isinstance(item, dict) and item.get("item_code") == part_id
+                and item.get("warehouse") in (erp_warehouse, None, "")):
+            return item
+    return None
+
+
+def _to_paise(value: object) -> int:
+    """Exact paise from an ERPNext currency value (a number or a string)."""
+    try:
+        paise = Decimal(str(value)) * 100
+    except (InvalidOperation, ValueError) as err:
+        raise ErpRejected("ERPNext amount is not a number") from err
+    if paise != paise.to_integral_value():
+        raise ErpRejected("ERPNext amount has more than two decimals")
+    return int(paise)
+
+
+def _rate_text(value: object) -> str:
+    return _currency(_to_paise(value))

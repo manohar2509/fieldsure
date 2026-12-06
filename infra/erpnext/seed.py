@@ -22,7 +22,10 @@ from urllib.parse import urlparse
 import httpx
 
 COMPANY, ABBR = "CoolServ", "CS"
-EVENT_DOCTYPES = ["Stock Reservation Entry", "Quotation", "Maintenance Visit", "Stock Entry", "Sales Invoice"]
+# Sales Order is needed by the adapter's Sales Order per work order. On the live site this field is
+# added by the owner in step 2 of docs/erp-real-integration-plan.md; this script only seeds the local site.
+EVENT_DOCTYPES = ["Stock Reservation Entry", "Quotation", "Maintenance Visit", "Stock Entry", "Sales Invoice",
+                  "Sales Order"]
 LAST_DOCTYPES = ["Stock Reservation Entry", "Quotation"]
 
 

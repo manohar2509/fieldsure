@@ -50,6 +50,14 @@ class FakeErpAdapter(ErpAdapter):
         )
         return ref
 
+    def ensure_sales_order(self, work_order_id: str, client_id: str, lines: list[dict],
+                           delivery_date: str) -> ErpRef | None:
+        if not lines:
+            return None
+        event_id = f"WORKORDER:{work_order_id}:sales_order"
+        self.payloads.setdefault(event_id, {"client_id": client_id, "lines": lines})
+        return self._create(event_id, "Sales Order")
+
     def release(self, event_id: str, reservation: ErpRef) -> None:
         self.cancelled.add(reservation)
 

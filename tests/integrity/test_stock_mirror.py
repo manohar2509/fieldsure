@@ -185,3 +185,12 @@ def test_newer_stock_response_replaces_older_publication(conn):
                    started_at=now - timedelta(seconds=1))
     mirror.publish(conn, ["PT-01"], [StockLevel("V-17", "PT-01", 9, 0)], started_at=now)
     assert rows(conn)[("V-17", "PT-01")] == (9, 0)
+
+
+def test_reserved_stock_above_actual_never_gives_negative_availability(conn):
+    # Reservations from other documents can exceed what the bin holds after a stock correction.
+    put(conn, "RF-410A", "V-17", actual=300, reserved=500)
+    context = get_job_context(conn, "T-17", "WO-4412")
+    visible = next(s for s in context.stock if (s.warehouse_id, s.part_id) == ("V-17", "RF-410A"))
+    assert visible.available == 0
+    assert snapshot(conn, store.get_work_order(conn, "WO-4412")).stock[("V-17", "RF-410A")] == 0

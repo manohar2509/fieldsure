@@ -16,6 +16,7 @@ from services.core.db.tables import outbox
 from services.core.domain.events import Event
 from services.core.domain.vocab import OutboxStatus
 from services.worker.erp.base import ErpAdapter, ErpError, ErpRef, ErpRejected
+from services.worker.erp.sales_order import SalesOrderProvider
 from services.worker.outbox.payload import (
     CancelSnapshot,
     CompleteSnapshot,
@@ -103,6 +104,15 @@ def _publish(conn, row, state):
 
 def authorise(erp: ErpAdapter, snapshot: Snapshot) -> dict:
     refs: dict = {"reservations": [], "unsupported_procurement": []}
+    if isinstance(erp, SalesOrderProvider):
+        order = erp.ensure_sales_order(
+            snapshot.work_order.id, snapshot.work_order.client_id,
+            [{**line.model_dump(),
+              "event_id": f"{snapshot.event_id}:reservation:{line.line_no}"}
+             for line in snapshot.lines if line.reserve],
+            snapshot.committed_at[:10])
+        if order is not None:
+            refs["sales_order"] = vars(order)
     for line in snapshot.lines:
         if not line.reserve:
             refs["unsupported_procurement"].append(line.line_no)

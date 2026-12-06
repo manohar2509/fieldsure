@@ -60,7 +60,7 @@ def test_reserves_each_line_and_duplicate_tasks_return_same_records(engine):
         if result.state == "busy":
             assert result.retry_seconds > 0
             assert deliver(engine, erp, "OP-1:authorise").state == "SYNCED"
-    assert len(erp.records) == 4
+    assert len(erp.records) == 5
     assert row(engine)["attempts"] == 1
     assert row(engine)["synced_at"] is not None
     assert erp.payloads["OP-1:authorise:reservation:2"]["qty"] == 2000
@@ -94,7 +94,7 @@ def test_timeout_after_save_retries_without_duplicates(engine):
     assert row(engine)["status"] == "PENDING"
     assert deliver(engine, erp, "OP-1:authorise").state == "SYNCED"
     assert row(engine)["attempts"] == 2
-    assert len(erp.records) == 4
+    assert len(erp.records) == 5
     assert row(engine)["last_error"] is None
 
 
@@ -131,7 +131,7 @@ def test_procurement_skips_reservation_and_records_limitation(engine):
     refs = json.loads(row(engine)["erp_ref"])
     assert refs["unsupported_procurement"] == [1]
     assert "OP-1:authorise:reservation:1" not in erp.records
-    assert len(erp.records) == 3
+    assert len(erp.records) == 4
 
 
 def test_poller_recovers_pending_rows_after_restart(engine):
@@ -144,7 +144,7 @@ def test_poller_recovers_pending_rows_after_restart(engine):
     finally:
         poller.close()
     assert row(engine)["status"] == "SYNCED"
-    assert len(erp.records) == 4
+    assert len(erp.records) == 5
 
 
 def test_task_route_delivers_authenticated_event_and_retry_returns_503(engine, monkeypatch):
@@ -196,7 +196,8 @@ def test_covered_only_operation_has_no_quotation(engine):
     add(engine, payload)
     erp = FakeErpAdapter()
     assert deliver(engine, erp, payload["event_id"]).state == "SYNCED"
-    assert {ref.doctype for ref in erp.records.values()} == {"Stock Reservation Entry", "Maintenance Visit"}
+    assert {ref.doctype for ref in erp.records.values()} == {"Sales Order", "Stock Reservation Entry",
+                                                           "Maintenance Visit"}
 
 
 def test_poller_backoff_avoids_immediate_second_attempt(engine):

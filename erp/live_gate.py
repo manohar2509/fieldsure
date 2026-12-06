@@ -35,7 +35,7 @@ from services.worker.erp.base import (
     ErpRejected,
     ErpUnavailable,
 )
-from services.worker.erp.erpnext import ErpNextAdapter
+from services.worker.erp.erpnext import ErpAccounts, ErpNextAdapter
 from services.worker.erp.fake import FakeErpAdapter
 
 DOCTYPES = ("Stock Reservation Entry", "Quotation", "Maintenance Visit")
@@ -475,7 +475,8 @@ def erpnext_target(label: str, env: Mapping[str, str],
     def adapter(wrap: Callable[[httpx.BaseTransport], httpx.BaseTransport] | None = None) -> ErpNextAdapter:
         inner = transport or httpx.HTTPTransport()
         return ErpNextAdapter(base, key, secret, transport=wrap(inner) if wrap else transport,
-                              reservation_bindings=bindings, warehouse_map=wh_map)
+                              reservation_bindings=bindings, warehouse_map=wh_map,
+                              accounts=ErpAccounts.from_env(env))
 
     def lossy() -> tuple[ErpAdapter, Callable[[], None]]:
         holder: list[LostReplyTransport] = []
@@ -492,7 +493,65 @@ def erpnext_target(label: str, env: Mapping[str, str],
     return Target(label, "erpnext", adapter(), ErpNextProbe(base, key, secret, transport), lossy, bindings, work_order)
 
 
+ID_KINDS = (("Part", "Item"), ("Client", "Customer"), ("Serial", "Serial No"),
+            ("Warehouse", "Warehouse"), ("Company", "Company"))
+
+
+def fieldsure_ids(env: Mapping[str, str]) -> dict[str, set[str]]:
+    """The ids FieldSure expects to find in the ERP, as the ERP names them (read from the seed)."""
+    from services.core.db import seed
+    wh_map = json.loads(env.get("ERP_WAREHOUSE_MAP_JSON", "{}"))
+    return {
+        "Part": {str(p["id"]) for p in seed.PARTS},
+        "Client": {str(e["client_id"]) for e in seed.EQUIPMENT} | {str(w["client_id"]) for w in seed.WORK_ORDERS},
+        "Serial": {str(e["serial_no"]) for e in seed.EQUIPMENT},
+        "Warehouse": {wh_map.get(str(w["id"]), str(w["id"])) for w in seed.WAREHOUSES if w["kind"] != "procurement"},
+        "Company": {env["ERP_COMPANY"]} if env.get("ERP_COMPANY") else set(),
+    }
+
+
+def id_preflight(fetch: Callable[[str], list[str]], expected: Mapping[str, set[str]]) -> list[tuple[str, str, str]]:
+    """Read-only. Returns (kind, id, MISSING|EXTRA) rows: MISSING in the ERP, or in the ERP only."""
+    rows: list[tuple[str, str, str]] = []
+    for kind, doctype in ID_KINDS:
+        have = set(fetch(doctype))
+        rows += [(kind, i, "MISSING") for i in sorted(expected[kind] - have)]
+        if kind != "Company":
+            rows += [(kind, i, "EXTRA") for i in sorted(have - expected[kind])]
+    return rows
+
+
+def render_ids(rows: list[tuple[str, str, str]]) -> str:
+    if not rows:
+        return "All FieldSure ids exist in the ERP; no extra ids."
+    lines = [f"{'KIND':<10}{'ID':<28}RESULT"] + [f"{k:<10}{i:<28}{r}" for k, i, r in rows]
+    return "\n".join(lines)
+
+
+def ids_main(argv: list[str], env: Mapping[str, str], transport: httpx.BaseTransport | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="erp.live_gate ids", description="Read-only: compare FieldSure ids with the ERP lists.")
+    ap.add_argument("--label", required=True, help="names the site in the report")
+    args = ap.parse_args(argv)
+    missing = [n for n in ("ERP_BASE_URL", "ERP_API_KEY", "ERP_API_SECRET") if not env.get(n)]
+    if missing:
+        raise SystemExit(f"missing environment variables: {', '.join(missing)}")
+    probe = ErpNextProbe(env["ERP_BASE_URL"], env["ERP_API_KEY"], env["ERP_API_SECRET"], transport)
+
+    def fetch(doctype: str) -> list[str]:
+        data = probe._get(f"/api/resource/{quote(doctype, safe='')}", fields=["name"], limit_page_length=0)["data"]
+        return [str(row["name"]) for row in data]
+
+    rows = id_preflight(fetch, fieldsure_ids(env))
+    print(f"ID preflight for {args.label} ({urlparse(env['ERP_BASE_URL']).netloc}), read-only")
+    print(render_ids(rows))
+    return 1 if any(r == "MISSING" for _, _, r in rows) else 0
+
+
 def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "ids":
+        return ids_main(argv[1:], os.environ if env is None else env)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", choices=("fake", "erpnext"), default="fake")
     ap.add_argument("--label", default="", help="names the site in the report, for example local-v15 or live-cloud")
