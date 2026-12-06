@@ -51,7 +51,8 @@ class Api:
         out = self.call("O-01", "POST", "/v1/admin/work-orders", {
             "client_id": "CL-01", "serial_no": "VRF-02", "assigned_to": "T-17",
             "notes": "demo rehearsal (synthetic)",
-            "symptom": "Demo rehearsal fault call (synthetic)", "idempotency_key": key or uuid.uuid4().hex})
+            "symptom": "Demo rehearsal fault call (synthetic)",
+            "idempotency_key": key or uuid.uuid4().hex})
         return str(out.get("work_order_id") or out["id"])
 
     def stress(self, name: str) -> dict[str, Any]:

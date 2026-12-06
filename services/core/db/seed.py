@@ -111,7 +111,7 @@ _JOB_DETAIL = {
         "contact_name": "Anil Rao (facilities)", "contact_phone": "+91 555 010 4412",
     },
     "WO-4420": {
-        "symptom": "Fan motor noise and weak airflow on the second floor ward",
+        "symptom": "Rattling noise and weak airflow in the second floor ward",
         "site_name": "Sunrise Hospital, West Wing",
         "site_address": "Plot 14, Road 4, Madhapur, Hyderabad 500081",
         "contact_name": "Meena Iyer (ward in charge)", "contact_phone": "+91 555 010 4420",
