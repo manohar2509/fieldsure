@@ -697,3 +697,33 @@ Status: approved by owner 6 December 2026 ("Yes, start both"). Built on branch `
 **Tests.** Unit: rule R12 positive and negative, lead-time range, state order, waiting note. Real Postgres: commit stores `requested` and the outbox row, completion refused and allowed, Ops mark received (version fence, replay, technician and manager refused, audit), cancellation while requested and refusal once ordered or received, R12 adds a manager approval above the limit and not below. Worker: fake adapter creates one request, a retry makes no duplicate, order behind the authorisation, reconcile moves requested to ordered to received, never backwards, cancel. ERPNext adapter with `httpx.MockTransport`. Web: Ops card and button, technician waiting state, manager cost, copy in three languages.
 
 **Not verified.** ERPNext Material Request, Purchase Order and Purchase Receipt behaviour is proved only by the live gate (new group `procurement`, dry run by default). Not run: the owner approves live writes.
+
+## 40. Service report: notes, customer sign-off, photos, customer link (S4, gap F8)
+
+Status: approved by owner 6 Dec 2026 ("Yes, start all three"). Built on branch `claude/s4-service-report-c09c9c`. Design: `docs/enterprise-job-flow-design.md` section 17.
+
+**Why.** The service report prints the parts and the net charge only. There is no work note, no customer sign-off, no photo and no way to give the customer the report (F3, F8, F9). Disputes cannot be settled and the customer has no document.
+
+**What.**
+1. `schema.sql` stays the v1 baseline. Alembic revision `0013_service_report.py` (the next free number on 6 Dec 2026; S1d and S5 run at the same time and may also add 0013, so the number is final only at merge: renumber and fix `down_revision`). Three new tables, no change to an existing one:
+   - `service_reports` (one row per job, created on first write): `notes` (at most 2000 characters), `version` (starts at 1, bumped by every notes save, photo and the sign-off), `signed_name`, `signature_kind` (`drawn` or `typed`), `signature_data` (a PNG data URL up to 60000 characters, or the typed name), `signed_at`, `signed_recorded_by`. The sign-off columns are all set or all empty.
+   - `report_photos`: `kind` (`before`, `after`), `content_type` (jpeg, png, webp), `size_bytes`, `sha256`, `storage_key` (unique), `uploaded_by`, `created_at`, `retain_until`, `purged_at`.
+   - `report_links`: `token_hash` (SHA-256, unique), `created_by`, `expires_at`, `revoked_at`, `revoked_by`. The token itself is never stored.
+2. `docs/api.md`: eight routes (see the table there): `POST /v1/reports/{wo}/notes`, `/photos`, `/signoff` (assigned technician), `POST` and `GET /v1/admin/reports/{wo}/links` and `POST .../links/{link_id}/revoke` (Ops), `GET /v1/public/reports/{token}` and `/pdf` (no login). `GET /v1/reports/{wo}` also returns notes, `report_version`, sign-off, photos with signed links and `photo_limits`.
+3. No change to `contracts.py`, `events.py`, the commit path or the worker. No new `ErrorCode` and no new event: screens read the report again after each write. Existing codes are used: `FORBIDDEN`, `NOT_ASSIGNED`, `STALE_VERSION`, `ILLEGAL_STATE`.
+4. Photo storage: interface `services/core/platform/photos.py` (with an in-memory fake), Google adapter `services/core/platform/gcp/photos.py`, configured by `REPORT_PHOTO_BUCKET` (unset means photos are off and the upload returns 409). Bucket definition as files in `infra/gcp/`; nothing was created.
+
+**Rules.**
+1. Only the technician assigned to the job writes notes and photos or records the sign-off. Manager and Ops get 403, another technician 404. Writes open once the job is authorised (status `authorised`, `completion_review` or `completed`).
+2. The customer sign-off is data: name, signature and time. It does not change `work_orders.status`, `work_orders.version`, any draft or any approval. After sign-off the report is closed to notes and photos; repeating the identical sign-off replays, a different one is refused.
+3. Notes and sign-off carry `expected_version` (the report version); a stale call returns `STALE_VERSION` and changes nothing.
+4. Photos: at most 3 before and 3 after per job, at most 5 MB, JPEG, PNG or WebP decided from the first bytes, never from the client header. The object goes to a private bucket; reads are only by signed links that last 10 minutes.
+5. Retention: `retain_until` is set at upload to `REPORT_PHOTO_RETENTION_MONTHS` (default 12, provisional owner decision) after the upload. Nothing deletes automatically. `workflows.service_report.purge_expired` deletes the objects past their date and marks the rows; the owner runs it by hand (runbook, "Service report").
+6. Customer link: Ops creates it with a duration (1 to 720 hours, default 72) and may revoke it at any time. The token is 256 random bits, returned once, stored only as a SHA-256 hash. Unknown token gives 404; expired or revoked gives 410. The view is read only, not cached and built by allow-list.
+7. Customer view contents: client name, asset, symptom, site, visit window, work notes, parts used (name, quantity, covered or charged, amount), net charge, sign-off, photos (signed links) and the customer-safe timeline of CR38. Never a phone or contact name, a staff name, an approval note, a cap, a credit note reason, a discrepancy, a warehouse or part id, or an ERP error.
+
+**Safety.** Audit rows (`service_report.notes`, `.photo`, `.signed`, `.link_created`, `.link_revoked`, `.photo_purged`) hold counts and ids, never the text. Role isolation is as in AGENTS.md: Ops never writes the report, the technician never manages links, the manager only reads.
+
+**Tests.** Unit: image sniffing, signature checks, token hashing, retention maths, customer view allow-list. Real Postgres: each rule above with a positive and a negative case, token expiry, revocation, the leak check on the JSON and the PDF, purge. Web: technician report screen, Ops and manager view, print view, copy in three languages.
+
+**Not verified.** The Google adapter (signed links through the service account) is untested without a bucket. The bucket, its IAM and the lifecycle are not created.
