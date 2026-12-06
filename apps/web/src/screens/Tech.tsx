@@ -8,6 +8,7 @@ import { Icon } from "../components/ui/Icon";
 import { AttentionCard } from "../components/tech/AttentionCard";
 import { Basket, useLineChanges } from "../components/tech/Basket";
 import { ConversationSheet } from "../components/tech/ConversationSheet";
+import { JobInfo } from "../components/tech/JobInfo";
 import { StageSteps } from "../components/tech/StageSteps";
 import { AppShell } from "../components/ui/AppShell";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -322,6 +323,7 @@ function JobScreen({
   const services = useServices();
   const copy = useCopy();
   const online = useOnline();
+  const [infoNow] = useState(Date.now);
   const draft = useDraft(job.draft_id, tick);
   const context = useJobContext(job.work_order_id, tick);
   const api = services?.api;
@@ -479,6 +481,7 @@ function JobScreen({
 
   return (
     <>
+      <JobInfo job={job} copy={copy} now={infoNow} />
       <div className="job-head">
         <StageSteps
           stage={stage}

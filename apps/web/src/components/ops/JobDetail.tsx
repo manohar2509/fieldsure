@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Api, DispatchWorkOrder, JobSummary, ServiceReport } from "../../core/api";
 import { toDraftModel } from "../../core/draftModel";
 import { formatRupees } from "../../core/money";
+import { formatStamp, formatWindow } from "../../core/jobInfo";
 import { PRIORITY_WORD, statusWord } from "../../core/opsModel";
 import { useDraft, useJobContext } from "../../hooks";
 import { ActionTimeline } from "../ActionTimeline";
@@ -22,6 +23,7 @@ export function JobDetail({
   tick,
   narrow,
   onChanged,
+  onEdit,
   onClose,
 }: {
   job: DispatchWorkOrder;
@@ -30,6 +32,7 @@ export function JobDetail({
   tick: number;
   narrow: boolean;
   onChanged(): void;
+  onEdit(job: DispatchWorkOrder): void;
   onClose(): void;
 }) {
   const context = useJobContext(job.work_order_id, tick);
@@ -62,6 +65,28 @@ export function JobDetail({
           <dd>{PRIORITY_WORD[job.priority]}</dd>
           <dt>Technician limit</dt>
           <dd className="money">{formatRupees(job.tech_cap_paise)}</dd>
+          <dt>Symptom</dt>
+          <dd>{job.symptom ?? "No symptom recorded"}</dd>
+          {(job.site_name || job.site_address) && (
+            <>
+              <dt>Site</dt>
+              <dd>{[job.site_name, job.site_address].filter(Boolean).join(", ")}</dd>
+            </>
+          )}
+          {job.contact_name || job.contact_phone ? (
+            <>
+              <dt>Contact</dt>
+              <dd>{[job.contact_name, job.contact_phone].filter(Boolean).join(" · ")}</dd>
+            </>
+          ) : null}
+          {formatWindow(job.scheduled_from, job.scheduled_to) && (
+            <>
+              <dt>Visit window</dt>
+              <dd>{formatWindow(job.scheduled_from, job.scheduled_to)}</dd>
+            </>
+          )}
+          <dt>SLA due</dt>
+          <dd>{formatStamp(job.sla_due_at)}</dd>
           {job.notes && (
             <>
               <dt>Notes</dt>
@@ -69,6 +94,11 @@ export function JobDetail({
             </>
           )}
         </dl>
+        {api.editJobDetails && (job.status === "open" || job.status === "authorised") && (
+          <button type="button" className="sm" onClick={() => onEdit(job)}>
+            Edit details
+          </button>
+        )}
       </header>
       {context.error && !context.data && (
         <p className="error" role="alert">

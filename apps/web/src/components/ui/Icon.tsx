@@ -5,6 +5,9 @@ import type { ReactNode } from "react";
 const PATHS: Record<string, ReactNode> = {
   back: <path d="M15 5l-7 7 7 7" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  phone: (
+    <path d="M6.5 4h3l1.5 4-2 1.5a11 11 0 005.5 5.5L16 13l4 1.5v3a2 2 0 01-2 2A14 14 0 014.500 6a2 2 0 012-2z" />
+  ),
   forward: <path d="M9 5l7 7-7 7" />,
   down: <path d="M6 9l6 6 6-6" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
