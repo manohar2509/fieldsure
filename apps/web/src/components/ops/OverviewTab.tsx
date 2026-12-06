@@ -7,8 +7,10 @@ import {
   type OpsDashboard,
   type TeamMember,
 } from "../../core/dashboard";
+import type { ErpDelivery } from "../../core/api";
 import { seconds } from "../../core/latency";
 import { attentionItems, WAITING_LATE_SECONDS, type AttentionItem } from "../../core/opsModel";
+import { useCopy } from "../../copy";
 import { DashError, Widget } from "../dash/StatTile";
 import { Chip } from "../ui/Chip";
 import { EmptyState } from "../ui/EmptyState";
@@ -278,19 +280,23 @@ export function OverviewTab({
   ops,
   loading,
   failed,
+  deliveries = [],
   onRetry,
 }: {
   ops: OpsDashboard | null;
   loading: boolean;
   failed: boolean;
+  deliveries?: ErpDelivery[];
   onRetry(): void;
 }) {
   const navigate = useNavigate();
+  const words = useCopy().erpDelivery;
   if (loading) return <Skeleton lines={4} />;
   if (!ops) return failed ? <DashError onRetry={onRetry} /> : null;
 
-  function go(to: "jobs" | "sync" | "watch") {
-    if (to === "jobs") navigate("/ops/jobs");
+  function go(to: NonNullable<AttentionItem["action"]>["to"]) {
+    if (typeof to === "object") navigate(`/ops/jobs?job=${encodeURIComponent(to.job)}`);
+    else if (to === "jobs") navigate("/ops/jobs");
     else navigate(to === "sync" ? `${INSIGHTS}#office-sync` : `${INSIGHTS}#stock-card`);
   }
 
@@ -299,7 +305,7 @@ export function OverviewTab({
       <HealthStrip ops={ops} />
       <div className="dash-grid two">
         <Widget id="attention-heading" title="Needs attention">
-          <Attention items={attentionItems(ops)} onAction={go} />
+          <Attention items={attentionItems(ops, deliveries, words)} onAction={go} />
         </Widget>
         <Widget
           id="states-heading"

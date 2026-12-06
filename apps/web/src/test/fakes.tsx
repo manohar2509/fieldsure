@@ -257,6 +257,8 @@ export const opsDashboard = (over: Partial<NonNullable<Dashboard["ops"]>> = {}):
         },
       ],
     },
+    erp_failed: 1,
+    erp_stuck: 0,
     voice: {
       open_sessions: 4,
       sessions_24h: 18,
@@ -386,6 +388,8 @@ export function fakes(opts: { jobs?: JobSummary[]; draft?: DraftView } = {}): Fa
     resetDemo: vi.fn().mockResolvedValue({ ok: true, reset: true }),
     getJobActions: vi.fn().mockResolvedValue([]),
     getDashboard: vi.fn().mockResolvedValue(managerDashboard()),
+    listErpDeliveries: vi.fn().mockResolvedValue([]),
+    retryErpDelivery: vi.fn().mockResolvedValue({ ok: true, event_id: "E1", status: "PENDING" }),
     runStress: vi.fn().mockResolvedValue({
       ok: true,
       scenario: "stale_approval",

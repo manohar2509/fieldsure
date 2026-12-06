@@ -558,9 +558,9 @@ From the Ops portal plan (`docs/ux/ops-redesign.md`). The Ops activity list only
 
 **Acceptance:** concurrent allocation/takeover, old writer/cleanup rejection, per-user/job isolation, current approval checkpoint, read-back invalidation, bounded retries and no stale speech accepted. No staging or live-run change authorised by this request.
 
-## 33. Ops view and retry of failed ERP deliveries (docs/api.md) - proposed
+## 33. Ops view and retry of failed ERP deliveries (docs/api.md) - approved, built
 
-Status: approved by the owner on 6 December 2026 with the stuck thresholds as written (pending over 10 minutes, or pending with 5 or more attempts); in build. Plan: `docs/erp-real-integration-plan.md` step 4.
+Status: approved by the owner on 6 December 2026 with the stuck thresholds as written (pending over 10 minutes, or pending with 5 or more attempts); built on branch `claude/erp-delivery-view-0a82a7`. The retry is also added to the `GET /v1/admin/events` list so Activity shows it (the work order comes from the outbox row; no error text is returned). The two dashboard integers sit directly in the `ops` block. Plan: `docs/erp-real-integration-plan.md` step 4.
 
 **Why.** Once staging uses the real ERP (plan step 5), a delivery can be refused for a reason outside FieldSure: a master record missing in the ERP, stock changed there, a plan limit. The worker marks the outbox row `FAILED` and, by design, every later row of that work order waits behind it (only a `SYNCED` row proves the ERP accepted the step before). Today nobody can see this or act on it: the technician's receipt shows the error, Ops has no list, no counter and no retry, and a `PENDING` row that never gets delivered looks the same as one still in flight.
 

@@ -56,7 +56,14 @@ describe("copy catalogue", () => {
 
 // The keys the technician screens read. The manager and dashboard words, the sign-in page hero
 // and the example card are not written in native script yet.
-const NOT_NATIVE_YET = new Set(["appName", "dash", "mgrx", "languageName", "elapsed"]);
+const NOT_NATIVE_YET = new Set([
+  "appName",
+  "dash",
+  "mgrx",
+  "languageName",
+  "elapsed",
+  "erpDelivery",
+]);
 const isManagerKey = (key: string) => key.startsWith("mgr");
 
 function leaves(value: unknown, path: string[] = []): { path: string; text: string }[] {

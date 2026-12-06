@@ -1152,3 +1152,13 @@ Both come from the first live write run (plan section 8). Fixed in the adapter a
 **C5.** `create_credit_note` now looks up its event id first (a retry returns the same record), then sums the submitted (docstatus 1) return invoices against the invoice, as exact paise from strings, and refuses an amount above original total minus those returns. Cancelled returns do not count.
 
 **Gate changes.** ERPNext will not delete a cancelled Sales Invoice or Stock Entry. Cleanup now cancels them and stops; CLEAN passes when none is still submitted and every other doctype is gone, and it lists the cancelled ones left behind. The dry run warns that a write run of the completion group permanently adds 3 Sales Invoices and 1 Stock Entry per run; name it with `--only completion`. The C2 check now reads "reservation reduced, then stock issued".
+
+## ERP delivery view (CR33)
+
+Ops sees failed and stuck ERP deliveries and can retry a failed one. A failed outbox row blocks every later row of its work order, so this is the way to unblock it.
+
+- List: `GET /v1/admin/erp-deliveries?status=failed|stuck|all&limit=`. Stuck means `PENDING` for over 10 minutes or with 5 or more attempts. The payload is never returned.
+- Retry: `POST /v1/admin/erp-deliveries/{event_id}/retry`. Only a `FAILED` row. It becomes `PENDING` with 0 attempts, same event id, and the worker picks it up on its next sweep or task. `last_error` stays until the next attempt replaces it. Any other status gives 409 `ILLEGAL_STATE`, an unknown id 404. One `audit_log` row `erp.delivery_retry` (actor, event id, previous error cut to 300) also appears in the Ops Activity list.
+- Dashboard: `ops.erp_failed` and `ops.erp_stuck` feed the Overview "Needs attention" items, which open the job. The Ops job side panel shows the error and a Retry button with a confirm step.
+- No skip and no "mark synced", by design. If the cause is permanent, fix it in the ERP and retry; otherwise cancel through the normal workflow.
+- Tests: `tests/integrity/test_erp_deliveries.py` (real Postgres), `apps/web/src/components/ops/ErpDeliveryPanel.test.tsx`, `OverviewTab.test.tsx`, `opsModel.test.ts`. Not run against a real ERP.

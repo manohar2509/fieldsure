@@ -1,38 +1,52 @@
 // What the Ops screens decide from figures the server already sent. No money is computed here.
 
-import type { DispatchWorkOrder } from "./api";
+import type { DispatchWorkOrder, ErpDelivery } from "./api";
+import { copyFor, type Copy } from "./copy";
 import { ageLabel, type OpsDashboard } from "./dashboard";
 
 export type AttentionTone = "stop" | "warn";
 
 export interface AttentionItem {
-  key: "erp" | "waiting" | "stock" | "pool";
+  key: "erp" | "erp-stuck" | "waiting" | "stock" | "pool";
   tone: AttentionTone;
   title: string;
   detail: string;
   // Where the person goes next. `jobs` is another screen, the rest scroll to a card on Overview.
-  action: { label: string; to: "jobs" | "sync" | "watch" } | null;
+  action: { label: string; to: "jobs" | "sync" | "watch" | { job: string } } | null;
 }
 
 export const WAITING_LATE_SECONDS = 900;
 
 // Ranked: a failed update to the office system, a manager who has not answered, stock that is out,
 // work nobody has claimed. An empty list means nothing needs the person.
-export function attentionItems(ops: OpsDashboard): AttentionItem[] {
+export function attentionItems(
+  ops: OpsDashboard,
+  deliveries: ErpDelivery[] = [],
+  words: Copy["erpDelivery"] = copyFor("en").erpDelivery,
+): AttentionItem[] {
   const items: AttentionItem[] = [];
-  if (ops.erp.failed > 0) {
-    const first = ops.erp.failures[0];
+  const jobAction = (row: ErpDelivery | undefined): AttentionItem["action"] =>
+    row ? { label: words.openJob, to: { job: row.work_order_id } } : null;
+  if (ops.erp_failed > 0) {
+    const first = deliveries.find((row) => row.status === "FAILED");
     items.push({
       key: "erp",
       tone: "stop",
-      title:
-        ops.erp.failed === 1
-          ? "1 office system update failed"
-          : `${ops.erp.failed} office system updates failed`,
+      title: words.failedTitle(ops.erp_failed),
       detail: first
-        ? `${first.work_order_id}, ${first.attempts} ${first.attempts === 1 ? "try" : "tries"}. ${first.last_error ?? "No reason recorded."}`
-        : "See the list of failed updates.",
-      action: { label: "See in Insights", to: "sync" },
+        ? words.failedDetail(first.work_order_id, first.last_error ?? words.noReason)
+        : words.seeList,
+      action: jobAction(first),
+    });
+  }
+  if (ops.erp_stuck > 0) {
+    const first = deliveries.find((row) => row.status === "PENDING");
+    items.push({
+      key: "erp-stuck",
+      tone: "warn",
+      title: words.stuckTitle(ops.erp_stuck),
+      detail: first ? words.stuckDetail(first.work_order_id) : words.seeList,
+      action: jobAction(first),
     });
   }
   const waiting = ops.waiting_on_manager;
