@@ -114,7 +114,8 @@ manager_profiles = _table(
 )
 
 clients = _table("clients", _text("id", primary_key=True), _text("name", nullable=False),
-                 _bigint("preapproval_cap_paise", nullable=False))
+                 _bigint("preapproval_cap_paise", nullable=False), _text("gstin"),
+                 _text("place_of_supply"))
 
 contracts = _table("contracts", _text("id", primary_key=True), _text("client_id", nullable=False),
                    sa.Column("valid_from", sa.Date, nullable=False),
@@ -218,6 +219,16 @@ credit_notes = _table("credit_notes", _uuid("id", primary_key=True, server_defau
                       _text("operation_id", nullable=False),
                       _bigint("amount_paise", nullable=False), _text("reason", nullable=False),
                       _ts("created_at", nullable=False, server_default=_NOW))
+
+invoices = _table(
+    "invoices", _text("work_order_id", primary_key=True), _text("operation_id", nullable=False),
+    _text("mode", nullable=False), _text("state", nullable=False),
+    _bigint("subtotal_paise", nullable=False), _int("tax_rate_bp", nullable=False),
+    _bigint("tax_paise", nullable=False), _bigint("total_paise", nullable=False),
+    _text("gstin"), _text("place_of_supply"), _text("erp_doctype", nullable=False),
+    _text("erp_name", nullable=False), _text("reviewed_by"), _ts("reviewed_at"),
+    _ts("erp_checked_at"), _ts("created_at", nullable=False, server_default=_NOW),
+    _ts("updated_at", nullable=False, server_default=_NOW))
 
 outbox = _table("outbox", _bigint("id", primary_key=True, autoincrement=True),
                 _text("event_id", nullable=False, unique=True),
