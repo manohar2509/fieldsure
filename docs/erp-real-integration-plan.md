@@ -100,3 +100,20 @@ Rough effort: steps 1 and 3 are about a day of agent work each; step 4 about hal
 - **GST.** Output GST templates exist on the site (in-state, out-state and reverse charge), so a Sales Invoice may require a tax template or GST fields. Not tested. Owner decision 5 is made (6 Dec 2026): use the site defaults first, no GST setup. The step 3 live gate will show what ERPNext demands; if it refuses the invoice for missing tax data, that result comes back to the owner before any tax setup.
 - **Still open in step 2:** the dedicated integration user and new key (owner generates the key in the ERP, stores it in Secret Manager, then deletes the personal key).
 
+## 8. Step 3 first write run on the live site (6 Dec 2026, run LIVEGATE-660bf25d)
+Run with the integration key and the billing values above, owner approved. Result: 18 pass, 3 fail. JSON kept outside the repo.
+
+Passed: custom fields and `allow_on_submit` (read through doctype metadata), authorise (A1, A2, E03, E06a), cancel and amend (A3, A4, E05), Sales Order created and found again (S1, S2), `Bin.reserved_stock` rises on reserve and returns on release (S3, S4), invoice submitted with the site defaults and no tax added (C3: 960.00, GST not demanded), partial credit note as a return invoice, once (C4), lookup by event id on Sales Order, Stock Entry and Sales Invoice (C6, C7). So F1, F2 and the credit note payload work on real ERPNext 16.
+
+Failed, and what each means:
+1. **C2: a stock issue does not consume the reservation.** `reserved_stock` was 850 after the Material Issue (550 before). Stock leaves the bin but the reservation stays, so availability would be counted down twice. The Material Issue linked to the Sales Order line is not enough. Needs a different flow (a Delivery Note against the Sales Order, or cancelling or reducing the reservation by hand before the issue). Do not build on it until decided. Owner: Worker.
+2. **C5: an over-credit is accepted.** A second credit note for 661.00 was accepted when 660.00 remained. The adapter checks only the original invoice total, not earlier returns. Fix in the adapter: sum the submitted returns against the invoice first. Owner: Worker.
+3. **CLEAN: the integration user cannot cancel documents** (403 on `frappe.client.cancel`), so it cannot clean up. Cleanup was finished with the owner's admin key, by event id prefix only.
+
+New fact about cleanup: ERPNext refuses to delete a cancelled Sales Invoice or Stock Entry ("linked with GL Entry" and the stock ledger). They can only be cancelled. Left in the ERP, all cancelled: Sales Invoices `SINV-26-00001` (960.00), `SINV-26-00002` (credit -300.00), `SINV-26-00003` (credit -661.00, the accepted over-credit), and Stock Entry `MAT-STE-00002` (Material Issue). Every other record from the run was deleted. Stock is back to gas 5,000 g and sensor 1 piece, nothing reserved. Each further run of the completion group adds three invoices and one stock entry that cannot be removed, and uses up document numbers. So: run the completion group only when needed, and have the gate treat cancelled invoices and stock entries as clean.
+
+Changes this needs before step 5 (staging switch):
+- Fix C2 (the consumption flow) and C5 (sum earlier returns), then re-run `--only completion` once.
+- Change the gate: for Sales Invoice and Stock Entry, cleanup means cancel, and CLEAN passes when none is left submitted.
+- Decide the key for the gate's cleanup: an admin key for the run only, or Manager roles on the integration user. The runtime worker does not need cancel rights for authorise, cancel and amend.
+
