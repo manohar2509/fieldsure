@@ -93,7 +93,7 @@ async def test_yes_to_gas_type_does_not_create_a_draft(conn, rt, tools):
 async def test_stock_source_block_does_not_hide_the_client_limit(rt, tools):
     rt.last_utterance = "five kilo gas"
     patched = await tools["apply_draft_patch"](0, add=[
-        LineIn(part_id="RF-410A", qty=5000, warehouse_id="V-17")])
+        LineIn(part_id="RF-410A", qty=5000, warehouse_id="DEPOT-MADHAPUR")])
     assert "Client ki limit se upar" in patched["say_aloud"]
     refused = await tools["request_approval"](patched["version"])
     assert refused["code"] == "INSUFFICIENT_STOCK" and not refused["approval_requested"]
@@ -319,9 +319,11 @@ async def test_resolve_part_takes_every_part_of_the_request_in_one_call(tools):
 
 @pytest.mark.asyncio
 async def test_a_patch_reply_already_carries_the_check_result(tools):
-    reply = await first_draft(tools)
+    reply = await tools["apply_draft_patch"](expected_version=0, add=[
+        LineIn(part_id="RF-410A", qty=3000, warehouse_id="DEPOT-MADHAPUR"),
+        LineIn(part_id="PT-01", qty=1)])
     assert reply["ok"] and reply["version"] == 1
-    # no stock source is chosen yet, so the check blocks and says where stock is
+    # the named source holds no gas, so the check blocks and says where stock is
     assert any(f["severity"] == "block" and f["options"] for f in reply["findings"])
     checked = await tools["validate_draft"](reply["version"])  # the version did not move
     assert checked["findings"] == reply["findings"]

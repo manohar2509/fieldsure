@@ -39,13 +39,14 @@ def saved_engine(engine):
     return engine
 
 
-def _authorise(engine, gas_qty=2000, second_source="DEPOT-MADHAPUR"):
+def _authorise(engine, gas_qty=2000, second_source="DEPOT-MADHAPUR", lines=None):
+    """Authorise a job through the whole voice flow. `lines` replaces the default two lines."""
     with engine.begin() as conn:
         sessions.open_session(conn, "T-17", "s1")
         draft = patch(
             conn,
             PgFences(conn),
-            add=[
+            add=lines or [
                 DraftLine(part_id="RF-410A", qty=gas_qty, warehouse_id="V-17"),
                 DraftLine(part_id="PT-01", qty=1, warehouse_id=second_source),
             ],
