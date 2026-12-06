@@ -101,7 +101,9 @@ describe("approval reaches the technician screen", () => {
       draft({ phase: "DRAFTING", approvals: [decision("rejected", 2)] }),
     );
     fake.emit({ event: "approval.decided", work_order_id: "WO-4412", draft_id: "D-1", version: 2 });
-    expect(await screen.findByText(/^The manager said no/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /^The manager said no/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("The manager is looking")).not.toBeInTheDocument();
   });
 

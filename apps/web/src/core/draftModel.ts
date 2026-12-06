@@ -146,7 +146,9 @@ export function toDraftModel(view: DraftView): DraftModel {
       options: f.options ?? [],
     })),
     voidedApproval: view.approvals.some((a) => a.decision === "approved" && a.superseded),
-    lastDecision: newestDecision(view.approvals),
+    lastDecision: newestDecision(
+      view.approvals.filter((a) => a.version === view.version && !a.superseded),
+    ),
     rejectionNote:
       view.approvals.find(
         (a) => a.decision === "rejected" && !a.superseded && a.version === view.version && a.note,

@@ -20,7 +20,7 @@ def test_a_rejection_carries_the_reason_code():
     acts = sim.send(m.DomainSignal("approval.decided", "D1", 5,
                                    {"decision": "rejected", "reason": "OVER_CAP"}))
     text = of(acts, m.InjectText)[0].text
-    assert "manager rejected v5" in text and "do not edit" in text
+    assert "manager rejected v5" in text and "Do not call a tool" in text
     assert '"untrusted_text": "OVER_CAP"' in text
 
 

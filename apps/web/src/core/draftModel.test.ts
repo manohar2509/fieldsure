@@ -116,13 +116,13 @@ describe("toDraftModel", () => {
     );
     expect(model.findingCodes).toEqual(["TECH_CAP_EXCEEDED"]);
     expect(model.voidedApproval).toBe(true);
-    expect(model.lastDecision).toBe("approved");
+    expect(model.lastDecision).toBeNull();
     expect(toDraftModel(view()).voidedApproval).toBe(false);
   });
 
   it("takes the newest decision by time, not by position", () => {
     const decision = (decision: string, decided_at: string) => ({
-      version: 1,
+      version: 3,
       canonical_hash: "a",
       decision,
       superseded: false,

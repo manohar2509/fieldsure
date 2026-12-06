@@ -9,7 +9,9 @@ export function StatusLine({ draft, copy }: { draft: DraftModel | null; copy: Co
   if (!say) return null;
   return (
     <p className="visually-hidden status-line" role="status" data-testid="where-am-i">
-      {say(draft.version)}
+      {draft.phase === "DRAFTING" && draft.lastDecision === "rejected"
+        ? `${copy.managerNo}.`
+        : say(draft.version)}
     </p>
   );
 }

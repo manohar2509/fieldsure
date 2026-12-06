@@ -347,6 +347,9 @@ const en = {
   approvalChanged: "Approval changed",
   approvalVoid: "The old approval no longer counts. A new one was sent.",
   managerYes: "The manager said yes",
+  approvedNext:
+    "Approval is saved. Start Vira, then say: read back the order. Confirm after reviewing it.",
+  approvedListening: "Approval is saved. To open confirmation again, say: read back the order.",
   managerNo: "The manager said no",
   managerNoNext: "Change the order by voice, or leave it.",
   // Decide
@@ -896,6 +899,9 @@ const hiEn: Copy = {
   approvalChanged: "Manzoori badal gayi",
   approvalVoid: "Pehle wali manzoori ab nahi chalegi. Nayi bhej di.",
   managerYes: "Manager ne haan kaha",
+  approvedNext:
+    "Approval saved hai. Vira shuru karke bolo: order phir se padho. Dekhkar confirm karo.",
+  approvedListening: "Approval saved hai. Confirm dobara kholne ke liye bolo: order phir se padho.",
   managerNo: "Manager ne mana kiya",
   managerNoNext: "Bolke order badlo, ya chhod do.",
   listenAndLook: "Suno aur dekho",
@@ -1415,6 +1421,10 @@ const teEn: Copy = {
   approvalChanged: "Anumathi maarindi",
   approvalVoid: "Mundu anumathi ippudu chellu. Kotta di pampanu.",
   managerYes: "Manager avunu annaru",
+  approvedNext:
+    "Approval save ayindi. Vira start chesi cheppandi: order malli chadavandi. Chusi confirm cheyandi.",
+  approvedListening:
+    "Approval save ayindi. Confirm malli teravadaniki cheppandi: order malli chadavandi.",
   managerNo: "Manager vaddu annaru",
   managerNoNext: "Cheppi order maarchandi, leda vadilandi.",
   listenAndLook: "Vinandi, chudandi",

@@ -54,7 +54,7 @@ from services.core.platform.stock import StockRefresher, StockRefreshError
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
-from services.core.voice.guardrails import READ_TOOLS, rejected_input
+from services.core.voice.guardrails import READ_TOOLS, rejected_input, untrusted_data
 from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
 
@@ -270,6 +270,13 @@ def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> di
         "lines": [{"part_id": ln.part_id, "name": ln.name, "qty": ln.qty, "unit": ln.unit,
                    "warehouse_id": ln.warehouse_id} for ln in view.lines],
     }
+    current_decision = next((a for a in reversed(view.approvals)
+                             if not a.superseded and a.version == view.version
+                             and a.canonical_hash == view.canonical_hash), None)
+    if current_decision is not None:
+        result["approval_decision"] = current_decision.decision
+        if current_decision.note:
+            result["manager_note"] = untrusted_data("manager_note", current_decision.note)
     blocks = [f.model_dump(mode="json") for f in view.findings if f.severity == "block"]
     if blocks:
         result["findings"] = blocks

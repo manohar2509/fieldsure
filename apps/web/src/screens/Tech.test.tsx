@@ -300,7 +300,9 @@ describe("Tech job states", () => {
     const fake = fakes({ draft: rejected });
     renderWith(fake, <Tech />);
     await startJob(fake);
-    expect(await screen.findByText(/^The manager said no/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: /^The manager said no/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Change the order by voice/)).toBeInTheDocument();
   });
 
@@ -322,7 +324,7 @@ describe("Tech job states", () => {
     renderWith(fake, <Tech />);
     await startJob(fake);
     expect(await screen.findByText("Use the covered part first")).toBeInTheDocument();
-    expect(screen.getByText(/^The manager said no/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^The manager said no/ })).toBeInTheDocument();
   });
 
   it("shows the decision screen with the confirm button inside the pinned bar", async () => {
@@ -1097,4 +1099,16 @@ describe("Tech speaking header and conversation", () => {
     expect(await screen.findByText("ऑर्डर · कदम 1 / 4")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "बातचीत, 0 संदेश" })).toBeInTheDocument();
   });
+});
+
+it("keeps the approved order visible and explains read-back recovery", async () => {
+  const fake = fakes({ draft: draft({ phase: "APPROVED", confirmation: null }) });
+  renderWith(fake, <Tech />);
+  await startJob(fake);
+  expect(await screen.findByRole("heading", { name: "The manager said yes" })).toBeVisible();
+  expect(screen.getByText(/Start Vira, then say/)).toBeVisible();
+  await fake.voiceDispatch({ type: "open" });
+  expect(await screen.findByText(/To open confirmation again/)).toBeVisible();
+  expect(screen.getByText("R410A refrigerant gas")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "CONFIRM" })).toBeNull();
 });

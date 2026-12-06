@@ -560,7 +560,8 @@ function JobScreen({
         <>
           <div className="tech-scroll">
             <h2 aria-live="polite">{copy.managerYes}</h2>
-            <p className="muted">{copy.listenWait}</p>
+            <p className="muted">{voice.active ? copy.approvedListening : copy.approvedNext}</p>
+            {model && <Basket draft={model} kinds={kinds} copy={copy} />}
           </div>
           <VoiceBar voice={voice} copy={copy} workOrderId={job.work_order_id} />
         </>
