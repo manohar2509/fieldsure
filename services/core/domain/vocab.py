@@ -49,6 +49,20 @@ class OutboxKind(StrEnum):
     """Outbox kinds that are not a draft kind. The others reuse DraftKind values."""
 
     PICKUP = "pickup"
+    PROCUREMENT = "procurement"
+
+
+class Fulfilment(StrEnum):
+    """Where a procurement line is. The server owns it; states only move forward (CR37)."""
+
+    REQUESTED = "requested"
+    ORDERED = "ordered"
+    RECEIVED = "received"
+
+
+class ReceivedVia(StrEnum):
+    ERP = "erp"
+    OPS = "ops"
 
 
 class OutboxStatus(StrEnum):

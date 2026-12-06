@@ -23,6 +23,14 @@ class ErpRef:
     name: str
 
 
+@dataclass(frozen=True)
+class PartRequestStatus:
+    """Where a purchase request is in the ERP: `requested`, `ordered` or `received`. The lead time
+    is the item's, in days, when the ERP has one (CR37)."""
+    state: str
+    lead_time_days: int | None = None
+
+
 class ErpError(Exception):
     """Base class. Subclasses say whether a retry can help."""
     retryable = True
@@ -91,6 +99,22 @@ class ErpAdapter(ABC):
         reservation, post one Material Transfer, reserve the same quantity on the van against the
         same order line. Returns the Material Transfer. Safe to call again after a partial run.
         """
+
+    @abstractmethod
+    def request_part(self, event_id: str, work_order_id: str, part_id: str, qty: int, *,
+                     required_by: str, lead_time_days: int) -> ErpRef:
+        """Create a purchase-type Material Request for one part of a work order. Lookup before
+        create by `event_id`, so a retry returns the same request (CR37)."""
+
+    @abstractmethod
+    def part_request_status(self, event_id: str) -> PartRequestStatus | None:
+        """The state of the request made with `event_id`: ordered once a Purchase Order exists,
+        received once the Purchase Receipt covers it. None when the ERP has no such request."""
+
+    @abstractmethod
+    def cancel_part_request(self, event_id: str) -> bool:
+        """Cancel the request if it is neither ordered nor received. True when it is cancelled,
+        False when the ERP has no such request. Raises ErpRejected when it is already ordered."""
 
     @abstractmethod
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef: ...

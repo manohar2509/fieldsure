@@ -17,6 +17,7 @@ from services.core.db.tables import (
     parts,
     warehouses,
 )
+from services.core.domain import procurement
 from services.core.domain.contracts import (
     RULES_VERSION,
     DraftBody,
@@ -37,6 +38,7 @@ from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.vocab import (
     DraftKind,
     DraftStatus,
+    Fulfilment,
     Role,
     WarehouseKind,
     WorkOrderStatus,
@@ -62,6 +64,14 @@ def uncollected_depot_parts(conn: Connection, reservations: list) -> set[str]:
         r.part_id for r in reservations
         if r.reserve and r.warehouse_id in depots and r.remaining_qty > 0 and r.dispatched_qty == 0
     }
+
+
+def unreceived_procurement(reservations: list) -> list:
+    """Procurement lines with quantity left whose part has not been received (CR37)."""
+    return [
+        r for r in reservations
+        if r.fulfilment is not None and r.remaining_qty > 0 and r.fulfilment != Fulfilment.RECEIVED
+    ]
 
 
 def pending_pickup_names(conn: Connection, work_order_id: str) -> list[str]:
@@ -283,6 +293,13 @@ def propose_completion(
         )
     fitted = store.fitted_parts(conn, wo.serial_no)
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
+    if unreceived_procurement(reservations):
+        return ToolError(
+            code=ErrorCode.ILLEGAL_STATE,
+            message=procurement.NOT_RECEIVED,
+            phase=phase.value,
+            allowed_tools=allowed_tools(phase, draft_kind),
+        )
     uncollected = uncollected_depot_parts(conn, reservations)
     for ln in request.actual_lines:
         if ln.qty > 0 and ln.part_id in uncollected:

@@ -87,6 +87,8 @@ export function sentence(event: CoreEvent): string {
       return "Ops retried a failed office system delivery";
     case "agent.action":
       return text(event["summary"]) || "The agent took a step";
+    case "procurement.updated":
+      return "A part to order changed state";
     case "cost.sample":
       return "A cost sample was recorded";
     default:

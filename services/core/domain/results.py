@@ -66,6 +66,11 @@ class ReservationView(Model):
     reserve: bool
     rate_paise: int
     billable: bool
+    # Procurement lines only (CR37): requested, ordered or received, and the spoken range in days.
+    fulfilment: str | None = None
+    eta_days_min: int | None = None
+    eta_days_max: int | None = None
+    received_via: str | None = None
 
 
 class JobContext(Model):
@@ -89,6 +94,7 @@ class JobContext(Model):
     source_operation_id: str | None = None
     reservation_lines: list[ReservationView] = Field(default_factory=list)
     estimate_paise: int = 0
+    waiting_for_part: bool = False  # CR37: a procurement part has not arrived
     # Job detail (CR36). Server-written, never the contact name or phone: the agent reads this.
     symptom: str | None = None
     site_name: str | None = None
@@ -111,6 +117,16 @@ class PickupResult(Model):
     replayed: bool
     lines: list[PickupLine]
     work_order_version: int
+
+
+class ProcurementReceived(Model):
+    """Ops marked a procurement line received. `replayed` is true when it already was."""
+
+    ok: Literal[True] = True
+    replayed: bool
+    work_order_version: int
+    part_id: str
+    line_no: int
 
 
 class PatchResult(Model):
@@ -147,6 +163,7 @@ class JobSummary(Model):
     scheduled_from: str | None = None
     scheduled_to: str | None = None
     sla_due_at: str | None = None
+    waiting_for_part: bool = False  # CR37
 
 
 class ApprovalView(Model):
@@ -300,6 +317,7 @@ class ApprovalItem(Model):
     lines: list[ApprovalLineView]
     total_paise: int
     caps: CapsView
+    procurement_cost_paise: int = 0  # CR37: cost to the company of parts to order, information
     symptom: str | None = None  # job detail (CR36): shown on the card, never priced
     site_name: str | None = None
 

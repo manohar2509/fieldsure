@@ -79,8 +79,8 @@ def test_tool_error_can_carry_phase_and_allowed_tools():
 
 # ---- change request 4: rule ids ---------------------------------------------
 
-def test_there_are_eleven_rules_r01_to_r11():
-    assert [r.value for r in RuleId] == [f"R{n:02d}" for n in range(1, 12)]
+def test_there_are_twelve_rules_r01_to_r12():
+    assert [r.value for r in RuleId] == [f"R{n:02d}" for n in range(1, 13)]
 
 
 # ---- change request 5: money and versions are in the hash -------------------

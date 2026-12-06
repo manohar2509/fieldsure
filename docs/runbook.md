@@ -1214,3 +1214,18 @@ Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (re
 - `GET /v1/jobs/{wo}/timeline?audience=internal|customer&limit=` is read only and built from existing tables; it cannot change anything.
 - If a delivery looks wrong in the timeline, the Ops ERP delivery view (CR33) is still the place to retry.
 - Tests: `tests/unit/test_timeline.py`, `tests/integrity/test_job_timeline.py` (real Postgres), web `JobTimeline.test.tsx`. Not run against a deployed staging.
+## Procurement parts (S1b, CR37, 6 Dec 2026)
+
+Apply migration `0012_procurement` (`make migrate`). Settings, all optional environment variables on Core:
+
+- `PROCUREMENT_COST_LIMIT_PAISE` (default 500000, Rs 5,000, **provisional**): a draft whose parts to order cost the company more than this needs a manager (rule R12). Below it the cost is information only.
+- `PROCUREMENT_DEFAULT_LEAD_DAYS_MIN` and `_MAX` (default 2 and 3): the range spoken when a part has no lead time of its own and the ERP gives none. A per-part range is `parts.lead_time_days_min` and `_max`; the cost to the company is `parts.purchase_cost_paise` (when empty the customer price is used).
+
+ERP side: Material Request needs the custom field `fieldsure_event_id` (unique, like the other doctypes) before the worker can raise requests; the item must be a purchase item. The worker reconcile runs every 60 seconds and reads `per_ordered`, `per_received` and `status` of each open request and the Item `lead_time_days`.
+
+Live gate: `python erp/live_gate.py ... --only procurement` is a dry run unless `--write` is passed (the owner approves live writes). It creates one Material Request, looks it up twice, reads it and cancels it; cleanup deletes it. A site without the field fails check M1 by name and does not break the other groups.
+
+If a part arrived but the ERP shows nothing: Ops opens the job and taps Mark received. A failed `procurement` delivery shows in the ERP deliveries panel with Retry like any other.
+
+Tests: `tests/unit/test_procurement.py`, `tests/integrity/test_s1b_procurement.py` (real Postgres), `tests/erp/test_s1b_procurement.py`, `tests/voice/test_waiting_note.py`, `apps/web` (`PartsToOrder`, `SavedWaiting`, `techStage`). Not run against a real ERP or live Gemini.
+

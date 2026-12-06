@@ -32,6 +32,7 @@ import { firstRunDone, markFirstRunDone, usePrefs } from "../core/prefs";
 import {
   ATTENTION_PHASES,
   partsToCollect,
+  partsWaiting,
   stageOf,
   warehouseKinds,
   type Stage,
@@ -550,6 +551,7 @@ function JobScreen({
           kinds={kinds}
           copy={copy}
           voiceActive={voice.active}
+          waiting={partsWaiting(context.data)}
           collect={{
             parts: toCollect,
             busy: collecting === "busy",

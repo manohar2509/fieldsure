@@ -10,7 +10,13 @@ from collections.abc import Iterable
 from typing import cast
 
 from services.core.db import seed
-from services.worker.erp.base import ErpAdapter, ErpRef, ErpRejected, StockLevel
+from services.worker.erp.base import (
+    ErpAdapter,
+    ErpRef,
+    ErpRejected,
+    PartRequestStatus,
+    StockLevel,
+)
 
 
 def demo_stock() -> list[StockLevel]:
@@ -29,6 +35,7 @@ class FakeErpAdapter(ErpAdapter):
         self.quotations: dict[str, dict] = {}
         self.invoice_totals: dict[str, int] = {}
         self.credited: dict[str, int] = {}
+        self.part_requests: dict[str, dict] = {}
 
     def get_stock(self, part_ids: list[str]) -> list[StockLevel]:
         return [level for level in self.stock if level.part_id in part_ids]
@@ -218,6 +225,42 @@ class FakeErpAdapter(ErpAdapter):
                 moved = True
         if not moved:
             self.stock.append(StockLevel(target, part_id, qty, 0))
+
+    def request_part(self, event_id: str, work_order_id: str, part_id: str, qty: int, *,
+                     required_by: str, lead_time_days: int) -> ErpRef:
+        if type(qty) is not int or qty <= 0:
+            raise ErpRejected("a purchase request needs a positive integer quantity")
+        ref = self._create(event_id, "Material Request")
+        self.part_requests.setdefault(event_id, {
+            "work_order_id": work_order_id, "part_id": part_id, "qty": qty,
+            "required_by": required_by, "state": "requested", "lead_time_days": None,
+            "cancelled": False})
+        return ref
+
+    def set_part_request(
+        self, event_id: str, state: str, lead_time_days: int | None = None
+    ) -> None:
+        """Test helper: purchasing orders or receives the part."""
+        self.part_requests[event_id]["state"] = state
+        if lead_time_days is not None:
+            self.part_requests[event_id]["lead_time_days"] = lead_time_days
+
+    def part_request_status(self, event_id: str) -> PartRequestStatus | None:
+        request = self.part_requests.get(event_id)
+        if request is None or request["cancelled"]:
+            return None
+        return PartRequestStatus(request["state"], request["lead_time_days"])
+
+    def cancel_part_request(self, event_id: str) -> bool:
+        request = self.part_requests.get(event_id)
+        if request is None:
+            return False
+        if request["cancelled"]:
+            return True
+        if request["state"] != "requested":
+            raise ErpRejected("the part is already ordered or received")
+        request["cancelled"] = True
+        return True
 
     def create_invoice(self, event_id: str, work_order_id: str, lines: list[dict]) -> ErpRef:
         self.payloads.setdefault(event_id, {"work_order_id": work_order_id, "lines": lines})
