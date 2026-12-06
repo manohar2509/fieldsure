@@ -36,7 +36,7 @@ done
 # ERP settings are not secrets (the key and secret stay in Secret Manager). Prod keeps promote.yaml.
 if [ "$target" != prod ]; then
   for key in ERP_MODE ERP_BASE_URL ERP_RESERVATION_BINDINGS_JSON ERP_WAREHOUSE_MAP_JSON ERP_COMPANY \
-      ERP_COST_CENTER ERP_INCOME_ACCOUNT ERP_DEBIT_TO; do
+      ERP_COST_CENTER ERP_INCOME_ACCOUNT ERP_DEBIT_TO ERP_GST_ACCOUNT; do
     value="${!key:-$(env_value "$key")}"
     case "$value" in
       *'|'*|*$'\n'*|*$'\r'*) echo "Invalid configuration for $key" >&2; exit 1 ;;
