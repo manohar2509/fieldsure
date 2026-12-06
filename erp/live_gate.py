@@ -44,6 +44,8 @@ DOCTYPES = ("Stock Reservation Entry", "Quotation", "Maintenance Visit")
 # credit note and invoice, stock entry, reservations, quotation, visit, then the Sales Order.
 CLEANUP_ORDER = ("Sales Invoice", "Stock Entry", "Stock Reservation Entry", "Quotation",
                  "Maintenance Visit", "Sales Order")
+# ERPNext refuses to delete these once cancelled ("linked with GL Entry"), so cleanup only cancels them.
+CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
 GROUPS = ("base", "sales-order", "completion")
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
@@ -76,7 +78,8 @@ class Probe(Protocol):
     def edit_reservation_directly(self, ref: ErpRef, qty: int) -> None: ...
     def edit_quotation_directly(self, ref: ErpRef, part_id: str, qty: int) -> None: ...
     def cleanup(self, prefix: str) -> int: ...
-    def leftovers(self, prefix: str) -> int: ...
+    def leftovers(self, prefix: str) -> int: ...  # records not cleaned (cancelled CANCEL_ONLY ones do not count)
+    def kept_cancelled(self, prefix: str) -> list[str]: ...  # "Doctype NAME" of cancelled records left behind
 
 
 class LostReply(ErpUnavailable):
@@ -319,8 +322,8 @@ def run_completion_checks(t: Target, run_id: str) -> list[Check]:
                          [f"Sales Order {so.name if so else '?'}", f"{res.doctype} {res.name} <- {ev['res']}"]))
         issue = a.issue_stock(ev["issue"], wo, [{"part_id": GAS, "warehouse_id": GAS_WAREHOUSE, "qty": CO_QTY}])
         after = p.bin_reserved(GAS, GAS_WAREHOUSE)
-        out.append(Check("C2", "stock issue consumes the reservation (Bin.reserved_stock returns)",
-                         PASS if after == before else FAIL, f"reserved_stock before {before}, after issue {after}",
+        out.append(Check("C2", "reservation reduced, then stock issued: Bin.reserved_stock is back to where it was",
+                         PASS if after == before else FAIL, f"reserved_stock before {before}, after release and issue {after}",
                          [f"{issue.doctype} {issue.name} <- {ev['issue']}"]))
         inv = a.create_invoice(ev["invoice"], wo, inv_lines)
         status, total, is_return = p.invoice(inv)
@@ -398,8 +401,11 @@ def run_cleanup(t: Target, run_id: str) -> Check:
                      f"cleanup stopped: {type(err).__name__}: {err}; {left} records with prefix {prefix} are still in the ERP, "
                      "remove them by hand (cancel, then delete, dependants first)")
     left = t.probe.leftovers(prefix)
-    return Check("CLEAN", "cleanup removed every record this run created", PASS if left == 0 else FAIL,
-                 f"removed {removed}, left {left}")
+    kept = t.probe.kept_cancelled(prefix)
+    note = (f"; {len(kept)} cancelled Sales Invoices and Stock Entries stay in the ERP for good "
+            "(it will not delete them)") if kept else ""
+    return Check("CLEAN", "no record of this run is left submitted and every other record is gone",
+                 PASS if left == 0 else FAIL, f"handled {removed}, left {left}{note}", kept)
 
 
 def run(t: Target, *, write: bool, run_id: str, groups: tuple[str, ...] = GROUPS) -> list[Check]:
@@ -408,7 +414,10 @@ def run(t: Target, *, write: bool, run_id: str, groups: tuple[str, ...] = GROUPS
         plan = planned_records(run_id, groups)
         checks.append(Check("WRITE", "write checks, cleanup", SKIP,
                             f"dry run: would create {len(plan)} records (cap {MAX_RECORDS}), then delete them all by prefix "
-                            f"LIVEGATE-{run_id} in the order {' > '.join(CLEANUP_ORDER)}; pass --write to run",
+                            f"LIVEGATE-{run_id} in the order {' > '.join(CLEANUP_ORDER)}; pass --write to run"
+                            + ("; WARNING: a write run of the completion group permanently adds 3 Sales Invoices "
+                               "and 1 Stock Entry per run (cancelled, never deletable); name it with --only completion"
+                               if "completion" in groups else ""),
                             [f"would create {r}" for r in plan] + [f"would delete every record with prefix LIVEGATE-{run_id}"]))
         return checks
     try:
@@ -495,6 +504,9 @@ class FakeProbe:
 
     def leftovers(self, prefix: str) -> int:
         return sum(_owned_event(k, prefix) for k in self.f.records)
+
+    def kept_cancelled(self, prefix: str) -> list[str]:
+        return []
 
 
 def fake_target() -> Target:
@@ -714,12 +726,22 @@ class ErpNextProbe:
             if row["docstatus"] == 1:
                 self.c.post("/api/method/frappe.client.cancel",
                             json={"doctype": dt, "name": row["name"]}).raise_for_status()
+            elif row["docstatus"] == 2 and dt in CANCEL_ONLY:
+                continue
+            if dt in CANCEL_ONLY:
+                n += 1
+                continue
             self.c.delete(path).raise_for_status()
             n += 1
         return n
 
     def leftovers(self, prefix: str) -> int:
-        return len(self._owned(prefix))
+        return sum(1 for dt, row in self._owned(prefix)
+                   if not (dt in CANCEL_ONLY and row["docstatus"] == 2))
+
+    def kept_cancelled(self, prefix: str) -> list[str]:
+        return [f"{dt} {row['name']}" for dt, row in self._owned(prefix)
+                if dt in CANCEL_ONLY and row["docstatus"] == 2]
 
 
 def erpnext_target(label: str, env: Mapping[str, str],
