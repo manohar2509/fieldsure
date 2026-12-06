@@ -1178,3 +1178,15 @@ Tests: `tests/integrity/test_erp_refusal.py` (real Postgres), `tests/voice/test_
 
 If the ERP permanently refuses an authorisation the row is `FAILED` and later rows wait. Ops fixes the cause in the ERP and uses Retry (CR33). If the part cannot be supplied, the technician cancels all lines by voice and the manager approves. That cancellation is then delivered with the note `nothing_in_erp` when the ERP holds no record of the authorisation. If the ERP holds part of it, or only some lines are cancelled, the cancellation keeps waiting: finish the retry or ask for a full cancellation. Rule: `services/worker/outbox/dispatcher.py`, tests: `tests/erp/test_refused_cancellation.py`.
 
+
+## Job detail on a work order (S2, CR35, 6 Dec 2026)
+
+A work order now carries a symptom, a site, a contact, a visit window and an SLA due time. Apply migration `0011_job_detail` (`make migrate`); jobs made before it keep working and show "No symptom recorded".
+
+- Ops posts a job with a symptom (required, 5 to 500 characters) and optional site, contact and window. Ops edits them later with "Edit details" on an open or authorised job. The edit is version fenced on `details_version`: a stale form gets 409 and must be reloaded.
+- Editing details never changes `work_orders.version`, a draft, an approval or a confirmation window. The audit row `work_order.details_edit` lists field names only.
+- SLA due time is computed, not stored: `created_at` plus 4 h (urgent), 8 h (high), 24 h (normal), 72 h (low). The table is `SLA_HOURS` in `services/core/domain/job_detail.py`.
+- The contact phone is shown to the assigned technician (tap to call), managers and Ops. It is never sent to the voice agent, the audit log, events, the outbox or the service report. Pool jobs show no contact until claimed.
+- The agent reads the symptom and site in the job context. It has no new tool and no way to change them.
+
+Tests: `tests/unit/test_job_detail.py`, `tests/integrity/test_job_detail.py` (real Postgres), `tests/voice/test_resume_continuity.py`, `apps/web` (`JobInfo`, `HomeView`, `Ops`, `Manager` tests). Not run against live Gemini or a real ERP.

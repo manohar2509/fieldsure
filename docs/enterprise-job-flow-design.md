@@ -160,3 +160,7 @@ Closes the known limit of S1e without a frozen file.
 - Still blocked: a partial cancellation, an authorisation the ERP partly recorded (Ops fixes the cause and retries, or the cancel waits), and any case where the ERP cannot be reached to check.
 - A Sales Order the work order already has in the ERP is left as it is (it holds no reservation).
 
+
+## 12. S2 built (6 Dec 2026, branch `claude/s2-job-detail-532ef4`, CR35)
+
+Gap F1 is closed for the fields the owner approved: symptom (required on create), site name and address, contact name and phone, a visit window, and an SLA due time computed from priority and creation time (urgent 4 h, high 8 h, normal 24 h, low 72 h). They are plain text for people: no rule, price or draft hash reads them, so editing them voids nothing. Ops posts and edits them; the technician card and job screen show them with a tap-to-call link; the manager approval card shows symptom and site; the agent reads symptom and site; the service report prints symptom, site and window (not the contact). Section 4 slice S2 is done except "priority" and "notes", which already existed. Remaining for later slices: a customer record that owns the site and contact (today they are typed per job), and a customer message when the technician is on the way.
