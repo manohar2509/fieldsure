@@ -13,7 +13,7 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/jobs/{work_order_id}/turns` | any | Recent voice conversation turns for this work order |
 | GET | `/v1/jobs/{work_order_id}/actions` | any | The agent action timeline for this work order, oldest first: what was heard, each tool call, each server decision, each human step. Same access as `/turns` (change request 25) |
 | GET | `/v1/drafts/{id}` | any | Draft, findings, version, hash |
-| GET | `/v1/dashboard` | manager, ops | Role-scoped read-only figures: `{generated_at, role, manager?, ops?}` (change request 26). A manager sees only technicians mapped to them; Ops sees organisation figures and no manager notes; a technician gets 403. Fields: runbook section "Dashboard endpoint" |
+| GET | `/v1/dashboard` | manager, ops | Role-scoped read-only figures: `{generated_at, role, manager?, ops?}` (change request 26). A manager sees only technicians mapped to them; Ops sees organisation figures and no manager notes (its block also has the integers `erp_failed` and `erp_stuck`, change request 33); a technician gets 403. Fields: runbook section "Dashboard endpoint" |
 | GET | `/v1/approvals` | manager | Pending approvals routed to this manager, oldest first |
 | POST | `/v1/drafts/{id}/approve` | manager | Body: version, hash, decision |
 | POST | `/v1/drafts/{id}/confirm` | technician | Tap confirm: version, hash |
@@ -21,6 +21,8 @@ Auth: JWT with role (technician, manager, ops). Base path `/v1`.
 | GET | `/v1/reports/{wo}` | any | Service report (JSON) and `?format=pdf` |
 | GET | `/v1/events` | any | SSE stream of events (see `domain/events.py`) |
 | GET | `/v1/admin/events` | ops | The latest decisions, newest first (`?limit=` 1 to 200, default 50): `[{event, work_order_id, correlation_id, version, decision, at}]`. Approval, completion, credit note and cancellation steps only. Never the manager's note (change request 31) |
+| GET | `/v1/admin/erp-deliveries` | ops | Failed or stuck ERP deliveries, oldest first (`?status=failed\|stuck\|all`, default `failed`; `?limit=` 1 to 200, default 50): `[{event_id, work_order_id, seq, kind, status, attempts, last_error, created_at, age_seconds, blocked_after}]`. Stuck means `PENDING` for over 10 minutes or with 5 or more attempts. `last_error` is cut to 300 characters; the payload is never returned (change request 33) |
+| POST | `/v1/admin/erp-deliveries/{event_id}/retry` | ops | No body. Only a `FAILED` row: sets it `PENDING` with `attempts` 0, same event id, writes audit `erp.delivery_retry`. Returns `{ok, event_id, status}`. Any other status gives 409 `ILLEGAL_STATE`, an unknown id 404 (change request 33) |
 | POST | `/v1/admin/reset` | ops | Reset demo data |
 | POST | `/v1/admin/stress/{name}` | ops | stale_approval, duplicate_retry, last_unit_race, fake_approval_claim |
 | GET | `/v1/auth/config` | none | Public auth config (Google client ID, demo login flag) |

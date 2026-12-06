@@ -308,3 +308,23 @@ class ReceiptView(Model):
 
 
 DraftView.model_rebuild()
+
+
+class ErpDelivery(Model):
+    """One outbox row for Ops (change request 33). The payload is never part of it."""
+    event_id: str
+    work_order_id: str
+    seq: int
+    kind: str
+    status: str
+    attempts: int
+    last_error: str | None
+    created_at: str
+    age_seconds: int
+    blocked_after: int
+
+
+class ErpDeliveryRetried(Model):
+    ok: Literal[True] = True
+    event_id: str
+    status: str
