@@ -773,9 +773,17 @@ button.ops-job-link[aria-current="true"] strong {
   min-width: 0;
 }
 
+/* Cards differ in height, so two columns that balance themselves leave no holes between rows. */
 @media (min-width: 64rem) {
   .insights-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: block;
+    column-count: 2;
+    column-gap: var(--s-4);
+  }
+
+  .insights-grid > * {
+    break-inside: avoid;
+    margin-bottom: var(--s-4);
   }
 }
 
