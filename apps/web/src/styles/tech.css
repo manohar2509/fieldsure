@@ -167,6 +167,8 @@ button.job-card:hover:not(:disabled) {
 
 .tech > .job-info {
   flex: none;
+  max-height: 42dvh;
+  overflow-y: auto;
   margin: var(--s-3) var(--s-4) 0;
   border-radius: var(--radius-lg);
   border-color: var(--line-soft);

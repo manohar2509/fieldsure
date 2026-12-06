@@ -86,6 +86,17 @@ describe("SavedView depot pick-up", () => {
     },
   );
 
+  it("keeps the bottom bar to two actions while a pick-up is waiting", () => {
+    const { copy } = showCollect("en", ["Pressure transducer"]);
+    expect(screen.queryByRole("button", { name: copy.continueRepair })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").filter((b) => b.closest(".action-bar"))).toHaveLength(2);
+  });
+
+  it("offers to continue the repair when nothing is waiting at the depot", () => {
+    const { copy } = showCollect("en", []);
+    expect(screen.getByRole("button", { name: copy.continueRepair })).toBeInTheDocument();
+  });
+
   it("shows no Collected button when nothing is waiting at the depot", () => {
     const { copy } = showCollect("en", []);
     expect(screen.queryByRole("button", { name: copy.collectButton })).not.toBeInTheDocument();

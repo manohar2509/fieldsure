@@ -501,7 +501,6 @@ function JobScreen({
 
   return (
     <>
-      <JobInfo job={job} copy={copy} now={infoNow} open={stage === "ready"} />
       <div className="job-head">
         <StageSteps
           stage={stage}
@@ -520,6 +519,7 @@ function JobScreen({
           onChat={() => setChat(Date.now())}
         />
       </div>
+      <JobInfo job={job} copy={copy} now={infoNow} open={stage === "ready"} />
       {notice && (
         <div className="fault-card" data-testid="fault-tray">
           {notice.node}
