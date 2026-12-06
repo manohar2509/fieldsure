@@ -117,8 +117,8 @@ class ErpNextAdapter(ErpAdapter):
                     warehouse_id=self._fs_warehouse(row["warehouse"]),
                     part_id=row["item_code"],
                     actual_qty=_whole(row["actual_qty"]),
-                    # Bin.reserved_stock is stock held by Stock Reservation Entries. Bin.reserved_qty
-                    # is open Sales Order demand and must not be used. Missing is never zero.
+                    # Bin.reserved_stock is stock held by Stock Reservation Entries; reserved_qty
+                    # is open Sales Order demand and is not used. Missing is never zero.
                     reserved_qty=_whole(row["reserved_stock"]),
                 )
                 for row in rows
