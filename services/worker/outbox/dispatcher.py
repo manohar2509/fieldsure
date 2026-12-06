@@ -168,10 +168,11 @@ def authorise(erp: ErpAdapter, snapshot: Snapshot) -> dict:
             refs["sales_order"] = vars(order)
     for line in snapshot.lines:
         if not line.reserve:
-            refs["unsupported_procurement"].append(line.line_no)
+            if line.line_kind != "labour":
+                refs["unsupported_procurement"].append(line.line_no)
             continue
         ref = erp.reserve(f"{snapshot.event_id}:reservation:{line.line_no}",
-                          snapshot.work_order.id, line.part_id, line.warehouse_id, line.qty)
+                          snapshot.work_order.id, line.part_id, line.warehouse_id or "", line.qty)
         refs["reservations"].append({"line_no": line.line_no, **vars(ref)})
     billable = [{**line.model_dump(), "client_id": snapshot.work_order.client_id}
                 for line in snapshot.lines if line.billable]
@@ -366,7 +367,7 @@ def complete(erp: ErpAdapter, snapshot: CompleteSnapshot) -> dict:
         if line.reserve
     ]
     for line in snapshot.lines:
-        if not line.reserve:
+        if not line.reserve and line.line_kind != "labour":
             refs["unsupported_procurement"].append(line.line_no)
     if physical:
         refs["stock_entry"] = vars(

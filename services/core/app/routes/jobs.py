@@ -17,7 +17,7 @@ from services.core.domain.contracts import (
     ToolContext,
     ToolError,
 )
-from services.core.domain.results import JobContext, JobSummary, PickupResult
+from services.core.domain.results import JobContext, JobSummary, PickupResult, RateCardItem
 from services.core.domain.timeline import DEFAULT_LIMIT, MAX_LIMIT, Audience, JobTimeline
 from services.core.domain.vocab import Role
 from services.core.platform.stock import StockRefreshError
@@ -41,6 +41,13 @@ def list_available_jobs(user: CurrentUser, conn: Conn) -> list[dict[str, Any]]:
     if user.role != Role.TECHNICIAN:
         raise HTTPException(status_code=403, detail="Only technicians can view claimable jobs")
     return dispatch_repo.list_available_work_orders(conn)
+
+
+@router.get("/rate-cards", response_model=list[RateCardItem])
+def list_rate_cards(user: CurrentUser, conn: Conn) -> list[RateCardItem]:
+    """Active service/labour rate cards (change request 42)."""
+    _ = user
+    return store.load_rate_cards(conn)
 
 
 @router.post("/{work_order_id}/claim")

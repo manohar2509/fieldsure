@@ -7,16 +7,48 @@ is charged until a rule escalates it, never assumed covered. Money is integer pa
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from services.core.domain.contracts import DraftLine
+
+
+def round_half_up_paise(raw_bp: int) -> int:
+    """Round basis-point paise (1/10,000 of a rupee-paisa product) once, half up."""
+    if raw_bp < 0:
+        raise ValueError("raw_bp must be non-negative")
+    return (raw_bp + 5000) // 10000
+
+
+def resolve_rate_paise(
+    default_rate: int,
+    *,
+    tier: str | None,
+    client_id: str | None,
+    overrides: Sequence[tuple[str | None, str | None, int]],
+) -> int:
+    """Pick the most specific rate: client+tier -> client -> tier -> default."""
+    if client_id and tier:
+        for ov_client, ov_tier, rate in overrides:
+            if ov_client == client_id and ov_tier == tier:
+                return rate
+    if client_id:
+        for ov_client, ov_tier, rate in overrides:
+            if ov_client == client_id and ov_tier is None:
+                return rate
+    if tier:
+        for ov_client, ov_tier, rate in overrides:
+            if ov_client is None and ov_tier == tier:
+                return rate
+    return default_rate
 
 
 @dataclass(frozen=True)
 class PricingInputs:
     contract_id: str | None  # None when no contract is valid today
-    covered: Mapping[str, bool]  # part id -> covered by the contract
+    covered: Mapping[str, bool]  # part or service id -> covered by the contract
     rates: Mapping[str, int]  # part id -> unit price in paise
+    labour_rates: Mapping[str, int] = field(default_factory=dict)  # service id -> rate in paise
+    labour_multiplier_bp: int = 10000  # 10000 = 1.0000x
 
 
 def coverage_of(inputs: PricingInputs, part_id: str) -> str:
@@ -30,11 +62,26 @@ def price_lines(lines: Sequence[DraftLine], inputs: PricingInputs) -> list[Draft
     for line in lines:
         coverage = coverage_of(inputs, line.part_id)
         billable = coverage != "covered"
-        rate = inputs.rates[line.part_id]
-        priced.append(line.model_copy(update={
-            "coverage": coverage,
-            "billable": billable,
-            "rate_paise": rate,
-            "amount_paise": line.qty * rate if billable else 0,
-        }))
+        if line.line_kind == "labour":
+            rate = inputs.labour_rates.get(line.part_id, inputs.rates.get(line.part_id, 0))
+            amount = (
+                round_half_up_paise(line.qty * rate * inputs.labour_multiplier_bp)
+                if billable
+                else 0
+            )
+            priced.append(line.model_copy(update={
+                "warehouse_id": None,
+                "coverage": coverage,
+                "billable": billable,
+                "rate_paise": rate,
+                "amount_paise": amount,
+            }))
+        else:
+            rate = inputs.rates[line.part_id]
+            priced.append(line.model_copy(update={
+                "coverage": coverage,
+                "billable": billable,
+                "rate_paise": rate,
+                "amount_paise": line.qty * rate if billable else 0,
+            }))
     return priced

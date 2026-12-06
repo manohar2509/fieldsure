@@ -12,9 +12,13 @@ describe("formatQty", () => {
     expect(formatQty(12000, "g")).toBe("12 kg");
   });
 
-  it("shows pieces with a singular for one", () => {
+  it("shows pieces, hours and visits with a singular for one", () => {
     expect(formatQty(1, "pc")).toBe("1 piece");
     expect(formatQty(2, "pc")).toBe("2 pieces");
+    expect(formatQty(1, "hr")).toBe("1 hr");
+    expect(formatQty(2, "hr")).toBe("2 hrs");
+    expect(formatQty(1, "visit")).toBe("1 visit");
+    expect(formatQty(3, "visit")).toBe("3 visits");
   });
 
   it("refuses a fractional quantity instead of rounding it", () => {

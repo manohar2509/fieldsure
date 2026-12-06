@@ -9,10 +9,11 @@ class SnapshotLine(BaseModel):
     model_config = ConfigDict(extra="ignore", strict=True)
     line_no: StrictInt = Field(gt=0)
     part_id: str
-    unit: Literal["g", "pc"]
+    unit: Literal["g", "pc", "hr", "visit"]
     qty: StrictInt = Field(gt=0)
-    warehouse_id: str
-    source_kind: Literal["van", "depot", "procurement"]
+    warehouse_id: str | None = None
+    line_kind: Literal["part", "labour"] = "part"
+    source_kind: Literal["van", "depot", "procurement", "service"]
     reserve: StrictBool
     coverage: str
     billable: StrictBool
@@ -23,7 +24,10 @@ class SnapshotLine(BaseModel):
     def check_line(self):
         if self.amount_paise != (self.qty * self.rate_paise if self.billable else 0):
             raise ValueError("line amount differs from its integer price")
-        if self.reserve != (self.source_kind != "procurement"):
+        if self.line_kind == "labour":
+            if self.reserve:
+                raise ValueError("labour line cannot be reserved")
+        elif self.reserve != (self.source_kind != "procurement"):
             raise ValueError("reservation flag differs from source")
         return self
 

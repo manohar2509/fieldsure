@@ -10,7 +10,7 @@ procurement. A part and source pair is still on the draft only once.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from services.core.domain.contracts import ApplyDraftPatch, DraftLine, ErrorCode, ToolError
 
@@ -24,6 +24,8 @@ class Catalog:
     warehouses: frozenset[str]
     fitted: frozenset[str]  # part ids fitted to this job's equipment
     plan: Planner | None = None  # the server's split; None keeps a line without a source as is
+    # service_id -> (min, max)
+    labour_limits: Mapping[str, tuple[int, int]] = field(default_factory=dict)
 
 
 def _error(code: ErrorCode, message: str) -> ToolError:
@@ -31,7 +33,9 @@ def _error(code: ErrorCode, message: str) -> ToolError:
 
 
 def _total_error(catalog: Catalog, part_id: str, lines: Sequence[DraftLine]) -> ToolError | None:
-    low, high = catalog.limits[part_id]
+    is_labour = any(ln.line_kind == "labour" for ln in lines)
+    limits_map = catalog.labour_limits if is_labour else catalog.limits
+    low, high = limits_map[part_id]
     if low <= sum(ln.qty for ln in lines) <= high:
         return None
     return _error(ErrorCode.QTY_OUT_OF_RANGE,
@@ -41,6 +45,12 @@ def _total_error(catalog: Catalog, part_id: str, lines: Sequence[DraftLine]) -> 
 def _add_error(
     catalog: Catalog, current: Sequence[DraftLine], line: DraftLine
 ) -> ToolError | None:
+    if line.line_kind == "labour":
+        if line.part_id not in catalog.labour_limits:
+            return _error(ErrorCode.UNKNOWN_PART, f"Unknown service {line.part_id}")
+        if any(ln.part_id == line.part_id for ln in current):
+            return _error(ErrorCode.DUPLICATE_LINE, f"{line.part_id} is already on the draft")
+        return None
     if line.part_id not in catalog.limits:
         return _error(ErrorCode.UNKNOWN_PART, f"Unknown part {line.part_id}")
     if line.part_id not in catalog.fitted:
@@ -57,6 +67,8 @@ def _add_error(
 
 def _portions(catalog: Catalog, line: DraftLine) -> list[DraftLine]:
     """The lines one needed quantity becomes. A named source is kept as one line."""
+    if line.line_kind == "labour":
+        return [line.model_copy(update={"warehouse_id": None})]
     if line.warehouse_id is not None or catalog.plan is None:
         return [line.model_copy()]
     planned = catalog.plan(line.part_id, line.qty)

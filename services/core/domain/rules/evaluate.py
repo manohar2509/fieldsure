@@ -20,6 +20,8 @@ class Snapshot:
     # R12 (CR37): cost to FieldSure per base unit, and the owner-set limit for one draft.
     part_cost_paise: dict[str, int] = field(default_factory=dict)
     procurement_limit_paise: int = 0
+    # S3 (CR42): active service/labour limits (service_id -> (min_qty, max_qty)).
+    labour_limits: dict[str, tuple[int, int]] = field(default_factory=dict)
 
 
 def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
@@ -38,6 +40,29 @@ def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
     said: set[str] = set()  # rules about the part itself are said once, even when it is split
     for line in body.lines:
         part = line.part_id
+        if line.line_kind == "labour":
+            if part not in snapshot.labour_limits:
+                if part not in said:
+                    add(RuleId.R02, "block", ErrorCode.UNKNOWN_PART,
+                        f"{part} is not an active labour service")
+                    said.add(part)
+                continue
+            if part not in said:
+                said.add(part)
+                minimum, maximum = snapshot.labour_limits[part]
+                if not minimum <= totals[part] <= maximum:
+                    add(
+                        RuleId.R03,
+                        "block",
+                        ErrorCode.QTY_OUT_OF_RANGE,
+                        f"{part}: quantity must be {minimum} to {maximum}",
+                    )
+                if line.coverage == "unknown":
+                    add(RuleId.R05, "warn", ErrorCode.NOT_COVERED,
+                        f"{part}: coverage needs manager review")
+                else:
+                    add(RuleId.R04, "info", None, f"{part}: {line.coverage}")
+            continue
         if part not in snapshot.fitted or part not in snapshot.limits:
             if part not in said:
                 add(RuleId.R02, "block", ErrorCode.UNKNOWN_PART,

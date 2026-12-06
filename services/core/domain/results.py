@@ -25,9 +25,23 @@ from services.core.domain.contracts import (
 class PartInfo(Model):
     part_id: str
     name: str
-    unit: Literal["g", "pc"]
+    unit: Literal["g", "pc", "hr", "visit"]
     min_qty: Qty
     max_qty: Qty
+
+
+class RateCardItem(Model):
+    """Server-owned labour/service rate card entry (CR42)."""
+
+    service_id: str
+    name: str
+    unit: Literal["hr", "visit"]
+    service_type: str
+    rate_paise: Paise
+    cost_paise: Paise = 0
+    min_qty: Qty = 1
+    max_qty: Qty = 24
+    active: bool = True
 
 
 class ResolveResult(Model):
@@ -102,6 +116,7 @@ class JobContext(Model):
     scheduled_from: str | None = None
     scheduled_to: str | None = None
     sla_due_at: str | None = None
+    rate_cards: list[RateCardItem] = Field(default_factory=list)
 
 
 class InvoiceView(Model):
@@ -217,6 +232,7 @@ class JobSummary(Model):
     scheduled_from: str | None = None
     scheduled_to: str | None = None
     sla_due_at: str | None = None
+    rate_cards: list[RateCardItem] = Field(default_factory=list)
     waiting_for_part: bool = False  # CR37
     invoice: InvoiceView | None = None  # CR41: only for a completed job
 
@@ -233,7 +249,7 @@ class ApprovalView(Model):
 
 class DraftLineView(DraftLine):
     name: str
-    unit: Literal["g", "pc"]
+    unit: Literal["g", "pc", "hr", "visit"]
 
 
 class DraftView(Model):

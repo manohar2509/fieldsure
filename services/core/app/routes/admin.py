@@ -5,7 +5,8 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
 from services.core.app.deps import Conn, CurrentUser
@@ -14,6 +15,7 @@ from services.core.db import seed
 from services.core.db.repo import audit, sessions
 from services.core.db.repo import auth as auth_repo
 from services.core.db.repo.sessions import PgFences
+from services.core.db.tables import rate_cards as rate_cards_table
 from services.core.domain.contracts import (
     ApplyDraftPatch,
     DraftLine,
@@ -487,3 +489,42 @@ def set_client_tax(client_id: str, body: ClientTaxBody, request: Request, user: 
         result = invoices_wf.set_client_tax(
             write_conn, user.id, client_id, body.gstin, body.place_of_supply)
     return respond(result)
+
+
+class UpdateRateCardBody(BaseModel):
+    default_rate_paise: int = Field(ge=0)
+    cost_paise: int = Field(default=0, ge=0)
+    active: bool = True
+
+
+@router.post("/rate-cards/{service_id}")
+def update_rate_card(
+    service_id: str, body: UpdateRateCardBody, request: Request, user: CurrentUser
+) -> dict[str, Any]:
+    """Ops maintains the default labour rate card table (change request 42)."""
+    _require_ops(user)
+    engine = request.app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    with engine.begin() as write_conn:
+        row = write_conn.execute(
+            update(rate_cards_table)
+            .where(rate_cards_table.c.id == service_id)
+            .values(
+                default_rate_paise=body.default_rate_paise,
+                cost_paise=body.cost_paise,
+                active=body.active,
+            )
+            .returning(
+                rate_cards_table.c.id,
+                rate_cards_table.c.name,
+                rate_cards_table.c.unit,
+                rate_cards_table.c.service_type,
+                rate_cards_table.c.default_rate_paise,
+                rate_cards_table.c.cost_paise,
+                rate_cards_table.c.active,
+            )
+        ).mappings().first()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Unknown rate card service")
+        return dict(row)

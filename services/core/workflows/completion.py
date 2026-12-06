@@ -93,7 +93,11 @@ def compute_discrepancy(
             key = (r.part_id, r.warehouse_id)
             expected[key] = expected.get(key, 0) + r.remaining_qty
     
-    actual = {(ln.part_id, ln.warehouse_id or ""): ln.qty for ln in actual_lines}
+    actual = {
+        (ln.part_id, ln.warehouse_id or ""): ln.qty
+        for ln in actual_lines
+        if ln.line_kind == "part"
+    }
     extra = []
     short = []
     for key in sorted(set(expected) | set(actual)):
@@ -294,6 +298,10 @@ def propose_completion(
             message="No authorised operation found for this work order",
         )
     fitted = store.fitted_parts(conn, wo.serial_no)
+    labour_limits = {
+        rc.service_id: (rc.min_qty, rc.max_qty)
+        for rc in store.load_rate_cards(conn, serial_no=wo.serial_no)
+    }
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
     if unreceived_procurement(reservations):
         return ToolError(
@@ -321,6 +329,24 @@ def propose_completion(
     seen_keys: set[tuple[str, str]] = set()
     priced_lines: list[DraftLine] = []
     for ln in request.actual_lines:
+        if ln.line_kind == "labour":
+            if ln.part_id not in labour_limits:
+                return ToolError(
+                    code=ErrorCode.UNKNOWN_PART,
+                    message=f"{ln.part_id} is not an active labour service",
+                )
+            key = (ln.part_id, "")
+            if key in seen_keys:
+                return ToolError(
+                    code=ErrorCode.DUPLICATE_LINE, message=f"Duplicate line for {ln.part_id}"
+                )
+            seen_keys.add(key)
+            priced_lines.extend(
+                pricing.price_lines(
+                    [DraftLine(part_id=ln.part_id, qty=ln.qty, line_kind="labour")], inputs
+                )
+            )
+            continue
         if ln.part_id not in fitted:
             return ToolError(
                 code=ErrorCode.UNKNOWN_PART,

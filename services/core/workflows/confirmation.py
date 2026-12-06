@@ -72,7 +72,7 @@ def prepare_confirmation(conn, actor_id, work_order_id, request, fences):
     language = conn.execute(select(users.c.language).where(users.c.id == actor_id)).scalar()
     text, critical = readback.build(
         body,
-        store.load_parts(conn),
+        store.load_line_catalogue(conn),
         dict(conn.execute(select(warehouses.c.id, warehouses.c.name)).all()),
         store.load_aliases(conn),
         language,

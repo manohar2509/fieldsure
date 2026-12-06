@@ -1,6 +1,6 @@
 # S3 handover: labour and service lines
 
-Status (6 Dec 2026): not started. Written so that any agent can pick it up cold. The owner decides when to start it and merges it.
+Status (6 Dec 2026): built on branch `s3-labour-lines` under CR42 (`0015_labour_lines.py`). Provisional rate card values, non-billable travel time and half-up paise rounding approved by the owner for initial release.
 
 ## Goal
 A technician can add labour or a service call to a job. The server prices it from a rate card in integer paise, reads it back in plain words, and the technician confirms it like a part. It then flows to the ERP invoice. The model never prices anything (`docs/enterprise-job-flow-design.md` section 2, point 2).

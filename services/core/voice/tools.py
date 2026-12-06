@@ -104,7 +104,7 @@ def _magnitude_conflict(conn: Connection, quantities: dict[str, int]) -> str | N
     parts = store.load_parts(conn)
     for part_id, qty in quantities.items():
         part = parts.get(part_id)
-        if part is None or qty <= 0:
+        if part is None or qty <= 0 or part.unit not in ("g", "pc"):
             continue
         verdict = check_magnitude(
             Quantity(qty=qty, unit=part.unit, number=Fraction(qty)), part.min_qty, part.max_qty)
@@ -218,12 +218,18 @@ class LineIn(BaseModel):
     """A line to add."""
 
     model_config = ConfigDict(extra="forbid")
-    part_id: str = Field(description="from resolve_part")
-    qty: int = Field(description="whole quantity needed: grams for gas, pieces for parts")
+    part_id: str = Field(description="from resolve_part or rate_cards")
+    qty: int = Field(
+        description="whole quantity needed: grams for gas, pieces for parts, "
+                    "hours or visits for labour"
+    )
     warehouse_id: str | None = Field(
         default=None,
         description="only if the technician named one place; else leave empty, the server "
                     "splits the quantity over van, depot and order")
+    line_kind: Literal["part", "labour"] = Field(
+        default="part",
+        description="part for spare parts or refrigerant, labour for service/labour lines")
 
 
 class SourceChoice(BaseModel):
@@ -530,8 +536,15 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                         phase, draft_kind)
                 patch = ApplyDraftPatch(
                     ctx=ctx(draft_id, expected_version),
-                    add=[DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
-                         for ln in add or []],
+                    add=[
+                        DraftLine(
+                            part_id=ln.part_id,
+                            qty=ln.qty,
+                            warehouse_id=ln.warehouse_id,
+                            line_kind=ln.line_kind,
+                        )
+                        for ln in add or []
+                    ],
                     remove_part_ids=remove_part_ids or [],
                     set_qty=set_qty or {},
                     notes=notes,
@@ -766,7 +779,12 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
                 request = ProposeCompletion(
                     ctx=ctx(draft_id, expected_version),
                     actual_lines=[
-                        DraftLine(part_id=ln.part_id, qty=ln.qty, warehouse_id=ln.warehouse_id)
+                        DraftLine(
+                            part_id=ln.part_id,
+                            qty=ln.qty,
+                            warehouse_id=ln.warehouse_id,
+                            line_kind=ln.line_kind,
+                        )
                         for ln in actual_lines
                     ],
                 )

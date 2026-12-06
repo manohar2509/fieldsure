@@ -53,6 +53,7 @@ export const draft = (over: Partial<DraftView> = {}): DraftView => ({
       part_id: "RF-410A",
       name: "R410A refrigerant gas",
       unit: "g",
+      line_kind: "part",
       qty: 3000,
       billable: true,
       coverage: "excluded",

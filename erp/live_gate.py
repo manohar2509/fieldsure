@@ -54,7 +54,7 @@ CANCEL_ONLY = ("Sales Invoice", "Stock Entry")
 GROUPS = ("base", "sales-order", "completion", "pickup", "procurement")
 # Opt-in only: never part of a default run, because it adds a permanent cancelled Sales Invoice
 # (change request 41). Name it with --only invoice-review.
-OPT_IN_GROUPS = ("invoice-review",)
+OPT_IN_GROUPS = ("invoice-review", "labour-invoice")
 IR_SUBTOTAL_PAISE, IR_TAX_PAISE = 96000, 17280  # 300 g at 320 paise, 18 percent
 MAX_RECORDS = 20  # hard cap on records one run may create
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
@@ -443,6 +443,25 @@ def run_procurement_checks(t: Target, run_id: str) -> list[Check]:
     return out
 
 
+def run_labour_invoice_checks(t: Target, run_id: str) -> list[Check]:
+    """L1 (change request 42): Sales Invoice accepts a labour service Item with no warehouse."""
+    op = f"LIVEGATE-{run_id}"
+    wo, event = f"{op}-LAB", f"{op}:lab:invoice"
+    a, p = t.adapter, t.probe
+    out: list[Check] = []
+    lines = [{"part_id": "LAB-REPAIR-HR", "qty": 2, "rate_paise": 60000,
+              "amount_paise": 120000, "client_id": "CL-01", "line_kind": "labour"}]
+    try:
+        inv = a.create_invoice(event, wo, lines)
+        status, total, _ = p.invoice(inv)
+        out.append(Check("L1", "Sales Invoice bills a labour service Item without warehouse",
+                         PASS if status == "Unpaid" and total == 120000 else FAIL,
+                         f"{inv.name}: status={status} total_paise={total}"))
+    except Exception as exc:
+        out.append(Check("L1", "labour invoice line", FAIL, str(exc)))
+    return out
+
+
 def run_invoice_review_checks(t: Target, run_id: str) -> list[Check]:
     """I1 to I4 (change request 41): a finance-review invoice is a draft with one tax row, reads
     back as Draft, is submitted by the review step once, and then reads as submitted."""
@@ -503,13 +522,16 @@ def planned_records(run_id: str, groups: tuple[str, ...]) -> list[str]:
     if "invoice-review" in groups:
         plan += [f"Sales Order <- WORKORDER:{op}-IR:sales_order",
                  f"Sales Invoice (draft, then submitted) <- {op}:ir:invoice"]
+    if "labour-invoice" in groups:
+        plan += [f"Sales Invoice (labour service item) <- {op}:lab:invoice"]
     return plan
 
 
 def run_write_checks(t: Target, run_id: str, groups: tuple[str, ...] = GROUPS) -> list[Check]:
     runners = {"base": run_base_checks, "sales-order": run_sales_order_checks, "completion": run_completion_checks,
                "pickup": run_pickup_checks, "procurement": run_procurement_checks,
-               "invoice-review": run_invoice_review_checks}
+               "invoice-review": run_invoice_review_checks,
+               "labour-invoice": run_labour_invoice_checks}
     prefix = f"LIVEGATE-{run_id}"
     out: list[Check] = []
     planned = len(planned_records(run_id, groups))
@@ -1026,7 +1048,7 @@ def check_write_allowed(*, host: str, label: str, approved: bool, env: Mapping[s
             raise SystemExit(f"--label must name the site: it has to contain '{site}' (got '{label}')")
     if "invoice-review" in groups and not env.get("ERP_GST_ACCOUNT"):
         raise SystemExit("the invoice-review checks need ERP_GST_ACCOUNT in the environment")
-    if "completion" in groups or "invoice-review" in groups:
+    if "completion" in groups or "invoice-review" in groups or "labour-invoice" in groups:
         missing = [n for n in BILLING_ENV if not env.get(n)]
         if missing:
             raise SystemExit(f"the completion checks need {', '.join(missing)} in the environment")

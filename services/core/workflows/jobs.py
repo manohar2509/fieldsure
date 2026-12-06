@@ -50,4 +50,5 @@ def get_job_context(conn: Connection, actor_id: str, work_order_id: str) -> JobC
         scheduled_from=job_detail.iso(d.get("scheduled_from")),
         scheduled_to=job_detail.iso(d.get("scheduled_to")),
         sla_due_at=job_detail.iso(d.get("sla_due_at")),
+        rate_cards=store.load_rate_cards(conn, serial_no=wo.serial_no),
     )

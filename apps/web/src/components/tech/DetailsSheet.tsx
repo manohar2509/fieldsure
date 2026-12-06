@@ -1,5 +1,6 @@
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
+import { formatRupeesShort } from "../../core/money";
 import { InvoiceStatus } from "../InvoiceStatus";
 import { JobTimeline } from "../JobTimeline";
 import { ReportEditor } from "../report/ReportEditor";
@@ -47,6 +48,21 @@ export function DetailsSheet({
       )}
       <InvoiceStatus invoice={receipt?.invoice} />
       {context && <ReservationCard context={context} />}
+      {context?.rate_cards && context.rate_cards.length > 0 && (
+        <section className="stack" aria-label="Service rate card">
+          <h3>Service rate card</h3>
+          <dl className="facts">
+            {context.rate_cards.map((rc) => (
+              <div key={rc.service_id} className="facts-row">
+                <dt>{rc.name}</dt>
+                <dd>
+                  {formatRupeesShort(rc.rate_paise)} / {rc.unit}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       <ReportEditor copy={copy} workOrderId={workOrderId} tick={tick} />
       <JobTimeline workOrderId={workOrderId} tick={tick} compact />
     </Sheet>

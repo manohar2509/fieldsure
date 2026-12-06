@@ -140,7 +140,7 @@ def draft_view(conn: Connection, user_id: str, draft_id: str) -> DraftView | Too
         if window
         else None
     )
-    catalogue = store.load_parts(conn)
+    catalogue = store.load_line_catalogue(conn)
     assert wo is not None
     findings = []
     if phase not in (Phase.COMMITTED, Phase.CLOSED):

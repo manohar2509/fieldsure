@@ -71,7 +71,8 @@ RULES_VERSION = "v1"  # bump when rule logic changes, so old approvals stop matc
 class DraftLine(Model):
     part_id: str
     qty: Qty = Field(gt=0)
-    warehouse_id: str | None = None  # source chosen by the technician
+    warehouse_id: str | None = None  # source chosen by the technician (None for labour lines)
+    line_kind: Literal["part", "labour"] = "part"
     # The fields below are set by the server when the draft is priced (change request 5).
     # Whatever the model sends for them is overwritten, so the model never decides money.
     billable: bool = True
@@ -132,6 +133,7 @@ def canonical_hash(body: DraftBody) -> str:
                     "coverage": ln.coverage,
                     "rate_paise": ln.rate_paise,
                     "amount_paise": ln.amount_paise,
+                    **({"line_kind": ln.line_kind} if ln.line_kind != "part" else {}),
                 }
                 for ln in body.lines
             ),

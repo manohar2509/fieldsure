@@ -253,3 +253,11 @@ Closes gap F8 and the customer-document part of F3. Owner approved the slice on 
 3. May the technician make the customer link at the visit (today Ops only)?
 4. Should the customer see the net charge on the report (today yes), or only the invoice?
 5. A hard backstop lifecycle in the bucket (an optional variable in the script, off by default).
+
+## 19. S3 built (6 Dec 2026, branch `s3-labour-lines`, CR42): labour and service lines
+
+Closes flaw F2 (change request 42, migration `0015_labour_lines.py`).
+
+**Model and pricing.** `DraftLine.line_kind` (`"part"` or `"labour"`) distinguishes spare parts from labour/service lines (`hr` or `visit`). The model proposes a service id and integer quantity via `apply_draft_patch` (`line_kind="labour"`); it never states a price. The server resolves the rate from `rate_card_rates` (client+tier, client, tier) falling back to `rate_cards.default_rate_paise`, rounds once per line half-up to whole paise (`round_half_up_paise`), and reuses `contract_coverage` so covered labour charges zero to the customer while keeping `cost_paise` on the rate card for reporting. Travel time is non-billable for now.
+
+**Rules, read-back, ERP and UI.** Patching, validation (`R02`-`R05`, `R08`, `R09`), approval hash, version bump and server read-back (`en`, `hi-en`, `te-en`) cover labour lines identically to parts while skipping warehouse/stock/repeat-repair checks. On commit, labour lines create `operation_lines` (`line_kind='labour'`) with no inventory reservation or stock issue, and bill as service items on the ERP Sales Invoice through the outbox (`fieldsure_event_id`) with S5 GST. `erp/live_gate.py` adds an opt-in `--only labour-invoice` check (dry run by default). `GET /v1/jobs/rate-cards` exposes active rate cards (`JobContext.rate_cards`), `POST /v1/admin/rate-cards/{service_id}` lets Ops edit default rates, and `DetailsSheet` / `units.ts` display labour quantities and rate cards.

@@ -199,6 +199,10 @@ def snapshot(conn: Connection, wo: store.WorkOrder, lock: bool = False) -> Snaps
                 select(parts.c.id, parts.c.purchase_cost_paise, parts.c.unit_price_paise))
         },
         procurement_limit_paise=procurement.cost_limit_paise(),
+        labour_limits={
+            rc.service_id: (rc.min_qty, rc.max_qty)
+            for rc in store.load_rate_cards(conn, serial_no=wo.serial_no)
+        },
     )
 
 

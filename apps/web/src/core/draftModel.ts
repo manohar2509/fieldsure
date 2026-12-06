@@ -31,6 +31,7 @@ export interface LineRow {
   partId: string;
   name: string;
   unit: string;
+  lineKind: "part" | "labour";
   source: string | null;
   qty: number;
   coverage: string;
@@ -118,6 +119,7 @@ export function toDraftModel(view: DraftView): DraftModel {
       partId: line.part_id,
       name: line.name,
       unit: line.unit,
+      lineKind: line.line_kind ?? "part",
       source: line.warehouse_id ?? null,
       qty: line.qty,
       coverage: COVERAGE_LABEL[line.coverage],

@@ -25,6 +25,7 @@ from services.core.db.tables import (
     operations,
     outbox,
     parts,
+    rate_cards,
     reservation_lines,
     warehouses,
     work_orders,
@@ -196,7 +197,7 @@ def _commit(conn, actor_id, request: ConfirmRequest):
         .values(accepted_at=now, method=request.channel, closed=True)
     )
     for line in body.lines:
-        if snap.sources[line.warehouse_id] == "procurement":
+        if line.line_kind == "labour" or snap.sources[line.warehouse_id] == "procurement":
             continue
         reserved = conn.execute(
             update(inventory)
@@ -245,12 +246,15 @@ def _commit(conn, actor_id, request: ConfirmRequest):
                 operation_id=operation_id,
                 line_no=number,
                 part_id=line.part_id,
-                warehouse_id=line.warehouse_id,
+                warehouse_id=line.warehouse_id or "",
                 qty=line.qty,
                 unit_price_paise=line.rate_paise,
                 billable=line.billable,
+                line_kind=line.line_kind,
             )
         )
+        if line.line_kind == "labour":
+            continue
         conn.execute(
             insert(reservation_lines).values(
                 reservation_id=f"{operation_id}:{number}",
@@ -283,13 +287,20 @@ def _commit(conn, actor_id, request: ConfirmRequest):
     event_id = f"{operation_id}:{draft.kind}"
     approval = approvals.decision_row(conn, draft) if result.needs_manager else None
     units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    units.update(dict(conn.execute(select(rate_cards.c.id, rate_cards.c.unit)).all()))
     payload_lines = [
         {
             "line_no": number,
             "unit": units[line.part_id],
             **line.model_dump(),
-            "source_kind": snap.sources[line.warehouse_id],
-            "reserve": snap.sources[line.warehouse_id] != "procurement",
+            "source_kind": (
+                "service" if line.line_kind == "labour" else snap.sources[line.warehouse_id]
+            ),
+            "reserve": (
+                False
+                if line.line_kind == "labour"
+                else snap.sources[line.warehouse_id] != "procurement"
+            ),
         }
         for number, line in enumerate(body.lines, 1)
     ]
@@ -799,7 +810,11 @@ def _commit_completion(
     for r in reservations:
         # Two portions of one part can sit in the same place after a pick-up (S1d).
         reserved_by_key.setdefault((r.warehouse_id, r.part_id), []).append(r)
-    actual_by_key = {(ln.warehouse_id or "", ln.part_id): ln for ln in body.lines}
+    actual_by_key = {
+        (ln.warehouse_id or "", ln.part_id): ln
+        for ln in body.lines
+        if ln.line_kind == "part"
+    }
     for key in sorted(set(reserved_by_key) | set(actual_by_key)):
         wh_id, part_id = key
         res_lines = reserved_by_key.get(key, [])
@@ -865,10 +880,11 @@ def _commit_completion(
                 operation_id=operation_id,
                 line_no=number,
                 part_id=line.part_id,
-                warehouse_id=line.warehouse_id,
+                warehouse_id=line.warehouse_id or "",
                 qty=line.qty,
                 unit_price_paise=line.rate_paise,
                 billable=line.billable,
+                line_kind=line.line_kind,
             )
         )
     conn.execute(
@@ -884,6 +900,7 @@ def _commit_completion(
     ).scalar_one()
     event_id = f"{operation_id}:{draft.kind}"
     units = dict(conn.execute(select(parts.c.id, parts.c.unit)).all())
+    units.update(dict(conn.execute(select(rate_cards.c.id, rate_cards.c.unit)).all()))
     gstin, place_of_supply = invoices_repo.client_tax(conn, wo.client_id)
     invoice_terms = invoice_domain.terms_for(result.total_paise, gstin, place_of_supply)
     payload = {
@@ -909,8 +926,14 @@ def _commit_completion(
                 "line_no": number,
                 "unit": units[line.part_id],
                 **line.model_dump(),
-                "source_kind": snap.sources[line.warehouse_id],
-                "reserve": snap.sources[line.warehouse_id] != "procurement",
+                "source_kind": (
+                    "service" if line.line_kind == "labour" else snap.sources[line.warehouse_id]
+                ),
+                "reserve": (
+                    False
+                    if line.line_kind == "labour"
+                    else snap.sources[line.warehouse_id] != "procurement"
+                ),
             }
             for number, line in enumerate(body.lines, 1)
         ],

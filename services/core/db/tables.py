@@ -119,7 +119,30 @@ clients = _table("clients", _text("id", primary_key=True), _text("name", nullabl
 
 contracts = _table("contracts", _text("id", primary_key=True), _text("client_id", nullable=False),
                    sa.Column("valid_from", sa.Date, nullable=False),
-                   sa.Column("valid_to", sa.Date, nullable=False))
+                   sa.Column("valid_to", sa.Date, nullable=False),
+                   _text("tier"))
+
+rate_cards = _table(
+    "rate_cards",
+    _text("id", primary_key=True),
+    _text("name", nullable=False),
+    _text("unit", nullable=False),
+    _text("service_type", nullable=False),
+    _bigint("default_rate_paise", nullable=False),
+    _bigint("cost_paise", nullable=False, server_default=sa.text("0")),
+    _int("min_qty", nullable=False, server_default=sa.text("1")),
+    _int("max_qty", nullable=False, server_default=sa.text("24")),
+    _bool("active", nullable=False, server_default=sa.true()),
+)
+
+rate_card_rates = _table(
+    "rate_card_rates",
+    _text("service_id", primary_key=True),
+    _text("scope_key", primary_key=True),
+    _text("tier"),
+    _text("client_id"),
+    _bigint("rate_paise", nullable=False),
+)
 
 contract_coverage = _table(
     "contract_coverage", _text("contract_id", primary_key=True),
@@ -208,7 +231,8 @@ operation_lines = _table(
     "operation_lines", _text("operation_id", primary_key=True),
     _int("line_no", primary_key=True), _text("part_id", nullable=False),
     _text("warehouse_id", nullable=False), _bigint("qty", nullable=False),
-    _bigint("unit_price_paise", nullable=False), _bool("billable", nullable=False))
+    _bigint("unit_price_paise", nullable=False), _bool("billable", nullable=False),
+    _text("line_kind", nullable=False, server_default=sa.text("'part'")))
 
 completions = _table("completions", _uuid("id", primary_key=True, server_default=_UUID_DEFAULT),
                      _text("operation_id", nullable=False),

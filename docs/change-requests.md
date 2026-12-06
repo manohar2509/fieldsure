@@ -781,3 +781,35 @@ Status: approved by owner 6 Dec 2026 ("Yes, start all three"). Built on branch `
 **Tests.** Unit: image sniffing, signature checks, token hashing, retention maths, customer view allow-list. Real Postgres: each rule above with a positive and a negative case, token expiry, revocation, the leak check on the JSON and the PDF, purge. Web: technician report screen, Ops and manager view, print view, copy in three languages.
 
 **Not verified.** The Google adapter (signed links through the service account) is untested without a bucket. The bucket, its IAM and the lifecycle are not created.
+
+## 42. Labour and service lines with rate card (S3, flaw F2)
+
+Status: approved by owner 6 Dec 2026 (provisional rate card in an editable table, half-up paise rounding once per line, travel time non-billable for now). Design: `docs/enterprise-job-flow-design.md` sections 2, 4 (S3) and `docs/s3-labour-lines-handover.md`.
+
+**Why.** Only catalog parts can be lines on a draft (`contracts.py` `DraftLine`). Commercial HVAC visits also include diagnostic, repair labour hours, and preventive maintenance visits, which must be priced by the server from a rate card, bound to the approval hash and read-back, and billed as service items on the Sales Invoice.
+
+**What.**
+1. `schema.sql` stays the v1 baseline. Alembic revision `0015_labour_lines.py` (`down_revision = "0014"`) adds:
+   - `contracts.tier` (nullable `TEXT`) so rate cards can vary by contract tier.
+   - `rate_cards` (`id TEXT PRIMARY KEY`, `name TEXT NOT NULL`, `unit TEXT NOT NULL CHECK (unit IN ('hr', 'visit'))`, `service_type TEXT NOT NULL`, `default_rate_paise BIGINT NOT NULL CHECK (default_rate_paise >= 0)`, `cost_paise BIGINT NOT NULL DEFAULT 0 CHECK (cost_paise >= 0)`, `min_qty INTEGER NOT NULL DEFAULT 1`, `max_qty INTEGER NOT NULL DEFAULT 24`, `active BOOLEAN NOT NULL DEFAULT true`).
+   - `rate_card_rates` (`service_id TEXT NOT NULL REFERENCES rate_cards(id)`, `scope_key TEXT NOT NULL`, `tier TEXT`, `client_id TEXT REFERENCES clients(id)`, `rate_paise BIGINT NOT NULL CHECK (rate_paise >= 0)`, primary key `(service_id, scope_key)`), allowing client-specific and contract-tier overrides without changing code.
+   - `operation_lines.line_kind` (`TEXT NOT NULL DEFAULT 'part' CHECK (line_kind IN ('part', 'labour'))`).
+2. `contracts.py`:
+   - `DraftLine.line_kind: Literal["part", "labour"] = "part"` (default `"part"` so existing part lines and hashes stay backward-compatible). `canonical_hash()` includes `line_kind` whenever `line_kind != "part"`.
+   - `apply_draft_patch` and `propose_completion` accept `line_kind="labour"` (12 tools in `TOOL_NAMES` unchanged).
+3. `docs/api.md`:
+   - `GET /v1/jobs/rate-cards` (authenticated) and `POST /v1/admin/rate-cards/{service_id}` (Ops only) to read and maintain the rate card table.
+   - `JobContext` and `DraftView` include `rate_cards` and `line_kind` on lines.
+4. `events.py`: unchanged (`draft.patched`, `erp.sync`, and existing events refresh screens).
+
+**Rules.**
+1. The model never states a price. It proposes a service code and integer hours or visits; the server resolves the rate from client override -> contract tier -> default rate card.
+2. Rounding: `amount_paise = (qty * rate_paise * multiplier_bp + 5000) // 10000` (round half up once per line to whole paise; with integer base rates `qty * rate_paise` is exact integer paise).
+3. Coverage: reuses `contract_coverage` (`coverage_of`) keyed by `service_id`. Covered labour lines have `amount_paise = 0` for the customer while retaining `cost_paise` for reporting.
+4. Travel time is non-billable for now (no billable travel service item in the default rate card).
+5. Labour lines have no warehouse, no inventory reservation, no stock issue, and no Maintenance Visit part line; they go to the Sales Invoice as service items through the outbox with `fieldsure_event_id`.
+6. GST follows S5 (whole-invoice tax row on the Sales Invoice).
+
+**Safety.** Approval hash, version bump, technician cap, client pre-approval cap, and server read-back apply identically to labour lines. Ops rate-card edits use `Role.OPS` only; managers and technicians cannot edit rate cards (403).
+
+**Tests.** Unit: rate resolution (client override > contract tier > default), half-up paise rounding, coverage zero-charge + cost retention, patching/validation/evaluate without warehouse, canonical hash sensitivity. Real Postgres: migration `0015`, patch + validate + approve + readback + confirm + commit with mixed part and labour lines, Ops rate-card update, and completion invoice outbox payload. Worker: fake and `httpx.MockTransport` ERPNext invoice creation with service items, plus dry-run `erp/live_gate.py` group. Web: Tech labour picker, Manager approval card, Ops job detail & copy in three languages.

@@ -5,7 +5,15 @@ from services.core.domain.contracts import DraftBody, DraftLine
 from services.core.domain.results import PartInfo
 
 
-def quantity(qty: int, unit: str) -> str:
+def quantity(qty: int, unit: str, language: str | None = None) -> str:
+    if unit == "hr":
+        if language == "hi-en":
+            return f"{qty} ghante" if qty != 1 else "1 ghanta"
+        if language == "te-en":
+            return f"{qty} gantalu" if qty != 1 else "1 ganta"
+        return f"{qty} hours" if qty != 1 else "1 hour"
+    if unit == "visit":
+        return f"{qty} visits" if qty != 1 else "1 visit"
     if unit != "g":
         return str(qty)
     if qty < 1000:
@@ -50,13 +58,20 @@ def _part_sentences(
     critical: list[str] = []
 
     def heard(part: PartInfo, n: int) -> str:
-        text = quantity(n, part.unit)
+        text = quantity(n, part.unit, language)
+        if part.unit in ("hr", "visit"):
+            return f"{text}|{n}"
         return f"{text}|{n} g" if part.unit == "g" and n >= 1000 else text
 
     for part_id, group in groups.items():
         part = parts[part_id]
         charge = "covered" if not group[0].billable else "charged"
-        if len(group) == 1:
+        if group[0].line_kind == "labour":
+            line = group[0]
+            sentences.append(
+                f"{prefix}{quantity(line.qty, part.unit, language)} {part.name}, {charge}"
+            )
+        elif len(group) == 1:
             line = group[0]
             sentences.append(
                 f"{prefix}{quantity(line.qty, part.unit)} {part.name}, {charge}, "
