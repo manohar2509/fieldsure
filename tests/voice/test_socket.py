@@ -297,12 +297,12 @@ def test_resume_history_is_capped_by_size_and_cut_once_the_draft_is_summarised()
 
     turns = [{"speaker": "user", "text": f"turn {i} " + "x" * 400} for i in range(8)]
     text = resume_summary('{"phase": "IDLE"}', "reconnect", "en", recent_turns=turns)
-    assert text.count("user: turn") * 1 <= HISTORY_CHARS // 10 and "turn 7" in text
+    assert text.count('"kind": "user", "untrusted_text": "turn') * 1 <= HISTORY_CHARS // 10 and "turn 7" in text
     assert "x" * (TURN_CHARS + 1) not in text
     assert "turn 0" not in text  # the oldest turns are the ones that go
     with_draft = resume_summary('{"phase": "DRAFTING"}', "reconnect", "en", recent_turns=turns,
                                 draft_summary="2 pc Valve")
-    assert with_draft.count("user: turn") == 2 and "turn 7" in with_draft
+    assert with_draft.count('"kind": "user", "untrusted_text": "turn') == 2 and "turn 7" in with_draft
 
 
 def test_the_newest_turn_is_kept_even_when_it_alone_exceeds_the_size_cap():

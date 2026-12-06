@@ -66,3 +66,20 @@ describe("StatusLine", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+it("announces a current rejection instead of generic drafting", () => {
+  const source = draft();
+  source.approvals = [
+    {
+      version: source.version,
+      canonical_hash: source.canonical_hash,
+      decision: "rejected",
+      superseded: false,
+      manager_id: "M-03",
+      decided_at: "2026-12-06T12:00:00Z",
+    },
+  ];
+  render(<StatusLine draft={toDraftModel(source)} copy={copyFor("en")} />);
+  expect(screen.getByTestId("where-am-i")).toHaveTextContent("The manager said no");
+  expect(screen.getByTestId("where-am-i")).not.toHaveTextContent("Drafting");
+});

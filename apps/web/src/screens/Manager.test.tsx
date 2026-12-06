@@ -160,6 +160,9 @@ describe("Manager approvals", () => {
     expect(fake.api.getJobActions).not.toHaveBeenCalled();
     await userEvent.click(within(detail).getByText("What the agent did"));
     await waitFor(() => expect(fake.api.getJobActions).toHaveBeenCalledWith("WO-4412"));
+    await waitFor(() =>
+      expect(fake.api.getJobTimeline).toHaveBeenCalledWith("WO-4412", "internal"),
+    );
   });
 
   it("has no refresh button", async () => {

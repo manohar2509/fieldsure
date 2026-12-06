@@ -357,3 +357,57 @@ async def test_restored_context_cannot_progress_job_before_fresh_speech(context)
     assert refused["code"] == "ILLEGAL_STATE"
     rt.opening_wait = False
     assert await callback(tool, {}, SimpleNamespace()) is None
+
+
+async def test_rejected_input_clears_handle_and_forces_new_generation(context):
+    from services.core.voice.socket import SocketPorts
+
+    rt = context
+    _, conn, drain, first = await open_voice(rt)
+    rt.input_blocked = True
+    await SocketPorts(None, rt).session_ended("rejected_input")
+    # A late checkpoint cannot restore the released owner's provider context.
+    with rt.begin() as db:
+        assert not conversations.save_handle(
+            db, rt.conversation_id, "s1", first.calls[0].id, "old", 999, "late-handle")
+    await close_voice(conn, drain)
+    reconnect(rt, "s2")
+    rt.input_blocked = False
+    _, conn, drain, second = await open_voice(rt)
+    try:
+        assert second.calls[0].id != first.calls[0].id
+        assert second.calls[0].config.session_resumption.handle is None
+    finally:
+        await close_voice(conn, drain)
+
+
+async def test_rejected_resume_carries_current_decision_and_plain_opening(context):
+    from services.core.domain.results import ApprovalDecisionRequest
+    from services.core.voice.tools import draft_for_model
+    from services.core.workflows import approvals
+
+    rt = context
+    tools = {fn.__name__: fn for fn in make_tools(rt)}
+    patched = await tools["apply_draft_patch"](0, add=[
+        LineIn(part_id="RF-410A", qty=2000, warehouse_id="V-17")])
+    requested = await tools["request_approval"](patched["version"])
+    assert requested["approval_requested"]
+    _, conn, drain, _ = await open_voice(rt)
+    await close_voice(conn, drain)
+    with rt.begin() as db:
+        from services.core.db.repo import store
+        draft = store.current_draft(db, rt.work_order_id)
+        result = approvals.decide(db, "M-03", draft.id, ApprovalDecisionRequest(
+            version=draft.state.version, hash=draft.state.canonical_hash,
+            decision="rejected", note="reduce gas to one kilogram"))
+        assert result["ok"]
+        facts = draft_for_model(db, rt.actor_id, draft.id)
+        assert facts["approval_decision"] == "rejected"
+        assert '"untrusted_text"' in facts["manager_note"]
+    reconnect(rt, "s2")
+    _, conn, drain, runner = await open_voice(rt)
+    try:
+        assert "The manager rejected this request" in runner.first_turn
+        assert "Say this first exactly" in runner.first_turn
+    finally:
+        await close_voice(conn, drain)

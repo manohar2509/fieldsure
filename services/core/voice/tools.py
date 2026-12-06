@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from contextvars import ContextVar
@@ -55,6 +56,7 @@ from services.core.platform.stock import StockRefresher, StockRefreshError
 from services.core.understanding.magnitude import Ask, check_magnitude
 from services.core.understanding.numbers import Clarify, Quantity, parse_quantity
 from services.core.voice import spoken_notes
+from services.core.voice.guardrails import READ_TOOLS, rejected_input, untrusted_data
 from services.core.voice.model_reply import compact, lean_schema
 from services.core.workflows import tools, views
 from services.core.workflows.completion import pending_pickup_names
@@ -149,6 +151,10 @@ class SessionRuntime:
     pending_calls: set[asyncio.Task] = field(default_factory=set)
     require_capture: bool = False
     capture_seen: bool = False
+    enforce_input_guard: bool = False
+    permitted_tools: frozenset[str] | None = None
+    input_blocked: bool = False
+    server_inputs: deque[str] = field(default_factory=lambda: deque(maxlen=8))
 
     def opening_event(self, kind: str, draft_id: str | None, version: int | None,
                       decision: str | None = None) -> None:
@@ -185,8 +191,18 @@ class SessionRuntime:
         """The fence moved. The model's next output starts a new response."""
         if turn != self.turn:
             self.last_utterance = ""
+            self.input_blocked = False
+            if self.enforce_input_guard:
+                self.permitted_tools = READ_TOOLS
         self.turn = turn
         self.response_open = False
+
+    def accept_input(self, text: str) -> bool:
+        """A final transcript permits progression, but does not authenticate the speaker."""
+        self.last_utterance = text
+        self.input_blocked = rejected_input(text)
+        self.permitted_tools = READ_TOOLS if self.input_blocked else None
+        return not self.input_blocked
 
     def model_event(self) -> None:
         """Called for every model output, before any tool call it carries runs. The first one
@@ -257,6 +273,13 @@ def draft_for_model(conn: Connection, actor_id: str, draft_id: str | None) -> di
         "lines": [{"part_id": ln.part_id, "name": ln.name, "qty": ln.qty, "unit": ln.unit,
                    "warehouse_id": ln.warehouse_id} for ln in view.lines],
     }
+    current_decision = next((a for a in reversed(view.approvals)
+                             if not a.superseded and a.version == view.version
+                             and a.canonical_hash == view.canonical_hash), None)
+    if current_decision is not None:
+        result["approval_decision"] = current_decision.decision
+        if current_decision.note:
+            result["manager_note"] = untrusted_data("manager_note", current_decision.note)
     blocks = [f.model_dump(mode="json") for f in view.findings if f.severity == "block"]
     if blocks:
         result["findings"] = blocks
@@ -314,6 +337,7 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
     ) -> dict | None:
         identity = (bound_session, rt.response_turn, rt.last_utterance)
         opening_wait = rt.opening_wait
+        permitted = rt.permitted_tools
         # Context belongs to this call, not to the mutable runtime of a later turn.
         if tool_context is not None:
             tool_context._fieldsure_scope = identity
@@ -330,6 +354,11 @@ def make_before_tool_callback(rt: SessionRuntime) -> Callable[..., Any]:
                 if refused is None:
                     ctx = ToolContext(session_id=identity[0], turn_id=identity[1])
                     refused = check_fences(rt.make_fences(conn), rt.actor_id, ctx)
+                if refused is None and permitted is not None and tool.name not in permitted:
+                    refused = ToolError(
+                        code=ErrorCode.CLARIFY,
+                        message=("This interaction does not permit that action. "
+                                 "Ask for fresh job instructions."))
                 if (refused is None and opening_wait and tool.name not in (
                         "get_job_context", "get_operation_status", "resolve_part")):
                     refused = ToolError(
@@ -758,7 +787,22 @@ def make_tools(rt: SessionRuntime) -> list[Callable[..., Any]]:
             async def execute_call() -> Any:
                 if bound_session == rt.session_id:
                     await rt.begin_call(fn.__name__, kwargs)
-                reply = await fn(*args, **kwargs)
+                if rt.permitted_tools is not None and fn.__name__ not in rt.permitted_tools:
+                    def refusal() -> dict[str, Any]:
+                        scope = _call_scope.get() or (
+                            bound_session, rt.response_turn, rt.last_utterance)
+                        with rt.begin() as conn:
+                            phase, _, _, kind = _phase_and_version(rt, conn)
+                            stale = check_fences(rt.make_fences(conn), rt.actor_id,
+                                                 ToolContext(session_id=scope[0], turn_id=scope[1]))
+                            return _json(stale or ToolError(
+                                code=ErrorCode.CLARIFY,
+                                message=("This interaction permits reads only. "
+                                         "Repeat the job request."),
+                            ), phase, kind)
+                    reply = await asyncio.to_thread(refusal)
+                else:
+                    reply = await fn(*args, **kwargs)
                 if bound_session == rt.session_id:
                     await rt.observe(fn.__name__, kwargs, reply)
                 return reply

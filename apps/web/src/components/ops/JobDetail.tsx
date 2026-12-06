@@ -7,6 +7,7 @@ import { PRIORITY_WORD, statusWord } from "../../core/opsModel";
 import { useDraft, useJobContext } from "../../hooks";
 import { ActionTimeline } from "../ActionTimeline";
 import { DraftCard } from "../DraftCard";
+import { JobTimeline } from "../JobTimeline";
 import { ErpDeliveryPanel } from "./ErpDeliveryPanel";
 import { JobPanel } from "../JobPanel";
 import { ReceiptPanel } from "../ReceiptPanel";
@@ -117,6 +118,7 @@ export function JobDetail({
         tick={tick}
         onChanged={onChanged}
       />
+      <JobTimeline workOrderId={job.work_order_id} tick={tick} />
       <ActionTimeline workOrderId={job.work_order_id} tick={tick} />
       {api.getReport && (
         <div className="row">

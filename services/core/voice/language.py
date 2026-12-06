@@ -31,3 +31,13 @@ def language_instruction(language: str) -> str:
         + "Speak the server read-back verbatim. A spoken language-switch request must direct the "
         "technician to Profile; it does not change this preference. "
     )
+
+
+def rejection_line(language: str) -> str:
+    """A rejected request keeps its draft; it does not undo earlier saved operations."""
+    return {
+        "en": "The manager rejected this request. Your draft is kept. Tell me what to change.",
+        "hi-en": "Manager ne is request ko mana kiya. Draft hai. Batayein kya badalna hai.",
+        "te-en": "Manager ee request reject chesaru. Draft undi. Emi marchalo cheppandi.",
+    }.get(language, "The manager rejected this request. Your draft is kept. "
+                    "Tell me what to change.")

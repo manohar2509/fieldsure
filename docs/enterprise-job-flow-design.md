@@ -174,3 +174,24 @@ Closes gap G1. Frozen files changed through CR35: `docs/api.md` (one route), `se
 ## 13. S2 built (6 Dec 2026, branch `claude/s2-job-detail-532ef4`, CR36)
 
 Gap F1 is closed for the fields the owner approved: symptom (required on create), site name and address, contact name and phone, a visit window, and an SLA due time computed from priority and creation time (urgent 4 h, high 8 h, normal 24 h, low 72 h). They are plain text for people: no rule, price or draft hash reads them, so editing them voids nothing. Ops posts and edits them; the technician card and job screen show them with a tap-to-call link; the manager approval card shows symptom and site; the agent reads symptom and site; the service report prints symptom, site and window (not the contact). Section 4 slice S2 is done except "priority" and "notes", which already existed. Remaining for later slices: a customer record that owns the site and contact (today they are typed per job), and a customer message when the technician is on the way.
+
+## 14. S6 built (6 Dec 2026, branch `claude/s6-job-timeline-6d4282`, CR38): job timeline
+
+Closes gap F9 with one read route and no schema change.
+
+**What already existed (reviewed first).** `GET /v1/jobs/{id}/actions` (agent steps: heard, tool calls, server decisions, human steps, commit, ERP), the receipt and ERP state (`status.py`), the Ops ERP delivery view (CR33), approvals with notes (CR29), and the Ops job detail. These are separate views, each from one source. The action rows are agent-centred wording, not a business history, and carry no ERP document names, no failure reason for Ops, and nothing customer-safe.
+
+**What was missing.** One ordered list across sources; job created and detail edits; the manager's decision with who and when; read-back and confirmation times; the receipt id; ERP document names; failed and retried deliveries; the invoice reference; depot pick-up; a customer-safe subset.
+
+**Built.** `services/core/domain/timeline.py` (entry kinds, ordering, role and customer filters, entry builder; no database), `services/core/db/repo/timeline.py` (read only), `services/core/workflows/timeline.py`, route in `routes/jobs.py`. Web: `JobTimeline` in the Ops job panel, the manager request detail (folded log) and the technician Details sheet, copy in en, hi-en, te-en and native scripts.
+
+**Known limits.**
+1. Assignment and claim time are not stored anywhere, so there is no "assigned" or "claimed" entry. A small audit row written by claim and assign would fix it (write path, left for the owner).
+2. A failed ERP delivery is shown at the time it was queued; the failure time is not stored. Retries show at their own time.
+3. Scheduled shows at the start of the visit window, which can be in the future.
+4. Draft edits (versions) are not listed one by one, and a draft has no stored author, so "prepared" is attributed to the assigned technician.
+5. The completion and credit-note ERP names are shown only as the worker stores them in `erp_ref`.
+6. The service report does not carry the milestones yet: left for S4 (it would reuse `customer_safe`).
+7. No public customer link: the customer view exists as `audience=customer` for signed-in roles only. A link needs its own access rule.
+
+**Owner decisions.** Add an audit row on claim and assign (to get assignment times)? Should a technician see the manager's name on the timeline (today yes, as in the draft view)? Customer link: token, expiry and what it shows.

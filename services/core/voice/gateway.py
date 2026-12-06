@@ -22,6 +22,7 @@ from typing import Literal, Protocol
 
 from services.core.understanding.transcript import is_non_speech
 from services.core.voice import messages as m
+from services.core.voice.guardrails import server_tools
 from services.core.voice.idle import IdlePolicy
 from services.core.voice.latency import LatencyMeter
 from services.core.voice.live import LiveConnection, LiveModelAdapter
@@ -149,7 +150,7 @@ class Gateway:
                                 continue
                 if isinstance(event, (m.InputTranscript, m.OutputTranscript)):
                     if isinstance(event, m.InputTranscript) and event.finished:
-                        self.runtime.last_utterance = event.text
+                        # Only a current finalized utterance can reopen mutation permissions.
                         # A finished transcript comes from this Live connection and is itself
                         # evidence of fresh technician speech when no activity burst was
                         # reported. If bursts do exist, accept only a transcript for the sole
@@ -160,6 +161,19 @@ class Gateway:
                             and event.at >= bursts[0].started_at
                         )
                         if fresh and event.text.strip() and not is_non_speech(event.text):
+                            if not self.runtime.accept_input(event.text):
+                                await self.ports.flush_playback()
+                                # An unrelated transcript must not reach the confirmation matcher.
+                                self.state, refused_actions = on_event(
+                                    self.state, m.BrowserInterrupt(at=event.at))
+                                for refused_action in refused_actions:
+                                    await self._execute(refused_action)
+                                self.runtime.input_blocked = True
+                                self.runtime.permitted_tools = server_tools("rejected-input")
+                                await self.ports.session_ended("rejected_input")
+                                await self.ports.session_control("pause")
+                                self.state = replace(self.state, closed=True, connected=False)
+                                break
                             self.runtime.opening_wait = False
                     await self.ports.transcript(
                         "user" if isinstance(event, m.InputTranscript) else "model",
@@ -222,7 +236,8 @@ class Gateway:
             case m.SendAudio(data) if conn:
                 await conn.send_audio(data)
             case m.PlayAudio(data):
-                await self.ports.play(data)
+                if not self.runtime.input_blocked:
+                    await self.ports.play(data)
             case m.FlushPlayback():
                 await self.ports.flush_playback()
             case m.SendActivityStart() if conn:
@@ -234,7 +249,11 @@ class Gateway:
                 self.runtime.user_spoke(real)
                 if real != turn:
                     log.warning("turn counters differ: reducer %s, database %s", turn, real)
-            case m.InjectText(text) if conn:
+            case m.InjectText(text, key) if conn:
+                permissions = server_tools(key)
+                if permissions is not None:
+                    self.runtime.permitted_tools = permissions
+                self.runtime.server_inputs.append(text)
                 await conn.send_text(text)
             case m.BeginPlayback(id, tap_only):
                 if self.runtime.require_capture:
