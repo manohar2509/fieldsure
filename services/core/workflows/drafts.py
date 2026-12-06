@@ -26,6 +26,7 @@ from services.core.domain.state.fences import Fences, check_fences
 from services.core.domain.state.gate import allowed_tools, check_gate
 from services.core.domain.state.phase import Phase
 from services.core.domain.vocab import DraftKind, DraftStatus, Role
+from services.core.workflows import sourcing
 from services.core.workflows.jobs import not_assigned
 
 TOOL = "apply_draft_patch"
@@ -158,6 +159,7 @@ def _announce(
     digest: str,
     superseded: int,
     closed: list[str],
+    note: str | None = None,
 ) -> None:
     audit.record(
         conn,
@@ -170,6 +172,7 @@ def _announce(
             "hash": digest,
             "superseded_approvals": superseded,
             "closed_windows": len(closed),
+            **({"sources": note} if note else {}),
         },
     )
 
@@ -189,7 +192,8 @@ def _announce(
         conn, work_order_id=wo_id, actor=actor_id, kind=actions.Kind.DECISION,
         outcome=actions.Outcome.ALLOWED, draft_id=draft_id, version=version, correlation_id=corr,
         summary=(f"The server accepted the change. The order is now version {version}"
-                 + (f" and {superseded} earlier approval no longer counts" if superseded else "")))
+                 + (f" and {superseded} earlier approval no longer counts" if superseded else "")
+                 + (f". Sources chosen by the server: {note}" if note else "")))
     if superseded:
         emit(Event.APPROVAL_SUPERSEDED, {"count": superseded})
     for nonce in closed:
@@ -218,9 +222,8 @@ def apply_draft_patch(
     if (problem := _check_version(ctx, draft, phase)) is not None:
         return problem
 
-    new_lines = patching.apply_patch(
-        draft.body.lines if draft else [], patch, store.load_catalog(conn, wo.serial_no)
-    )
+    catalog = sourcing.catalog_with_plan(conn, actor_id, wo, store.load_catalog(conn, wo.serial_no))
+    new_lines = patching.apply_patch(draft.body.lines if draft else [], patch, catalog)
     if isinstance(new_lines, ToolError):
         return new_lines
     inputs = store.load_pricing_inputs(conn, wo.serial_no)
@@ -234,6 +237,8 @@ def apply_draft_patch(
         notes=notes,
     )
     digest = canonical_hash(body)
+    note = sourcing.source_note(
+        conn, priced, [*(ln.part_id for ln in patch.add), *patch.set_qty])
 
     if draft is not None and digest == draft.state.canonical_hash:
         # Nothing material changed: no new version, approvals and windows stay valid.
@@ -251,12 +256,14 @@ def apply_draft_patch(
             changed=False,
             phase=phase.value,
             allowed_tools=allowed_tools(phase),
+            source_note=note,
         )
 
     draft_id, version = _write_version(conn, wo, draft, body, digest)
     superseded, closed = _supersede(conn, draft_id)
     _announce(
-        conn, actor_id, wo.id, _correlation(ctx), draft_id, version, digest, superseded, closed
+        conn, actor_id, wo.id, _correlation(ctx), draft_id, version, digest, superseded, closed,
+        note,
     )
     return PatchResult(
         draft_id=draft_id,
@@ -267,4 +274,5 @@ def apply_draft_patch(
         superseded_approvals=superseded,
         phase=Phase.DRAFTING.value,
         allowed_tools=allowed_tools(Phase.DRAFTING),
+        source_note=note,
     )

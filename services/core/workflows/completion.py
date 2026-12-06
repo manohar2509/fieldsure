@@ -86,11 +86,13 @@ def pending_pickup_names(conn: Connection, work_order_id: str) -> list[str]:
 def compute_discrepancy(
     reservations: list, actual_lines: list[DraftLine]
 ) -> dict[str, object] | None:
-    expected = {
-        (r.part_id, r.warehouse_id): r.remaining_qty
-        for r in reservations
-        if r.remaining_qty > 0
-    }
+    expected: dict[tuple[str, str], int] = {}
+    for r in reservations:
+        if r.remaining_qty > 0:
+            # Two portions of one part can sit in the same place after a pick-up (S1d).
+            key = (r.part_id, r.warehouse_id)
+            expected[key] = expected.get(key, 0) + r.remaining_qty
+    
     actual = {(ln.part_id, ln.warehouse_id or ""): ln.qty for ln in actual_lines}
     extra = []
     short = []
@@ -312,6 +314,10 @@ def propose_completion(
     orig_by_key = {(r.part_id, r.warehouse_id): r for r in reservations}
     # A collected part now sits in the van. Whatever warehouse was named, it is issued from there.
     collected_at = {r.part_id: r.warehouse_id for r in reservations if r.dispatched_qty > 0}
+    places: dict[str, set[str]] = {}
+    for r in reservations:
+        if r.remaining_qty > 0:
+            places.setdefault(r.part_id, set()).add(r.warehouse_id)
     seen_keys: set[tuple[str, str]] = set()
     priced_lines: list[DraftLine] = []
     for ln in request.actual_lines:
@@ -320,10 +326,17 @@ def propose_completion(
                 code=ErrorCode.UNKNOWN_PART,
                 message=f"{ln.part_id} is not fitted to {wo.serial_no}",
             )
+        if ln.warehouse_id is None and len(places.get(ln.part_id, ())) > 1:
+            return ToolError(
+                code=ErrorCode.UNKNOWN_WAREHOUSE,
+                message=f"{ln.part_id} came from more than one source. "
+                        "Say how many were used from each",
+            )
         wh = ln.warehouse_id or next(
             (r.warehouse_id for r in reservations if r.part_id == ln.part_id), ""
         )
-        wh = collected_at.get(ln.part_id, wh)
+        if (ln.part_id, wh) not in orig_by_key:
+            wh = collected_at.get(ln.part_id, wh)
         if not wh:
             return ToolError(
                 code=ErrorCode.UNKNOWN_WAREHOUSE,

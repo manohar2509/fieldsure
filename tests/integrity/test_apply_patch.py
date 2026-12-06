@@ -43,7 +43,7 @@ def test_changing_the_stock_source_is_a_new_version(conn, fences):
     v1 = first_draft(conn, fences)
     v2 = patch(conn, fences, draft_id=v1.draft_id, version=1, remove_part_ids=["PT-01"])
     v3 = patch(conn, fences, draft_id=v1.draft_id, version=2,
-               add=[DraftLine(part_id="PT-01", qty=1, warehouse_id="DEPOT-MADHAPUR")])
+               add=[DraftLine(part_id="PT-01", qty=1, warehouse_id="PROCUREMENT")])
     assert v3.version == 3 and v3.canonical_hash != v1.canonical_hash != v2.canonical_hash
 
 

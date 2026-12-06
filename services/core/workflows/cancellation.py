@@ -5,7 +5,8 @@ from __future__ import annotations
 from sqlalchemy import Connection, insert, select, update
 
 from services.core.db.repo import audit, bus, store
-from services.core.db.tables import confirmations, draft_versions, drafts, operations
+from services.core.db.tables import confirmations, draft_versions, drafts, operations, warehouses
+from services.core.domain import split
 from services.core.domain.cancellation import (
     CancellationSelection as PolicySelection,
 )
@@ -198,32 +199,52 @@ def propose_cancellation(
             code=ErrorCode.ILLEGAL_STATE,
             message="No active reservation found for that operation",
         )
-    by_part = {r.part_id: r for r in reservations}
+    by_part: dict[str, list] = {}
+    for r in reservations:
+        by_part.setdefault(r.part_id, []).append(r)
+    kinds = dict(conn.execute(select(warehouses.c.id, warehouses.c.kind)).all())
     selections: list[PolicySelection] = []
     for part_id in request.part_ids:
-        line = by_part.get(part_id)
-        if line is None:
+        portions = by_part.get(part_id)
+        if not portions:
             return ToolError(
                 code=ErrorCode.UNKNOWN_LINE,
                 message=f"{part_id} is not on {request.original_operation_id}",
             )
-        if part_id in quantities:
-            qty = quantities[part_id]
+        room = {r.reservation_id: r.remaining_qty - r.dispatched_qty for r in portions}
+        # A part split over sources is cancelled from what is only on order first, then the
+        # depot, then the van (S1d). Without a quantity every portion that can be cancelled is.
+        order = {w: i for i, w in enumerate(split.cancel_order(
+            kinds, [r.warehouse_id for r in portions]))}
+        portions = sorted(portions, key=lambda r: (order[r.warehouse_id], r.original_line_no))
+        wanted = quantities.get(part_id)
+        if wanted is None:
+            take = {r.reservation_id: room[r.reservation_id] for r in portions}
         else:
-            qty = line.remaining_qty - line.dispatched_qty
-        if qty <= 0:
+            left, take = wanted, {}
+            for r in portions:
+                take[r.reservation_id] = min(left, room[r.reservation_id])
+                left -= take[r.reservation_id]
+            if left > 0:
+                return ToolError(
+                    code=ErrorCode.OVER_RELEASE,
+                    message=f"No cancellable quantity left for {part_id}",
+                )
+        chosen = [r for r in portions if take[r.reservation_id] > 0]
+        if not chosen:
             return ToolError(
                 code=ErrorCode.OVER_RELEASE,
                 message=f"No cancellable quantity left for {part_id}",
             )
-        selections.append(
-            PolicySelection(
-                original_operation_id=request.original_operation_id,
-                original_line_no=line.original_line_no,
-                reservation_id=line.reservation_id,
-                qty=qty,
+        for r in chosen:
+            selections.append(
+                PolicySelection(
+                    original_operation_id=request.original_operation_id,
+                    original_line_no=r.original_line_no,
+                    reservation_id=r.reservation_id,
+                    qty=take[r.reservation_id],
+                )
             )
-        )
 
     decision = evaluate_cancellation(
         request.original_operation_id,
