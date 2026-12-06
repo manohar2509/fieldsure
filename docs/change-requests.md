@@ -27,7 +27,7 @@ Core hit these while building M1. Each needs the owner's approval, because `sche
 | 22 | Work-order conversation continuity (`work_order_turns` and `GET /v1/jobs/{work_order_id}/turns`) | Approved by owner 4 Dec 2026; implementation in progress (`0007`) |
 | 33 | Ops view and retry of failed ERP deliveries (`docs/api.md`, no schema change) | Approved by owner 6 Dec 2026, in build |
 | 34 | Way out of a permanently refused authorisation (`docs/api.md`, maybe `schema.sql`) | Option B chosen by owner 6 Dec 2026, built (no frozen file); option A not built |
-| 35 | Depot pick-up: Material Transfer depot to van (`docs/api.md`, `base.py`, `contracts.py`; no schema change) | Approved by owner 6 Dec 2026 ("Yes, start S1c"), in build |
+| 35 | Depot pick-up: Material Transfer depot to van (`docs/api.md`, `base.py`, `contracts.py`; no schema change) | Approved by owner 6 Dec 2026 ("Yes, start S1c"), built on `claude/s1c-depot-pickup-eb14fb` |
 
 `schema.sql` is untouched and stays the v1 baseline. Approved changes are Alembic revisions on
 top of it. Run `make migrate` after the database exists.
