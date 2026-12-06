@@ -8,6 +8,7 @@ import { useDraft, useJobContext } from "../../hooks";
 import { ActionTimeline } from "../ActionTimeline";
 import { DraftCard } from "../DraftCard";
 import { ErpDeliveryPanel } from "./ErpDeliveryPanel";
+import { PartsToOrder } from "./PartsToOrder";
 import { JobPanel } from "../JobPanel";
 import { ReceiptPanel } from "../ReceiptPanel";
 import { Chip } from "../ui/Chip";
@@ -107,6 +108,7 @@ export function JobDetail({
       )}
       {!context.data && !context.error && <Skeleton lines={3} />}
       {context.data && <JobPanel job={context.data} />}
+      {context.data && <PartsToOrder context={context.data} api={api} onChanged={onChanged} />}
       {draft.data && <DraftCard draft={toDraftModel(draft.data)} />}
       {draft.data?.phase === "COMMITTED" && (
         <ReceiptPanel operationId={`OP-${draft.data.draft_id}`} tick={tick} />

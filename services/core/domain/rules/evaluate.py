@@ -81,10 +81,10 @@ def evaluate(body: DraftBody, snapshot: Snapshot) -> list[Finding]:
             RuleId.R12,
             "warn",
             ErrorCode.APPROVAL_REQUIRED,
-            f"Parts to order cost the company {procured} paise, above the limit",
+            "Parts to order cost the company more than the limit for one job",
         )
     elif procured:
-        add(RuleId.R12, "info", None, f"Parts to order cost the company {procured} paise")
+        add(RuleId.R12, "info", None, "Parts to order are shown to the manager for information")
     total = snapshot.committed_paise + sum(line.amount_paise for line in body.lines)
     if total > snapshot.tech_cap_paise:
         add(

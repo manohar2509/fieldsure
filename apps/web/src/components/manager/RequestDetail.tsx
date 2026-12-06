@@ -250,6 +250,11 @@ export function RequestDetail({
               );
             })}
           </ul>
+          {item.procurement_cost_paise > 0 && (
+            <p className="muted">
+              {copy.partOrderCost(formatRupeesShort(item.procurement_cost_paise))}
+            </p>
+          )}
         </div>
 
         <details

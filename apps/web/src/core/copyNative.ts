@@ -265,6 +265,12 @@ export const hiNative: NativePatch = {
   collectLine: (parts) => `डिपो से ${parts} लीजिए, फिर इकट्ठा किया दबाइए या बोल दीजिए।`,
   collectDone: "हो गया। पार्ट अब आपकी वैन में हैं।",
   collectFailed: "सेव नहीं हुआ। नेटवर्क देखिए और इकट्ठा किया फिर दबाइए।",
+  partWaitTitle: "पार्ट का इंतज़ार",
+  partWaitLine: (parts, days) =>
+    `${parts} का इंतज़ार${days}। आने पर ऑफिस बताएगा; तब वापस आकर काम पूरा कीजिए।`,
+  partWaitDays: (min, max) =>
+    min === max ? `, लगभग ${min} दिन` : `, लगभग ${min} से ${max} दिन`,
+  partOrderCost: (amount) => `ऑर्डर के पार्ट्स की कंपनी को लागत ${amount}। सिर्फ़ जानकारी के लिए।`,
   stockLeft: "इस काम में बचा",
   unusedQty: "बिना इस्तेमाल",
   noNetwork: "नेटवर्क नहीं है। आपका काम सुरक्षित है।",
@@ -624,6 +630,12 @@ export const teNative: NativePatch = {
   collectLine: (parts) => `డిపో నుండి ${parts} తీసుకోండి, తర్వాత తీసుకున్నాను నొక్కండి లేదా చెప్పండి.`,
   collectDone: "అయింది. పార్ట్స్ ఇప్పుడు మీ వ్యాన్‌లో ఉన్నాయి.",
   collectFailed: "సేవ్ కాలేదు. నెట్‌వర్క్ చూసి తీసుకున్నాను మళ్లీ నొక్కండి.",
+  partWaitTitle: "పార్ట్ కోసం వేచి ఉన్నాం",
+  partWaitLine: (parts, days) =>
+    `${parts} కోసం వేచి ఉన్నాం${days}. వచ్చాక ఆఫీస్ చెబుతుంది; అప్పుడు వచ్చి పని పూర్తి చేయండి.`,
+  partWaitDays: (min, max) =>
+    min === max ? `, సుమారు ${min} రోజులు` : `, సుమారు ${min} నుండి ${max} రోజులు`,
+  partOrderCost: (amount) => `ఆర్డర్ చేయాల్సిన పార్ట్స్ కంపెనీకి ఖర్చు ${amount}. తెలుసుకోవడానికి మాత్రమే.`,
   stockLeft: "ఈ పనిలో మిగిలింది",
   unusedQty: "వాడనిది",
   noNetwork: "నెట్‌వర్క్ లేదు. మీ పని భద్రంగా ఉంది.",

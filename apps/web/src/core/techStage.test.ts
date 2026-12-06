@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { partsToCollect, type SourceKind } from "./techStage";
+import type { JobContext } from "./api";
+import { partsToCollect, partsWaiting, waitingRange, type SourceKind } from "./techStage";
 import { context } from "../test/fakes";
 
 const line = (over: Record<string, unknown>) => ({
@@ -36,5 +37,25 @@ describe("partsToCollect", () => {
     expect(partsToCollect(withLines(line({ reserve: false })), kinds)).toEqual([]);
     expect(partsToCollect(withLines(line({ remaining_qty: 0 })), kinds)).toEqual([]);
     expect(partsToCollect(null, kinds)).toEqual([]);
+  });
+});
+
+describe("parts waiting for the office", () => {
+  const base = {
+    status: "authorised",
+    reservation_lines: [
+      { fulfilment: "ordered", remaining_qty: 1, name: "Sensor", eta_days_min: 2, eta_days_max: 3 },
+      { fulfilment: "received", remaining_qty: 1, name: "Gas", eta_days_min: 1, eta_days_max: 5 },
+      { fulfilment: null, remaining_qty: 1, name: "Van part" },
+    ],
+  } as unknown as JobContext;
+  it("lists only procurement parts that have not arrived, with their range", () => {
+    const waiting = partsWaiting(base);
+    expect(waiting).toEqual([{ name: "Sensor", min: 2, max: 3 }]);
+    expect(waitingRange(waiting)).toEqual({ min: 2, max: 3 });
+  });
+  it("lists nothing when the job is not authorised or every part arrived", () => {
+    expect(partsWaiting({ ...base, status: "completed" })).toEqual([]);
+    expect(waitingRange([])).toBeNull();
   });
 });

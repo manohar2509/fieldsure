@@ -1,7 +1,8 @@
 import type { JobContext, ReceiptView } from "../../core/api";
 import type { Copy } from "../../core/copy";
 import type { DraftModel } from "../../core/draftModel";
-import type { SourceKind } from "../../core/techStage";
+import { waitingRange } from "../../core/techStage";
+import type { SourceKind, WaitingPart } from "../../core/techStage";
 import { Icon } from "../ui/Icon";
 import { ActionBar } from "./ActionBar";
 import { Basket } from "./Basket";
@@ -74,6 +75,7 @@ export function SavedView({
   copy,
   voiceActive,
   collect,
+  waiting,
   onNext,
   onStart,
   onDetails,
@@ -86,6 +88,8 @@ export function SavedView({
   voiceActive: boolean;
   // Depot parts still to collect, with the tap. The server moves them; nothing is claimed early.
   collect?: { parts: string[]; busy: boolean; error: boolean; onCollect(): void };
+  // Procurement parts that have not arrived. Only the office can mark them received.
+  waiting?: WaitingPart[];
   onNext(): void;
   onStart(): void;
   onDetails(): void;
@@ -118,6 +122,17 @@ export function SavedView({
         {collect && collect.parts.length > 0 && (
           <p className="notice" role="status">
             {copy.collectLine(collect.parts.join(", "))}
+          </p>
+        )}
+        {waiting && waiting.length > 0 && (
+          <p className="notice" role="status">
+            <strong>{copy.partWaitTitle}. </strong>
+            {copy.partWaitLine(
+              waiting.map((part) => part.name).join(", "),
+              waitingRange(waiting)
+                ? copy.partWaitDays(waitingRange(waiting)!.min, waitingRange(waiting)!.max)
+                : "",
+            )}
           </p>
         )}
         {collect?.error && (

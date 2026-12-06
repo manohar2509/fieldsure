@@ -411,6 +411,13 @@ const en = {
   collectLine: (parts: string) => `Collect ${parts} from the depot, then tap Collected or say it.`,
   collectDone: "Done. The parts are now in your van.",
   collectFailed: "Could not save that. Check your network and tap Collected again.",
+  partWaitTitle: "Waiting for part",
+  partWaitLine: (parts: string, days: string) =>
+    `Waiting for ${parts}${days}. The office tells you when it arrives. Come back then to finish the job.`,
+  partWaitDays: (min: number, max: number) =>
+    min === max ? `, about ${min} days` : `, about ${min} to ${max} days`,
+  partOrderCost: (amount: string) =>
+    `Parts to order cost the company ${amount}. For information.`,
   stockLeft: "Left on this job",
   unusedQty: "unused",
   // Problems
@@ -978,6 +985,12 @@ const hiEn: Copy = {
   collectLine: (parts) => `Depot se ${parts} lijiye, phir Collected dabaiye ya bol dijiye.`,
   collectDone: "Ho gaya. Parts ab aapki van mein hain.",
   collectFailed: "Save nahi hua. Network dekhiye aur Collected phir dabaiye.",
+  partWaitTitle: "Part ka intezaar",
+  partWaitLine: (parts, days) =>
+    `${parts} ka intezaar${days}. Aane par office batayega; tab wapas aakar job poora kijiye.`,
+  partWaitDays: (min, max) =>
+    min === max ? `, lagbhag ${min} din` : `, lagbhag ${min} se ${max} din`,
+  partOrderCost: (amount) => `Order ke parts ki company ko cost ${amount}. Sirf jaankari ke liye.`,
   stockLeft: "Is kaam mein bacha",
   unusedQty: "bacha hua",
   noNetwork: "Net nahi hai. Aapka kaam safe hai.",
@@ -1519,6 +1532,12 @@ const teEn: Copy = {
     `Depot nundi ${parts} teesukondi, tarvata Collected nokkandi leda cheppandi.`,
   collectDone: "Ayindi. Parts ippudu mee van lo unnayi.",
   collectFailed: "Save kaaledu. Network chudandi, Collected malli nokkandi.",
+  partWaitTitle: "Part kosam waiting",
+  partWaitLine: (parts, days) =>
+    `${parts} kosam eduruchustunnam${days}. Vachchaka office cheptundi; appudu vachchi job purti cheyandi.`,
+  partWaitDays: (min, max) =>
+    min === max ? `, dadapu ${min} rojulu` : `, dadapu ${min} nundi ${max} rojulu`,
+  partOrderCost: (amount) => `Order cheyalsina parts company ki cost ${amount}. Telusukovadaniki matrame.`,
   stockLeft: "Ee pani lo migilindi",
   unusedQty: "migilindi",
   noNetwork: "Net ledu. Mee pani safe.",
