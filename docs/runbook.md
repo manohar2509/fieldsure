@@ -1,5 +1,5 @@
 # Runbook (filled in during M1 to M5)
-Deploy: `make deploy-staging`, run smoke, then `make promote`. Roll back: shift Cloud Run traffic to the previous revision. Reset demo: `make reset-demo`. Rotate keys: Secret Manager, then redeploy.
+Deploy: `make deploy-staging`, run smoke, then `make promote`. Roll back: redeploy an earlier image tag (`deploy.sh` deletes old revisions). Reset demo: `make reset-demo`. Rotate keys: Secret Manager, then redeploy.
 
 ## Gemini access check (2 Dec 2026)
 Project `vaani-field-copilot-2026`, Application Default Credentials, no API key.
@@ -176,12 +176,19 @@ Run once, in this order, after the owner approves the costs:
 `deploy.sh` runs the migrations as a Cloud Run job, deploys core (public, JWT) and worker (private),
 and lets the invoker call the worker. Services and secrets are named `fieldsure-core`,
 `fieldsure-worker` (prod) and the same with `-staging`. Staging runs `ERP_MODE=fake` unless
-`_ERP_MODE=erpnext` and `_ERP_BASE_URL` are passed to the build. Roll back by shifting traffic to the
-previous revision:
+`_ERP_MODE=erpnext` and `_ERP_BASE_URL` are passed to the build. After a deploy, `deploy.sh` deletes
+every revision that is not taking traffic. An old core instance can otherwise stay alive for hours
+(core uses session affinity) and keep its database connections. On 6 Dec 2026 five core revisions
+held 22 of the small database's connections, the worker could not connect, and a job could not
+open. Roll back by redeploying an earlier image tag, which stays in Artifact Registry:
 
 ```bash
-gcloud run services update-traffic fieldsure-core --region asia-south1 --to-revisions=<revision>=100
+infra/gcp/deploy.sh staging <earlier image tag>
 ```
+
+Each instance keeps a small database pool: `deploy.sh` sets `DB_POOL_SIZE=2` and `DB_MAX_OVERFLOW=1`
+(override them in the environment for a bigger database). The code defaults, 5 and 5, are for tests
+and local runs. `DB_POOL_RECYCLE` (default 300 seconds) replaces idle connections.
 
 Not built yet: the smoke test step (M2 onward), Cloud Scheduler, monitoring and alerts.
 

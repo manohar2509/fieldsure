@@ -3,7 +3,7 @@
 #   infra/gcp/deploy.sh <staging|prod> <image tag>
 # Order: run the migrations as a Cloud Run job, then the core service, then the worker service,
 # then let the Cloud Tasks invoker call the worker. Safe to run again with the same tag.
-# Rolling back is a traffic shift to the previous revision, see docs/runbook.md.
+# Old revisions are deleted after a deploy, so rolling back is a redeploy of an earlier image tag.
 set -euo pipefail
 . "$(dirname "$0")/config.sh"
 
@@ -64,6 +64,9 @@ worker_url="https://${worker}-${project_number}.${REGION}.run.app"
 run_args=(--project "$PROJECT" --region "$REGION" --set-cloudsql-instances "$SQL_CONNECTION")
 database_url="DATABASE_URL=${SECRET_DB_URL}:latest"
 
+# The database is small and each instance keeps its pool open, so each instance holds few.
+db_pool=("DB_POOL_SIZE=${DB_POOL_SIZE:-2}" "DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-1}")
+
 core_env_file="$(mktemp)"
 worker_env_file="$(mktemp)"
 trap 'rm -f "$core_env_file" "$worker_env_file"' EXIT
@@ -73,7 +76,8 @@ write_env_file "$core_env_file" \
   "GEMINI_LIVE_MODEL=gemini-3.8-live" "GEMINI_TEXT_MODEL=gemini-3.8-flash" \
   "GEMINI_TEXT_LOCATION=global" "GEMINI_DAILY_CAP_USD=8" \
   "GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}" \
-  "BOOTSTRAP_OPS_EMAILS=${BOOTSTRAP_OPS_EMAILS:-}" "DEMO_LOGIN_ENABLED=${demo_login}"
+  "BOOTSTRAP_OPS_EMAILS=${BOOTSTRAP_OPS_EMAILS:-}" "DEMO_LOGIN_ENABLED=${demo_login}" \
+  "${db_pool[@]}"
 
 # Preserve configured mail settings on later deploys; disabling mail is explicit.
 # Only the resolver's allow-list is merged, never credentials or unrelated values.
@@ -103,7 +107,7 @@ gcloud run deploy "$core" "${run_args[@]}" --image "$core_image" \
   --set-secrets "$core_secrets" \
   --env-vars-file "$core_env_file"
 
-worker_env=("GCP_PROJECT=${PROJECT}" "ERP_MODE=${erp_mode}" "TASKS_OIDC_AUDIENCE=${worker_url}"
+worker_env=("${db_pool[@]}" "GCP_PROJECT=${PROJECT}" "ERP_MODE=${erp_mode}" "TASKS_OIDC_AUDIENCE=${worker_url}"
   "TASKS_INVOKER_EMAIL=${SA_INVOKER}" "CORE_INVOKER_EMAIL=${SA_CORE}"
   "OUTBOX_POLLER_ENABLED=${poller_enabled}")
 if [ "$outbox_mode" = tasks ]; then
@@ -163,6 +167,22 @@ gcloud run deploy "$web" --project "$PROJECT" --region "$REGION" --image "$web_i
 web_url="$(gcloud run services describe "$web" --project "$PROJECT" --region "$REGION" \
   --format 'value(status.url)')"
 curl --fail --silent --show-error --retry 5 --retry-delay 3 "${web_url}/v1/auth/config" >/dev/null
+
+# Old revisions are not removed by a deploy, and an old core instance can keep serving a browser
+# that has session affinity to it, holding database connections. Delete every revision that is not
+# taking traffic, so only the new one is left. Rolling back is a redeploy of an earlier image tag.
+prune_revisions() {
+  local service="$1" keep revision
+  keep="$(gcloud run services describe "$service" --project "$PROJECT" --region "$REGION" \
+    --format 'value(status.traffic[].revisionName)' | tr ';,' '\n\n')"
+  for revision in $(gcloud run revisions list --service "$service" --project "$PROJECT" \
+    --region "$REGION" --format 'value(metadata.name)'); do
+    if ! printf '%s\n' "$keep" | grep -qx "$revision"; then
+      gcloud run revisions delete "$revision" --project "$PROJECT" --region "$REGION" --quiet >/dev/null
+    fi
+  done
+}
+for service in "$core" "$worker" "$web"; do prune_revisions "$service"; done
 
 # Cloud Run's front end reserves /healthz: a request from outside never reaches the app and gets
 # Google's own 404 page. So the probe uses a public route that also shows the new revision is
